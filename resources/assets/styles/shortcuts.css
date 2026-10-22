@@ -1,0 +1,30 @@
+/*
+ * The sidebar's shortcut badges.
+ *
+ * They are a reminder of a chord, so they appear with the chord and are out of
+ * the way the rest of the time — ten little pills sitting there permanently
+ * read as counts or unread badges, which is what they were mistaken for.
+ *
+ * Collapsed, the sidebar hides them outright by toggling `hidden` on
+ * `[data-sidebar-expanded]`, so this only governs the expanded state and must
+ * not use `display` itself or the two would fight.
+ */
+
+[data-nav-badge] {
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+:root[data-mod-held] [data-nav-badge] {
+  opacity: 1;
+}
+
+/* Someone navigating by keyboard should see the hint when the link is focused,
+   and anyone who has asked for less motion gets the state without the fade. */
+a:focus-visible [data-nav-badge] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-nav-badge] { transition: none; }
+}
