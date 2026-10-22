@@ -327,7 +327,13 @@
 
             region.addEventListener('pointerdown', event => {
               if (event.button !== 0 || !isNativeShell()) return
-              if (event.target.closest('a, button, input, textarea, select, [role="button"], [data-no-window-drag]')) return
+              // `summary` and `label` are interactive too, and leaving them out
+              // made them unclickable: a pointerdown on a <summary> started
+              // dragging the window instead of opening its disclosure, which
+              // put the Bluesky connect form out of reach in the native shell.
+              // Same for a <label> wrapping a checkbox — the input was
+              // excluded, the words beside it were not.
+              if (event.target.closest('a, button, input, textarea, select, summary, label, [contenteditable], [role="button"], [data-no-window-drag]')) return
               event.preventDefault()
               dragging = true
               lastX = event.screenX
