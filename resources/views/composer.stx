@@ -112,6 +112,30 @@
               <div class="hidden overflow-hidden bg-panel-2 border border-line rounded-2xl" data-link-preview></div>
             </article>
           </div>
+
+          {{-- The long-form toolbar's icons, parked here rather than written
+              in richtext.ts, because crosswind only extracts classes from
+              these templates: an `i-hugeicons-*` that exists only in a script
+              generates no rule and renders as an empty 16px box. The same
+              reason the queue pills and the composer chips are driven from
+              data attributes rather than computed `:class` values. The script
+              clones each one into its matching toolbar button.
+
+              A hidden div and not a `<template>`: stx takes `<template>` for
+              its own `@if` and named-slot handling and unwraps it, so the
+              spans would render into the card instead of staying inert. --}}
+          <div class="hidden" aria-hidden="true" data-richtext-icons>
+            <span class="h-4 w-4 i-hugeicons-text-bold" data-icon="bold"></span>
+            <span class="h-4 w-4 i-hugeicons-text-italic" data-icon="italic"></span>
+            <span class="h-4 w-4 i-hugeicons-link-02" data-icon="anchor"></span>
+            <span class="h-4 w-4 i-hugeicons-heading-02" data-icon="h2"></span>
+            <span class="h-4 w-4 i-hugeicons-heading-03" data-icon="h3"></span>
+            <span class="h-4 w-4 i-hugeicons-text-quote" data-icon="quote"></span>
+            <span class="h-4 w-4 i-hugeicons-left-to-right-list-bullet" data-icon="unorderedlist"></span>
+            <span class="h-4 w-4 i-hugeicons-left-to-right-list-number" data-icon="orderedlist"></span>
+            <span class="h-4 w-4 i-hugeicons-code-square" data-icon="pre"></span>
+            <span class="h-4 w-4 i-hugeicons-remove-formatting" data-icon="removeFormat"></span>
+          </div>
         </div>
 
         <footer class="flex flex-col gap-3 items-stretch justify-between sm:flex-row sm:items-center p-3 border-line border-t">

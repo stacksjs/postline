@@ -14,45 +14,50 @@
  * the writing, so it should not look like the writing.
  */
 
-.medium-editor-toolbar {
-  display: flex;
-  align-items: stretch;
-  overflow: hidden;
-  font-family: var(--font-label, inherit);
-  background: var(--ink);
-  border-radius: 0.625rem;
-  box-shadow:
-    0 1px 2px rgb(24 31 42 / 0.18),
-    0 10px 30px rgb(24 31 42 / 0.26);
-}
+/*
+ * The toolbar is static: it sits in its own slot above the writing rather than
+ * floating in on selection. A selection toolbar is elegant and invisible, and
+ * an invisible editor is indistinguishable from a textarea — which is exactly
+ * how this one was read before. So it reads as a bar: part of the page, in
+ * paper tones, not a slab dropped on top of it.
+ *
+ * The extension writes `display`, `visibility` and `position` inline, so none
+ * of those are set here — an inline style would win anyway. The container
+ * stays `block` and the buttons are inline-flex, which lays out as a row
+ * without needing a `display` this stylesheet is not allowed to set.
+ */
 
-/* The extension positions and shows the toolbar with inline styles, so there
-   is no visibility rule to write here — only what it looks like once shown. */
+.medium-editor-toolbar {
+  margin-bottom: 0.625rem;
+  padding: 0.1875rem;
+  font-family: var(--font-label, inherit);
+  line-height: 0;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+}
 
 .medium-editor-toolbar .medium-editor-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 2.25rem;
-  min-height: 2.25rem;
+  min-width: 2rem;
+  min-height: 2rem;
   padding: 0 0.5rem;
   font-size: 0.8125rem;
   line-height: 1;
-  color: var(--panel);
+  color: var(--muted);
+  vertical-align: middle;
   background: transparent;
   border: 0;
-  border-right: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 0.4375rem;
   cursor: pointer;
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-.medium-editor-toolbar .medium-editor-action:last-child,
-.medium-editor-toolbar .medium-editor-button-last {
-  border-right: 0;
-}
-
 .medium-editor-toolbar .medium-editor-action:hover {
-  background: rgb(255 255 255 / 0.12);
+  color: var(--ink);
+  background: var(--panel-3);
 }
 
 .medium-editor-toolbar .medium-editor-action:focus-visible {
@@ -60,8 +65,8 @@
   outline-offset: -2px;
 }
 
-/* Active state is the accent, not a grey, so "this selection is already a
-   heading" is readable at a glance against the dark slab. */
+/* Active state is the accent, so "this block is already a heading" is legible
+   at a glance rather than a subtle shade apart from its neighbours. */
 .medium-editor-toolbar .medium-editor-button-active {
   color: var(--on-accent);
   background: var(--accent);
@@ -81,13 +86,12 @@
 }
 
 /* The link form replaces the button row in place, so it has to match its
-   height or the toolbar jumps when it opens. */
+   height or the bar changes size when it opens. */
 .medium-editor-toolbar-form {
   display: none;
   align-items: center;
   gap: 0.375rem;
-  padding: 0 0.375rem;
-  min-height: 2.25rem;
+  min-height: 2rem;
 }
 
 .medium-editor-toolbar-form.medium-editor-toolbar-form-active {
@@ -95,19 +99,24 @@
 }
 
 .medium-editor-toolbar-form .medium-editor-toolbar-input {
-  width: 15rem;
+  flex: 1;
+  min-width: 0;
   padding: 0.25rem 0.5rem;
   font-family: var(--font-body, inherit);
   font-size: 0.8125rem;
-  color: var(--panel);
-  background: rgb(255 255 255 / 0.1);
-  border: 0;
-  border-radius: 0.375rem;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.4375rem;
   outline: none;
 }
 
+.medium-editor-toolbar-form .medium-editor-toolbar-input:focus {
+  border-color: var(--accent);
+}
+
 .medium-editor-toolbar-form .medium-editor-toolbar-input::placeholder {
-  color: rgb(255 255 255 / 0.45);
+  color: var(--muted);
 }
 
 .medium-editor-toolbar-form .medium-editor-toolbar-save,
@@ -117,14 +126,15 @@
   justify-content: center;
   min-width: 1.75rem;
   min-height: 1.75rem;
-  color: var(--panel);
+  color: var(--muted);
   text-decoration: none;
-  border-radius: 0.375rem;
+  border-radius: 0.4375rem;
 }
 
 .medium-editor-toolbar-form .medium-editor-toolbar-save:hover,
 .medium-editor-toolbar-form .medium-editor-toolbar-close:hover {
-  background: rgb(255 255 255 / 0.12);
+  color: var(--ink);
+  background: var(--panel-3);
 }
 
 /* Hovering a link shows its destination. Same slab, smaller. */
