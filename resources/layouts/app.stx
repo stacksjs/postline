@@ -137,6 +137,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,400&family=Oswald:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/assets/styles/toast.css">
   <link rel="stylesheet" href="/assets/styles/timeline.css">
+  <link rel="stylesheet" href="/assets/styles/richtext.css">
 @endhead
 
     <div class="grid lg:overflow-hidden grid-cols-1 grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[var(--ot-sidebar-width,286px)_minmax(0,1fr)] lg:grid-rows-1 min-h-screen min-w-80 lg:h-screen antialiased font-sans text-ink bg-bg duration-200 ease-out transition-[grid-template-columns]" data-ot-app data-ot-shell>

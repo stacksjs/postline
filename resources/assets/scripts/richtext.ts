@@ -17,81 +17,138 @@
  * Only long-form gets it. A 300-character Bluesky post does not want a
  * formatting toolbar, and the Markdown a rich editor emits would be published
  * literally by networks that do not render it.
+ *
+ * Because the textarea is the source of truth, every control offered here has
+ * to survive `toMarkdown`. Underline and strikethrough do not — Markdown has
+ * no syntax for them, so the tag is dropped on the next serialization and the
+ * writer's formatting disappears a keystroke later. Both are therefore left
+ * out of the toolbar and the shortcut set, even though the editor supports
+ * them, in preference to offering a button that quietly loses work.
  */
 
+import type { InlineShortcut } from 'ts-medium-editor'
 import { isEmptyHtml, toMarkdown } from 'ts-medium-editor'
 import { mountMediumEditor } from 'ts-medium-editor/stx'
+import { markdownToHtml } from './markdown'
 
-/** Minimal Markdown to HTML, for seeding the editor from an existing draft. */
-function markdownToHtml(markdown: string): string {
-  const escape = (value: string): string => value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
+/**
+ * Every one of these round-trips through `toMarkdown`. `underline` and
+ * `strikethrough` are deliberately absent; see the module comment.
+ */
+const TOOLBAR_BUTTONS = [
+  'bold',
+  'italic',
+  'anchor',
+  'h2',
+  'h3',
+  'quote',
+  'unorderedlist',
+  'orderedlist',
+  'pre',
+  'removeFormat',
+]
 
-  return markdown
-    .split(/\n{2,}/)
-    .map(block => block.trim())
-    .filter(Boolean)
-    .map((block) => {
-      const heading = block.match(/^(#{1,6})\s+(.*)$/)
-      if (heading) {
-        const level = heading[1].length
-        return `<h${level}>${escape(heading[2])}</h${level}>`
-      }
-      if (block.startsWith('> ')) {
-        return `<blockquote><p>${escape(block.replace(/^>\s?/gm, ''))}</p></blockquote>`
-      }
-      // Single newlines inside a block are soft wraps, which is what <br> is.
-      return `<p>${escape(block).replace(/\n/g, '<br>')}</p>`
-    })
-    .join('')
-}
+/** The package's inline shortcuts, minus the `~~` pair that maps to `<s>`. */
+const INLINE_SHORTCUTS: InlineShortcut[] = [
+  { open: '**', close: '**', tag: 'b' },
+  { open: '__', close: '__', tag: 'b' },
+  { open: '*', close: '*', tag: 'i' },
+  { open: '_', close: '_', tag: 'i' },
+  { open: '`', close: '`', tag: 'code' },
+]
+
+/**
+ * The composer announces a programmatic write to a post body with this event.
+ *
+ * Assigning `textarea.value` fires nothing, so after the composer clears a
+ * published post or loads one for editing, a mounted editor would still be
+ * showing the old text — and would write it back on the next keystroke,
+ * resurrecting a post that was just published. A dedicated event rather than a
+ * synthetic `input` keeps the existing `input` handlers out of it.
+ */
+const BODY_SET_EVENT = 'ot:body-set'
 
 function setupRichText(): void {
   const root = document.querySelector('[data-ot-page="composer"]')
   if (!root) return
 
-  const textarea = root.querySelector<HTMLTextAreaElement>('[data-bluesky-text]')
-  const host = root.querySelector<HTMLElement>('[data-richtext-host]')
-  const toggle = root.querySelector<HTMLElement>('[data-richtext-toggle]')
-  if (!textarea || !host) return
+  // Long-form is signalled by the title field being visible, which the
+  // composer already toggles when the blog is a selected target. Reading that
+  // rather than re-deriving it keeps one definition of "this is an essay".
+  const title = root.querySelector<HTMLElement>('[data-compose-title]')
+  const posts = root.querySelector<HTMLElement>('[data-composer-posts]')
+  const isLongForm = (): boolean => Boolean(title && !title.classList.contains('hidden'))
 
   let teardown: (() => void) | null = null
+  let mounted: { host: HTMLElement, textarea: HTMLTextAreaElement, surface: HTMLElement } | null = null
+  // What we last wrote into the textarea, so a value that changed underneath
+  // us is distinguishable from our own serialization.
+  let lastWritten = ''
   let syncing = false
+
+  // The composer rebuilds a post's markup when a draft is restored or a thread
+  // segment is added, so the host is resolved per mount rather than captured
+  // once. `data-active` is the composer's own marker for the focused post.
+  const activePost = (): HTMLElement | null =>
+    root.querySelector<HTMLElement>('[data-composer-post][data-active="true"]')
+    ?? root.querySelector<HTMLElement>('[data-composer-post]')
 
   const unmount = (): void => {
     teardown?.()
     teardown = null
-    host.classList.add('hidden')
-    textarea.classList.remove('hidden')
+    if (mounted) {
+      mounted.host.classList.add('hidden')
+      mounted.host.innerHTML = ''
+      mounted.textarea.classList.remove('hidden')
+      mounted.textarea.removeEventListener(BODY_SET_EVENT, reseed)
+      mounted = null
+    }
   }
 
-  const mount = (): void => {
-    if (teardown) return
+  function reseed(): void {
+    if (!mounted || syncing) return
+    const value = mounted.textarea.value
+    if (value === lastWritten) return
+    lastWritten = value
+    mounted.surface.innerHTML = markdownToHtml(value)
+  }
 
+  const mount = (host: HTMLElement, textarea: HTMLTextAreaElement): void => {
     host.innerHTML = ''
     const surface = document.createElement('div')
+    // The surface carries the textarea's own type so switching modes does not
+    // reflow the writing.
     surface.className = 'min-h-36 w-full leading-relaxed text-[18px] text-ink outline-none medium-editor-element'
     host.appendChild(surface)
 
     // Seed from whatever the writer already had, so switching modes never
     // costs them a draft.
+    lastWritten = textarea.value
     surface.innerHTML = markdownToHtml(textarea.value)
 
     host.classList.remove('hidden')
     textarea.classList.add('hidden')
+    textarea.addEventListener(BODY_SET_EVENT, reseed)
+    mounted = { host, textarea, surface }
 
     teardown = mountMediumEditor({
       element: surface,
       // The textarea already carries the draft, and the composer persists it.
       // A second copy in localStorage would be a second source of truth.
       storageKey: false,
-      editorOptions: { placeholder: { text: 'Write the piece…' } },
+      editorOptions: {
+        placeholder: { text: 'Write the piece…' },
+        toolbar: { buttons: TOOLBAR_BUTTONS, allowMultiParagraphSelection: true },
+        // Typing Markdown is how most people already write long-form, and
+        // every construct here is one `toMarkdown` can serialize back.
+        markdownShortcuts: { inline: INLINE_SHORTCUTS },
+        anchor: { placeholderText: 'Paste or type a link' },
+      },
       onChange(html: string) {
         if (syncing) return
         syncing = true
-        textarea.value = isEmptyHtml(html) ? '' : toMarkdown(html)
+        lastWritten = isEmptyHtml(html) ? '' : toMarkdown(html)
+        textarea.value = lastWritten
         // The composer listens on `input` for counting, variants and drafts.
         textarea.dispatchEvent(new Event('input', { bubbles: true }))
         syncing = false
@@ -99,15 +156,21 @@ function setupRichText(): void {
     })
   }
 
-  // Long-form is signalled by the title field being visible, which the
-  // composer already toggles when the blog is a selected target. Reading that
-  // rather than re-deriving it keeps one definition of "this is an essay".
-  const title = root.querySelector<HTMLElement>('[data-compose-title]')
-  const isLongForm = (): boolean => Boolean(title && !title.classList.contains('hidden'))
-
   const sync = (): void => {
-    if (isLongForm()) mount()
-    else unmount()
+    const post = activePost()
+    const host = post?.querySelector<HTMLElement>('[data-richtext-host]')
+    const textarea = post?.querySelector<HTMLTextAreaElement>('[data-bluesky-text]')
+
+    if (!host || !textarea || !isLongForm()) {
+      unmount()
+      return
+    }
+
+    // Already on this textarea: leave the writer's caret where it is.
+    if (mounted?.textarea === textarea) return
+
+    unmount()
+    mount(host, textarea)
   }
 
   if (title) {
@@ -116,10 +179,13 @@ function setupRichText(): void {
     new MutationObserver(sync).observe(title, { attributes: true, attributeFilter: ['class'] })
   }
 
-  toggle?.addEventListener('click', () => {
-    if (teardown) unmount()
-    else mount()
-  })
+  if (posts) {
+    // A restored draft calls `replaceChildren` on this element, which detaches
+    // the post the editor was mounted on. Watching only direct children keeps
+    // the editor's own edits to the surface out of this.
+    new MutationObserver(sync).observe(posts, { childList: true })
+    new MutationObserver(sync).observe(posts, { subtree: true, attributes: true, attributeFilter: ['data-active'] })
+  }
 
   sync()
 }
@@ -131,4 +197,4 @@ else setupRichText()
 // stx router rather than reloaded.
 document.addEventListener('stx:navigated', setupRichText)
 
-export { markdownToHtml, setupRichText }
+export { BODY_SET_EVENT, setupRichText }

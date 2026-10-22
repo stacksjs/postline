@@ -594,6 +594,11 @@
         const wantsTitle = isNetworkSelected('blog')
         composeTitle?.classList.toggle('hidden', !wantsTitle)
         composeTitle?.classList.toggle('block', wantsTitle)
+        // An essay does not fit in the height a 300-character post needs. The
+        // cap stays — the composer is a panel, not a page — but it is a
+        // viewport fraction once there is an essay in it.
+        postsRoot?.classList.toggle('max-h-72', !wantsTitle)
+        postsRoot?.classList.toggle('max-h-[55vh]', wantsTitle)
         renderVariantPanel()
         updateCount()
       }
@@ -637,6 +642,20 @@
       }
 
       const textareaFor = post => post?.querySelector('[data-bluesky-text]')
+
+      // Assigning `.value` fires no event, so the long-form rich editor — which
+      // is a view over this textarea — would keep showing the old body and
+      // write it back on the next keystroke, resurrecting a post that was just
+      // published. Every programmatic write to a body goes through here, and
+      // richtext.ts reseeds from the event. A dedicated event rather than a
+      // synthetic `input` keeps the count/draft/variant handlers out of it,
+      // since each caller already runs the ones it needs.
+      const setBody = (textarea, value) => {
+        if (!textarea) return
+        textarea.value = value
+        textarea.dispatchEvent(new CustomEvent('ot:body-set'))
+      }
+
       const previewFor = post => post?.querySelector('[data-link-preview]')
       const allPosts = () => Array.from(root.querySelectorAll('[data-composer-post]'))
       const activeTextarea = () => textareaFor(activePost) || root.querySelector('[data-bluesky-text]')
@@ -660,7 +679,8 @@
             <span class="h-3.5 w-3.5 i-hugeicons-cancel-01" aria-hidden="true"></span>
           </button>
         </header>
-          <textarea class="min-h-36 w-full leading-relaxed text-[18px] text-ink bg-transparent border-0 outline-none resize-none" spellcheck="true" aria-label="Post body ${number}" data-bluesky-text>${escapeHtml(text)}</textarea>
+        <textarea class="min-h-36 w-full leading-relaxed text-[18px] text-ink placeholder:text-zinc-400 bg-transparent border-0 outline-none resize-none" spellcheck="true" aria-label="Post body ${number}" placeholder="What do you want to share?" data-bluesky-text>${escapeHtml(text)}</textarea>
+        <div class="hidden" data-richtext-host></div>
         <div class="hidden overflow-hidden bg-panel-2 border border-line rounded-2xl" data-link-preview></div>
       `
 
@@ -919,7 +939,7 @@
 
         // Text (single-post edit — threads edit one segment).
         const textarea = activeTextarea()
-        if (textarea) textarea.value = item.text || ''
+        setBody(textarea, item.text || '')
         if (composeTitle) composeTitle.value = item.title || ''
 
         // Overrides. `shared` is seeded from the stored body so a restored
@@ -1079,7 +1099,7 @@
           if (!response.ok || !payload.ok) throw new Error(payload.error || 'Could not save to the queue.')
 
           const textarea = activeTextarea()
-          if (textarea) textarea.value = ''
+          setBody(textarea, '')
           if (scheduleInput) scheduleInput.value = ''
           if (composeTitle) composeTitle.value = ''
           scheduleInput?.classList.add('hidden')
@@ -1230,14 +1250,12 @@
 
           if (activeMode === 'thread') {
             allPosts().forEach((post) => {
-              const textarea = textareaFor(post)
-              if (textarea) textarea.value = ''
+              setBody(textareaFor(post), '')
               renderLinkPreview(post, null)
             })
           }
           else {
-            const textarea = textareaFor(targets[0])
-            if (textarea) textarea.value = ''
+            setBody(textareaFor(targets[0]), '')
             renderLinkPreview(targets[0], null)
           }
 
