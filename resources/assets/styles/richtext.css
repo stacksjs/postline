@@ -182,75 +182,122 @@
   pointer-events: none;
 }
 
-/* Blocks the writer can create. The surface carries the composer's own type
-   classes, so these only set the rhythm the Crosswind classes do not. */
-[data-richtext-host] .medium-editor-element > :first-child { margin-top: 0; }
-[data-richtext-host] .medium-editor-element > :last-child { margin-bottom: 0; }
+/*
+ * Blocks the writer can create.
+ *
+ * Deliberately shared between the editor surface and the published page. Both
+ * render the same narrow Markdown subset — the one `markdownToHtml` emits — so
+ * one set of rules governing both is what makes the editor honest: a heading
+ * in the composer is the heading the reader gets, because it is literally the
+ * same stylesheet. Two sets would drift, and the drift would only ever be
+ * visible after publishing, which is the worst moment to find it.
+ *
+ * Both surfaces carry their own type classes, so these set only the rhythm
+ * those classes do not.
+ */
 
-[data-richtext-host] .medium-editor-element p { margin: 0 0 0.85em; }
+.medium-editor-element,
+[data-ot-page="blog-post"] .copy {
+  --prose: 1;
+}
 
-[data-richtext-host] .medium-editor-element h1,
-[data-richtext-host] .medium-editor-element h2,
-[data-richtext-host] .medium-editor-element h3 {
-  margin: 1.2em 0 0.45em;
+.medium-editor-element > :first-child,
+[data-ot-page="blog-post"] .copy > :first-child { margin-top: 0; }
+
+.medium-editor-element > :last-child,
+[data-ot-page="blog-post"] .copy > :last-child { margin-bottom: 0; }
+
+.medium-editor-element p,
+[data-ot-page="blog-post"] .copy p { margin: 0 0 0.85em; }
+
+.medium-editor-element h1,
+.medium-editor-element h2,
+.medium-editor-element h3,
+[data-ot-page="blog-post"] .copy h1,
+[data-ot-page="blog-post"] .copy h2,
+[data-ot-page="blog-post"] .copy h3 {
+  margin: 1.4em 0 0.45em;
   font-family: var(--font-display, inherit);
   font-weight: 700;
   line-height: 1.15;
 }
 
-[data-richtext-host] .medium-editor-element h1 { font-size: 1.6em; }
-[data-richtext-host] .medium-editor-element h2 { font-size: 1.35em; }
-[data-richtext-host] .medium-editor-element h3 { font-size: 1.15em; }
+.medium-editor-element h1,
+[data-ot-page="blog-post"] .copy h1 { font-size: 1.6em; }
 
-[data-richtext-host] .medium-editor-element blockquote {
-  margin: 1em 0;
+.medium-editor-element h2,
+[data-ot-page="blog-post"] .copy h2 { font-size: 1.35em; }
+
+.medium-editor-element h3,
+[data-ot-page="blog-post"] .copy h3 { font-size: 1.15em; }
+
+.medium-editor-element blockquote,
+[data-ot-page="blog-post"] .copy blockquote {
+  margin: 1.2em 0;
   padding-left: 0.9em;
   border-left: 3px solid var(--line);
   color: var(--muted);
   font-style: italic;
 }
 
-[data-richtext-host] .medium-editor-element ul,
-[data-richtext-host] .medium-editor-element ol {
+.medium-editor-element ul,
+.medium-editor-element ol,
+[data-ot-page="blog-post"] .copy ul,
+[data-ot-page="blog-post"] .copy ol {
   margin: 0 0 0.85em;
   padding-left: 1.4em;
 }
 
-[data-richtext-host] .medium-editor-element li { margin: 0 0 0.25em; }
-[data-richtext-host] .medium-editor-element ul { list-style: disc; }
-[data-richtext-host] .medium-editor-element ol { list-style: decimal; }
+.medium-editor-element li,
+[data-ot-page="blog-post"] .copy li { margin: 0 0 0.3em; }
 
-[data-richtext-host] .medium-editor-element a {
+.medium-editor-element ul,
+[data-ot-page="blog-post"] .copy ul { list-style: disc; }
+
+.medium-editor-element ol,
+[data-ot-page="blog-post"] .copy ol { list-style: decimal; }
+
+.medium-editor-element a,
+[data-ot-page="blog-post"] .copy a {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-[data-richtext-host] .medium-editor-element code {
+/* `color` is set explicitly, not inherited: a preflight elsewhere styles bare
+   `code` for a dark surface (#e4e4e7), which on this paper background is
+   near-white on cream — the chip renders as an empty grey box. */
+.medium-editor-element code,
+[data-ot-page="blog-post"] .copy code {
   padding: 0.1em 0.3em;
   font-family: var(--font-typewriter, ui-monospace, monospace);
   font-size: 0.9em;
+  color: var(--ink);
   background: var(--panel-2);
   border-radius: 0.25rem;
 }
 
-[data-richtext-host] .medium-editor-element pre {
-  margin: 1em 0;
+.medium-editor-element pre,
+[data-ot-page="blog-post"] .copy pre {
+  margin: 1.2em 0;
   padding: 0.75em 0.9em;
   overflow-x: auto;
   font-family: var(--font-typewriter, ui-monospace, monospace);
   font-size: 0.875em;
+  color: var(--ink);
   background: var(--panel-2);
   border-radius: 0.5rem;
 }
 
-[data-richtext-host] .medium-editor-element pre code {
+.medium-editor-element pre code,
+[data-ot-page="blog-post"] .copy pre code {
   padding: 0;
   background: none;
 }
 
-[data-richtext-host] .medium-editor-element hr {
-  margin: 1.4em 0;
+.medium-editor-element hr,
+[data-ot-page="blog-post"] .copy hr {
+  margin: 1.6em 0;
   border: 0;
   border-top: 1px solid var(--line);
 }

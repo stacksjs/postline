@@ -1,0 +1,59 @@
+<script server>
+  import { blog } from '../../../app/Services/Social/BlogService'
+  import { markdownToHtml } from '../../assets/scripts/markdown'
+
+  // `params` is injected for a `[slug]` route; the bare name is a local too.
+  const post = await blog.bySlug(String(slug || ''))
+
+  // A paid post shows its opening and stops. `preview_chars` is cut on a word
+  // boundary so the teaser never ends mid-word, and the remainder is never
+  // sent to the browser at all — truncating in CSS would ship the whole piece
+  // to anyone who opens the inspector.
+  const locked = Boolean(post && post.access === 'paid')
+  const visible = post
+    ? (locked ? post.body.slice(0, post.previewChars).replace(/\s+\S*$/, '') : post.body)
+    : ''
+
+  const html = post ? markdownToHtml(visible) : ''
+  const published = post?.publishedAt
+    ? new Date(post.publishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+    : ''
+
+  useHead({
+    title: post ? `${post.title} - The Open Times` : 'Not found - The Open Times',
+    meta: [{ name: 'description', content: post?.excerpt || '' }],
+  })
+</script>
+
+@extends('layouts/marketing')
+
+@section('content')
+  @if (post)
+    <article class="mx-auto px-6 py-16 max-w-2xl" data-ot-page="blog-post">
+      <header class="mb-10">
+        <p class="m-0 mb-3 font-bold text-[11px] text-muted tracking-wider uppercase">The Open Times</p>
+        <h1 class="m-0 font-bold leading-tight text-[38px] text-ink tracking-tight">{{ post.title }}</h1>
+        @if (published)
+          <p class="mb-0 mt-4 text-[13px] text-muted">{{ published }}</p>
+        @endif
+      </header>
+
+      {{-- The body is Markdown the composer wrote and `markdownToHtml` read
+          back, so it carries only the tags that module emits. --}}
+      <div class="leading-relaxed text-[17px] text-body copy">{!! html !!}</div>
+
+      @if (locked)
+        <aside class="mt-10 p-6 text-center bg-panel-2 border border-line rounded-2xl">
+          <p class="m-0 mb-1 font-bold text-[15px] text-ink">The rest is for subscribers</p>
+          <p class="m-0 text-[13px] text-muted">Subscribe to read the full piece and everything in the archive.</p>
+        </aside>
+      @endif
+    </article>
+  @else
+    <section class="mx-auto px-6 py-24 max-w-2xl text-center">
+      <h1 class="m-0 font-bold text-[32px] text-ink">No such post</h1>
+      <p class="mb-0 mt-3 text-[15px] text-muted">It may have been unpublished, or the link may be wrong.</p>
+      <a class="inline-flex gap-2 items-center justify-center mt-8 px-4 h-10 font-bold text-on-accent text-sm bg-accent rounded-xl" href="/">Back to The Open Times</a>
+    </section>
+  @endif
+@endsection

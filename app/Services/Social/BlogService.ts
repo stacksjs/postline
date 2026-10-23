@@ -188,6 +188,41 @@ export class BlogService {
     }
   }
 
+  /**
+   * One published post, for the public reader page at `/blog/<slug>`.
+   *
+   * Only `published` rows: a draft or a withdrawn piece must 404 rather than
+   * be readable by anyone who guesses or kept the link.
+   */
+  async bySlug(slug: string): Promise<{
+    title: string
+    slug: string
+    body: string
+    excerpt: string | null
+    access: string
+    previewChars: number
+    publishedAt: string | null
+  } | null> {
+    const row = await database
+      .selectFrom('blog_posts')
+      .selectAll()
+      .where('slug', '=', slug)
+      .where('status', '=', 'published')
+      .executeTakeFirst()
+
+    if (!row) return null
+
+    return {
+      title: String(row.title),
+      slug: String(row.slug),
+      body: String(row.body),
+      excerpt: row.excerpt || null,
+      access: String(row.access || 'free'),
+      previewChars: Number(row.preview_chars) || 600,
+      publishedAt: row.published_at || null,
+    }
+  }
+
   /** Published blog posts, newest first. */
   async list(limit = 50): Promise<Array<{ id: number, title: string, slug: string, excerpt: string | null, body: string, publishedAt: string | null }>> {
     const rows = await database
