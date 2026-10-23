@@ -5,6 +5,14 @@
   // `params` is injected for a `[slug]` route; the bare name is a local too.
   const post = await blog.bySlug(String(slug || ''))
 
+  // A slug with no published post behind it must answer 404, not 200 with a
+  // "no such post" body. The markup below renders either way; without this the
+  // response tells a crawler, a cache and an uptime check that a dead link is
+  // a live page. `notFound()` is injected into every server block by stx's
+  // `responseBindings` — the per-request spelling, where `@status(404)` would
+  // be skipped if this page were ever precompiled.
+  if (!post) notFound()
+
   // A paid post shows its opening and stops. `preview_chars` is cut on a word
   // boundary so the teaser never ends mid-word, and the remainder is never
   // sent to the browser at all — truncating in CSS would ship the whole piece
