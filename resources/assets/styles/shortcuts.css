@@ -20,7 +20,7 @@
 }
 
 /* Someone navigating by keyboard should see the hint when the link is focused,
-   and anyone who has asked for less motion gets the state without the fade. */
+  and anyone who has asked for less motion gets the state without the fade. */
 a:focus-visible [data-nav-badge] {
   opacity: 1;
 }

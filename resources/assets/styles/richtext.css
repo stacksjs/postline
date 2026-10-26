@@ -66,14 +66,14 @@
 }
 
 /* Active state is the accent, so "this block is already a heading" is legible
-   at a glance rather than a subtle shade apart from its neighbours. */
+  at a glance rather than a subtle shade apart from its neighbours. */
 .medium-editor-toolbar .medium-editor-button-active {
   color: var(--on-accent);
   background: var(--accent);
 }
 
 /* Heading and quote buttons carry a letterform rather than an icon; the
-   display face makes them read as typographic controls. */
+  display face makes them read as typographic controls. */
 .medium-editor-toolbar .medium-editor-action h2,
 .medium-editor-toolbar .medium-editor-action h3,
 .medium-editor-toolbar .medium-editor-action b,
@@ -86,7 +86,7 @@
 }
 
 /* The link form replaces the button row in place, so it has to match its
-   height or the bar changes size when it opens. */
+  height or the bar changes size when it opens. */
 .medium-editor-toolbar-form {
   display: none;
   align-items: center;
@@ -166,7 +166,7 @@
 }
 
 /* The placeholder is drawn by the extension as `::after` on the surface, which
-   means it inherits the surface's type — which is what we want. */
+  means it inherits the surface's type — which is what we want. */
 .medium-editor-placeholder {
   position: relative;
 }
@@ -265,8 +265,8 @@
 }
 
 /* `color` is set explicitly, not inherited: a preflight elsewhere styles bare
-   `code` for a dark surface (#e4e4e7), which on this paper background is
-   near-white on cream — the chip renders as an empty grey box. */
+  `code` for a dark surface (#e4e4e7), which on this paper background is
+  near-white on cream — the chip renders as an empty grey box. */
 .medium-editor-element code,
 [data-ot-page="blog-post"] .copy code {
   padding: 0.1em 0.3em;

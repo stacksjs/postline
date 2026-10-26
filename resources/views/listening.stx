@@ -13,7 +13,7 @@
       </div>
       <div class="flex flex-wrap gap-2 items-center">
         <button class="inline-flex gap-2 items-center justify-center px-3 h-9 font-bold text-ink text-xs bg-panel hover:bg-white border border-line rounded-xl transition-colors" type="button" @click="enableDesktopAlerts" :text="desktopAlertLabel()">Enable desktop alerts</button>
-        <button class="inline-flex gap-2 items-center justify-center px-4 h-9 font-bold text-on-accent text-sm bg-accent hover:bg-neutral-800 rounded-xl disabled:opacity-50 transition-colors" type="button" :disabled="scanning() || activeCount() === 0" @click="runScan">
+        <button class="inline-flex gap-2 items-center justify-center px-4 h-9 font-bold text-on-accent text-sm disabled:text-muted bg-accent disabled:bg-panel-2 hover:bg-neutral-800 disabled:hover:bg-panel-2 rounded-xl transition-colors disabled:cursor-not-allowed" type="button" :disabled="scanning() || activeCount() === 0" @click="runScan">
           <span class="h-4 w-4 i-hugeicons-radar-02" :class="scanning() ? 'animate-spin' : ''" aria-hidden="true"></span>
           <span :text="scanning() ? 'Scanning…' : 'Scan now'">Scan now</span>
         </button>
@@ -49,7 +49,7 @@
             <fieldset class="grid gap-2 m-0 p-0 border-0"><legend class="mb-1 font-bold text-body text-xs">Networks</legend><div class="grid gap-2 grid-cols-3"><button class="px-2 h-9 font-bold text-[11px] border rounded-xl transition-colors" type="button" x-for="provider in providerOptions" :class="draftProviders().includes(provider.id) ? 'text-ink bg-panel-2 border-zinc-400' : 'text-muted bg-bg border-line'" @click="toggleProvider(provider.id)" :text="provider.label"></button></div></fieldset>
             <label class="flex gap-3 items-center p-3 bg-panel-2 border border-line rounded-xl"><input type="checkbox" :checked="draftStatus() === 'active'" @change="draftStatus.set($event.target.checked ? 'active' : 'paused')"><span><strong class="block text-ink text-xs">Watch automatically</strong><small class="block mt-0.5 text-[11px] text-muted">The scheduler checks active rules every five minutes.</small></span></label>
             <div class="flex gap-2 items-center pt-1">
-              <button class="inline-flex flex-1 items-center justify-center h-9 font-bold text-on-accent text-sm bg-accent hover:bg-neutral-800 rounded-xl disabled:opacity-50" type="submit" :disabled="saving()"><span :text="saving() ? 'Saving…' : draftId() ? 'Update rule' : 'Create rule'">Create rule</span></button>
+              <button class="inline-flex flex-1 items-center justify-center h-9 font-bold text-on-accent text-sm disabled:text-muted bg-accent disabled:bg-panel-2 hover:bg-neutral-800 disabled:hover:bg-panel-2 rounded-xl disabled:cursor-not-allowed" type="submit" :disabled="saving()"><span :text="saving() ? 'Saving…' : draftId() ? 'Update rule' : 'Create rule'">Create rule</span></button>
               <button class="inline-flex items-center justify-center px-3 h-9 font-bold text-red-700 text-xs hover:bg-red-50 border border-red-200 rounded-xl" type="button" x-show="draftId()" @click="deleteMonitor">Delete</button>
             </div>
           </form>

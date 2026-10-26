@@ -30,7 +30,7 @@
         <strong class="block text-[13px] text-ink">Your publication is unlisted</strong>
         <span class="block mt-0.5 text-muted text-xs">You can read Discover, but nothing you publish appears here until you list it. Short posts are still recorded and will appear the moment you do.</span>
       </div>
-      <button class="inline-flex items-center px-3 h-9 font-bold text-on-accent text-xs bg-accent hover:bg-neutral-800 rounded-xl disabled:opacity-50" type="button" :disabled="listing()" @click="listPublication" :text="listing() ? 'Listing…' : 'List my publication'">List my publication</button>
+      <button class="inline-flex items-center px-3 h-9 font-bold text-on-accent text-xs disabled:text-muted bg-accent disabled:bg-panel-2 hover:bg-neutral-800 disabled:hover:bg-panel-2 rounded-xl disabled:cursor-not-allowed" type="button" :disabled="listing()" @click="listPublication" :text="listing() ? 'Listing…' : 'List my publication'">List my publication</button>
     </div>
 
     <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">

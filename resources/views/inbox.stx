@@ -13,7 +13,7 @@
       </div>
       <div class="flex flex-wrap gap-2 items-center">
         <button class="inline-flex gap-2 items-center justify-center px-3 h-9 font-bold text-ink text-xs bg-panel hover:bg-white border border-line rounded-xl disabled:opacity-50 transition-colors" type="button" :disabled="unreadCount() === 0" @click="markAllRead">Mark all read</button>
-        <button class="inline-flex gap-2 items-center justify-center px-4 h-9 font-bold text-on-accent text-sm bg-accent hover:bg-neutral-800 rounded-xl disabled:opacity-50 transition-colors" type="button" :disabled="syncing() || connectedCount() === 0" @click="runSync">
+        <button class="inline-flex gap-2 items-center justify-center px-4 h-9 font-bold text-on-accent text-sm disabled:text-muted bg-accent disabled:bg-panel-2 hover:bg-neutral-800 disabled:hover:bg-panel-2 rounded-xl transition-colors disabled:cursor-not-allowed" type="button" :disabled="syncing() || connectedCount() === 0" @click="runSync">
           <span class="h-4 w-4 i-hugeicons-refresh" :class="syncing() ? 'animate-spin' : ''" aria-hidden="true"></span>
           <span :text="syncing() ? 'Syncing…' : 'Sync now'">Sync now</span>
         </button>
@@ -137,7 +137,7 @@
             <div class="flex flex-wrap gap-2 items-center justify-between">
               <span class="text-[11px] text-muted" :text="`${remaining()} characters left · ⌘↵ to send`"></span>
               <span class="basis-full text-[11px] text-amber-700" x-show="replyWindowClosed()">Instagram only allows replies within 24 hours of their last message. This thread is past that, so a reply will be rejected until they write again.</span>
-              <button class="inline-flex gap-2 items-center justify-center px-4 h-9 font-bold text-on-accent text-sm bg-accent hover:bg-neutral-800 rounded-xl disabled:opacity-50 transition-colors" type="submit" :disabled="sending() || !draftBody().trim()">
+              <button class="inline-flex gap-2 items-center justify-center px-4 h-9 font-bold text-on-accent text-sm disabled:text-muted bg-accent disabled:bg-panel-2 hover:bg-neutral-800 disabled:hover:bg-panel-2 rounded-xl transition-colors disabled:cursor-not-allowed" type="submit" :disabled="sending() || !draftBody().trim()">
                 <span class="h-4 w-4 i-hugeicons-sent" aria-hidden="true"></span>
                 <span :text="sending() ? 'Sending…' : 'Send'">Send</span>
               </button>

@@ -43,7 +43,7 @@
           <input class="px-3 h-10 text-ink text-sm bg-panel border border-line outline-none rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-100" name="password_confirmation" type="password" autocomplete="new-password" placeholder="••••••••" minlength="8" x-model="confirmPassword" :required="registering()">
         </label>
         <p class="m-0 text-red-700 text-xs" style="display:none" x-show="errorMessage()" :text="errorMessage()"></p>
-        <button class="inline-flex items-center justify-center px-4 h-10 font-bold text-on-accent text-sm bg-accent hover:bg-neutral-800 rounded-xl disabled:opacity-50 transition-colors" type="submit" :disabled="busy()" :text="submitLabel()">Sign in</button>
+        <button class="inline-flex items-center justify-center px-4 h-10 font-bold text-on-accent text-sm disabled:text-muted bg-accent disabled:bg-panel-2 hover:bg-neutral-800 disabled:hover:bg-panel-2 rounded-xl transition-colors disabled:cursor-not-allowed" type="submit" :disabled="busy()" :text="submitLabel()">Sign in</button>
       </form>
 
       <button class="text-muted text-xs underline hover:text-body transition-colors" type="button" @click="toggleMode" :text="toggleLabel()">First run? Create the workspace account</button>

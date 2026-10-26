@@ -95,7 +95,7 @@
         <label class="grid gap-1.5"><span class="font-bold text-body text-xs">Name</span><input class="px-3 h-9 text-ink text-sm bg-bg border border-line outline-none rounded-xl focus:ring-2 focus:ring-zinc-400/40" required maxlength="80" placeholder="Monthly" x-model="tierName"></label>
         <label class="grid gap-1.5"><span class="font-bold text-body text-xs">Amount in cents</span><input class="px-3 h-9 text-ink text-sm bg-bg border border-line outline-none rounded-xl focus:ring-2 focus:ring-zinc-400/40" type="number" min="100" required placeholder="700" x-model="tierAmount"><small class="text-[11px] text-muted">700 is 7.00. Minimum 100.</small></label>
         <label class="grid gap-1.5"><span class="font-bold text-body text-xs">Billing period</span><select class="px-3 h-9 text-ink text-sm bg-bg border border-line outline-none rounded-xl" x-model="tierInterval"><option value="month">Monthly</option><option value="year">Annual</option></select></label>
-        <button class="inline-flex items-center justify-center h-9 font-bold text-on-accent text-sm bg-accent hover:bg-neutral-800 rounded-xl disabled:opacity-50" type="submit" :disabled="saving() || !billingConfigured()" :text="saving() ? 'Creating…' : 'Create tier'">Create tier</button>
+        <button class="inline-flex items-center justify-center h-9 font-bold text-on-accent text-sm disabled:text-muted bg-accent disabled:bg-panel-2 hover:bg-neutral-800 disabled:hover:bg-panel-2 rounded-xl disabled:cursor-not-allowed" type="submit" :disabled="saving() || !billingConfigured()" :text="saving() ? 'Creating…' : 'Create tier'">Create tier</button>
       </form>
     </section>
 
@@ -152,7 +152,7 @@
       </div>
       <textarea class="px-3 py-2.5 min-h-40 font-mono text-ink text-xs bg-bg border border-line outline-none rounded-xl focus:ring-2 focus:ring-zinc-400/40 resize-y" placeholder="email,name,plan,status&#10;reader@example.com,A Reader,paid,active" x-model="importCsv"></textarea>
       <div class="flex flex-wrap gap-2 items-center">
-        <button class="inline-flex items-center px-4 h-9 font-bold text-on-accent text-sm bg-accent hover:bg-neutral-800 rounded-xl disabled:opacity-50" type="button" :disabled="importing() || !importCsv().trim()" @click="runImport" :text="importing() ? 'Importing…' : 'Import readers'">Import readers</button>
+        <button class="inline-flex items-center px-4 h-9 font-bold text-on-accent text-sm disabled:text-muted bg-accent disabled:bg-panel-2 hover:bg-neutral-800 disabled:hover:bg-panel-2 rounded-xl disabled:cursor-not-allowed" type="button" :disabled="importing() || !importCsv().trim()" @click="runImport" :text="importing() ? 'Importing…' : 'Import readers'">Import readers</button>
         <span class="text-muted text-xs" x-show="importReport()" :text="importSummary()"></span>
       </div>
       <ul class="grid gap-1 m-0 p-0 list-none" x-show="importReport()?.reasons?.length">
