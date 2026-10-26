@@ -140,7 +140,7 @@ providers depend on outbound reachability.
 - **New dependencies:** none.
 - **Cross-package impact:** none. All changes live in `app/`. Note the vendored
   `storage/framework/core/socials/src/drivers/linkedin.ts` has *no* media
-  support, but it is unused — `DriverRegistry.ts:5` wires the app-level driver.
+  support, but it is unused — `LinkedInService` wires the app-level driver.
   Worth an upstream issue, out of scope here.
 - **Consistency:** `isPubliclyReachableBase()` matches the existing pure-helper
   style in `uploads.ts` (`buildMediaUrl`, `isSafeMediaFilename`), which are

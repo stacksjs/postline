@@ -9,6 +9,43 @@ import { ensureAccount, now, uuid } from './support'
 
 const database = db as any
 
+/**
+ * How long a resolved instance limit is trusted before being asked again.
+ *
+ * An admin raising `max_characters` is rare but does happen, and a stale low
+ * value is only an annoyance while a stale high one hands text to an instance
+ * that refuses it. An hour keeps the accounts page off the network on every
+ * load without pinning a wrong number for a session.
+ */
+const LIMIT_TTL_MS = 60 * 60 * 1000
+
+/**
+ * An upper bound on what a limit is allowed to claim.
+ *
+ * The number comes from a remote host, and it decides whether text is handed
+ * to an API, so a broken or hostile instance answering `max_characters:
+ * 1e9` should not persuade us to post a megabyte. Well above any real
+ * instance — the largest in the wild are in the tens of thousands.
+ */
+const MAX_PLAUSIBLE_LIMIT = 100_000
+
+/**
+ * Read `max_characters` out of an instance info document.
+ *
+ * Exported and pure so the parsing is testable without a network: it has to
+ * cope with two API shapes, forks that answer neither, and a value that is a
+ * string, a float, or absent.
+ */
+export function parseMaxCharacters(body: unknown): number | null {
+  const statuses = (body as { configuration?: { statuses?: { max_characters?: unknown } } })?.configuration?.statuses
+  const max = Number(statuses?.max_characters)
+
+  if (!Number.isInteger(max) || max < 1 || max > MAX_PLAUSIBLE_LIMIT)
+    return null
+
+  return max
+}
+
 type SocialIdentityRow = {
   id: number
   handle: string
@@ -31,6 +68,12 @@ type SocialDriverRow = {
 
 export class MastodonService {
   private driver = new MastodonDriver()
+
+  /** Resolved `max_characters` per instance base URL, with the time it was read. */
+  private limits = new Map<string, { value: number, at: number }>()
+
+  /** One driver per distinct limit — see `driverFor` for why not per instance. */
+  private driversByLimit = new Map<number, MastodonDriver>()
 
   private config() {
     return {
@@ -58,7 +101,7 @@ export class MastodonService {
       displayName: identity?.display_name || null,
       instance: identity?.external_id || null,
       authStatus: connected ? 'connected' : (identity?.handle ? identity.auth_status : 'missing'),
-      characterLimit: this.driver.characterLimit,
+      characterLimit: await this.characterLimitFor(identity?.external_id),
       canPublish: connected,
       requiresMedia: false,
       configuredFromEnv: Boolean(cfg.instance && cfg.accessToken),
@@ -92,7 +135,13 @@ export class MastodonService {
     if (!accessToken)
       throw new Error('A Mastodon access token is required.')
 
-    const account = await this.driver.verifyCredentials({ handle: '', did: instance, accessToken })
+    let account
+    try {
+      account = await this.driver.verifyCredentials({ handle: '', did: instance, accessToken })
+    }
+    catch (error) {
+      throw new Error(connectFailureMessage(error, instance))
+    }
     const identity = await this.saveSession({ instance, accessToken, account }, { revive: options.revive ?? true })
     return this.publicIdentity(identity)
   }
@@ -129,11 +178,17 @@ export class MastodonService {
     }
     const account = { identityId: Number(identity.id), handle: identity.handle }
 
-    if (post.body.length > this.driver.characterLimit) {
+    // Checked against the instance's own limit, before the target row is
+    // written: a post that cannot be accepted should not leave a `publishing`
+    // row behind. The instance is named because the limit varies between them
+    // and the writer may have several connected.
+    const api = await this.driverFor(identity.external_id)
+    if (post.body.length > api.characterLimit) {
+      const host = String(identity.external_id || 'This instance').replace(/^https?:\/\//, '')
       return {
         provider: 'mastodon',
         ok: false,
-        error: `Mastodon posts must be ${this.driver.characterLimit} characters or fewer.`,
+        error: `${host} accepts ${api.characterLimit} characters; that post is ${post.body.length}.`,
         ...account,
       }
     }
@@ -158,7 +213,7 @@ export class MastodonService {
       .executeTakeFirstOrThrow()
 
     try {
-      const published = await this.driver.publish(
+      const published = await api.publish(
         this.credentialsFor(identity),
         { text: post.body, media: content?.media, reply: content?.reply },
       )
@@ -216,6 +271,99 @@ export class MastodonService {
       // `remote_uri` holds for Mastodon targets.
       deletePost: ref => this.driver.deletePost(credentials, ref),
     }
+  }
+
+  /**
+   * The character limit of the instance an account lives on.
+   *
+   * 500 is Mastodon's *default*, not its rule: `max_characters` is per-instance
+   * configuration and plenty of instances run 1 000–5 000. Hardcoding 500 means
+   * refusing posts the instance would have taken, and since several accounts on
+   * different instances can be connected at once, there is no single number to
+   * hardcode anyway.
+   *
+   * Falls back to the driver's 500 whenever the instance cannot be asked. That
+   * direction is deliberate: too low only rejects a post, visibly, before
+   * anything is written. Guessing high hands the text to an API that refuses
+   * it, after the `post_targets` row already says `publishing`.
+   */
+  async characterLimitFor(instance?: string | null): Promise<number> {
+    let base: string
+    try {
+      base = normalizeInstance(String(instance || ''))
+    }
+    catch {
+      return this.driver.characterLimit
+    }
+
+    const cached = this.limits.get(base)
+    if (cached && Date.now() - cached.at < LIMIT_TTL_MS)
+      return cached.value
+
+    const value = await this.fetchCharacterLimit(base)
+    this.limits.set(base, { value, at: Date.now() })
+    return value
+  }
+
+  /**
+   * Ask an instance for its limit.
+   *
+   * `/api/v2/instance` is the current shape and `/api/v1/instance` the
+   * deprecated one, but an older instance or a fork may only answer the
+   * second, and both carry the number in the same place. Unauthenticated: this
+   * is public metadata, and a token for one account should not be needed to
+   * learn what another instance accepts.
+   *
+   * Timed out rather than left to the default, because this runs on the
+   * accounts page load — an instance that accepts a connection and never
+   * answers would otherwise hang the page rather than fall back.
+   */
+  private async fetchCharacterLimit(instance: string): Promise<number> {
+    for (const path of ['/api/v2/instance', '/api/v1/instance']) {
+      try {
+        const response = await fetch(`${instance}${path}`, {
+          headers: { accept: 'application/json' },
+          signal: AbortSignal.timeout(5000),
+        })
+        if (!response.ok)
+          continue
+
+        const parsed = parseMaxCharacters(await response.json())
+        if (parsed)
+          return parsed
+      }
+      catch {
+        // Unreachable, not JSON, or timed out. Try the older shape, then give
+        // up to the default below.
+      }
+    }
+
+    return this.driver.characterLimit
+  }
+
+  /**
+   * A driver that enforces one instance's limit.
+   *
+   * The upstream driver checks `characterLimit` inside `publish()` itself, so a
+   * service-level check alone would be overruled by its 500. The field is
+   * mutable, but `this.driver` is shared across every account, so setting it
+   * per publish would race another instance's post. Keyed by limit rather than
+   * by instance since that is the only state involved — twenty instances that
+   * all run 5 000 share one driver.
+   */
+  private async driverFor(instance?: string | null): Promise<MastodonDriver> {
+    const limit = await this.characterLimitFor(instance)
+    if (limit === this.driver.characterLimit)
+      return this.driver
+
+    let driver = this.driversByLimit.get(limit)
+    if (!driver) {
+      driver = new MastodonDriver()
+      driver.characterLimit = limit
+      this.driversByLimit.set(limit, driver)
+    }
+
+    return driver
   }
 
   /**
@@ -357,6 +505,33 @@ export class MastodonService {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+/**
+ * Turn a failed connect into something a person can act on.
+ *
+ * The common first attempt is a handle in the instance field — `@me@host`, or
+ * Bluesky's shape, where the handle really is a hostname — and what that
+ * produces is `getaddrinfo ENOTFOUND`, a DNS error from two layers down that
+ * names the problem and not the fix. Since it is the most likely mistake, it
+ * is the one error worth spelling out.
+ *
+ * Anything that is already a Mastodon API error (a bad token, missing scopes)
+ * is passed through: those messages come from the instance and are better than
+ * anything written here.
+ */
+export function connectFailureMessage(error: unknown, instance: string): string {
+  if (error instanceof MastodonApiError)
+    return messageOf(error)
+
+  const host = instance.replace(/^https?:\/\//, '')
+  const text = messageOf(error)
+
+  if (/ENOTFOUND|EAI_AGAIN|getaddrinfo|Unable to connect|ConnectionRefused|ECONNREFUSED/i.test(text)) {
+    return `No Mastodon server answered at ${host}. Enter the server's domain — mastodon.social — not your @handle.`
+  }
+
+  return `Could not reach ${host}: ${text}`
 }
 
 export const mastodon = new MastodonService()

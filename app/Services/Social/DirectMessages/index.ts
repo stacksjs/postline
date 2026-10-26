@@ -1,9 +1,10 @@
 /**
  * DM transport registry.
  *
- * Mirrors `DriverRegistry` for the publishing side: one place that knows which
- * networks The Open Times can hold a conversation on, so the service layer never
- * names a provider directly.
+ * The publishing side's equivalent is the `publishers` map in
+ * `CrosspostService`: one place that knows which networks The Open Times can
+ * hold a conversation on, so the service layer never names a provider
+ * directly.
  */
 
 import type { DmProvider, DmTransport } from '../../../Support/Social/direct-messages'
