@@ -56,7 +56,7 @@
               <li class="flex gap-2 items-center justify-between px-2.5 py-1.5 bg-panel-2 border border-line rounded-xl" x-for="account in blueskyAccounts()">
                 <span class="min-w-0 text-ink text-xs truncate" :text="account.label" :title="account.title"></span>
                 <span class="flex gap-1.5 items-center shrink-0">
-                  <span class="px-2 py-0.5 font-bold text-[10px] rounded-full" :class="account.connected ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'" :text="account.status"></span>
+                  <span class="px-2 py-0.5 font-bold text-[10px] rounded-full" :class="account.connected ? 'hidden' : 'text-amber-800 bg-amber-50'" :text="account.status"></span>
                   <button class="text-[11px] text-muted underline hover:text-red-700 disabled:opacity-50 transition-colors" type="button" :disabled="account.busy" :aria-label="account.disconnectLabel" @click="disconnectAccount(account.id)">Disconnect</button>
                 </span>
               </li>
@@ -67,7 +67,7 @@
             <form id="bluesky-connect-form" class="grid gap-2 pt-3" data-bluesky-connect-form>
               <input class="px-3 h-9 text-ink text-xs bg-white border border-line outline-none rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-100" name="identifier" placeholder="name.bsky.social" autocomplete="username" aria-label="Bluesky handle" data-bluesky-identifier required>
               <input class="px-3 h-9 text-ink text-xs bg-white border border-line outline-none rounded-xl focus:border-blue-500 focus:ring-2 focus:ring-blue-100" name="password" type="password" autocomplete="current-password" placeholder="App password" aria-label="Bluesky app password" data-bluesky-password required>
-              <button class="inline-flex items-center justify-center px-3 h-9 w-full font-bold text-on-accent text-xs bg-accent hover:bg-neutral-800 rounded-xl disabled:opacity-50 transition-colors" type="submit" data-bluesky-connect-submit>Connect Bluesky</button>
+              <button class="inline-flex items-center justify-center px-3 h-9 w-full font-bold text-on-accent text-xs disabled:text-muted bg-accent disabled:bg-panel-2 hover:bg-neutral-800 disabled:hover:bg-panel-2 rounded-xl transition-colors disabled:cursor-not-allowed" type="submit" data-bluesky-connect-submit>Connect Bluesky</button>
               <p class="m-0 text-[11px] text-muted">Use an app password from Bluesky Settings, never your account password. Sign in with another handle to add a second account.</p>
             </form>
           </details>
@@ -82,14 +82,14 @@
               <li class="flex gap-2 items-center justify-between px-2.5 py-1.5 bg-panel-2 border border-line rounded-xl" x-for="account in linkedinAccounts()">
                 <span class="min-w-0 text-ink text-xs truncate" :text="account.label" :title="account.title"></span>
                 <span class="flex gap-1.5 items-center shrink-0">
-                  <span class="px-2 py-0.5 font-bold text-[10px] rounded-full" :class="account.connected ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'" :text="account.status"></span>
+                  <span class="px-2 py-0.5 font-bold text-[10px] rounded-full" :class="account.connected ? 'hidden' : 'text-amber-800 bg-amber-50'" :text="account.status"></span>
                   <button class="text-[11px] text-muted underline hover:text-red-700 disabled:opacity-50 transition-colors" type="button" :disabled="account.busy" :aria-label="account.disconnectLabel" @click="disconnectAccount(account.id)">Disconnect</button>
                 </span>
               </li>
             </ul>
           </div>
           <div class="grid gap-2">
-            <button class="inline-flex items-center justify-center px-3 h-9 w-full font-bold text-on-accent text-xs bg-accent hover:bg-neutral-800 rounded-xl disabled:opacity-50 transition-colors" type="button" data-linkedin-connect>Connect LinkedIn</button>
+            <button class="inline-flex items-center justify-center px-3 h-9 w-full font-bold text-on-accent text-xs disabled:text-muted bg-accent disabled:bg-panel-2 hover:bg-neutral-800 disabled:hover:bg-panel-2 rounded-xl transition-colors disabled:cursor-not-allowed" type="button" data-linkedin-connect>Connect LinkedIn</button>
             <button class="hidden text-muted text-xs underline hover:text-zinc-700 transition-colors" type="button" data-linkedin-connect-env>Use configured token</button>
           </div>
         </article>
@@ -103,14 +103,14 @@
               <li class="flex gap-2 items-center justify-between px-2.5 py-1.5 bg-panel-2 border border-line rounded-xl" x-for="account in instagramAccounts()">
                 <span class="min-w-0 text-ink text-xs truncate" :text="account.label" :title="account.title"></span>
                 <span class="flex gap-1.5 items-center shrink-0">
-                  <span class="px-2 py-0.5 font-bold text-[10px] rounded-full" :class="account.connected ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'" :text="account.status"></span>
+                  <span class="px-2 py-0.5 font-bold text-[10px] rounded-full" :class="account.connected ? 'hidden' : 'text-amber-800 bg-amber-50'" :text="account.status"></span>
                   <button class="text-[11px] text-muted underline hover:text-red-700 disabled:opacity-50 transition-colors" type="button" :disabled="account.busy" :aria-label="account.disconnectLabel" @click="disconnectAccount(account.id)">Disconnect</button>
                 </span>
               </li>
             </ul>
           </div>
           <div class="grid gap-2">
-            <button class="inline-flex items-center justify-center px-3 h-9 w-full font-bold text-on-accent text-xs bg-accent hover:bg-neutral-800 rounded-xl disabled:opacity-50 transition-colors" type="button" data-instagram-connect>Connect Instagram</button>
+            <button class="inline-flex items-center justify-center px-3 h-9 w-full font-bold text-on-accent text-xs disabled:text-muted bg-accent disabled:bg-panel-2 hover:bg-neutral-800 disabled:hover:bg-panel-2 rounded-xl transition-colors disabled:cursor-not-allowed" type="button" data-instagram-connect>Connect Instagram</button>
             <button class="hidden text-muted text-xs underline hover:text-zinc-700 transition-colors" type="button" data-instagram-connect-env>Use configured token</button>
           </div>
         </article>
@@ -124,14 +124,14 @@
               <li class="flex gap-2 items-center justify-between px-2.5 py-1.5 bg-panel-2 border border-line rounded-xl" x-for="account in threadsAccounts()">
                 <span class="min-w-0 text-ink text-xs truncate" :text="account.label" :title="account.title"></span>
                 <span class="flex gap-1.5 items-center shrink-0">
-                  <span class="px-2 py-0.5 font-bold text-[10px] rounded-full" :class="account.connected ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'" :text="account.status"></span>
+                  <span class="px-2 py-0.5 font-bold text-[10px] rounded-full" :class="account.connected ? 'hidden' : 'text-amber-800 bg-amber-50'" :text="account.status"></span>
                   <button class="text-[11px] text-muted underline hover:text-red-700 disabled:opacity-50 transition-colors" type="button" :disabled="account.busy" :aria-label="account.disconnectLabel" @click="disconnectAccount(account.id)">Disconnect</button>
                 </span>
               </li>
             </ul>
           </div>
           <div class="grid gap-2">
-            <button class="inline-flex items-center justify-center px-3 h-9 w-full font-bold text-on-accent text-xs bg-accent hover:bg-neutral-800 rounded-xl disabled:opacity-50 transition-colors" type="button" data-threads-connect>Connect Threads</button>
+            <button class="inline-flex items-center justify-center px-3 h-9 w-full font-bold text-on-accent text-xs disabled:text-muted bg-accent disabled:bg-panel-2 hover:bg-neutral-800 disabled:hover:bg-panel-2 rounded-xl transition-colors disabled:cursor-not-allowed" type="button" data-threads-connect>Connect Threads</button>
             <button class="hidden text-muted text-xs underline hover:text-zinc-700 transition-colors" type="button" data-threads-connect-env>Use configured token</button>
           </div>
         </article>
@@ -145,14 +145,14 @@
               <li class="flex gap-2 items-center justify-between px-2.5 py-1.5 bg-panel-2 border border-line rounded-xl" x-for="account in twitterAccounts()">
                 <span class="min-w-0 text-ink text-xs truncate" :text="account.label" :title="account.title"></span>
                 <span class="flex gap-1.5 items-center shrink-0">
-                  <span class="px-2 py-0.5 font-bold text-[10px] rounded-full" :class="account.connected ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'" :text="account.status"></span>
+                  <span class="px-2 py-0.5 font-bold text-[10px] rounded-full" :class="account.connected ? 'hidden' : 'text-amber-800 bg-amber-50'" :text="account.status"></span>
                   <button class="text-[11px] text-muted underline hover:text-red-700 disabled:opacity-50 transition-colors" type="button" :disabled="account.busy" :aria-label="account.disconnectLabel" @click="disconnectAccount(account.id)">Disconnect</button>
                 </span>
               </li>
             </ul>
           </div>
           <div class="grid gap-2">
-            <button class="inline-flex items-center justify-center px-3 h-9 w-full font-bold text-on-accent text-xs bg-accent hover:bg-neutral-800 rounded-xl disabled:opacity-50 transition-colors" type="button" data-twitter-connect>Connect X</button>
+            <button class="inline-flex items-center justify-center px-3 h-9 w-full font-bold text-on-accent text-xs disabled:text-muted bg-accent disabled:bg-panel-2 hover:bg-neutral-800 disabled:hover:bg-panel-2 rounded-xl transition-colors disabled:cursor-not-allowed" type="button" data-twitter-connect>Connect X</button>
             <button class="hidden text-muted text-xs underline hover:text-zinc-700 transition-colors" type="button" data-twitter-connect-env>Use configured token</button>
           </div>
         </article>
@@ -169,12 +169,15 @@
             <h2 class="mb-0 mt-4 font-bold text-[15px]">Mastodon</h2>
             <p class="my-1.5 text-[13px] text-body" data-mastodon-channel-handle>Not connected</p>
             <p class="m-0 text-muted text-xs" data-mastodon-channel-detail>Connect any Mastodon instance with an access token to crosspost.</p>
-            {{-- Every connected Mastodon account, from the mastodonAccounts() signal. --}}
+            {{-- Every connected Mastodon account, from the mastodonAccounts() signal.
+                The per-account badge only shows when an account needs attention:
+                the card's own pill already says "Connected", so repeating it on
+                the single row below it said the same word twice. --}}
             <ul class="grid hidden gap-1.5 m-0 mt-3 p-0 list-none" :class="{ 'hidden': mastodonAccounts().length === 0 }" data-account-list="mastodon">
               <li class="flex gap-2 items-center justify-between px-2.5 py-1.5 bg-panel-2 border border-line rounded-xl" x-for="account in mastodonAccounts()">
                 <span class="min-w-0 text-ink text-xs truncate" :text="account.label" :title="account.title"></span>
                 <span class="flex gap-1.5 items-center shrink-0">
-                  <span class="px-2 py-0.5 font-bold text-[10px] rounded-full" :class="account.connected ? 'text-emerald-700 bg-emerald-50' : 'text-amber-800 bg-amber-50'" :text="account.status"></span>
+                  <span class="px-2 py-0.5 font-bold text-[10px] rounded-full" :class="account.connected ? 'hidden' : 'text-amber-800 bg-amber-50'" :text="account.status"></span>
                   <button class="text-[11px] text-muted underline hover:text-red-700 disabled:opacity-50 transition-colors" type="button" :disabled="account.busy" :aria-label="account.disconnectLabel" @click="disconnectAccount(account.id)">Disconnect</button>
                 </span>
               </li>
@@ -185,7 +188,7 @@
             <form class="grid gap-2 pt-3" data-mastodon-connect-form>
               <input class="px-3 h-9 text-ink text-xs bg-white border border-line outline-none rounded-xl focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" name="instance" placeholder="mastodon.social" autocomplete="url" aria-label="Mastodon instance" data-mastodon-instance required>
               <input class="px-3 h-9 text-ink text-xs bg-white border border-line outline-none rounded-xl focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" name="access_token" type="password" placeholder="Access token" autocomplete="off" aria-label="Mastodon access token" data-mastodon-token required>
-              <button class="inline-flex items-center justify-center px-3 h-9 w-full font-bold text-on-accent text-xs bg-accent hover:bg-neutral-800 rounded-xl disabled:opacity-50 transition-colors" type="submit" data-mastodon-connect-submit>Connect Mastodon</button>
+              <button class="inline-flex items-center justify-center px-3 h-9 w-full font-bold text-on-accent text-xs disabled:text-muted bg-accent disabled:bg-panel-2 hover:bg-neutral-800 disabled:hover:bg-panel-2 rounded-xl transition-colors disabled:cursor-not-allowed" type="submit" data-mastodon-connect-submit>Connect Mastodon</button>
               {{-- read:accounts is not optional: connecting verifies the token
                   against /api/v1/accounts/verify_credentials before it is saved,
                   so a write-only token fails at connect, not at publish. --}}
@@ -811,8 +814,15 @@
 
       const renderMastodon = (data) => {
         const connected = Boolean(data?.canPublish)
-        if (mastodonHandle) mastodonHandle.textContent = handleLine(data, connected ? data.handle : (data?.handle ? `${data.handle}, reconnect` : 'Not connected'))
-        if (mastodonInstance && data?.instance) mastodonInstance.value = data.instance
+        // Connected, the row below names the account and the server is the
+        // one thing it does not carry — so the line above shows that rather
+        // than printing the same handle twice.
+        const instanceHost = String(data?.instance || '').replace(/^https?:\/\//, '')
+        if (mastodonHandle) {
+          mastodonHandle.textContent = connected && instanceHost
+            ? handleLine(data, `on ${instanceHost}`)
+            : handleLine(data, data?.handle ? `${data.handle}, reconnect` : 'Not connected')
+        }
         if (mastodonDetail) {
           mastodonDetail.textContent = connected
             ? 'Ready to crosspost from The Open Times.'
@@ -855,6 +865,8 @@
           const payload = await response.json()
           if (!response.ok || !payload.ok) throw new Error(payload.error || 'Mastodon connect failed.')
           if (mastodonToken) mastodonToken.value = ''
+          if (mastodonInstance) mastodonInstance.value = ''
+          mastodonForm.closest('details')?.removeAttribute('open')
           await Promise.all([refreshMastodon(), refreshAccounts()])
           notify(`${payload.data.handle} is connected. You can crosspost from the composer.`, 'success', { title: 'Connected' })
         }
