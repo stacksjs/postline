@@ -73,7 +73,7 @@
               :aria-pressed="row.selected"
               @click="toggleProvider(row.key)"
             >
-              <span class="h-2 w-2 rounded-full" data-provider-dot aria-hidden="true"></span>
+              <span class="shrink-0" data-provider-dot aria-hidden="true"></span>
               <span class="shrink-0 h-3.5 w-3.5" :class="row.icon || 'hidden'" aria-hidden="true"></span>
               <span :text="row.label"></span>
             </button>
@@ -164,7 +164,7 @@
             <button class="inline-flex items-center justify-center h-9 w-9 text-ink bg-panel hover:bg-zinc-50 border border-line rounded-xl shadow-sm transition-colors" type="button" aria-label="Preview post" title="Preview post" data-preview-post>
               <span class="h-4 w-4 i-hugeicons-view" aria-hidden="true"></span>
             </button>
-            <button class="inline-flex gap-2 items-center justify-center ml-auto px-4 sm:ml-0 h-9 font-bold text-on-accent bg-accent hover:bg-neutral-800 rounded-xl disabled:opacity-50 transition-colors disabled:cursor-not-allowed" type="button" data-bluesky-publish>
+            <button class="inline-flex gap-2 items-center justify-center ml-auto px-4 sm:ml-0 h-9 font-bold text-on-accent disabled:text-muted bg-accent disabled:bg-panel-2 hover:bg-neutral-800 disabled:hover:bg-panel-2 rounded-xl transition-colors disabled:cursor-not-allowed" type="button" data-bluesky-publish>
               <span class="h-4 w-4 i-hugeicons-sent" aria-hidden="true"></span>
               <span data-bluesky-publish-label>Publish</span>
             </button>

@@ -407,15 +407,46 @@ html.dark [data-cal-cell][data-today] [data-cal-day] { color: rgb(147 197 253); 
  */
 const COMPOSER_CHIPS: string = `
 [data-provider-toggle] { border-color: var(--line); background: var(--panel-2); color: var(--muted); }
-[data-provider-toggle]:not([disabled]):hover { background: #ffffff; }
-[data-provider-toggle][data-selected] { border-color: #0a0a0a; background: var(--accent); color: var(--on-accent); }
 [data-provider-toggle][disabled] { color: #a1a1aa; cursor: not-allowed; }
 
-[data-provider-toggle] [data-provider-dot] { background: #d4d4d8; }
-[data-provider-toggle][data-selected] [data-provider-dot] { background: #34d399; }
-[data-provider-toggle][data-over] [data-provider-dot] { background: #ef4444; }
+/*
+ * Selected is ink, not accent.
+ *
+ * These are \`aria-pressed\` toggles and always were, but dressed in the accent
+ * they read as primary buttons — the same red as Publish and the post-number
+ * chip, so one colour carried "this is on", "this sends your post" and "you
+ * are editing this". Ink says on without borrowing the action colour, and
+ * inverts for free in the dark theme, where --ink and --bg swap.
+ */
+[data-provider-toggle][data-selected] { border-color: var(--ink); background: var(--ink); color: var(--bg); }
 
-html.dark [data-provider-toggle]:not([disabled]):hover { background: #26262a; }
+[data-provider-toggle]:not([disabled]):not([data-selected]):hover { background: var(--panel); color: var(--ink); }
+[data-provider-toggle][data-selected]:not([disabled]):hover { border-color: #2e2721; background: #2e2721; }
+
+/*
+ * The mark carries the state: a dot when off, a check when on.
+ *
+ * The dot used to be green whether the chip was on or off, so it decorated
+ * rather than reported, and selection was left to the fill alone. The check is
+ * drawn as a mask rather than an icon class because a class written outside a
+ * .stx file generates no rule (see the note on the queue pills), and because
+ * \`background-color: currentColor\` then makes the check take the chip's own
+ * text colour — including red when the post is over length, below, without a
+ * second glyph.
+ */
+[data-provider-toggle] [data-provider-dot] {
+  width: 0.5rem; height: 0.5rem; border-radius: 9999px; background-color: #d4d4d8;
+  transition: width 120ms ease, height 120ms ease, background-color 120ms ease;
+}
+[data-provider-toggle][data-selected] [data-provider-dot] {
+  width: 0.875rem; height: 0.875rem; border-radius: 0; background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.6l3.1 3.1L13 4.9' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.6l3.1 3.1L13 4.9' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+[data-provider-toggle][data-over] [data-provider-dot] { background-color: #ef4444; }
+
+html.dark [data-provider-toggle]:not([disabled]):not([data-selected]):hover { background: var(--panel-3); color: var(--ink); }
+html.dark [data-provider-toggle][data-selected]:not([disabled]):hover { border-color: #ddd6c8; background: #ddd6c8; }
 html.dark [data-provider-toggle][disabled] { color: #52525b; }
 `
 
