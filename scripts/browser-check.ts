@@ -189,6 +189,7 @@ async function checkWorkspaceCommands(cdp: Cdp): Promise<void> {
       location.pathname === '/settings'
         && new URL(performance.getEntriesByType('navigation')[0].name).pathname === '/settings'
         && !document.querySelector('[data-postline-shell]')
+        && !window.stxRouter
         && document.querySelectorAll('#workspace-commands').length === 1
         && ${trigger}?.getAttribute('aria-expanded') === 'false'
     `), 15_000)
