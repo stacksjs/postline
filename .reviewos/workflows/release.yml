@@ -60,11 +60,24 @@ jobs:
         id: version
         env:
           TAG: ${{ inputs.tag }}
+          RELEASE_REF: ${{ github.ref }}
+          RELEASE_SHA: ${{ github.sha }}
+          LC_ALL: C
         run: |
           set -euo pipefail
-          case "$TAG" in v*) ;; *) echo "Not a release tag: $TAG" >&2; exit 1 ;; esac
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          if [[ "$RELEASE_REF" != refs/heads/main || "$RELEASE_SHA" != "$(git rev-parse HEAD)" ]]; then
+            echo '::error::Dispatch the release workflow on the checked main commit.' >&2
+            exit 1
+          fi
+          number='(0|[1-9][0-9]*)'
+          prerelease="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+          build='[0-9A-Za-z-]+'
+          tag_pattern="^v$number\.$number\.$number(-$prerelease(\.$prerelease)*)?(\+$build(\.$build)*)?$"
+          if [[ ! "$TAG" =~ $tag_pattern ]]; then
+            echo '::error::Use the approved release tag in vX.Y.Z format.' >&2
+            exit 1
+          fi
+          printf 'tag=%s\nversion=%s\n' "$TAG" "${TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Pantry and Bun
         uses: pantry-pm/pantry/packages/action@be9f7a5b0af91351f5c0b7ea3b2fa98e267753a8 # v0.11.207
@@ -79,8 +92,17 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           set -euo pipefail
-          git fetch --tags --force origin
-          git worktree add --detach "$RUNNER_TEMP/postline-release" "refs/tags/$TAG"
+          if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
+            git fetch --unshallow --tags --force origin
+          else
+            git fetch --tags --force origin
+          fi
+          tag_commit="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
+          if ! git merge-base --is-ancestor "$tag_commit" HEAD; then
+            echo '::error::The approved tag must point to a commit on main.' >&2
+            exit 1
+          fi
+          git worktree add --detach "$RUNNER_TEMP/postline-release" "$tag_commit"
 
       - name: Check the tag matches package.json
         env:

@@ -1,7 +1,56 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import process from 'node:process'
 import { ciState } from '../../scripts/publication-check'
+
+const root = join(import.meta.dir, '../..')
+const workflow = Bun.YAML.parse(readFileSync(join(root, '.reviewos/workflows/release.yml'), 'utf8')) as {
+  jobs: { desktop: { steps: Array<{ name: string, run?: string }> } }
+}
+
+function releaseStep(name: string): string {
+  const shell = workflow.jobs.desktop.steps.find(step => step.name === name)?.run
+  if (!shell) throw new Error('Missing release workflow step ' + name)
+  return shell
+}
+
+function releaseFixture(run: (fixture: {
+  directory: string
+  checkout: string
+  env: Record<string, string | undefined>
+  git: (...args: string[]) => string
+}) => void): void {
+  const directory = mkdtempSync(join(tmpdir(), 'postline-release-gate-'))
+  const checkout = join(directory, 'source')
+  const env = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_AUTHOR_NAME: 'Postline release fixture',
+    GIT_AUTHOR_EMAIL: 'release@example.test',
+    GIT_COMMITTER_NAME: 'Postline release fixture',
+    GIT_COMMITTER_EMAIL: 'release@example.test',
+    LC_ALL: 'C',
+  }
+  try {
+    mkdirSync(checkout)
+    const git = (...args: string[]): string => {
+      const child = Bun.spawnSync(['git', ...args], { cwd: checkout, env })
+      if (child.exitCode !== 0) throw new Error(child.stderr.toString())
+      return child.stdout.toString().trim()
+    }
+    git('init', '--initial-branch=main')
+    writeFileSync(join(checkout, '.gitignore'), 'dist/\n')
+    git('add', '.gitignore')
+    git('commit', '-m', 'Initial release fixture')
+    run({ directory, checkout, env, git })
+  }
+  finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+}
 
 describe('the release gate (#234)', () => {
   test('reads the latest ReviewOS verdict, which GitHub lists first', () => {
@@ -12,7 +61,75 @@ describe('the release gate (#234)', () => {
   })
 
   test('buddy release runs it before bumping', () => {
-    const pkg = JSON.parse(readFileSync(join(import.meta.dir, '../../package.json'), 'utf8'))
+    const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
     expect(pkg.scripts['publication:check']).toBe('bun scripts/publication-check.ts')
+  })
+
+  test('the workflow writes outputs only for a valid tag on the checked main revision', () => {
+    releaseFixture(({ directory, checkout, env, git }) => {
+      const output = join(directory, 'outputs')
+      const revision = git('rev-parse', 'HEAD')
+      const run = (tag: string, ref = 'refs/heads/main', sha = revision) => {
+        writeFileSync(output, '')
+        return Bun.spawnSync(['/bin/bash', '-c', releaseStep('Resolve tag and version')], {
+          cwd: checkout,
+          env: { ...env, TAG: tag, RELEASE_REF: ref, RELEASE_SHA: sha, GITHUB_OUTPUT: output },
+        })
+      }
+      for (const tag of ['v1.0.0', 'v1.0.0-rc.1+mac']) {
+        expect(run(tag).exitCode).toBe(0)
+        expect(readFileSync(output, 'utf8')).toBe('tag=' + tag + '\nversion=' + tag.slice(1) + '\n')
+      }
+      for (const tag of ['1.0.0', 'v1', 'v01.0.0', 'v1.0.0-01', 'v1.0.0\nextra line', 'v1.0.0\n']) {
+        expect(run(tag).exitCode).toBe(1)
+        expect(readFileSync(output, 'utf8')).toBe('')
+      }
+      expect(run('v1.0.0', 'refs/heads/preview').exitCode).toBe(1)
+      expect(readFileSync(output, 'utf8')).toBe('')
+      expect(run('v1.0.0', 'refs/heads/main', '0'.repeat(40)).exitCode).toBe(1)
+      expect(readFileSync(output, 'utf8')).toBe('')
+    })
+  })
+
+  test('the workflow builds an approved main tag from a shallow runner checkout', () => {
+    releaseFixture(({ directory, checkout, env, git }) => {
+      const main = git('rev-parse', 'HEAD')
+      git('tag', '-a', 'v0.1.0', '-m', 'Approved fixture tag')
+      git('commit', '--allow-empty', '-m', 'Advance main')
+      const unmerged = git('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'Unmerged fixture')
+      git('tag', 'v0.1.1', unmerged)
+      const shallow = join(directory, 'runner')
+      git('clone', '--branch', 'main', '--depth=1', '--no-tags', 'file://' + checkout, shallow)
+      expect(git('-C', shallow, 'rev-parse', '--is-shallow-repository')).toBe('true')
+      const run = (tag: string) => Bun.spawnSync(['/bin/bash', '-c', releaseStep('Prepare the approved tag')], {
+        cwd: shallow,
+        env: { ...env, TAG: tag, RUNNER_TEMP: directory },
+      })
+      const worktree = join(directory, 'postline-release')
+      expect(run('v0.1.0').exitCode).toBe(0)
+      expect(git('-C', worktree, 'rev-parse', 'HEAD')).toBe(main)
+      git('-C', shallow, 'worktree', 'remove', worktree)
+      const rejected = run('v0.1.1')
+      expect(rejected.exitCode).toBe(1)
+      expect(rejected.stderr.toString()).toContain('must point to a commit on main')
+      expect(existsSync(worktree)).toBe(false)
+    })
+  })
+
+  test('publication rejects untracked source while allowing ignored build output', () => {
+    releaseFixture(({ directory, checkout, env }) => {
+      const preload = join(directory, 'ci-fixture.ts')
+      writeFileSync(preload, "globalThis.fetch = async () => Response.json({ statuses: [{ context: 'ReviewOS / CI', state: 'success' }] })")
+      const run = () => Bun.spawnSync([
+        process.execPath, '--no-env-file', '--preload', preload, join(root, 'scripts/publication-check.ts'), '--ci-only',
+      ], { cwd: checkout, env })
+      mkdirSync(join(checkout, 'dist'))
+      writeFileSync(join(checkout, 'dist/build.html'), 'generated output')
+      expect(run().exitCode).toBe(0)
+      writeFileSync(join(checkout, 'unreviewed.ts'), 'export const fixture = true\n')
+      const rejected = run()
+      expect(rejected.exitCode).toBe(1)
+      expect(rejected.stderr.toString()).toContain('the working tree has uncommitted changes')
+    })
   })
 })

@@ -59,7 +59,7 @@ if (import.meta.main) {
   const sha = output('git', ['rev-parse', 'HEAD'])
   const ciOnly = process.env.STACKS_PUBLICATION_CHANNEL === 'web' || process.argv[2] === '--ci-only'
 
-  if (output('git', ['status', '--porcelain', '--untracked-files=no']))
+  if (output('git', ['status', '--porcelain', '--untracked-files=normal']))
     fail('the working tree has uncommitted changes. Release a commit, not a working tree.')
 
   if (!ciOnly) {

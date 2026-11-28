@@ -7,7 +7,9 @@ Used for every release. Each step either passes or stops the release.
 1. `main` is green on ReviewOS: lint, type check, tests, the compiled agent,
    the site build and the browser check. Look at the browser check's
    screenshots on the run, not just its status.
-2. Locally, on the commit being released:
+2. Locally, on the commit being released, make sure the checkout is clean.
+   The publication check also rejects untracked files. Run the type check and
+   app suite.
 
    ```bash
    bun run typecheck:app
@@ -38,7 +40,8 @@ Used for every release. Each step either passes or stops the release.
    reviewos run release.yml --repo stacks/postline --ref main --input tag=vX.Y.Z --watch
    ```
 
-   The workflow checks the tag's CI verdict and builds on the Mac runner.
+   The workflow verifies the tag points to a commit from main and checks its
+   CI verdict before building on the Mac runner.
    `buddy release:desktop` notarizes and staples the DMG, then publishes the
    signed stable update through the Postline feed. The GitHub release includes
    the DMG, `checksums.txt`, its `checksums.txt.sig` signature, and the signed
