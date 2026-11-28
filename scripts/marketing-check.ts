@@ -24,15 +24,12 @@ for (const path of paths) {
     return values[0]
   }
 
-  const eagerLinks = new Set<string>()
-  new HTMLRewriter().on('a[data-stx-link]', {
-    element(element) {
-      const href = element.getAttribute('href')
-      if (href && element.getAttribute('data-stx-prefetch') !== 'hover') eagerLinks.add(href)
-    },
+  let usesClientNavigation = false
+  new HTMLRewriter().on('script[data-stx-router], script[data-stx-runtime], a[data-stx-link]', {
+    element() { usesClientNavigation = true },
   }).transform(html)
-  if (eagerLinks.size)
-    throw new Error(`${path} must wait for hover or touch before prefetching links: ${[...eagerLinks].join(', ')}`)
+  if (usesClientNavigation)
+    throw new Error(`${path} must use document navigation without the STX runtime or router.`)
 
   const canonical = attribute('link[rel=canonical]', 'href')
   const shareUrl = attribute('meta[property="og:url"]', 'content')
@@ -42,12 +39,11 @@ for (const path of paths) {
     throw new Error(`${path} has inconsistent canonical or share URLs.`)
 
   if (path === '/') {
-    attribute('script[data-stx-router]', 'src')
     let hasDownloadLink = false
-    new HTMLRewriter().on('main a[href="/download"][data-stx-link]', {
+    new HTMLRewriter().on('main a[href="/download"]', {
       element() { hasDownloadLink = true },
     }).transform(html)
-    if (!hasDownloadLink) throw new Error('The home page must retain its routed Download link.')
+    if (!hasDownloadLink) throw new Error('The home page must retain its Download link.')
 
     for (const view of ['composer', 'queue']) {
       const photo = `picture img[src*="/product/${view}-light"]`

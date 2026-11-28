@@ -2,4 +2,4 @@
 export const linkClass = $props.class || ''
 </script>
 
-<a class="{{ linkClass }}" data-stx-link data-stx-prefetch="hover"><slot /></a>
+<a class="{{ linkClass }}" data-no-router data-marketing-link><slot /></a>

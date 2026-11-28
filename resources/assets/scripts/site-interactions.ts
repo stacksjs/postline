@@ -1,12 +1,20 @@
 import './lib/site-waitlist'
 
+// Document navigation does not update the current-page semantics of a link.
+const currentPath = location.pathname.replace(/\/$/, '')
+for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-marketing-link][href]')) {
+  const target = new URL(link.href)
+  if (target.origin === location.origin && target.pathname.replace(/\/$/, '') === currentPath)
+    link.setAttribute('aria-current', 'page')
+}
+
 /**
  * The marketing header's disclosure menus (#232).
  *
  * They are `<details name="site-menu">`, so they open from a click or the
  * keyboard with no script, and opening one closes the other. What `<details>`
  * does not do on its own: close on Escape, close on a click elsewhere, and
- * close when the router swaps the page in under a header that stays put.
+ * close when returning to a document from the browser’s history cache.
  */
 const MENUS = 'details[name="site-menu"]'
 
@@ -37,5 +45,4 @@ document.addEventListener('click', (event) => {
   else closeAll(target)
 })
 
-window.addEventListener('stx:load', () => closeAll())
 window.addEventListener('pageshow', () => closeAll())
