@@ -13,6 +13,7 @@ import type { AIProvider, ConfiguredAIOptions } from '@stacksjs/ai'
 import { db } from '@stacksjs/database'
 import aiConfig from '../../config/ai'
 import { UserFacingError } from '../Support/Http/user-error'
+import { workspaceAISettingsErrors } from '../Support/Localization/workspace'
 import { openToken, sealToken } from '../Support/Social/token-vault'
 import { ensureAccount, now } from './Social/support'
 
@@ -52,12 +53,12 @@ export class AISettingsService {
 
     if (input.provider !== undefined) {
       const provider = input.provider.trim()
-      if (provider && !isProvider(provider)) throw new UserFacingError('Choose Anthropic, OpenAI or Ollama.')
+      if (provider && !isProvider(provider)) throw new UserFacingError(workspaceAISettingsErrors.provider)
       values.ai_provider = provider
     }
     if (input.model !== undefined) {
       const model = input.model.trim()
-      if (model.length > 120) throw new UserFacingError('The model name is too long.')
+      if (model.length > 120) throw new UserFacingError(workspaceAISettingsErrors.modelLength)
       values.ai_model = model
     }
     if (input.clearKey) {
@@ -65,7 +66,7 @@ export class AISettingsService {
     }
     else if (input.apiKey !== undefined && input.apiKey.trim()) {
       const key = input.apiKey.trim()
-      if (key.length > 4096) throw new UserFacingError('That key is too long to be an API key.')
+      if (key.length > 4096) throw new UserFacingError(workspaceAISettingsErrors.keyLength)
       values.ai_api_key = await sealToken(key)
     }
 

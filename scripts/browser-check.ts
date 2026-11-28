@@ -4318,6 +4318,18 @@ async function captureMarketingScreenshots(cdp: Cdp): Promise<void> {
   }
 }
 
+async function checkSpanishRejectedPosts(cdp: Cdp, cases: Array<{ path: string, fields: Record<string, string>, message: string }>): Promise<void> {
+  const responses = await evaluate<Array<{ status: number, message: string }>>(cdp, `Promise.all(
+    ${JSON.stringify(cases)}.map(async ({ path, fields }) => {
+      const response = await fetch('/api/postline' + path, { method: 'POST', body: new URLSearchParams(fields) })
+      return { status: response.status, message: (await response.json()).error }
+    }),
+  )`)
+  const mismatch = cases.findIndex(({ message }, index) => responses[index]?.status !== 422 || responses[index]?.message !== message)
+  if (mismatch >= 0)
+    throw new Error(`Spanish error case ${mismatch + 1} for ${cases[mismatch]!.path} did not return the expected HTTP 422 message.`)
+}
+
 async function checkSpanishInbox(cdp: Cdp): Promise<void> {
   const fixture = new Database(database)
   try {
@@ -4397,8 +4409,22 @@ async function checkSpanishInbox(cdp: Cdp): Promise<void> {
     ${publicInbox}?.querySelector('dialog[open] h2')?.textContent === 'Respuesta pública'
       && ${publicInbox}?.querySelector('dialog[open] label')?.innerText.trim() === 'Texto de la respuesta'
   `), 5_000)
+  const publicReply = `${publicInbox}.querySelector('dialog[open]')`
+  await evaluate(cdp, `${publicReply}.querySelector('textarea').focus()`)
+  await cdp.send('Input.insertText', { text: 'Una respuesta de prueba' })
+  await evaluate(cdp, `${publicReply}.querySelector('button[type=submit]').focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Spanish public reply explains its invalid Bluesky reference', () => evaluate<boolean>(cdp, `
+    ${publicReply}?.querySelector('[role=alert]')?.textContent === 'No se pudo identificar la publicación original de Bluesky.'
+  `), 5_000)
   await pressKey(cdp, 'Escape', 27)
   await waitUntil('Escape closes the public reply dialog', () => evaluate<boolean>(cdp, `!${publicInbox}?.querySelector('dialog[open]')`), 5_000)
+  await checkSpanishRejectedPosts(cdp, [
+    { path: '/inbox/mentions/reply', fields: { id: '0', text: 'Prueba' }, message: 'Primero elige una respuesta o mención.' },
+    { path: '/inbox/mentions/reply', fields: { id: '1', text: ' ' }, message: 'Escribe una respuesta de entre 1 y 4000 caracteres.' },
+    { path: '/inbox/mentions/reply', fields: { id: '9007199254740991', text: 'Prueba' }, message: 'Esa respuesta o mención ya no está en la Bandeja de entrada.' },
+    { path: '/inbox/mentions/read', fields: { id: '0' }, message: 'Elige una respuesta o mención para marcarla como leída.' },
+  ])
 }
 
 async function checkSpanishListening(cdp: Cdp): Promise<void> {
@@ -4570,6 +4596,27 @@ async function checkSpanishChannels(cdp: Cdp): Promise<void> {
 
   `), 5_000)
 
+  const xApp = "document.querySelector('[data-network-app=twitter]')"
+  await evaluate(cdp, `${xApp}.querySelector('[data-app-client-id]').focus(); ${xApp}.querySelector('[data-app-client-id]').select()`)
+  await cdp.send('Input.insertText', { text: 'invalid client id' })
+  await evaluate(cdp, `${xApp}.querySelector('button[type=submit]').focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('The Channels form displays its Spanish client ID error', () => evaluate<boolean>(cdp, `
+    document.querySelector('#stx-toast-container')?.textContent.includes(
+      'Pega el ID de cliente que aparece en la consola de desarrolladores de la red. No contiene espacios.')
+  `), 5_000)
+  await checkSpanishRejectedPosts(cdp, [
+    { path: '/network-apps/clear', fields: { provider: 'bluesky' }, message: 'Esa red no usa una aplicación propia.' },
+    {
+      path: '/network-apps', fields: { provider: 'twitter', client_id: 'fixture-client', public_client: '1', client_secret: 'fixture-secret' },
+      message: 'Si la aplicación es pública, deja en blanco el secreto de cliente.',
+    },
+    {
+      path: '/network-apps', fields: { provider: 'twitter', client_id: 'fixture-client', redirect_url: 'ftp://localhost' },
+      message: 'La dirección de redirección debe empezar por http:// o https://.',
+    },
+  ])
+
   const guides = [
     { provider: 'twitter', slug: 'x', firstStep: 'Abre developer.x.com' },
     { provider: 'linkedin', slug: 'linkedin', firstStep: 'Abre linkedin.com/developers/apps' },
@@ -4684,6 +4731,19 @@ async function checkSpanishSettings(cdp: Cdp): Promise<void> {
     return response.data?.workspaceName === 'Taller de publicaciones'
       && ${general}.querySelector('[data-workspace-message]')?.innerText === 'Cambios guardados.'
   })()`), 5_000)
+  await checkSpanishRejectedPosts(cdp, [
+    { path: '/settings/workspace', fields: { name: 'A' }, message: 'Tu nombre debe tener entre 2 y 120 caracteres.' },
+    { path: '/settings/workspace', fields: { workspaceName: 'A' }, message: 'El nombre del espacio de trabajo debe tener entre 2 y 120 caracteres.' },
+    {
+      path: '/settings/workspace', fields: { workspaceName: 'Cambios rechazados', timezone: 'Invalid/Zone' },
+      message: 'Postline no reconoce la zona horaria «Invalid/Zone». Elige una de la lista, como Europe/Berlin.',
+    },
+    { path: '/settings/ai', fields: { provider: 'invalid' }, message: 'Elige Anthropic, OpenAI u Ollama.' },
+    { path: '/settings/ai', fields: { model: 'a'.repeat(121) }, message: 'El nombre del modelo es demasiado largo.' },
+  ])
+  const persistedName = await evaluate<string>(cdp, `fetch('/api/postline/settings/workspace').then(response => response.json()).then(payload => payload.data?.workspaceName)`)
+  if (persistedName !== 'Taller de publicaciones')
+    throw new Error('A rejected workspace update changed the persisted name.')
 
   await evaluate(cdp, `${tab('appearance')}.focus()`)
   await pressKey(cdp, 'Enter', 13)

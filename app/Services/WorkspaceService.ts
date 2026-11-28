@@ -11,6 +11,7 @@
 import { db } from '@stacksjs/database'
 import { env } from '@stacksjs/env'
 import { UserFacingError } from '../Support/Http/user-error'
+import { workspaceProfileErrors, workspaceText } from '../Support/Localization/workspace'
 import { isValidTimeZone, systemTimeZone } from '../Support/time'
 import { ensureAccount, now } from './Social/support'
 
@@ -70,17 +71,17 @@ export class WorkspaceService {
 
     if (input.name !== undefined) {
       const name = input.name.trim()
-      if (name.length < 2 || name.length > 120) throw new UserFacingError('Your name must be between 2 and 120 characters.')
+      if (name.length < 2 || name.length > 120) throw new UserFacingError(workspaceProfileErrors.nameLength)
       values.name = name
     }
     if (input.workspaceName !== undefined) {
       const workspaceName = input.workspaceName.trim()
-      if (workspaceName.length < 2 || workspaceName.length > 120) throw new UserFacingError('The workspace name must be between 2 and 120 characters.')
+      if (workspaceName.length < 2 || workspaceName.length > 120) throw new UserFacingError(workspaceProfileErrors.workspaceNameLength)
       values.workspace_name = workspaceName
     }
     if (input.timezone !== undefined) {
       const timezone = input.timezone.trim()
-      if (!isValidTimeZone(timezone)) throw new UserFacingError(`"${timezone}" is not a time zone Postline knows. Pick one from the list, such as Europe/Berlin.`)
+      if (!isValidTimeZone(timezone)) throw new UserFacingError(workspaceText('workspace.profileErrors.invalidTimeZone', { timezone }))
       values.timezone = timezone
     }
 

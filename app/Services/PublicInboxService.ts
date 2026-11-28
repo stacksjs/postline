@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { db } from '@stacksjs/database'
 import { publicMessage } from '../Support/Http/action-error'
 import { UserFacingError } from '../Support/Http/user-error'
+import { workspaceInboxErrors } from '../Support/Localization/workspace'
 import { isUsableIdentity } from '../Support/Social/accounts'
 import { pageOffset } from './DirectMessageService'
 import { daysAgo, KEEP_DAYS } from './HousekeepingService'
@@ -31,7 +32,7 @@ export class PublicInboxService {
           added += await this.syncIdentity(provider, Number(identity.id))
         }
         catch (error) {
-          errors.push({ provider, handle: identity.handle, message: publicMessage(error, 'Could not sync public activity. Try again from Inbox.') })
+          errors.push({ provider, handle: identity.handle, message: publicMessage(error, workspaceInboxErrors.publicSyncFailed) })
         }
       }
     }
@@ -62,7 +63,7 @@ export class PublicInboxService {
       const olderThanRetention = items.length > 0 && items.every(item => item.postedAt < cutoff)
       if (!result.next || overlap || olderThanRetention || (!hasHistory && pending.size >= PAGE_SIZE)) break
       if (cursors.has(result.next))
-        throw new Error('The network returned a repeated notification page. Try again from Inbox.')
+        throw new UserFacingError(workspaceInboxErrors.publicRepeatedPage)
       cursors.add(result.next)
       cursor = result.next
     }
@@ -100,17 +101,17 @@ export class PublicInboxService {
   }
 
   async reply(id: number, message: unknown): Promise<{ postId: number, status: 'sent' | 'queued' | 'sending' }> {
-    if (!Number.isSafeInteger(id) || id < 1) throw new UserFacingError('Choose a reply or mention first.')
+    if (!Number.isSafeInteger(id) || id < 1) throw new UserFacingError(workspaceInboxErrors.publicChooseItem)
     const text = typeof message === 'string' ? message.trim() : ''
-    if (!text || text.length > 4000) throw new UserFacingError('Write a reply of 1 to 4000 characters.')
+    if (!text || text.length > 4000) throw new UserFacingError(workspaceInboxErrors.publicReplyLength)
 
     const entry = await db.selectFrom('inbox_mentions').select(['uuid', 'social_identity_id', 'remote_id', 'url']).where('id', '=', id).executeTakeFirst()
-    if (!entry) throw new UserFacingError('That reply or mention is no longer in Inbox.')
+    if (!entry) throw new UserFacingError(workspaceInboxErrors.publicMissingItem)
     const identityId = Number(entry.social_identity_id)
     const identity = await db.selectFrom('social_identities').select('provider').where('id', '=', identityId).executeTakeFirst()
     const provider = identity?.provider
     if (provider !== 'bluesky' && provider !== 'mastodon')
-      throw new UserFacingError('The account that received this item is unavailable.')
+      throw new UserFacingError(workspaceInboxErrors.publicUnavailableAccount)
 
     // One durable send for the same item and text, even when the browser
     // reloads before the response. The receipt excludes the remote lookup.
@@ -128,7 +129,7 @@ export class PublicInboxService {
 
     const postId = receipt.postId
     const state = await db.selectFrom('posts').select('status').where('id', '=', postId).executeTakeFirst()
-    if (!state || state.status === 'archived') throw new UserFacingError('That reply was removed from Queue.')
+    if (!state || state.status === 'archived') throw new UserFacingError(workspaceInboxErrors.publicReplyRemoved)
 
     let status: 'sent' | 'queued' | 'sending'
     if (state.status === 'published') status = 'sent'
@@ -152,7 +153,7 @@ export class PublicInboxService {
   }
 
   async markRead(id: number): Promise<void> {
-    if (!Number.isSafeInteger(id) || id < 1) throw new Error('Choose a reply or mention to mark read.')
+    if (!Number.isSafeInteger(id) || id < 1) throw new UserFacingError(workspaceInboxErrors.publicChooseReadItem)
     await db.updateTable('inbox_mentions').set({ read_at: now() }).where('id', '=', id).where('read_at', 'is', null).execute()
   }
 }

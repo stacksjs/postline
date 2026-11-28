@@ -17,10 +17,11 @@
  */
 import { log } from '@stacksjs/logging'
 import { response } from '@stacksjs/router'
+import { workspaceText } from '../Localization/workspace'
 import { UnsafeUrlError } from './safe-fetch'
 import { UserFacingError } from './user-error'
 
-export const GENERIC_FAILURE = 'Something went wrong on our side. Try again.'
+export const GENERIC_FAILURE = workspaceText('workspace.actionErrors.internal')
 
 const MAX_LENGTH = 300
 

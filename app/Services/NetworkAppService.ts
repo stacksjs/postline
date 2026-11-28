@@ -10,6 +10,7 @@ import process from 'node:process'
 import { db } from '@stacksjs/database'
 import { isDesktopAgent } from '../Support/Auth/native'
 import { UserFacingError } from '../Support/Http/user-error'
+import { workspaceNetworkAppErrors } from '../Support/Localization/workspace'
 import { openToken, sealToken } from '../Support/Social/token-vault'
 import { now } from './Social/support'
 import { twitterReadUsage } from './Social/TwitterReadBudget'
@@ -132,21 +133,21 @@ export class NetworkAppService {
    * be corrected without pasting the secret again.
    */
   async save(network: AppNetwork, input: { clientId: string, clientSecret?: string, publicClient?: boolean, redirectUrl?: string, organizationPages?: boolean, engagementMetrics?: boolean, directMessages?: boolean, firstComments?: boolean }): Promise<NetworkAppSummary> {
-    if (!APP_NETWORKS.includes(network)) throw new UserFacingError('That network does not use an app of its own.')
+    if (!APP_NETWORKS.includes(network)) throw new UserFacingError(workspaceNetworkAppErrors.unsupported)
     const clientId = input.clientId.trim()
-    if (!clientId || clientId.length > 255 || /\s/.test(clientId)) throw new UserFacingError('Paste the client id from the network\'s developer console. It has no spaces.')
+    if (!clientId || clientId.length > 255 || /\s/.test(clientId)) throw new UserFacingError(workspaceNetworkAppErrors.invalidClientId)
     const secret = String(input.clientSecret ?? '').trim()
-    if (secret && (secret.length > 1000 || /\s/.test(secret))) throw new UserFacingError('Paste the client secret exactly as the console shows it. It has no spaces.')
+    if (secret && (secret.length > 1000 || /\s/.test(secret))) throw new UserFacingError(workspaceNetworkAppErrors.invalidClientSecret)
     const allowsPublic = allowsPublicClient(network)
-    if (input.publicClient && !allowsPublic) throw new UserFacingError('Public clients are supported for X and for LinkedIn in the Mac app.')
-    if (input.publicClient && secret) throw new UserFacingError('For a public app, omit the client secret.')
+    if (input.publicClient && !allowsPublic) throw new UserFacingError(workspaceNetworkAppErrors.publicClientUnsupported)
+    if (input.publicClient && secret) throw new UserFacingError(workspaceNetworkAppErrors.publicClientSecret)
     const redirectUrl = String(input.redirectUrl ?? '').trim()
-    if (redirectUrl && !/^https?:\/\/[^\s]+$/i.test(redirectUrl)) throw new UserFacingError('The redirect address must start with http:// or https://.')
+    if (redirectUrl && !/^https?:\/\/[^\s]+$/i.test(redirectUrl)) throw new UserFacingError(workspaceNetworkAppErrors.invalidRedirect)
 
     const existing = await database.selectFrom('network_apps').selectAll().where('provider', '=', network).executeTakeFirst()
     const keepPublicClient = !secret && Boolean(existing?.client_id) && existing.client_secret === null
     const publicClient = allowsPublic && (input.publicClient ?? keepPublicClient)
-    if (!publicClient && !secret && !existing?.client_secret) throw new UserFacingError('Paste the client secret as well. Postline needs both to connect.')
+    if (!publicClient && !secret && !existing?.client_secret) throw new UserFacingError(workspaceNetworkAppErrors.missingClientSecret)
 
     const values = {
       client_id: clientId,

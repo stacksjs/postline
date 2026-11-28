@@ -4,6 +4,7 @@ import { Action } from '@stacksjs/actions'
 import { response } from '@stacksjs/router'
 import { APP_NETWORKS, networkApps } from '../../Services/NetworkAppService'
 import { actionFailure } from '../../Support/Http/action-error'
+import { workspaceNetworkAppErrors } from '../../Support/Localization/workspace'
 
 export default new Action({
   name: 'Postline Network App Save',
@@ -13,7 +14,7 @@ export default new Action({
   async handle(request: RequestInstance) {
     const provider = String(request.get('provider') || '') as AppNetwork
     if (!APP_NETWORKS.includes(provider))
-      return response.json({ ok: false, error: 'That network does not use an app of its own.' }, { status: 422 })
+      return response.json({ ok: false, error: workspaceNetworkAppErrors.unsupported }, { status: 422 })
     try {
       const flag = (name: string): boolean | undefined => {
         const value = request.get(name)

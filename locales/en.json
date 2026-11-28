@@ -421,6 +421,28 @@
         "moveFailed": "Could not move post"
       }
     },
+    "actionErrors": {
+      "internal": "Something went wrong on our side. Try again."
+    },
+    "profileErrors": {
+      "nameLength": "Your name must be between 2 and 120 characters.",
+      "workspaceNameLength": "The workspace name must be between 2 and 120 characters.",
+      "invalidTimeZone": "\"{timezone}\" is not a time zone Postline knows. Pick one from the list, such as Europe/Berlin."
+    },
+    "aiSettingsErrors": {
+      "provider": "Choose Anthropic, OpenAI or Ollama.",
+      "modelLength": "The model name is too long.",
+      "keyLength": "That key is too long to be an API key."
+    },
+    "networkAppErrors": {
+      "unsupported": "That network does not use an app of its own.",
+      "invalidClientId": "Paste the client id from the network's developer console. It has no spaces.",
+      "invalidClientSecret": "Paste the client secret exactly as the console shows it. It has no spaces.",
+      "publicClientUnsupported": "Public clients are supported for X and for LinkedIn in the Mac app.",
+      "publicClientSecret": "For a public app, omit the client secret.",
+      "invalidRedirect": "The redirect address must start with http:// or https://.",
+      "missingClientSecret": "Paste the client secret as well. Postline needs both to connect."
+    },
     "networkConsent": {
       "startInApp": "Start the connection from Channels in the Postline app.",
       "selectNetwork": "Choose a network to connect.",
@@ -880,7 +902,27 @@
       "xRepeatedPage": "X returned the same message page again. Refresh again to retry.",
       "xAccountChanged": "This X account changed during the refresh. Refresh it again from Inbox.",
       "xCursorExpired": "X expired the message cursor. Refresh again to resume from the last saved messages.",
-      "xReadBudget": "This X API read would exceed the workspace’s daily read budget. The budget resets at midnight UTC."
+      "xReadBudget": "This X API read would exceed the workspace’s daily read budget. The budget resets at midnight UTC.",
+      "publicSyncFailed": "Could not sync public activity. Try again from Inbox.",
+      "publicRepeatedPage": "The network returned a repeated notification page. Try again from Inbox.",
+      "publicChooseItem": "Choose a reply or mention first.",
+      "publicReplyLength": "Write a reply of 1 to 4000 characters.",
+      "publicMissingItem": "That reply or mention is no longer in Inbox.",
+      "publicUnavailableAccount": "The account that received this item is unavailable.",
+      "publicReplyRemoved": "That reply was removed from Queue.",
+      "publicChooseReadItem": "Choose a reply or mention to mark read.",
+      "publicAccountHttps": "Inbox notifications require an HTTPS account server.",
+      "publicTooManyBytes": "The network returned more notification data than Postline can read.",
+      "mastodonNotificationScope": "Reconnect Mastodon with a token that allows read:notifications.",
+      "mastodonNotificationFailed": "Mastodon notifications returned HTTP {status}.",
+      "blueskyMissingPost": "Bluesky could not find the original post.",
+      "blueskyRepliesDisabled": "The author has disabled replies to this Bluesky post.",
+      "blueskyMissingConversation": "Bluesky did not return the original conversation.",
+      "blueskyUnknownPost": "The original Bluesky post could not be identified.",
+      "mastodonMissingPost": "Mastodon could not find the original public post.",
+      "mastodonUnknownNotification": "The original Mastodon notification could not be identified.",
+      "mastodonMissingNotification": "Mastodon could not find the original notification.",
+      "mastodonPostLookupFailed": "Mastodon returned HTTP {status} while finding the original post."
     },
     "inboxPublic": {
       "syncPublic": "Sync public activity",

@@ -421,6 +421,28 @@
         "moveFailed": "No se pudo cambiar la fecha de la publicación"
       }
     },
+    "actionErrors": {
+      "internal": "Se produjo un error en Postline. Vuelve a intentarlo."
+    },
+    "profileErrors": {
+      "nameLength": "Tu nombre debe tener entre 2 y 120 caracteres.",
+      "workspaceNameLength": "El nombre del espacio de trabajo debe tener entre 2 y 120 caracteres.",
+      "invalidTimeZone": "Postline no reconoce la zona horaria «{timezone}». Elige una de la lista, como Europe/Berlin."
+    },
+    "aiSettingsErrors": {
+      "provider": "Elige Anthropic, OpenAI u Ollama.",
+      "modelLength": "El nombre del modelo es demasiado largo.",
+      "keyLength": "La clave es demasiado larga para ser una clave de API."
+    },
+    "networkAppErrors": {
+      "unsupported": "Esa red no usa una aplicación propia.",
+      "invalidClientId": "Pega el ID de cliente que aparece en la consola de desarrolladores de la red. No contiene espacios.",
+      "invalidClientSecret": "Pega el secreto de cliente tal como aparece en la consola. No contiene espacios.",
+      "publicClientUnsupported": "Puedes usar clientes públicos con X y con LinkedIn en la app para Mac.",
+      "publicClientSecret": "Si la aplicación es pública, deja en blanco el secreto de cliente.",
+      "invalidRedirect": "La dirección de redirección debe empezar por http:// o https://.",
+      "missingClientSecret": "Pega también el secreto de cliente. Postline necesita los dos datos para conectarse."
+    },
     "networkConsent": {
       "startInApp": "Inicia la conexión desde Canales en la aplicación de Postline.",
       "selectNetwork": "Elige la red que quieres conectar.",
@@ -880,7 +902,27 @@
       "xRepeatedPage": "X devolvió la misma página de mensajes. Actualiza para volver a intentarlo.",
       "xAccountChanged": "Esta cuenta de X cambió durante la actualización. Vuelve a actualizarla desde la Bandeja de entrada.",
       "xCursorExpired": "El cursor de mensajes de X caducó. Actualiza para continuar desde los últimos mensajes guardados.",
-      "xReadBudget": "Esta consulta de la API de X superaría el presupuesto diario del espacio de trabajo. El presupuesto se restablece a medianoche UTC."
+      "xReadBudget": "Esta consulta de la API de X superaría el presupuesto diario del espacio de trabajo. El presupuesto se restablece a medianoche UTC.",
+      "publicSyncFailed": "No se pudo sincronizar la actividad pública. Vuelve a intentarlo desde la Bandeja de entrada.",
+      "publicRepeatedPage": "La red devolvió la misma página de notificaciones. Vuelve a intentarlo desde la Bandeja de entrada.",
+      "publicChooseItem": "Primero elige una respuesta o mención.",
+      "publicReplyLength": "Escribe una respuesta de entre 1 y 4000 caracteres.",
+      "publicMissingItem": "Esa respuesta o mención ya no está en la Bandeja de entrada.",
+      "publicUnavailableAccount": "La cuenta que recibió esta actividad no está disponible.",
+      "publicReplyRemoved": "Esa respuesta se eliminó de la Cola.",
+      "publicChooseReadItem": "Elige una respuesta o mención para marcarla como leída.",
+      "publicAccountHttps": "Las notificaciones de la Bandeja de entrada requieren un servidor de cuenta con HTTPS.",
+      "publicTooManyBytes": "La red devolvió más datos de notificaciones de los que Postline puede leer.",
+      "mastodonNotificationScope": "Vuelve a conectar Mastodon con un token que tenga el permiso read:notifications.",
+      "mastodonNotificationFailed": "Mastodon devolvió un error HTTP {status} al cargar las notificaciones.",
+      "blueskyMissingPost": "Bluesky no encontró la publicación original.",
+      "blueskyRepliesDisabled": "El autor desactivó las respuestas a esta publicación de Bluesky.",
+      "blueskyMissingConversation": "Bluesky no devolvió la conversación original.",
+      "blueskyUnknownPost": "No se pudo identificar la publicación original de Bluesky.",
+      "mastodonMissingPost": "Mastodon no encontró la publicación pública original.",
+      "mastodonUnknownNotification": "No se pudo identificar la notificación original de Mastodon.",
+      "mastodonMissingNotification": "Mastodon no encontró la notificación original.",
+      "mastodonPostLookupFailed": "Mastodon devolvió un error HTTP {status} al buscar la publicación original."
     },
     "inboxPublic": {
       "syncPublic": "Sincronizar actividad pública",

@@ -1,5 +1,6 @@
 import { UserFacingError } from '../../Support/Http/user-error'
 import { safeFetch } from '../../Support/Http/safe-fetch'
+import { workspaceInboxErrors, workspaceText } from '../../Support/Localization/workspace'
 import { resolveBlueskyServer } from '../../Support/Social/bluesky-server'
 import { stripHtml } from '../../Support/Social/text'
 import { bluesky } from './BlueskyService'
@@ -69,14 +70,14 @@ export function mastodonNotification(entry: MastodonNotification): PublicNotific
 }
 
 async function request(url: URL, accessToken: string) {
-  if (url.protocol !== 'https:') throw new Error('Inbox notifications require an HTTPS account server.')
+  if (url.protocol !== 'https:') throw new UserFacingError(workspaceInboxErrors.publicAccountHttps)
   const result = await safeFetch(url.href, {
     headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' },
     redirect: 'error',
     timeoutMs: 15_000,
     maxBytes: 2_000_000,
   })
-  if (result.truncated) throw new Error('The network returned more notification data than Postline can read.')
+  if (result.truncated) throw new UserFacingError(workspaceInboxErrors.publicTooManyBytes)
   return { status: result.status, body: new TextDecoder().decode(result.bytes) }
 }
 
@@ -103,8 +104,8 @@ export async function publicNotifications(provider: PublicInboxProvider, identit
   url.searchParams.set('types[]', 'mention')
   if (cursor) url.searchParams.set('max_id', cursor)
   const { status, body } = await request(url, identity.accessToken)
-  if (status === 403) throw new Error('Reconnect Mastodon with a token that allows read:notifications.')
-  if (status < 200 || status >= 300) throw new Error(`Mastodon notifications returned HTTP ${status}.`)
+  if (status === 403) throw new UserFacingError(workspaceInboxErrors.mastodonNotificationScope)
+  if (status < 200 || status >= 300) throw new UserFacingError(workspaceText('workspace.inboxErrors.mastodonNotificationFailed', { status }))
   const data = JSON.parse(body) as MastodonNotification[]
   return { items: data.flatMap(entry => mastodonNotification(entry) ?? []), next: data.length === LIMIT ? data.at(-1)?.id : undefined }
 }
@@ -133,11 +134,11 @@ function isBlueskyRef(value: unknown): value is Reply['parent'] {
 export function blueskyReplyParent(response: unknown, expectedUri: string): PublicReplyParent {
   const data = response as { posts?: Array<{ uri: string, cid: string, record?: { reply?: { root?: unknown } }, viewer?: { replyDisabled?: boolean } }> }
   const parent = Array.isArray(data?.posts) ? data.posts.find(post => post?.uri === expectedUri) : undefined
-  if (!isBlueskyRef(parent)) throw new UserFacingError('Bluesky could not find the original post.')
-  if (parent.viewer?.replyDisabled) throw new UserFacingError('The author has disabled replies to this Bluesky post.')
+  if (!isBlueskyRef(parent)) throw new UserFacingError(workspaceInboxErrors.blueskyMissingPost)
+  if (parent.viewer?.replyDisabled) throw new UserFacingError(workspaceInboxErrors.blueskyRepliesDisabled)
   const ref = { uri: parent.uri, cid: parent.cid }
   const root = parent.record?.reply === undefined ? ref : parent.record.reply?.root
-  if (!isBlueskyRef(root)) throw new UserFacingError('Bluesky did not return the original conversation.')
+  if (!isBlueskyRef(root)) throw new UserFacingError(workspaceInboxErrors.blueskyMissingConversation)
   return { reply: { root: { uri: root.uri, cid: root.cid }, parent: ref } }
 }
 
@@ -146,32 +147,32 @@ export function mastodonReplyParent(entry: MastodonNotification, expectedId: str
   const status = entry?.status
   if (!notification || notification.remoteId !== expectedId || notification.url !== expectedUrl
     || typeof status?.id !== 'string' || !MASTODON_ID.test(status.id))
-    throw new UserFacingError('Mastodon could not find the original public post.')
+    throw new UserFacingError(workspaceInboxErrors.mastodonMissingPost)
   const ref = { uri: status.id, cid: status.id }
   return { reply: { root: ref, parent: ref }, visibility: status.visibility === 'unlisted' ? 'unlisted' : 'public' }
 }
 
 export async function resolvePublicReply(provider: PublicInboxProvider, identityId: number, remoteId: string, originalUrl: string): Promise<PublicReplyParent> {
   if (provider === 'bluesky') {
-    if (!isBlueskyPostUri(remoteId)) throw new UserFacingError('The original Bluesky post could not be identified.')
+    if (!isBlueskyPostUri(remoteId)) throw new UserFacingError(workspaceInboxErrors.blueskyUnknownPost)
     return bluesky.withSession(async (identity) => {
       const server = await resolveBlueskyServer(identity.did || identity.handle)
       const url = new URL('/xrpc/app.bsky.feed.getPosts', server)
       url.searchParams.set('uris', remoteId)
       const { status, body } = await request(url, identity.accessToken!)
-      if (status === 404) throw new UserFacingError('Bluesky could not find the original post.')
+      if (status === 404) throw new UserFacingError(workspaceInboxErrors.blueskyMissingPost)
       if (status < 200 || status >= 300)
         throw new BlueskyApiError(`Bluesky returned HTTP ${status} while finding the original post.`, status, body)
       return blueskyReplyParent(JSON.parse(body), remoteId)
     }, identityId)
   }
 
-  if (!MASTODON_ID.test(remoteId)) throw new UserFacingError('The original Mastodon notification could not be identified.')
+  if (!MASTODON_ID.test(remoteId)) throw new UserFacingError(workspaceInboxErrors.mastodonUnknownNotification)
   const identity = await mastodon.dmIdentity(identityId)
   const url = new URL(`/api/v1/notifications/${remoteId}`, identity.instance)
   const { status, body } = await request(url, identity.accessToken)
-  if (status === 403) throw new UserFacingError('Reconnect Mastodon with a token that allows read:notifications.')
-  if (status === 404) throw new UserFacingError('Mastodon could not find the original notification.')
-  if (status < 200 || status >= 300) throw new UserFacingError(`Mastodon returned HTTP ${status} while finding the original post.`)
+  if (status === 403) throw new UserFacingError(workspaceInboxErrors.mastodonNotificationScope)
+  if (status === 404) throw new UserFacingError(workspaceInboxErrors.mastodonMissingNotification)
+  if (status < 200 || status >= 300) throw new UserFacingError(workspaceText('workspace.inboxErrors.mastodonPostLookupFailed', { status }))
   return mastodonReplyParent(JSON.parse(body), remoteId, originalUrl)
 }
