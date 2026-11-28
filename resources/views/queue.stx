@@ -44,13 +44,13 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
 
     <details class="min-w-0 bg-panel border border-line rounded-xl" @toggle="postingSlotsOpen.set($event.currentTarget.open)" data-posting-slots>
       <summary class="px-3 py-2 font-semibold text-ink text-ui cursor-pointer">{{ queuePanels.slots.title }}</summary>
-      <WorkspaceDeferredContent :active="postingSlotsOpen()">
+      <WorkspaceDeferredContent name="queue-posting-slots" :active="postingSlotsOpen()">
         <PostingSlotsPanel :expanded="postingSlotsOpen()" />
       </WorkspaceDeferredContent>
     </details>
     <details class="min-w-0 bg-panel border border-line rounded-xl" @toggle="draftFeedsOpen.set($event.currentTarget.open)" data-draft-feeds>
       <summary class="px-3 py-2 font-semibold text-ink text-ui cursor-pointer">{{ queuePanels.feeds.title }}</summary>
-      <WorkspaceDeferredContent :active="draftFeedsOpen()">
+      <WorkspaceDeferredContent name="queue-draft-feeds" :active="draftFeedsOpen()">
         <DraftFeedsPanel :expanded="draftFeedsOpen()" @drafts-created="refresh()" />
       </WorkspaceDeferredContent>
     </details>
@@ -87,7 +87,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
           {{ queueText.moveWeek }}
         </Button>
         <form class="flex flex-wrap gap-2 items-end" x-show="hasScheduledRows()" @submit.prevent="rescheduleSelection({ date: rescheduleDate() })">
-          <WorkspaceDeferredContent :active="selectionOpen() && hasScheduledRows()">
+          <WorkspaceDeferredContent name="queue-feed-selection" :active="selectionOpen() && hasScheduledRows()">
             <PostlineDatePicker :value="rescheduleDate" :timeZone="zone" @change="selectRescheduleDate" />
           </WorkspaceDeferredContent>
           <Button variant="secondary" size="sm" className="min-h-9" type="submit" :disabled="!canReschedule() || !rescheduleDate() || queueChanging()">

@@ -4,6 +4,7 @@ import { workspaceText } from '../../app/Support/Localization/workspace'
 export const loadingLabel = workspaceText('workspace.deferred.loading')
 export const failedLabel = workspaceText('workspace.deferred.failed')
 export const retryLabel = workspaceText('workspace.deferred.retry')
+export const fragmentKey = $props.name
 </script>
 
 <script client>
@@ -50,7 +51,7 @@ onDestroy(() => request?.abort())
 </script>
 
 <div class="contents">
-  <div ref="content" data-stx-defer-fragment><slot /></div>
+  <div ref="content" data-stx-defer-fragment="{{ fragmentKey }}"><slot /></div>
   <p class="m-0 p-2 text-muted text-xs" role="status" x-show="loading()" x-cloak>{{ loadingLabel }}</p>
   <div class="p-2 text-xs" x-show="failed()" x-cloak>
     <p class="m-0 text-danger" role="alert">{{ failedLabel }}</p>

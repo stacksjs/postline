@@ -2337,6 +2337,9 @@ async function checkSettingsChannels(cdp: Cdp): Promise<void> {
     document.querySelector('[data-settings-item=general]')?.getAttribute('aria-selected') === 'true'
       && Boolean(${tab}?.getClientRects().length) && !${channels}?.getClientRects().length
   `), 5_000)
+  if (production && !await evaluate<boolean>(cdp, `!${channels} &&
+    ${panel}?.getAttribute('data-stx-fragment') === 'request:settings-channels'`))
+    fail('settings', 'channels', 'the request-rendered page shipped the inactive Channels controls')
   await evaluate(cdp, `${tab}.focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Channels loads in the Settings window', () => evaluate<boolean>(cdp, `
@@ -3331,6 +3334,9 @@ async function checkPostingSlots(cdp: Cdp): Promise<void> {
   await auditPage(`${site}/queue`, { cdp })
   const panel = "document.querySelector('[data-posting-slots]')"
   const form = `${panel}.querySelector('[data-posting-slot-form]')`
+  if (production && !await evaluate<boolean>(cdp, `!${form} &&
+    Boolean(${panel}.querySelector('[data-stx-fragment="request:queue-posting-slots"]'))`))
+    fail('queue', 'posting slots', 'the request-rendered page shipped the closed posting slot controls')
   await evaluate(cdp, `${panel}.querySelector('summary').focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Posting slots open from the keyboard', () => evaluate<boolean>(cdp, `

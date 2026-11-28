@@ -30,6 +30,7 @@ export default {
   site: { url },
   csp: { enabled: true, precompile: true },
   deferScripts: true,
+  serveDeferredFragments: true,
 
   // Project root. Pinned so directory keys are never double-prefixed.
   root: '.',
