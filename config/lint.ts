@@ -10,8 +10,8 @@
 export default {
   stx: {
     baselines: {
-      // Direct DOM access in Composer, Settings and Channels.
-      'dom-guard': 12,
+      // Direct DOM access in Composer and Settings.
+      'dom-guard': 11,
       'style-block': 1,
       // Marketing links that are plain anchors.
       'plain-internal-anchor': 3,
