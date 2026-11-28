@@ -1,10 +1,11 @@
 @extends('layouts/app')
 
 <script server cache>
-import { workspaceLocale, workspaceQueueText, workspaceText } from '../../app/Support/Localization/workspace'
+import { workspaceLocale, workspaceQueuePanelsText, workspaceQueueText, workspaceText } from '../../app/Support/Localization/workspace'
 
 export const queueLocale = workspaceLocale
 export const queueText = workspaceQueueText
+export const queuePanels = workspaceQueuePanelsText
 export const queueDescription = workspaceText('workspace.pages.queue.description')
 export const queueActivity = workspaceText('workspace.navigation.activity')
 export const queueAlertSize = workspaceText('workspace.queue.alertCount', { count: 999999 })
@@ -41,8 +42,18 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
       </a>
     </div>
 
-    <PostingSlotsPanel />
-    <DraftFeedsPanel @drafts-created="refresh()" />
+    <details class="min-w-0 bg-panel border border-line rounded-xl" @toggle="postingSlotsOpen.set($event.currentTarget.open)" data-posting-slots>
+      <summary class="px-3 py-2 font-semibold text-ink text-ui cursor-pointer">{{ queuePanels.slots.title }}</summary>
+      <WorkspaceDeferredContent :active="postingSlotsOpen()">
+        <PostingSlotsPanel :expanded="postingSlotsOpen()" />
+      </WorkspaceDeferredContent>
+    </details>
+    <details class="min-w-0 bg-panel border border-line rounded-xl" @toggle="draftFeedsOpen.set($event.currentTarget.open)" data-draft-feeds>
+      <summary class="px-3 py-2 font-semibold text-ink text-ui cursor-pointer">{{ queuePanels.feeds.title }}</summary>
+      <WorkspaceDeferredContent :active="draftFeedsOpen()">
+        <DraftFeedsPanel :expanded="draftFeedsOpen()" @drafts-created="refresh()" />
+      </WorkspaceDeferredContent>
+    </details>
     <RecurringPostsPanel :source="repeatSelection()" :timeZone="zone()" @closed="repeatSelection.set(null)" />
 
     <form class="flex flex-wrap gap-2 items-center" role="search" aria-label="{{ queueText.posts }}" @submit.prevent="searchPosts">
@@ -76,7 +87,9 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
           {{ queueText.moveWeek }}
         </Button>
         <form class="flex flex-wrap gap-2 items-end" x-show="hasScheduledRows()" @submit.prevent="rescheduleSelection({ date: rescheduleDate() })">
-          <PostlineDatePicker :value="rescheduleDate" :timeZone="zone" @change="selectRescheduleDate" />
+          <WorkspaceDeferredContent :active="selectionOpen() && hasScheduledRows()">
+            <PostlineDatePicker :value="rescheduleDate" :timeZone="zone" @change="selectRescheduleDate" />
+          </WorkspaceDeferredContent>
           <Button variant="secondary" size="sm" className="min-h-9" type="submit" :disabled="!canReschedule() || !rescheduleDate() || queueChanging()">
             {{ queueText.moveDate }}
           </Button>
@@ -346,6 +359,8 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
     const loadingMore = state(false)
     const busyId = state(0)
     const commentBusy = state(0)
+    const postingSlotsOpen = state(false)
+    const draftFeedsOpen = state(false)
     const selectionOpen = state(false)
     const selectedPosts = state<{ id: number, scheduledAt: string | null }[]>([])
     const canReschedule = derived(() => selectedPosts().length > 0 && selectedPosts().every(post => post.scheduledAt !== null))

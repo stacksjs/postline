@@ -1467,6 +1467,11 @@
         "deleteDataAndProfileCompleted": "Workspace data and the X browser profile on this Mac were deleted."
       }
     },
+    "deferred": {
+      "loading": "Loading…",
+      "failed": "Could not load these controls.",
+      "retry": "Try again"
+    },
     "queuePanels": {
       "slots": {
         "title": "Posting slots",

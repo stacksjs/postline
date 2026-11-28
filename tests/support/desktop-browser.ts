@@ -1,0 +1,147 @@
+import { randomUUID } from 'node:crypto'
+
+/** Drive the actual Craft runtime against the compiled app's one-time launch URL. */
+export async function checkWorkspaceInBrowser(launchUrl: string): Promise<number> {
+  const binary = Bun.env.POSTLINE_SMOKE_CRAFT
+  if (!binary) throw new Error('The compiled browser check requires the locked Craft runtime.')
+
+  // The companion is test-only. Its in-memory origin exposes no app controls,
+  // and only the two unguessable paths accept requests.
+  const path = '/' + randomUUID()
+  const verdict = Promise.withResolvers<{ error?: string }>()
+  const controller = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(request) {
+      const pathname = new URL(request.url).pathname
+      if (request.method === 'POST' && pathname === path + '/result') {
+        verdict.resolve(await request.json())
+        return new Response(null, { status: 204 })
+      }
+      if (request.method === 'GET' && pathname === path) {
+        const page = `<!doctype html><script>(${driveWorkspace})(${JSON.stringify(launchUrl)}, ${JSON.stringify(path + '/result')})</script>`
+        return new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })
+      }
+      return new Response('Not found', { status: 404 })
+    },
+  })
+  const child = Bun.spawn([binary, '--headless', '--url', new URL(path, controller.url).href], {
+    stdout: 'inherit', stderr: 'inherit',
+  })
+  let deadline: ReturnType<typeof setTimeout> | undefined
+  try {
+    const result = await Promise.race([
+      verdict.promise,
+      child.exited.then((code) => { throw new Error(`Craft exited before reporting a browser result (status ${code}).`) }),
+      new Promise<never>((_, reject) => { deadline = setTimeout(() => reject(new Error('Craft did not report a browser result.')), 60_000) }),
+    ])
+    if (result.error) throw new Error(result.error)
+    console.log('The compiled Mac views load and retry optional controls in Craft.')
+    return 0
+  }
+  finally {
+    clearTimeout(deadline)
+    child.kill()
+    await child.exited
+    controller.stop(true)
+  }
+}
+
+async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<void> {
+  const { origin } = new URL(launchUrl)
+  const { craft } = globalThis as typeof globalThis & {
+    craft: { window: {
+      open(options: { name: string, url: string, headless: true }): Promise<unknown>
+      _call(action: string, data: { code: string } | { url: string }, target: string): Promise<unknown>
+    } }
+  }
+  const name = 'compiled-workspace'
+  const evaluate = (code: string) => craft.window._call('executeJavaScript', { code }, name)
+  const waitFor = async (description: string, expression: string) => {
+    const deadline = Date.now() + 15_000
+    while (Date.now() < deadline) {
+      if (await evaluate(expression).catch(() => false) === true) return
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+    throw new Error(`The compiled desktop window did not ${description}.`)
+  }
+  const activate = async (selector: string) => {
+    const element = `document.querySelector(${JSON.stringify(selector)})`
+    await waitFor(`display ${selector}`, `Boolean(${element}?.getClientRects().length)`)
+    await evaluate(`(${element}.click(), true)`)
+  }
+  const actions = "document.querySelector('[data-composer-actions]')"
+  const picker = `${actions}?.querySelector('[data-date-time-trigger]')`
+  let phase = 'open Composer'
+  try {
+    await craft.window.open({ name, url: launchUrl, headless: true })
+    await waitFor('hydrate Composer', `Boolean(${actions} && window.craft &&
+      document.readyState === 'complete' && typeof window.stx?.hydrate === 'function')`)
+    if (!await evaluate(`Boolean(${actions}.querySelector('[data-stx-fragment]')) && !(${picker}) &&
+      !performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname.startsWith('/_stx-fragments/'))`))
+      throw new Error('The desktop Composer downloaded its scheduling controls before opening the menu.')
+
+    phase = 'fail the first schedule fragment request'
+    await evaluate(`(() => {
+      const path = ${actions}.querySelector('[data-stx-fragment]').getAttribute('data-stx-fragment')
+      const send = window.fetch.bind(window)
+      window.scheduleFragmentRequests = 0
+      window.fetch = (input, options) => {
+        if (new URL(input instanceof Request ? input.url : input, location.href).pathname === path && ++window.scheduleFragmentRequests === 1)
+          return Promise.resolve(new Response(null, { status: 503 }))
+        return send(input, options)
+      }
+      return true
+    })()`)
+    await activate('[data-composer-actions] summary')
+    const retry = `${actions}.querySelector('[role=alert] + button')`
+    await waitFor('offer a retry', `Boolean(${retry}?.getClientRects().length) && window.scheduleFragmentRequests === 1`)
+
+    phase = 'retry and open the Composer date picker'
+    await activate('[data-composer-actions] [role=alert] + button')
+    await waitFor('load the date picker on retry', `${picker}?.getAttribute('aria-expanded') === 'false' && window.scheduleFragmentRequests === 2`)
+    await activate('[data-composer-actions] [data-date-time-trigger]')
+    await waitFor('open the loaded date picker', `${picker}?.getAttribute('aria-expanded') === 'true' &&
+      Boolean(document.querySelector('[data-date-time-panel]')?.getClientRects().length)`)
+
+    phase = 'open Queue'
+    await craft.window._call('loadURL', { url: `${origin}/queue` }, name)
+    await waitFor('hydrate Queue', `Boolean(document.querySelector('[data-posting-slots]') && window.stx)`)
+    await activate('[data-posting-slots] summary')
+    await waitFor('load the posting slots form', `Boolean(document.querySelector('[data-posting-slot-form]') &&
+      document.querySelector('[data-posting-slots]').open && !document.querySelector('[data-posting-slots] [data-stx-fragment]'))`)
+    await activate('[data-draft-feeds] summary')
+    await waitFor('load the draft feeds form', `Boolean(document.querySelector('[data-draft-feed-form]') &&
+      document.querySelector('[data-draft-feeds]').open && !document.querySelector('[data-draft-feeds] [data-stx-fragment]'))`)
+
+    phase = 'open Channels cleanup'
+    await craft.window._call('loadURL', { url: `${origin}/accounts` }, name)
+    await waitFor('hydrate Channels', `Boolean(document.querySelector('[data-purge-card]') && window.stx)`)
+    await activate('[data-purge-card] summary')
+    await waitFor('load the cleanup preview control', `Boolean(document.querySelector('[data-purge-preview-actions] button')?.getClientRects().length)`)
+
+    phase = 'open Settings Channels'
+    await craft.window._call('loadURL', { url: `${origin}/settings` }, name)
+    await waitFor('hydrate Settings with Channels deferred', `Boolean(window.stx &&
+      document.querySelector('[data-settings-pane="channels"][data-stx-fragment]') &&
+      document.querySelector('button[data-settings-item="general"][aria-selected="true"]')) &&
+      !document.querySelector('[data-workspace-channels]') && !window.stxRouter`)
+    await activate('button[data-settings-item="channels"]')
+    await waitFor('load the Settings Channels pane', `Boolean(document.querySelector(
+      '[data-settings-pane="channels"] [data-workspace-channels]')?.getClientRects().length)`)
+    await fetch(reportUrl, { method: 'POST', body: '{}' })
+  }
+  catch (error) {
+    const state = await evaluate(`JSON.stringify({ path: location.pathname, ready: document.readyState, bridge: !!window.craft, runtime: typeof window.stx,
+      publishDisabled: document.querySelector('[data-bluesky-publish]')?.disabled,
+      loadedScripts: performance.getEntriesByType('resource').filter(entry => entry.initiatorType === 'script').length,
+      menuOpen: ${actions}?.open, fragmentRequests: window.scheduleFragmentRequests,
+      settingsTab: document.querySelector('[data-settings-item][aria-selected="true"]')?.getAttribute('data-settings-item'),
+      channelFragment: Boolean(document.querySelector('[data-settings-pane="channels"][data-stx-fragment]')),
+      channelMarkup: Boolean(document.querySelector('[data-workspace-channels]')),
+      alerts: [...document.querySelectorAll('[role=alert]')].filter(element => element.getClientRects().length).map(element => element.textContent.trim()) })`).catch(() => null)
+    await fetch(reportUrl, { method: 'POST', body: JSON.stringify({
+      error: `Could not ${phase}. ${error instanceof Error ? error.message : String(error)} ${state ?? ''}`,
+    }) })
+  }
+}

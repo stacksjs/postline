@@ -2581,6 +2581,7 @@ async function checkCleanupPreview(cdp: Cdp): Promise<void> {
     await waitUntil('Cleanup becomes available', () => evaluate<boolean>(cdp, `Boolean(${card}?.getClientRects().length)`), 5_000)
     await evaluate(cdp, `${card}.querySelector('summary').focus()`)
     await pressKey(cdp, 'Enter', 13)
+    await waitUntil('The cleanup preview control is ready', () => evaluate<boolean>(cdp, `Boolean(${preview}?.getClientRects().length)`), 5_000)
     await evaluate(cdp, `${preview}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('The first cleanup preview is pending', () => evaluate<boolean>(cdp, 'window.cleanupTest.previews.length === 1'), 5_000)
@@ -3045,14 +3046,16 @@ async function checkPhoneNavigation(cdp: Cdp): Promise<void> {
   await auditPage(`${site}/composer`, { cdp })
   const picker = '[data-postline-schedule-picker] [data-date-time-trigger]'
   const actions = '[data-composer-actions]'
-  await waitUntil('The composer scheduling picker', () => evaluate<boolean>(cdp, `
-    document.querySelector('${picker}')?.getAttribute('aria-expanded') === 'false'`), 5_000)
+  await waitUntil('The composer publishing menu', () => evaluate<boolean>(cdp, `
+    Boolean(document.querySelector('${actions} summary')?.getClientRects().length)`), 5_000)
   const timezone = await evaluate<string>(cdp, `(async () => {
     const response = await fetch('/api/postline/bootstrap')
     return (await response.json()).data.workspace.timezone
   })()`)
   await evaluate(cdp, `document.querySelector('${actions} summary').focus()`)
   await pressKey(cdp, 'Enter', 13)
+  await waitUntil('The composer scheduling picker', () => evaluate<boolean>(cdp, `
+    document.querySelector('${picker}')?.getAttribute('aria-expanded') === 'false'`), 5_000)
   await pressKey(cdp, 'Tab', 9)
   await pressKey(cdp, 'Tab', 9)
   await waitUntil('Tab reaches Schedule in the open action menu', () => evaluate<boolean>(cdp, `
@@ -4677,6 +4680,8 @@ async function checkSpanishChannels(cdp: Cdp): Promise<void> {
 
   await evaluate(cdp, `document.querySelector('[data-purge-card] summary').focus()`)
   await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Spanish cleanup controls are ready', () => evaluate<boolean>(cdp, `
+    Boolean(document.querySelector('[data-purge-preview-actions] button')?.getClientRects().length)`), 5_000)
   await evaluate(cdp, `document.querySelector('[data-purge-preview-actions] button').focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Spanish cleanup preview uses the workspace result and keeps deletion locked', () => evaluate<boolean>(cdp, `

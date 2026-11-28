@@ -1,3 +1,4 @@
+import { checkWorkspaceInBrowser } from './desktop-browser'
 import type { RunWebviewAppOptions } from '@stacksjs/desktop-build'
 import { Database } from 'bun:sqlite'
 import { createHash } from 'node:crypto'
@@ -10,7 +11,9 @@ import { WORKSPACE_KEY_ID_FILE, WORKSPACE_KEY_SERVICE } from '../../app/Desktop/
 
 export async function runWebviewApp(options: RunWebviewAppOptions): Promise<number> {
   const testHome = process.cwd()
-  const paths = desktopAppPaths('Postline Desktop Check', { home: testHome, env: {} })
+  const browser = Bun.env.POSTLINE_SMOKE_MODE === 'browser'
+  const appName = browser ? 'Postline Desktop Browser Check' : 'Postline Desktop Check'
+  const paths = desktopAppPaths(appName, { home: testHome, env: {} })
   let workspaceExitCode = 1
 
   try {
@@ -19,11 +22,11 @@ export async function runWebviewApp(options: RunWebviewAppOptions): Promise<numb
       paths,
       logWhenDetached: false,
       spawn(command) {
-        // Treat the launch URL exactly as the native window does, including
-        // the one-time session exchange. No graphical window is opened in CI.
+        // Exchange the one-time launch URL in the HTTP client or Craft window.
         const launchUrl = command.find(arg => arg.startsWith('http://127.0.0.1:'))
-        const exited = launchUrl
-          ? checkWorkspace(launchUrl, paths.dataDir).catch((error) => {
+        const workspace = launchUrl && (browser ? checkWorkspaceInBrowser(launchUrl) : checkWorkspace(launchUrl, paths.dataDir))
+        const exited = workspace
+          ? workspace.catch((error) => {
               console.error(error instanceof Error ? error.message : String(error))
               return 1
             })
@@ -106,6 +109,18 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     check('the app runs on Postline\'s config: mail', String(config.email?.from?.address || '').startsWith('no-reply@') && (config.email as { server?: { enabled?: boolean } }).server?.enabled === false, JSON.stringify(config.email?.from))
   }
 
+  async function checkDeferredControls(html: string, name: string, selector: string, expectedMarkup: string): Promise<void> {
+    let path: string | null = null
+    new HTMLRewriter().on(selector, { element(element) { path = element.getAttribute('data-stx-fragment') } }).transform(html)
+    check(`the compiled ${name} is deferred`, Boolean(path) && !html.includes(expectedMarkup))
+    if (!path) return
+    const anonymous = await fetch(origin + path)
+    check(`the desktop gate protects ${name}`, anonymous.status === 401, String(anonymous.status))
+    const content = await call('GET', path)
+    check(`a signed-in window can load ${name}`,
+      content.status === 200 && content.type === 'application/json' && JSON.parse(content.text).html.includes(expectedMarkup))
+  }
+
   const page = await call('GET', '/composer')
   check('Composer comes from the built views', page.status === 200 && page.text.includes('data-testid="composer-page"'), `${page.status} ${page.type}`)
   const stylesheet = /href="(\/_stx\/style\.[a-f0-9]{16}\.css)"/.exec(page.text)?.[1]
@@ -130,19 +145,10 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   }
   const settings = await call('GET', '/settings')
   check('Settings comes from the built views', settings.status === 200 && settings.text.includes('data-testid="settings-page"'), `${settings.status} ${settings.type}`)
-  let channelsFragment: string | null = null
-  new HTMLRewriter().on('[data-settings-pane="channels"]', {
-    element(element) { channelsFragment = element.getAttribute('data-stx-fragment') },
-  }).transform(settings.text)
-  check('the compiled Settings shell defers the Channels pane',
-    Boolean(channelsFragment) && !settings.text.includes('data-workspace-channels'))
-  if (channelsFragment) {
-    const anonymous = await fetch(origin + channelsFragment)
-    check('the desktop gate protects deferred Channels controls', anonymous.status === 401, `${anonymous.status}`)
-    const content = await call('GET', channelsFragment)
-    check('the signed-in desktop window can get the Channels controls',
-      content.status === 200 && content.type === 'application/json' && /\bdata-workspace-channels\b/.test(JSON.parse(content.text).html))
-  }
+  await checkDeferredControls(settings.text, 'Settings Channels pane', '[data-settings-pane="channels"]', 'data-workspace-channels')
+  await checkDeferredControls(page.text, 'Composer scheduling controls', '[data-composer-actions] [data-stx-fragment]', 'data-postline-schedule-picker')
+  const queue = await call('GET', '/queue')
+  await checkDeferredControls(queue.text, 'Queue posting slots', '[data-posting-slots] [data-stx-fragment]', 'data-posting-slot-form')
   const hasCsrfBootstrap = (source: string): boolean => source.includes('/api/csrf') && source.includes('X-CSRF-Token')
   async function pageIncludes(html: string, matches: (source: string) => boolean): Promise<boolean> {
     if (matches(html)) return true
@@ -157,6 +163,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   const analytics = await call('GET', '/analytics')
   check('the desktop Analytics view survives its marketing namesake', analytics.status === 200 && analytics.text.includes('data-testid="analytics-page"'))
   const channels = await call('GET', '/accounts')
+  await checkDeferredControls(channels.text, 'Channels cleanup controls', '[data-purge-card] [data-stx-fragment]', 'data-purge-preview-actions')
   const language = Bun.env.POSTLINE_SMOKE_LOCALE === 'es' ? 'es' : 'en'
   const spanish = language === 'es'
   const xBrowser = spanish

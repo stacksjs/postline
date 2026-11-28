@@ -1,0 +1,59 @@
+<script server cache>
+import { workspaceText } from '../../app/Support/Localization/workspace'
+
+export const loadingLabel = workspaceText('workspace.deferred.loading')
+export const failedLabel = workspaceText('workspace.deferred.failed')
+export const retryLabel = workspaceText('workspace.deferred.retry')
+</script>
+
+<script client>
+import { loadStaticFragment } from '@stacksjs/stx/static-fragment-client'
+
+const active = useReactiveProp('active', false)
+const content = useRef<HTMLElement>('content')
+const loading = state(false)
+const failed = state(false)
+let request: AbortController | undefined
+
+async function load() {
+  const host = content.current
+  if (!host?.hasAttribute('data-stx-fragment') || request) return
+  const controller = new AbortController()
+  request = controller
+  loading.set(true)
+  failed.set(false)
+  try {
+    await loadStaticFragment(host, controller.signal)
+  }
+  catch {
+    if (!controller.signal.aborted) failed.set(true)
+  }
+  finally {
+    request = undefined
+    if (!controller.signal.aborted) loading.set(false)
+  }
+}
+
+function retry() {
+  const host = content.current
+  if (host) {
+    host.tabIndex = -1
+    host.focus({ preventScroll: true })
+  }
+  void load()
+}
+
+onMount(() => effect(() => {
+  if (active()) peek(() => void load())
+}))
+onDestroy(() => request?.abort())
+</script>
+
+<div class="contents">
+  <div ref="content" data-stx-defer-fragment><slot /></div>
+  <p class="m-0 p-2 text-muted text-xs" role="status" x-show="loading()" x-cloak>{{ loadingLabel }}</p>
+  <div class="p-2 text-xs" x-show="failed()" x-cloak>
+    <p class="m-0 text-danger" role="alert">{{ failedLabel }}</p>
+    <button class="text-info underline" type="button" @click="retry">{{ retryLabel }}</button>
+  </div>
+</div>

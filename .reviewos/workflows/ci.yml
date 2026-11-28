@@ -116,7 +116,7 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Check the compiled agent
-        run: bun scripts/desktop-check.ts
+        run: bun scripts/desktop-check.ts --browser
       - name: Build and verify the Mac app bundle
         run: |
           DESKTOP_SIGNING_IDENTITY=- bun scripts/build-desktop-release.ts

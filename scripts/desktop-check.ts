@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { appBundleFiles, appClientScripts, appConfigFiles, appMigrationFiles } from '@stacksjs/actions/build/macos-native'
-import { collectViewFiles, desktopLauncherCompileArgs, renderWebviewEntry } from '@stacksjs/desktop-build'
+import { collectViewFiles, desktopLauncherCompileArgs, fetchCraftRuntime, installedCraftVersion, renderWebviewEntry } from '@stacksjs/desktop-build'
 import desktop from '../config/desktop'
 
 const root = join(import.meta.dir, '..')
@@ -56,13 +56,28 @@ try {
   if (await compile.exited !== 0) throw new Error('Could not compile the desktop check.')
   // The launcher sets its own workspace and keys. A checkout's OAuth
   // redirects and other application settings must not leak into the fixture.
-  const run = Bun.spawn([outfile], {
-    cwd: scratch,
-    env: { PATH: process.env.PATH, POSTLINE_SMOKE_LOCALE: process.env.POSTLINE_WORKSPACE_LOCALE === 'es' ? 'es' : 'en' },
-    stdout: 'inherit',
-    stderr: 'inherit',
-  })
-  if (await run.exited !== 0) throw new Error('The compiled desktop check failed.')
+  const withBrowser = process.argv.includes('--browser')
+  let craftRuntime: string | undefined
+  if (withBrowser) {
+    const version = installedCraftVersion(root)
+    if (!version) throw new Error('Install the locked Craft SDK before running the compiled browser check.')
+    craftRuntime = (await fetchCraftRuntime({ target: 'darwin-arm64', version, directory: join(scratch, 'craft-runtime') })).binary
+  }
+
+  const modes = withBrowser ? ['http', 'browser'] : ['http']
+  for (const mode of modes) {
+    const run = Bun.spawn([outfile], {
+      cwd: scratch,
+      env: {
+        PATH: process.env.PATH,
+        POSTLINE_SMOKE_MODE: mode,
+        ...(craftRuntime && { POSTLINE_SMOKE_CRAFT: craftRuntime }),
+        POSTLINE_SMOKE_LOCALE: process.env.POSTLINE_WORKSPACE_LOCALE === 'es' ? 'es' : 'en',
+      },
+      stdout: 'inherit', stderr: 'inherit',
+    })
+    if (await run.exited !== 0) throw new Error(`The compiled desktop ${mode} check failed.`)
+  }
 }
 finally {
   rmSync(scratch, { recursive: true, force: true })

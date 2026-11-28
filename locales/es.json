@@ -1467,6 +1467,11 @@
         "deleteDataAndProfileCompleted": "Se borraron los datos del espacio de trabajo y el perfil de X de este Mac."
       }
     },
+    "deferred": {
+      "loading": "Cargando…",
+      "failed": "No se pudieron cargar estos controles.",
+      "retry": "Reintentar"
+    },
     "queuePanels": {
       "slots": {
         "title": "Horarios de publicación",
