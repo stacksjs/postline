@@ -2198,8 +2198,13 @@ async function checkChannels(cdp: Cdp): Promise<void> {
     await waitUntil('Channels reports a completed sign-in test', () => evaluate<boolean>(cdp, `
       [...document.querySelectorAll('[role=status]')].some(node => node.textContent.includes('LinkedIn sign-in passed.'))`), 5_000)
     await waitUntil('Channels loading without a disconnected flash', () => evaluate<boolean>(cdp, `
-      document.querySelector('[data-channels-loading]')?.getClientRects().length > 0
-      && !document.querySelector('[data-channel]')`), 5_000)
+      (() => {
+        const loading = document.querySelector('[data-channels-loading]')
+        const placeholders = [...(loading?.querySelectorAll(':scope > [aria-hidden=true]') ?? [])]
+        return loading?.closest('[aria-busy]')?.getAttribute('aria-busy') === 'true'
+          && placeholders.length === 3 && placeholders.every(card => card.getClientRects().length > 0)
+          && !document.querySelector('[data-channel]')
+      })()`), 5_000)
     await evaluate(cdp, 'window.releaseChannels()')
     const card = "document.querySelector('[data-channel=bluesky]')"
     await waitUntil('The shared channel cards and account health', () => evaluate<boolean>(cdp, `
