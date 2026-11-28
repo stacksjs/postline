@@ -4216,6 +4216,22 @@ async function checkSpanishListening(cdp: Cdp): Promise<void> {
     return ${mentions}?.innerText.includes('1 mención, 0 sin leer')
       && payload.data?.mentions?.some(mention => mention.body === 'Una mención de Postline' && mention.status === 'read')
   })()`), 5_000)
+
+  await evaluate(cdp, `${watch}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  const remove = `[...${listening}.querySelectorAll('aside button')].find(button => button.textContent.trim() === 'Eliminar')`
+  await waitUntil('The saved watch can be removed', () => evaluate<boolean>(cdp, `Boolean(${remove}?.getClientRects().length)`), 5_000)
+  await evaluate(cdp, `${remove}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  const confirm = `[...document.querySelectorAll('[role=alertdialog] button')].find(button => button.textContent.trim() === 'Eliminar regla')`
+  await waitUntil('The watch removal opens a confirmation dialog', () => evaluate<boolean>(cdp, `Boolean(${confirm}?.getClientRects().length)`), 5_000)
+  await evaluate(cdp, `${confirm}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Removing the selected watch restores focus to the empty editor', () => evaluate<boolean>(cdp, `(() => {
+    const name = ${listening}?.querySelector('input[placeholder="Menciones de la marca"]')
+    return name?.value === '' && document.activeElement === name && !${watch}
+      && ${mentions}?.querySelector('select[aria-label="Regla"]')?.value === '0'
+  })()`), 5_000)
 }
 
 async function checkSpanishAnalytics(cdp: Cdp): Promise<void> {

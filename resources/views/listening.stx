@@ -58,7 +58,7 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
             <label class="flex gap-3 items-center p-3 bg-panel-2 border border-line rounded-xl"><input type="checkbox" :checked="draftStatus() === 'active'" @change="draftStatus.set($event.target.checked ? 'active' : 'paused')"><span><strong class="block text-ink text-xs">{{ listeningText.watchActive }}</strong><small class="block mt-0.5 text-muted text-xs">{{ listeningText.schedulerChecks }}</small></span></label>
             <div class="flex gap-2 items-center pt-1">
               <Button className="flex-1" size="sm" type="submit" :loading="saving()" :label="saving() ? copy.saving : draftId() ? copy.updateRule : copy.createRule">{{ listeningText.createRule }}</Button>
-              <Button variant="danger" size="sm" :show="draftId()" :loading="deleting()" :label="deleting() ? copy.deleting : copy.deleteWatch" @click="deleteMonitor">{{ listeningText.deleteWatch }}</Button>
+              <Button variant="danger" size="sm" :show="draftId()" :loading="deleting()" :label="deleting() ? copy.deleting : copy.deleteWatch" @click="deleteMonitor($event)">{{ listeningText.deleteWatch }}</Button>
             </div>
           </form>
         </section>
@@ -303,15 +303,24 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
       }
     }
 
-    const deleteMonitor = async () => {
+    const deleteMonitor = async (event: MouseEvent) => {
       const id = draftId()
       if (deleting() || !id) return
+      const trigger = event.currentTarget
+      const origin = trigger instanceof HTMLButtonElement && trigger.ownerDocument.activeElement === trigger ? trigger : null
       if (!await stxConfirm(copy.deleteWarning, { title: copy.confirmDelete, type: 'error', confirmText: copy.deleteRule, cancelText: copy.cancel })) return
       deleting.set(true)
       try {
         await requestJson('/api/postline/listening/delete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) })
-        resetForm()
-        filterMonitorId.set(0)
+        if (draftId() === id) {
+          resetForm()
+          if (origin) void nextTick(() => {
+            const owner = origin.ownerDocument
+            if (owner.activeElement === origin || owner.activeElement === owner.body)
+              watchName.current?.focus()
+          })
+        }
+        if (filterMonitorId() === id) filterMonitorId.set(0)
         await loadData()
         showNotification({ title: copy.deleted, message: copy.deletedDescription, tone: 'success', id: 'listening-delete' })
       }
