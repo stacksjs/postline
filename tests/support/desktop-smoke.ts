@@ -557,8 +557,12 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     && JSON.parse(checkedLayout.text)?.data?.needsCheck === false && JSON.parse(checkedLayout.text)?.data?.needsLayoutCheck === false)
 
   const missingReply = await call('POST', '/api/postline/inbox/mentions/reply', { id: '99999', text: 'A fixture reply' })
+  const missingReplyMessage = spanish
+    ? 'Esa respuesta o mención ya no está en la Bandeja de entrada.'
+    : 'That reply or mention is no longer in Inbox.'
+  const missingReplyBody = JSON.parse(missingReply.text)
   check('the compiled agent rejects a public reply without a saved mention', missingReply.status === 422
-    && JSON.parse(missingReply.text)?.error === 'That reply or mention is no longer in Inbox.')
+    && missingReplyBody?.code === 'request_failed' && missingReplyBody?.error === missingReplyMessage)
 
   const published = await call('POST', '/api/postline/publish', { text: 'Published by the desktop check.', title: 'Desktop check', providers: 'blog' })
   check('publishing to the blog', published.status === 200 && JSON.parse(published.text)?.data?.results?.[0]?.ok === true, `${published.status} ${published.text.slice(0, 200)}`)
