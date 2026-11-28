@@ -4189,6 +4189,8 @@ async function checkSpanishListening(cdp: Cdp): Promise<void> {
   await waitUntil('The Spanish watch opens in the editor from the keyboard', () => evaluate<boolean>(cdp, `
     ${listening}?.querySelector('aside h2')?.textContent === 'Editar regla de escucha'
       && ${listening}?.querySelector('input[placeholder="Menciones de la marca"]')?.value === 'Marca de prueba'
+      && ${watch}?.getAttribute('aria-current') === 'true'
+      && ${mentions}?.querySelector('select[aria-label="Regla"]')?.selectedOptions[0]?.textContent === 'Marca de prueba'
       && [...${listening}.querySelectorAll('aside button')].some(button => button.innerText === 'Eliminar' && button.getClientRects().length)
   `), 5_000)
   const clear = `${listening}.querySelector('button[aria-label="Limpiar formulario"]')`
@@ -4203,6 +4205,8 @@ async function checkSpanishListening(cdp: Cdp): Promise<void> {
   await waitUntil('Clearing the watch editor returns focus to its empty name field', () => evaluate<boolean>(cdp, `(() => {
     const name = ${listening}.querySelector('input[placeholder="Menciones de la marca"]')
     return name?.value === '' && document.activeElement === name && !${clear}?.getClientRects().length
+      && ${watch}?.getAttribute('aria-current') !== 'true'
+      && ${mentions}?.querySelector('select[aria-label="Regla"]')?.selectedOptions[0]?.textContent === 'Marca de prueba'
   })()`), 5_000)
   const markRead = `[...${mentions}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Marcar todo como leído')`
   await evaluate(cdp, `${markRead}.focus()`)
