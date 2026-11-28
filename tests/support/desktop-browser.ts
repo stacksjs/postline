@@ -106,7 +106,9 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
 
     phase = 'open Queue'
     await craft.window._call('loadURL', { url: `${origin}/queue` }, name)
-    await waitFor('hydrate Queue', `Boolean(document.querySelector('[data-posting-slots]') && window.stx)`)
+    await waitFor('hydrate Queue', `document.readyState === 'complete' &&
+      Boolean(document.querySelector('[data-queue-tab][aria-selected="true"]') &&
+        document.querySelector('[data-posting-slots] [role="status"]:not([x-cloak])'))`)
     await activate('[data-posting-slots] summary')
     await waitFor('load the posting slots form', `Boolean(document.querySelector('[data-posting-slot-form]') &&
       document.querySelector('[data-posting-slots]').open && !document.querySelector('[data-posting-slots] [data-stx-fragment]'))`)
@@ -116,7 +118,8 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
 
     phase = 'open Channels cleanup'
     await craft.window._call('loadURL', { url: `${origin}/accounts` }, name)
-    await waitFor('hydrate Channels', `Boolean(document.querySelector('[data-purge-card]') && window.stx)`)
+    await waitFor('hydrate Channels', `document.readyState === 'complete' &&
+      Boolean(document.querySelector('[data-purge-card] [role="status"]:not([x-cloak])'))`)
     await activate('[data-purge-card] summary')
     await waitFor('load the cleanup preview control', `Boolean(document.querySelector('[data-purge-preview-actions] button')?.getClientRects().length)`)
 
@@ -136,6 +139,8 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
       publishDisabled: document.querySelector('[data-bluesky-publish]')?.disabled,
       loadedScripts: performance.getEntriesByType('resource').filter(entry => entry.initiatorType === 'script').length,
       menuOpen: ${actions}?.open, fragmentRequests: window.scheduleFragmentRequests,
+      postingSlotsOpen: document.querySelector('[data-posting-slots]')?.open,
+      postingSlotsFragment: Boolean(document.querySelector('[data-posting-slots] [data-stx-fragment]')),
       settingsTab: document.querySelector('[data-settings-item][aria-selected="true"]')?.getAttribute('data-settings-item'),
       channelFragment: Boolean(document.querySelector('[data-settings-pane="channels"][data-stx-fragment]')),
       channelMarkup: Boolean(document.querySelector('[data-workspace-channels]')),
