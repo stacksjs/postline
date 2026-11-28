@@ -1862,22 +1862,39 @@ async function checkPublicInbox(cdp: Cdp): Promise<void> {
   const openReply = `${inbox}.querySelector('button[aria-label="Reply to fixture-author.example"]')`
   await evaluate(cdp, `(() => {
     const original = window.fetch.bind(window)
+    let attempts = 0
     window.fetch = (target, options) => {
-      const response = original(target, options)
       if (new URL(target instanceof Request ? target.url : target, location.href).pathname !== '/api/postline/inbox/mentions/read')
-        return response
-      return new Promise(resolve => { window.finishPublicMark = () => resolve(response) })
+        return original(target, options)
+      const response = ++attempts === 1
+        ? Response.json({ ok: false, error: 'Could not mark this item as read.' }, { status: 422 })
+        : original(target, options)
+      return new Promise(resolve => {
+        window.finishPublicMark = () => {
+          window.finishPublicMark = null
+          resolve(response)
+        }
+      })
     }
   })()`)
-  await evaluate(cdp, `${mark}.focus()`)
-  await pressKey(cdp, 'Enter', 13)
-  await waitUntil('The selected public activity action announces its pending update', () => evaluate<boolean>(cdp, `
-    Boolean(window.finishPublicMark) && ${mark}.disabled && ${mark}.getAttribute('aria-busy') === 'true'
+  const markWithKeyboard = async () => {
+    await evaluate(cdp, `${mark}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('The selected public activity action announces its pending update', () => evaluate<boolean>(cdp, `
+      Boolean(window.finishPublicMark) && ${mark}.disabled && ${mark}.getAttribute('aria-busy') === 'true'
+    `), 5_000)
+  }
+  await markWithKeyboard()
+  await evaluate(cdp, `${sections}[1].focus(); window.finishPublicMark()`)
+  await waitUntil('A failed read update leaves focus where the reader moved it', () => evaluate<boolean>(cdp, `
+    ${inbox}.querySelector('[role=alert]').textContent === 'Could not mark this item as read.'
+      && !${mark}.disabled && document.activeElement === ${sections}[1]
   `), 5_000)
+  await markWithKeyboard()
   await evaluate(cdp, 'window.finishPublicMark()')
-  await waitUntil('Inbox marks the reply as read in the database', () => evaluate<boolean>(cdp, `(async () => {
+  await waitUntil('Inbox marks the reply as read and focuses the reply action', () => evaluate<boolean>(cdp, `(async () => {
     const payload = await fetch('/api/postline/inbox/mentions').then(response => response.json())
-    return !${mark}?.getClientRects().length
+    return !${mark}?.getClientRects().length && document.activeElement === ${openReply}
       && payload.data?.entries?.some(entry => entry.author === 'fixture-author.example' && entry.read)
   })()`), 5000)
   await evaluate(cdp, `(() => {
@@ -1918,8 +1935,8 @@ async function checkPublicInbox(cdp: Cdp): Promise<void> {
   await waitUntil('A rejected public reply keeps the authored text', () => evaluate<boolean>(cdp, `
     ${reply}.open && ${reply}.querySelector('[role=alert]').textContent === 'The original post is unavailable.'
       && ${reply}.querySelector('textarea').value === 'Reply from the browser fixture'
-      && !${submit}.disabled && ${submit}.getAttribute('aria-busy') === 'false'`), 5000)
-  await evaluate(cdp, `${submit}.focus()`)
+      && !${submit}.disabled && ${submit}.getAttribute('aria-busy') === 'false'
+      && document.activeElement === ${submit}`), 5000)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Inbox confirms the public reply and restores focus', () => evaluate<boolean>(cdp, `
     !${reply}.open && document.activeElement === ${openReply}

@@ -34,6 +34,7 @@ const loadError = state('')
 const syncFeedback = state('')
 const syncErrors = state<Array<{ provider: string, handle: string, message: string }>>([])
 const marking = state(0)
+const publicInbox = useRef<HTMLElement>('publicInbox')
 const replyDialog = useRef<HTMLDialogElement>('replyDialog')
 const replyEntry = state<PublicEntry | null>(null)
 const replyText = state('')
@@ -42,6 +43,20 @@ const sendingReply = state(false)
 const replyFeedback = state('')
 const replyInQueue = state(false)
 const endpoint = '/api/postline/inbox/mentions'
+
+function focusedWithin(container: Element | null | undefined) {
+  const active = container?.ownerDocument.activeElement
+  return active instanceof HTMLElement && container?.contains(active) ? active : null
+}
+
+function restoreFocus(origin: HTMLElement | null, target = origin) {
+  if (!origin || !target) return
+  void nextTick(() => {
+    const owner = origin.ownerDocument
+    if (target.isConnected && (owner.activeElement === origin || owner.activeElement === owner.body))
+      target.focus()
+  })
+}
 
 async function load(offset = 0) {
   loading.set(true)
@@ -80,17 +95,23 @@ async function sync() {
 
 async function markRead(id: number) {
   if (marking()) return
+  const row = publicInbox.current?.querySelector(`[data-public-entry="${id}"]`)
+  const focused = focusedWithin(row)
+  const origin = focused?.hasAttribute('data-public-mark-action') ? focused : null
+  let target = origin
   marking.set(id)
   loadError.set('')
   try {
     await requestJson(`${endpoint}/read`, { method: 'POST', body: JSON.stringify({ id }) })
     entries.set(entries().map(item => item.id === id ? { ...item, read: true } : item))
+    target = row?.querySelector<HTMLButtonElement>('button[data-public-reply-action]') ?? null
   }
   catch (error) {
     loadError.set(error instanceof Error ? error.message : copy.markReadFailed)
   }
   finally {
     marking.set(0)
+    restoreFocus(origin, target)
   }
 }
 
@@ -109,6 +130,7 @@ async function sendReply() {
   const item = replyEntry()
   const text = replyText().trim()
   if (!item || !text || sendingReply()) return
+  const origin = focusedWithin(replyDialog.current)
   sendingReply.set(true)
   replyError.set('')
   replyFeedback.set('')
@@ -124,6 +146,7 @@ async function sendReply() {
   }
   finally {
     sendingReply.set(false)
+    if (replyDialog.current?.open) restoreFocus(origin)
   }
 }
 
@@ -131,7 +154,7 @@ onMount(() => { void load() })
 </script>
 
 <template>
-  <section aria-labelledby="public-inbox-title" data-testid="public-inbox">
+  <section aria-labelledby="public-inbox-title" ref="publicInbox" data-testid="public-inbox">
     <Card padding="none" className="shadow-sm">
       <header class="flex flex-wrap gap-3 items-center justify-between px-4 py-3 border-b border-line">
         <h2 class="m-0 font-semibold text-ink text-sm" id="public-inbox-title">{{ publicInboxText.publicActivity }}</h2>
@@ -154,7 +177,7 @@ onMount(() => { void load() })
         <StxLink class="text-info text-ui underline" to="/accounts">{{ publicInboxText.openChannels }}</StxLink>
       </EmptyState>
       <div class="divide-line divide-y" :show="entries().length">
-        <article x-for="item in entries()" :key="item.id" class="grid gap-2 px-4 py-3" :class="item.read ? '' : 'bg-info-soft'">
+        <article x-for="item in entries()" :key="item.id" :data-public-entry="item.id" class="grid gap-2 px-4 py-3" :class="item.read ? '' : 'bg-info-soft'">
           <div class="flex flex-wrap gap-2 items-center">
             <NetworkChip :provider="item.provider" size="small" />
             <strong class="text-ink text-ui" :text="item.author"></strong>
@@ -163,9 +186,9 @@ onMount(() => { void load() })
           </div>
           <p class="m-0 break-words text-body text-ui whitespace-pre-line" :show="item.body" :text="item.body"></p>
           <div class="flex flex-wrap gap-3 items-center">
-            <Button variant="ghost" size="xs" :ariaLabel="words.t('replyToAuthor', { author: item.author })" @click="openReply(item)">{{ publicInboxText.reply }}</Button>
+            <Button variant="ghost" size="xs" data-public-reply-action :ariaLabel="words.t('replyToAuthor', { author: item.author })" @click="openReply(item)">{{ publicInboxText.reply }}</Button>
             <a class="text-info text-ui underline" :href="item.url" target="_blank" rel="noopener noreferrer">{{ publicInboxText.openOriginal }}</a>
-            <Button variant="ghost" size="xs" :show="!item.read" :disabled="marking() !== 0" :loading="marking() === item.id" :ariaLabel="words.t('markAuthorRead', { author: item.author })" @click="markRead(item.id)">{{ publicInboxText.markRead }}</Button>
+            <Button variant="ghost" size="xs" data-public-mark-action :show="!item.read" :disabled="marking() !== 0" :loading="marking() === item.id" :ariaLabel="words.t('markAuthorRead', { author: item.author })" @click="markRead(item.id)">{{ publicInboxText.markRead }}</Button>
           </div>
         </article>
       </div>
