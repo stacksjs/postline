@@ -43,10 +43,10 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
           </div>
         </section>
         <Card padding="none" className="shadow-sm">
-          <header class="grid gap-2.5 px-4 py-3 border-b border-line">
+          <header class="grid gap-2.5 px-4 py-3 border-b border-line" ref="conversationFilters">
             <div class="flex gap-2 items-center justify-between">
               <h2 class="m-0 font-semibold text-ink text-sm" :text="statusFilter() === 'archived' ? copy.archived : copy.title">{{ inboxText.title }}</h2>
-              <Button variant="secondary" size="xs" :label="statusFilter() === 'archived' ? copy.showInbox : copy.showArchived" @click="toggleStatusFilter">{{ inboxText.showArchived }}</Button>
+              <Button variant="secondary" size="xs" data-inbox-status-filter :label="statusFilter() === 'archived' ? copy.showInbox : copy.showArchived" @click="toggleStatusFilter">{{ inboxText.showArchived }}</Button>
             </div>
             <select class="px-3 h-8 text-ink text-xs bg-panel-2 border border-field-line rounded-lg" aria-label="{{ inboxText.network }}" @change="setProviderFilter($event.target.value)">
               <option value="">{{ inboxText.allNetworks }}</option>
@@ -107,7 +107,7 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
           </div>
         </div>
 
-        <div class="contents" x-show="activeId()">
+        <div class="contents" ref="activeThread" x-show="activeId()">
           <header class="flex flex-wrap gap-3 items-center justify-between px-4 py-3.5 border-b border-line">
             <div class="flex gap-3 items-center min-w-0">
               <NetworkChip :provider="activeProvider()" />
@@ -238,6 +238,8 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
       else drafts.delete(activeId())
     }
     const threadList = useRef('threadList')
+    const activeThread = useRef<HTMLElement>('activeThread')
+    const conversationFilters = useRef<HTMLElement>('conversationFilters')
     /** Within this many pixels of the bottom counts as reading the newest. */
     const NEAR_BOTTOM = 80
     const scrollToNewest = () => {
@@ -572,7 +574,7 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
       const nextStatus = statusFilter() === 'archived' ? 'open' : 'archived'
       try {
         await postJson('/api/postline/inbox/archive', { conversation_id: conversationId, status: nextStatus })
-        if (activeId() === conversationId) selectConversation(0)
+        if (activeId() === conversationId) closeArchivedConversation()
         await loadConversations()
         showNotification({
           title: nextStatus === 'archived' ? copy.archivedTitle : copy.restoredTitle,
@@ -584,6 +586,19 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
       catch (error) {
         showNotification({ title: copy.updateConversationFailed, message: error instanceof Error ? error.message : String(error), tone: 'error', id: 'inbox-archive' })
       }
+    }
+
+    const closeArchivedConversation = () => {
+      const panel = activeThread.current
+      const focused = panel?.ownerDocument.activeElement
+      selectConversation(0)
+      if (!focused || !panel?.contains(focused)) return
+      void nextTick(() => {
+        const owner = focused.ownerDocument
+        if (activeId() || inboxSection() !== 'messages') return
+        if (owner.activeElement === focused || owner.activeElement === owner.body)
+          conversationFilters.current?.querySelector<HTMLButtonElement>('button[data-inbox-status-filter]')?.focus()
+      })
     }
 
     // A hidden tab asks for nothing (#184); quiet refreshes merge by id.

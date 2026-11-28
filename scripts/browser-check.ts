@@ -1972,6 +1972,7 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
       { id: 701, provider: 'bluesky', participantHandle: 'first.example', participantName: 'First conversation', unreadCount: 0 },
       { id: 702, provider: 'mastodon', participantHandle: 'second.example', participantName: 'Second conversation', unreadCount: 0 },
     ]
+    const archived = new Set()
     const ok = data => Response.json({ ok: true, data })
     const fresh = (id, number, body, direction = 'incoming') => ({
       id: id * 10 + number, provider: id === 701 ? 'bluesky' : 'mastodon', direction, body,
@@ -1982,9 +1983,10 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
       const url = new URL(request.url)
       if (url.pathname === '/api/postline/inbox') {
         const provider = url.searchParams.get('provider')
+        const showingArchived = url.searchParams.get('status') === 'archived'
         if (provider === 'bluesky')
           await new Promise(resolve => { input.finishFirstFilter = resolve })
-        return ok({ conversations: conversations.filter(item => item.id !== input.archived && (!provider || item.provider === provider)) })
+        return ok({ conversations: conversations.filter(item => archived.has(item.id) === showingArchived && (!provider || item.provider === provider)) })
       }
       if (url.pathname === '/api/postline/inbox/thread') {
         const id = Number(url.searchParams.get('conversation_id'))
@@ -2007,8 +2009,10 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
       }
       if (url.pathname === '/api/postline/inbox/archive') {
         const operation = await request.json()
+        input.archiveOperation = operation
         await new Promise(resolve => { input.finishArchive = resolve })
-        input.archived = operation.conversation_id
+        if (operation.status === 'archived') archived.add(operation.conversation_id)
+        else archived.delete(operation.conversation_id)
         return ok({})
       }
       return realFetch(target, options)
@@ -2016,6 +2020,8 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
   ` })
   const aside = "document.querySelector('[data-testid=inbox-page] aside')"
   const entry = (name: string) => `[...${aside}.querySelectorAll('button')].find(button => button.innerText.includes(${JSON.stringify(name)}))`
+  const statusSwitch = `[...${aside}.querySelectorAll('button')].find(button => ['Show archived', 'Show inbox'].includes(button.innerText.trim()))`
+  const network = `${aside}.querySelector('select[aria-label=Network]')`
   const thread = "document.querySelector('[data-inbox-thread]')"
   const older = `[...${thread}.querySelectorAll('button')].find(button => ['Show older messages', 'Loading…'].includes(button.innerText.trim()) && button.getClientRects().length)`
   const editor = "document.querySelector('[data-testid=inbox-page] textarea[aria-label=Reply]')"
@@ -2079,13 +2085,36 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
     if (!await evaluate<boolean>(cdp, `${editor}.value === 'Next unfinished reply'`))
       throw new Error('Completing the previous send erased the next draft.')
 
-    const archive = "[...document.querySelectorAll('section[aria-label=Conversation] header button')].find(button => button.innerText.trim() === 'Archive')"
+    const threadAction = (label: string) => `[...document.querySelectorAll('section[aria-label=Conversation] header button')].find(button => button.innerText.trim() === ${JSON.stringify(label)})`
+    const archive = threadAction('Archive')
+    const restore = threadAction('Restore')
+    const archivePending = (id: number, status: 'archived' | 'open') => evaluate<boolean>(cdp, `
+      window.directMessageFixture.archiveOperation?.conversation_id === ${id}
+        && window.directMessageFixture.archiveOperation?.status === '${status}'
+        && Boolean(window.directMessageFixture.finishArchive)`)
     await activate(archive)
-    await waitUntil('The second conversation starts archiving', () => evaluate<boolean>(cdp, 'Boolean(window.directMessageFixture.finishArchive)'), 5_000)
+    await waitUntil('The second conversation starts archiving', () => archivePending(702, 'archived'), 5_000)
     await select('First')
+    await evaluate(cdp, `${network}.focus()`)
     await evaluate(cdp, 'window.directMessageFixture.finishArchive()')
-    await waitUntil('Archiving an earlier selection preserves the thread currently open', () => evaluate<boolean>(cdp, `
-      !(${entry('Second conversation')}) && ${thread}.innerText.includes('First latest message')`), 5_000)
+    await waitUntil('Archiving an earlier selection preserves the open thread and focus', () => evaluate<boolean>(cdp, `
+      !(${entry('Second conversation')}) && ${thread}.innerText.includes('First latest message')
+        && document.activeElement === ${network}`), 5_000)
+
+    await activate(archive)
+    await waitUntil('The first conversation starts archiving', () => archivePending(701, 'archived'), 5_000)
+    await evaluate(cdp, 'window.directMessageFixture.finishArchive()')
+    await waitUntil('Archiving the open conversation focuses the archive switch', () => evaluate<boolean>(cdp, `
+      !${thread}.getClientRects().length && document.activeElement === (${statusSwitch})`), 5_000)
+    await pressKey(cdp, 'Enter', 13)
+    await select('First')
+    await activate(restore)
+    await waitUntil('The first conversation starts restoring', () => archivePending(701, 'open'), 5_000)
+    await evaluate(cdp, 'window.directMessageFixture.finishArchive()')
+    await waitUntil('Restoring the open conversation focuses the inbox switch', () => evaluate<boolean>(cdp, `
+      !${thread}.getClientRects().length && document.activeElement === (${statusSwitch})`), 5_000)
+    await pressKey(cdp, 'Enter', 13)
+    await select('First')
 
     await pressFilter('bluesky')
     await waitUntil('The first filter request is pending', () => evaluate<boolean>(cdp, 'Boolean(window.directMessageFixture.finishFirstFilter)'), 5_000)
