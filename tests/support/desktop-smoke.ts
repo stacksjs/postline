@@ -108,6 +108,26 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
 
   const page = await call('GET', '/composer')
   check('Composer comes from the built views', page.status === 200 && page.text.includes('data-testid="composer-page"'), `${page.status} ${page.type}`)
+  const stylesheet = /href="(\/_stx\/style\.[a-f0-9]{16}\.css)"/.exec(page.text)?.[1]
+  check('the compiled Composer links a fingerprinted stylesheet', Boolean(stylesheet))
+  if (stylesheet) {
+    const headers = { origin, cookie: sessionCookie }
+    const plain = await fetch(origin + stylesheet, { headers: { ...headers, 'accept-encoding': 'identity' } })
+    const compressed = await fetch(origin + stylesheet, {
+      headers: { ...headers, 'accept-encoding': 'gzip' },
+      decompress: false,
+    })
+    const css = await plain.text()
+    const gzip = await compressed.arrayBuffer()
+    check('the compiled agent serves fingerprinted CSS with an immutable cache', [plain, compressed].every(asset =>
+      asset.ok && asset.headers.get('content-type')?.startsWith('text/css')
+        && asset.headers.get('cache-control') === 'public, max-age=31536000, immutable'
+        && asset.headers.get('vary') === 'Accept-Encoding'))
+    check('gzip preserves the stylesheet and reduces its transfer size', !plain.headers.has('content-encoding')
+      && compressed.headers.get('content-encoding') === 'gzip'
+      && gzip.byteLength < new TextEncoder().encode(css).byteLength
+      && new TextDecoder().decode(Bun.gunzipSync(gzip)) === css)
+  }
   const settings = await call('GET', '/settings')
   check('Settings comes from the built views', settings.status === 200 && settings.text.includes('data-testid="settings-page"'), `${settings.status} ${settings.type}`)
   const hasCsrfBootstrap = (source: string): boolean => source.includes('/api/csrf') && source.includes('X-CSRF-Token')
