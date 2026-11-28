@@ -48,8 +48,8 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
     <form class="flex flex-wrap gap-2 items-center" role="search" aria-label="{{ queueText.posts }}" @submit.prevent="searchPosts">
       <label class="sr-only" for="queue-search">{{ queueText.searchField }}</label>
       <input class="px-3 h-9 w-full sm:max-w-xs text-ink text-ui bg-panel border border-field-line rounded-lg" id="queue-search" type="search" placeholder="{{ queueText.searchPlaceholder }}" maxlength="200" x-model="searchText">
-      <button class="px-3 h-9 font-semibold text-on-accent text-ui bg-accent hover:bg-accent-hover rounded-lg" type="submit">{{ queueText.search }}</button>
-      <button class="px-3 h-9 font-medium text-muted text-ui hover:text-ink rounded-lg" type="button" x-show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</button>
+      <Button size="sm" className="min-h-9" type="submit">{{ queueText.search }}</Button>
+      <Button variant="ghost" size="sm" className="min-h-9" :show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</Button>
     </form>
 
     {{-- x-cloak on both views: neither paints before the stored choice is

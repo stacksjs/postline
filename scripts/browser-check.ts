@@ -447,6 +447,9 @@ async function checkQueueKeyboard(cdp: Cdp): Promise<void> {
 
   await evaluate(cdp, 'document.getElementById("queue-search")?.focus()')
   await cdp.send('Input.insertText', { text: 'keyboard smoke test' })
+  await pressKey(cdp, 'Tab', 9)
+  if (!await evaluate<boolean>(cdp, `document.activeElement?.matches('form[role="search"] button[type="submit"]')`))
+    fail('queue', 'keyboard', 'Tab did not reach the search submit button')
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The post search result', () => evaluate<boolean>(cdp, `document.querySelector('#queue-results[aria-label="Matching posts"] article')?.textContent.includes('A draft for the keyboard smoke test')`), 5_000)
 
