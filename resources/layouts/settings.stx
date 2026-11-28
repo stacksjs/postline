@@ -10,6 +10,7 @@ useHead({ htmlAttrs: { lang: workspaceLocale } })
 
 @head
   <meta name="stx-router" content="off">
+  <meta name="stx-css-group" content="postline-workspace" data-stx-bundle-styles>
   <meta name="color-scheme" content="light dark">
   {{-- The workspace is private: keep every signed-in page and the sign-in page out of search engines, and out of the sitemap, which skips noindex pages. --}}
   <meta name="robots" content="noindex, nofollow">

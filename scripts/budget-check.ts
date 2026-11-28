@@ -6,7 +6,8 @@
  * Run after `bun run build:frontend`. It measures the gzip size of the
  * page's inline scripts, including inert island setup, and its initial
  * local script assets. It also counts linked and inline stylesheets and
- * preloaded fonts. The CI site job uses it to enforce budgets and flag
+ * preloaded fonts, and measures the new CSS on workspace navigations (#185).
+ * The CI site job uses it to enforce budgets and flag
  * scripts, stylesheets, fonts, and images loaded from another origin.
  * With --locale, every measured page must declare the expected language.
  */
@@ -22,11 +23,12 @@ const { values: { locale }, positionals: [directory = 'dist'] } = parseArgs({
 })
 const dist = resolve(import.meta.dir, '..', directory)
 const KB = 1024
-export const BUDGETS = { script: 150 * KB, css: 30 * KB, fonts: 60 * KB }
+export const BUDGETS = { script: 150 * KB, css: 30 * KB, fonts: 60 * KB, navigationCss: 5 * KB }
 const SCRIPT_TYPES = new Set(['module', 'text/javascript', 'application/javascript', 'stx/island'])
 
 /** The workspace pages, which carry the app's scripts. */
-const APP_PAGES = ['composer', 'queue', 'timeline', 'analytics', 'campaigns', 'listening', 'inbox', 'accounts', 'activity', 'writing', 'settings', 'login', 'setup']
+const WORKSPACE_PAGES = ['composer', 'queue', 'timeline', 'analytics', 'campaigns', 'listening', 'inbox', 'accounts', 'activity', 'writing', 'settings']
+const APP_PAGES = [...WORKSPACE_PAGES, 'login', 'setup']
 
 const gz = (text: string | Uint8Array): number => gzipSync(typeof text === 'string' ? Buffer.from(text) : text).length
 function local(path: string): string | null {
@@ -37,6 +39,8 @@ function local(path: string): string | null {
 
 const failures: string[] = []
 const rows: string[] = []
+const cssByPage = new Map<string, { inline: number, linked: Map<string, number> }>()
+const cssWeights = new Map<string, number>()
 for (const page of APP_PAGES) {
   const file = join(dist, `${page}.html`)
   if (!existsSync(file)) {
@@ -67,12 +71,25 @@ for (const page of APP_PAGES) {
   if (inlineScripts.length) script += gz(inlineScripts.join('\n'))
 
   const inlineStyles = Array.from(html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi), match => match[1])
-  let css = inlineStyles.length ? gz(inlineStyles.join('\n')) : 0
+  const inline = inlineStyles.length ? gz(inlineStyles.join('\n')) : 0
+  const linked = new Map<string, number>()
+  let css = inline
   for (const match of html.matchAll(/<link\b[^>]*rel\s*=\s*["']stylesheet["'][^>]*>/gi)) {
     const href = match[0].match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1]
     const path = href ? local(href) : null
-    if (path) css += gz(readFileSync(path))
+    if (!href || !path) {
+      failures.push(`${page}: stylesheet missing from the build (${href ?? 'no URL'})`)
+      continue
+    }
+    let weight = cssWeights.get(path)
+    if (weight === undefined) {
+      weight = gz(readFileSync(path))
+      cssWeights.set(path, weight)
+    }
+    linked.set(href, weight)
+    css += weight
   }
+  cssByPage.set(page, { inline, linked })
 
   // The fonts a page waits for: the ones it preloads. Others named in its CSS
   // load only when text set in them is drawn.
@@ -96,7 +113,27 @@ for (const page of APP_PAGES) {
   if (fonts > limit.fonts) failures.push(`${page}: fonts ${(fonts / KB).toFixed(1)} KB, budget ${limit.fonts / KB} KB`)
 }
 
+let largest = { from: '', to: '', bytes: 0 }
+for (const from of WORKSPACE_PAGES) {
+  const previous = cssByPage.get(from)
+  if (!previous) continue
+  for (const to of WORKSPACE_PAGES) {
+    const next = cssByPage.get(to)
+    if (from === to || !next) continue
+    // A full document can reuse linked assets but must carry its inline CSS again.
+    let bytes = next.inline
+    for (const [href, weight] of next.linked) {
+      if (!previous.linked.has(href)) bytes += weight
+    }
+    if (bytes > largest.bytes) largest = { from, to, bytes }
+    if (bytes >= BUDGETS.navigationCss)
+      failures.push(`${from} → ${to}: ${(bytes / KB).toFixed(2)} KiB of new CSS, must be under ${BUDGETS.navigationCss / KB} KiB`)
+  }
+}
+
 console.log(rows.join('\n'))
+if (largest.bytes)
+  console.log(`Largest workspace navigation CSS transfer: ${(largest.bytes / KB).toFixed(2)} KiB (${largest.from} → ${largest.to})`)
 if (failures.length) {
   console.error(`\n${failures.length} failed checks:\n${failures.map(line => `  ${line}`).join('\n')}`)
   process.exit(1)

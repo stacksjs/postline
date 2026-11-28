@@ -11,7 +11,7 @@
       unicode-range below tells the browser. Rebuild them from the upstream
       Geist release with fontTools' pyftsubset and the same ranges. --}}
   <link rel="preload" href="/assets/fonts/geist/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-  <style>
+  <style data-stx-shared-style>
     @font-face {
       font-family: 'Geist';
       src: url('/assets/fonts/geist/Geist-Variable.woff2') format('woff2');

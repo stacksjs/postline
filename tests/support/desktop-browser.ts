@@ -8,7 +8,7 @@ export async function checkWorkspaceInBrowser(launchUrl: string): Promise<number
   // The companion is test-only. Its in-memory origin exposes no app controls,
   // and only the two unguessable paths accept requests.
   const path = '/' + randomUUID()
-  const verdict = Promise.withResolvers<{ error?: string }>()
+  const verdict = Promise.withResolvers<{ error?: string, cssBytes?: number }>()
   const controller = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
@@ -36,6 +36,7 @@ export async function checkWorkspaceInBrowser(launchUrl: string): Promise<number
       new Promise<never>((_, reject) => { deadline = setTimeout(() => reject(new Error('Craft did not report a browser result.')), 60_000) }),
     ])
     if (result.error) throw new Error(result.error)
+    console.log(`Composer to Settings reused the shared stylesheet and downloaded ${result.cssBytes} bytes of new CSS.`)
     console.log('The compiled Mac views load and retry optional controls in Craft.')
     return 0
   }
@@ -80,6 +81,12 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
     if (!await evaluate(`Boolean(${actions}.querySelector('[data-stx-fragment]')) && !(${picker}) &&
       !performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname.startsWith('/_stx-fragments/'))`))
       throw new Error('The desktop Composer downloaded its scheduling controls before opening the menu.')
+
+    const stylesheetTiming = `JSON.stringify(performance.getEntriesByType('resource')
+      .filter(entry => new URL(entry.name).origin === location.origin && entry.name.endsWith('.css'))
+      .map(entry => ({ path: new URL(entry.name).pathname, transferred: entry.transferSize, bytes: entry.encodedBodySize })))`
+    const readStylesheets = async () => JSON.parse(String(await evaluate(stylesheetTiming))) as { path: string, transferred: number, bytes: number }[]
+    const composerStyles = await readStylesheets()
 
     phase = 'fail the first schedule fragment request'
     await evaluate(`(() => {
@@ -132,7 +139,15 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
     await activate('button[data-settings-item="channels"]')
     await waitFor('load the Settings Channels pane', `Boolean(document.querySelector(
       '[data-settings-pane="channels"] [data-workspace-channels]')?.getClientRects().length)`)
-    await fetch(reportUrl, { method: 'POST', body: '{}' })
+    phase = 'reuse Composer stylesheets in Settings'
+    const settingsStyles = await readStylesheets()
+    const shared = settingsStyles.filter(style => composerStyles.some(warm => warm.path === style.path))
+    if (!shared.length || shared.some(style => style.transferred !== 0))
+      throw new Error(`Expected Settings to reuse the cached shared stylesheet. ${JSON.stringify({ composerStyles, settingsStyles })}`)
+    const cssBytes = settingsStyles.filter(style => style.transferred > 0).reduce((bytes, style) => bytes + style.bytes, 0)
+    if (!Number.isFinite(cssBytes) || cssBytes <= 0 || cssBytes >= 5 * 1024)
+      throw new Error(`Settings downloaded ${cssBytes} bytes of new CSS. Expected a nonempty sheet under 5 KiB.`)
+    await fetch(reportUrl, { method: 'POST', body: JSON.stringify({ cssBytes }) })
   }
   catch (error) {
     const state = await evaluate(`JSON.stringify({ path: location.pathname, ready: document.readyState, bridge: !!window.craft, runtime: typeof window.stx,
