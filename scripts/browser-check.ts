@@ -3755,6 +3755,7 @@ async function watchPageSecurity(cdp: Cdp): Promise<void> {
 }
 
 async function checkFirstRun(cdp: Cdp): Promise<void> {
+  const language = JSON.stringify(spanishWorkspace ? 'es' : 'en')
   const copy = spanishWorkspace
     ? {
         login: 'Inicia sesión en Postline', setup: 'Configurar un espacio de trabajo nuevo',
@@ -3810,7 +3811,7 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
   const login = `document.querySelector('[data-testid="login-page"]')`
   const setupLink = `document.querySelector('a[href="/setup"]')`
   await waitUntil('Sign-in offers setup in the workspace language', () => evaluate<boolean>(cdp, `
-    ${login}?.lang === ${JSON.stringify(spanishWorkspace ? 'es' : 'en')}
+    document.documentElement.lang === ${language} && ${login}?.lang === ${language}
       && ${login}.querySelector('h1')?.textContent === ${JSON.stringify(copy.login)}
       && Boolean(${setupLink}?.getClientRects().length)
       && ${setupLink}.textContent.trim() === ${JSON.stringify(copy.setup)}
@@ -3871,6 +3872,8 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
   }
   await click(setupLink)
   await heading(copy.account)
+  await waitUntil('Setup declares the workspace language', () => evaluate<boolean>(cdp, `
+    document.documentElement.lang === ${language} && ${setup}?.lang === ${language}`), 5_000)
   const workspaceName = marketingScreenshots ? 'Northstar Studio' : 'Browser Workspace'
   await type(input('name'), marketingScreenshots ? 'Alex Rivera' : 'Browser Check')
   await type(input('email'), marketingScreenshots ? 'alex@northstar.example' : 'check@postline.test')

@@ -148,7 +148,16 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Capture current Composer and Queue screenshots
         run: bun scripts/browser-check.ts --marketing-screenshots
-      - name: Build the site
+      - name: Spanish workspace production budgets
+        env:
+          POSTLINE_WORKSPACE_LOCALE: es
+        run: |
+          set -e
+          bun run build:frontend
+          bun scripts/budget-check.ts --locale es
+      - name: Build the English site
+        env:
+          POSTLINE_WORKSPACE_LOCALE: en
         run: bun run build:frontend
       - name: Marketing metadata and sitemap
         run: bun scripts/marketing-check.ts
@@ -162,8 +171,8 @@ jobs:
           if [ -n "$LEFT" ]; then echo "TypeScript left in dist/:"; echo "$LEFT"; exit 1; fi
       # Script, CSS and font weight per app page, and nothing fetched from
       # another origin (#188).
-      - name: Weight budgets
-        run: bun scripts/budget-check.ts
+      - name: English workspace production budgets
+        run: bun scripts/budget-check.ts --locale en
       - name: Marketing Lighthouse budgets
         run: bun scripts/marketing-lighthouse.ts
 
@@ -204,3 +213,5 @@ jobs:
         run: bun scripts/browser-extension-check.ts
       - name: Open every view under the production security policy
         run: bun scripts/browser-check.ts --production
+      - name: Check the Spanish workspace under the production security policy
+        run: bun scripts/browser-check.ts --production --workspace-spanish

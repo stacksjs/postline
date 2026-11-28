@@ -4,6 +4,8 @@
 import { isMarketingSite } from '../../app/Support/Marketing/site'
 import { workspaceLocale, workspaceSetupText } from '../../app/Support/Localization/workspace'
 
+useHead({ htmlAttrs: { lang: workspaceLocale } })
+
 export const setupLocale = workspaceLocale
 export const setupText = workspaceSetupText.labels
 export const setupMessages = workspaceSetupText.client

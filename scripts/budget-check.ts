@@ -1,20 +1,26 @@
 /**
  * Hold the built site to its weight budgets (#188).
  *
- *   bun scripts/budget-check.ts [dist]
+ *   bun scripts/budget-check.ts [dist] [--locale en|es]
  *
  * Run after `bun run build:frontend`. It measures the gzip size of the
  * page's inline scripts, including inert island setup, and its initial
  * local script assets. It also counts linked and inline stylesheets and
  * preloaded fonts. The CI site job uses it to enforce budgets and flag
  * scripts, stylesheets, fonts, and images loaded from another origin.
+ * With --locale, every measured page must declare the expected language.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
+import { parseArgs } from 'node:util'
 import { gzipSync } from 'node:zlib'
 
-const dist = resolve(import.meta.dir, '..', process.argv[2] || 'dist')
+const { values: { locale }, positionals: [directory = 'dist'] } = parseArgs({
+  allowPositionals: true,
+  options: { locale: { type: 'string' } },
+})
+const dist = resolve(import.meta.dir, '..', directory)
 const KB = 1024
 export const BUDGETS = { script: 150 * KB, css: 30 * KB, fonts: 60 * KB }
 const SCRIPT_TYPES = new Set(['module', 'text/javascript', 'application/javascript', 'stx/island'])
@@ -38,6 +44,10 @@ for (const page of APP_PAGES) {
     continue
   }
   const html = readFileSync(file, 'utf8')
+  if (locale !== undefined) {
+    const language = html.match(/<html\b[^>]*\s+lang\s*=\s*["']([^"']+)["']/i)?.[1]
+    if (language !== locale) failures.push(`${page}: expected document language ${locale}, found ${language ?? 'none'}`)
+  }
 
   let script = 0
   const inlineScripts: string[] = []
@@ -88,7 +98,7 @@ for (const page of APP_PAGES) {
 
 console.log(rows.join('\n'))
 if (failures.length) {
-  console.error(`\n${failures.length} over budget:\n${failures.map(line => `  ${line}`).join('\n')}`)
+  console.error(`\n${failures.length} failed checks:\n${failures.map(line => `  ${line}`).join('\n')}`)
   process.exit(1)
 }
 console.log('\nEvery app page is within its budgets.')

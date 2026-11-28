@@ -39,10 +39,12 @@ reviewos run ci.yml --ref main --watch --repo stacks/postline
 
 `reviewos login` signs the CLI in once; the token is kept in the keychain.
 
-The site job checks the gzipped asset budgets and runs Lighthouse on the built
-marketing homepage through the same gateway used in production. The mobile
-and desktop profiles each need at least 95 in every category. The job retains
-the Lighthouse reports as artifacts.
+The site job checks the gzipped asset budgets and document language in
+separate Spanish and English builds. It builds English last for the marketing
+checks and runs Lighthouse on the built homepage through the same gateway
+used in production. The mobile and desktop profiles each need at least 95 in
+every category. The job retains the Lighthouse reports as artifacts. The
+browser job runs the production checks in both workspace languages.
 
 ## What the workflows assume
 
