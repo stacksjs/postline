@@ -2745,9 +2745,14 @@ async function checkDesktopNetworkConsent(cdp: Cdp): Promise<void> {
     `), 5_000)
     const connect = `[...document.querySelectorAll('[data-channel=twitter] button')].find(button => button.textContent.trim() === ${JSON.stringify(copy.connect)})`
     const test = `[...document.querySelectorAll('[data-network-app=twitter] button')].find(button => button.textContent.trim() === ${JSON.stringify(copy.test)})`
+    const twitterSettings = "document.querySelector('[data-network-app=twitter] summary')"
     for (const testOnly of [false, true]) {
       const trigger = testOnly ? test : connect
-      if (testOnly) await evaluate(cdp, "document.querySelector('[data-network-app=twitter] summary').click()")
+      if (testOnly) {
+        await waitUntil('The X developer app settings are visible', () => evaluate<boolean>(cdp, `Boolean(${twitterSettings}?.getClientRects().length)`), 5_000)
+        await evaluate(cdp, `${twitterSettings}.focus()`)
+        await pressKey(cdp, 'Enter', 13)
+      }
       await waitUntil('The X consent control is enabled', () => evaluate<boolean>(cdp, `!${trigger}?.disabled && Boolean(${trigger}?.getClientRects().length)`), 5_000)
       await evaluate(cdp, `(${trigger}).focus()`)
       await pressKey(cdp, 'Enter', 13)
