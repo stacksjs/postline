@@ -10,6 +10,7 @@ export const fragmentKey = $props.name
 <script client>
 import { loadStaticFragment } from '@stacksjs/stx/static-fragment-client'
 
+const emit = defineEmits(['loaded'])
 const active = useReactiveProp('active', false)
 const content = useRef<HTMLElement>('content')
 const loading = state(false)
@@ -28,11 +29,13 @@ async function load() {
   }
   catch {
     if (!controller.signal.aborted) failed.set(true)
+    return
   }
   finally {
     request = undefined
     if (!controller.signal.aborted) loading.set(false)
   }
+  if (!controller.signal.aborted) emit('loaded', host)
 }
 
 function retry() {
@@ -52,8 +55,8 @@ onDestroy(() => request?.abort())
 
 <div class="contents">
   <div ref="content" data-stx-defer-fragment="{{ fragmentKey }}"><slot /></div>
-  <p class="m-0 p-2 text-muted text-xs" role="status" x-show="loading()" x-cloak>{{ loadingLabel }}</p>
-  <div class="p-2 text-xs" x-show="failed()" x-cloak>
+  <p class="m-0 p-2 text-muted text-xs" role="status" x-show="active() && loading()" x-cloak>{{ loadingLabel }}</p>
+  <div class="p-2 text-xs" x-show="active() && failed()" x-cloak>
     <p class="m-0 text-danger" role="alert">{{ failedLabel }}</p>
     <button class="text-info underline" type="button" @click="retry">{{ retryLabel }}</button>
   </div>

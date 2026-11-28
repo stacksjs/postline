@@ -223,6 +223,7 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
           </div>
         </section>
 
+        <WorkspaceDeferredContent name="campaign-brief-form" :active="panelMode() === 'campaign'">
         <template :if="panelMode() === 'campaign'">
         <section class="grid gap-4 p-4">
           <header class="flex gap-2.5 items-start">
@@ -270,7 +271,9 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
           </form>
         </section>
         </template>
+        </WorkspaceDeferredContent>
 
+        <WorkspaceDeferredContent name="campaign-post-form" :active="panelMode() === 'post'" @loaded="focusPostTitle($event)">
         <template :if="panelMode() === 'post'">
         <section class="grid gap-4 p-4">
           <header class="flex gap-2.5 items-start">
@@ -330,6 +333,7 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
           </form>
         </section>
         </template>
+        </WorkspaceDeferredContent>
       </aside>
     </div>
 
@@ -637,6 +641,15 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
       return active instanceof HTMLElement && page?.contains(active) ? active : undefined
     }
 
+    function focusPostTitle(fragment?: HTMLElement) {
+      if (panelMode() !== 'post' || queuedPostId()) return
+      const field = postTitleInput.current
+      if (!field) return
+      const owner = field.ownerDocument
+      if (owner.activeElement === panelOpener || owner.activeElement === owner.body || owner.activeElement === fragment)
+        field.focus()
+    }
+
     async function openPostForm(item, day) {
       const opener = focusedCampaignControl()
       if (!await canLeaveForm()) return
@@ -657,7 +670,7 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
       panelOpener = opener
       panelMode.set('post')
       openedWith = formSnapshot()
-      if (!queuedPostId()) void nextTick(() => postTitleInput.current?.focus())
+      void nextTick(() => focusPostTitle())
     }
 
     // Cards that open a post answer the keyboard as a button does (#160).

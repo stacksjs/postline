@@ -3720,6 +3720,9 @@ async function checkCampaignScheduling(cdp: Cdp): Promise<void> {
       const report = await auditPage(`${site}/campaigns`, { cdp })
       for (const error of report.errors) fail('campaigns', mode.name, `console: ${error}`)
       await waitUntil('The planned campaign post', () => evaluate<boolean>(cdp, `Boolean(${post})`), 5_000)
+      if (production && !await evaluate<boolean>(cdp, `['campaign-brief-form', 'campaign-post-form'].every(name =>
+        document.querySelector('[data-stx-fragment="request:' + name + '"]')?.childNodes.length === 0)`))
+        fail('campaigns', mode.name, 'the document included markup for an unopened editor')
       const layout = await evaluate<{ overflow: number, stacked: boolean, accentMatches: boolean }>(cdp, `(() => {
         const board = document.querySelector('[aria-label="Campaign plan"]').getBoundingClientRect()
         const panel = document.querySelector('[aria-label="Campaign tools"]').getBoundingClientRect()
