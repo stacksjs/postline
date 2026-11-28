@@ -12,7 +12,7 @@ import { ensureAccount, expiresAt, now, uuid } from './support'
 import { explainNetworkError } from '../../Support/Social/network-errors'
 import { networkApps } from '../NetworkAppService'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { workspaceText } from '../../Support/Localization/workspace'
+import { workspaceInboxErrors, workspaceText } from '../../Support/Localization/workspace'
 import { classifyFailure } from '../../Support/Social/retry'
 import { TWITTER_READ_PRICE, withTwitterReadBudget } from './TwitterReadBudget'
 import { syncConnectedMetrics } from './sync-connected-metrics'
@@ -425,15 +425,15 @@ export class TwitterService {
   /** Paid Inbox work always uses the explicitly selected, authorized account. */
   async withDirectMessages<T>(identityId: number, action: (account: { handle: string, did: string, accessToken: string }, driver: TwitterDriver) => Promise<T>): Promise<T> {
     if (!(await networkApps.credentials('twitter')).directMessages)
-      throw new UserFacingError('Enable X API messages in Channels first.')
+      throw new UserFacingError(workspaceInboxErrors.xEnableFirst)
 
     const identity = await findIdentityRow<SocialIdentityRow>('twitter', identityId)
     if (!isUsableIdentity(identity) || !identity?.twitter_dm_consent)
-      throw new UserFacingError('Reconnect this X account in Channels to allow Inbox messages.')
+      throw new UserFacingError(workspaceInboxErrors.xAuthorizeAccount)
 
     const current = await this.refreshIfExpiring(identity)
     if (!current?.twitter_dm_consent || !current.access_token || !current.external_id)
-      throw new UserFacingError('Reconnect this X account in Channels to allow Inbox messages.')
+      throw new UserFacingError(workspaceInboxErrors.xAuthorizeAccount)
 
     try {
       return await action({ handle: current.handle, did: current.external_id, accessToken: current.access_token }, this.driver)

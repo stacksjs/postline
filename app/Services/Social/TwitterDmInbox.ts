@@ -2,6 +2,7 @@ import type { TwitterDirectMessagePage } from '@stacksjs/socials'
 import type { DmConversationCandidate, DmMessageCandidate } from '../../Support/Social/direct-messages'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { UserFacingError } from '../../Support/Http/user-error'
+import { workspaceInboxErrors } from '../../Support/Localization/workspace'
 import { networkApps } from '../NetworkAppService'
 import { TwitterApiError } from './Drivers/TwitterDriver'
 import { TWITTER_READ_PRICE, twitterReadUsage, withTwitterReadBudget } from './TwitterReadBudget'
@@ -61,7 +62,7 @@ function readMessages(page: TwitterDirectMessagePage): MessagePart[] {
   return page.events.map((event) => {
     if (!/^\d{1,19}$/.test(event.id) || !/^\d{1,19}(?:-\d{1,19})?$/.test(event.dm_conversation_id)
       || !event.sender_id || !event.created_at || !Number.isFinite(Date.parse(event.created_at))) {
-      throw new UserFacingError('X returned an incomplete message page. Refresh again to retry this page.')
+      throw new UserFacingError(workspaceInboxErrors.xPartialPage)
     }
     return {
       id: event.id,
@@ -136,11 +137,11 @@ export async function syncTwitterDmPage<T>(identityId: number, older: boolean, s
     const { raw, state, claimed } = database.transaction((tx) => {
       const row = tx.selectFrom('social_identities').select!(['twitter_dm_state']).where('id', '=', identityId)
         .where('auth_status', '=', 'connected').where('twitter_dm_consent', '=', 1).first!()
-      if (!row) throw new UserFacingError('Reconnect this X account in Channels to allow Inbox messages.')
+      if (!row) throw new UserFacingError(workspaceInboxErrors.xAuthorizeAccount)
       const raw = typeof row.twitter_dm_state === 'string' ? row.twitter_dm_state : null
       const state = checkpoint(raw)
-      if (state.claim && state.claim > Date.now()) throw new UserFacingError('This X inbox is already refreshing.')
-      if (older && !state.older) throw new UserFacingError('There are no more older X messages to load.')
+      if (state.claim && state.claim > Date.now()) throw new UserFacingError(workspaceInboxErrors.xRefreshing)
+      if (older && !state.older) throw new UserFacingError(workspaceInboxErrors.xNoOlderMessages)
       const claimed = JSON.stringify({ ...state, claim: Date.now() + CLAIM_DURATION_MS })
       tx.updateTable('social_identities').set({ twitter_dm_state: claimed }).where('id', '=', identityId).execute()
       return { raw, state, claimed }
@@ -153,7 +154,7 @@ export async function syncTwitterDmPage<T>(identityId: number, older: boolean, s
         const value = await driver.listDirectMessageEvents(account, { limit: PAGE_LIMIT, cursor })
         return { value, estimatedMicros: value.events.length * TWITTER_READ_PRICE.directMessage + value.users.length * TWITTER_READ_PRICE.user }
       })
-      if (page.cursor && page.cursor === cursor) throw new UserFacingError('X returned the same message page again. Refresh again to retry.')
+      if (page.cursor && page.cursor === cursor) throw new UserFacingError(workspaceInboxErrors.xRepeatedPage)
       const next = planPage(state, readMessages(page), page.cursor, older)
       const batches = groupMessages(next.messages, page.users, account)
 
@@ -161,14 +162,14 @@ export async function syncTwitterDmPage<T>(identityId: number, older: boolean, s
         const target = tx.updateTable('social_identities').set({ twitter_dm_state: JSON.stringify({ ...next.state, claim: undefined }) })
           .where('id', '=', identityId).where('auth_status', '=', 'connected').where('twitter_dm_consent', '=', 1)
           .where('twitter_dm_state', '=', claimed).returning('id').first()
-        if (!target) throw new UserFacingError('This X account changed during the refresh. Refresh it again from Inbox.')
+        if (!target) throw new UserFacingError(workspaceInboxErrors.xAccountChanged)
         return store(tx, batches)
       }, sqliteWriteOptions())
     }
     catch (error) {
       if (cursor && error instanceof TwitterApiError && error.status === 400 && /pagination[_ ]token|cursor/i.test(error.reason)) {
         rollback = JSON.stringify({ ...state, claim: undefined, ...(older && state.older ? { older: { before: state.older.before } } : { recent: undefined }) })
-        throw new UserFacingError('X expired the message cursor. Refresh again to resume from the last saved messages.')
+        throw new UserFacingError(workspaceInboxErrors.xCursorExpired)
       }
       throw error
     }

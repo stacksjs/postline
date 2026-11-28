@@ -11,7 +11,7 @@
  * produce the same local conversation and message records.
  */
 
-import type { SocialProvider } from './types'
+import { workspaceInboxErrors } from '../Localization/workspace'
 
 /** Networks Postline can currently read and answer DMs on. */
 export const DM_PROVIDERS = ['bluesky', 'mastodon', 'twitter'] as const
@@ -24,15 +24,7 @@ export type DmProvider = typeof DM_PROVIDERS[number]
  * Surfaced verbatim in the inbox so a missing network reads as a known
  * limitation with a cause, rather than as something Postline forgot.
  */
-export const DM_UNAVAILABLE: Partial<Record<SocialProvider, string>> = {
-  threads: 'Threads has no public messaging API — its inbox is app-only.',
-  // Meta serves Instagram messages through the connected Facebook Page, and
-  // only to apps with Advanced Access, which takes Meta's app review: an app
-  // in development mode sees only people with a role on it. A self-hosted
-  // app made for one person cannot reasonably get there (#129).
-  instagram: 'Instagram messages need Meta\'s app review (Advanced Access), which an app you made for yourself does not have.',
-  linkedin: 'LinkedIn messaging is limited to partner-approved apps.',
-}
+export const DM_UNAVAILABLE = workspaceInboxErrors.unavailable
 
 export function isDmProvider(value: unknown): value is DmProvider {
   return DM_PROVIDERS.includes(String(value) as DmProvider)

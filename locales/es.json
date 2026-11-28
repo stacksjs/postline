@@ -859,6 +859,29 @@
       "requestFailed": "La solicitud falló.",
       "pagedOverview": "{conversations}+ conversaciones · {unread} sin leer"
     },
+    "inboxErrors": {
+      "unavailable": {
+        "threads": "Threads no ofrece una API pública de mensajería. Su bandeja de entrada solo está disponible en la aplicación.",
+        "instagram": "Los mensajes de Instagram requieren la revisión de Meta para obtener acceso avanzado. Una aplicación personal no cuenta con ese acceso.",
+        "linkedin": "La mensajería de LinkedIn está limitada a las aplicaciones aprobadas para socios."
+      },
+      "enableX": "Activa los mensajes de la API de X en Canales para sincronizar los mensajes directos.",
+      "reconnectX": "Vuelve a conectar tu cuenta de X en Canales para autorizar el acceso a los mensajes.",
+      "chooseXAccount": "Elige una cuenta de X en la Bandeja de entrada.",
+      "emptyReply": "Escribe un mensaje antes de enviarlo.",
+      "replyTooLong": "Los mensajes de {network} pueden tener hasta {limit} caracteres.",
+      "noXAccount": "Esta conversación no está vinculada a una cuenta de X conectada.",
+      "missingConversation": "Esa conversación no está en tu bandeja de entrada.",
+      "xEnableFirst": "Primero activa los mensajes de la API de X en Canales.",
+      "xAuthorizeAccount": "Vuelve a conectar esta cuenta de X en Canales para permitir el acceso a los mensajes.",
+      "xPartialPage": "X devolvió una página de mensajes incompleta. Actualiza para volver a intentarlo.",
+      "xRefreshing": "Ya se está actualizando esta bandeja de entrada de X.",
+      "xNoOlderMessages": "Ya no hay más mensajes antiguos de X para cargar.",
+      "xRepeatedPage": "X devolvió la misma página de mensajes. Actualiza para volver a intentarlo.",
+      "xAccountChanged": "Esta cuenta de X cambió durante la actualización. Vuelve a actualizarla desde la Bandeja de entrada.",
+      "xCursorExpired": "El cursor de mensajes de X caducó. Actualiza para continuar desde los últimos mensajes guardados.",
+      "xReadBudget": "Esta consulta de la API de X superaría el presupuesto diario del espacio de trabajo. El presupuesto se restablece a medianoche UTC."
+    },
     "inboxPublic": {
       "syncPublic": "Sincronizar actividad pública",
       "openQueue": "Abrir la Cola",

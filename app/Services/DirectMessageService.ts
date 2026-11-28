@@ -26,6 +26,7 @@ import { listIdentityRows } from './Social/identities'
 import { now, uuid } from './Social/support'
 import { describeNetworkError } from '../Support/Social/network-errors'
 import { UserFacingError } from '../Support/Http/user-error'
+import { workspaceInboxErrors, workspaceText } from '../Support/Localization/workspace'
 import { replyToTwitterDm, syncTwitterDmPage, TWITTER_DM_CHARACTER_LIMIT, twitterDmOptions } from './Social/TwitterDmInbox'
 
 const database = db as any
@@ -142,7 +143,7 @@ export class DirectMessageService {
     if (connected.has('twitter') && !twitter.accounts.length) {
       unavailable.push({
         provider: 'twitter',
-        reason: twitter.enabled ? 'Reconnect your X account in Channels to authorize Inbox messages.' : 'Enable X API messages in Channels to sync direct messages.',
+        reason: twitter.enabled ? workspaceInboxErrors.reconnectX : workspaceInboxErrors.enableX,
       })
     }
 
@@ -298,7 +299,7 @@ export class DirectMessageService {
   }
 
   async syncTwitter(identityId: number, older: boolean): Promise<DmSyncResult> {
-    if (!Number.isSafeInteger(identityId) || identityId <= 0) throw new UserFacingError('Choose an X account in Inbox.')
+    if (!Number.isSafeInteger(identityId) || identityId <= 0) throw new UserFacingError(workspaceInboxErrors.chooseXAccount)
     return await syncTwitterDmPage(identityId, older, (tx, batches) => {
       let messages = 0
       for (const batch of batches) {
@@ -339,18 +340,20 @@ export class DirectMessageService {
    */
   async reply(conversationId: number, body: string) {
     const text = String(body || '').trim()
-    if (!text) throw new Error('Write a message before sending.')
+    if (!text) throw new UserFacingError(workspaceInboxErrors.emptyReply)
 
     const conversation = await this.requireConversation(conversationId)
     const provider = String(conversation.provider) as DmProvider
     const limit = dmCharacterLimit(provider)
 
-    if (text.length > limit)
-      throw new Error(`${provider === 'twitter' ? 'X' : provider.charAt(0).toUpperCase() + provider.slice(1)} messages must be ${limit} characters or fewer.`)
+    if (text.length > limit) {
+      const network = provider === 'twitter' ? 'X' : provider.charAt(0).toUpperCase() + provider.slice(1)
+      throw new UserFacingError(workspaceText('workspace.inboxErrors.replyTooLong', { network, limit }))
+    }
 
     // Replies go out from the account the conversation belongs to.
     const identityId = conversationIdentity(conversation)
-    if (provider === 'twitter' && !identityId) throw new UserFacingError('This conversation is not linked to a connected X account.')
+    if (provider === 'twitter' && !identityId) throw new UserFacingError(workspaceInboxErrors.noXAccount)
     const sent = provider === 'twitter'
       ? await replyToTwitterDm(identityId!, String(conversation.remote_id), text)
       : await getDmTransport(provider).sendMessage(String(conversation.remote_id), text, identityId)
@@ -416,7 +419,7 @@ export class DirectMessageService {
       .whereRaw(raw`(provider <> 'twitter' OR social_identity_id IS NOT NULL)`)
       .executeTakeFirst()
 
-    if (!conversation) throw new Error('That conversation is not in your inbox.')
+    if (!conversation) throw new UserFacingError(workspaceInboxErrors.missingConversation)
 
     return conversation
   }

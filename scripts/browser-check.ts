@@ -4319,6 +4319,31 @@ async function checkSpanishInbox(cdp: Cdp): Promise<void> {
       && ${inbox}?.querySelector('textarea[aria-label="Responder"]')?.placeholder === 'Escribe una respuesta…'
   `), 5_000)
 
+  const errors = await evaluate<Array<{ status: number, message: string }>>(cdp, `(async () => {
+    const list = (await fetch('/api/postline/inbox').then(response => response.json())).data.conversations
+    const id = list.find(row => row.participantHandle === 'autora.example').id
+    const reply = body => fetch('/api/postline/inbox/reply', {
+      method: 'POST', body: new URLSearchParams({ conversation_id: String(id), body }),
+    })
+    const responses = await Promise.all([
+      fetch('/api/postline/inbox/thread?conversation_id=0'),
+      reply(''),
+      reply('a'.repeat(1001)),
+      fetch('/api/postline/inbox/sync', {
+        method: 'POST', body: new URLSearchParams({ twitter_identity_id: '0' }),
+      }),
+    ])
+    return await Promise.all(responses.map(async response => ({ status: response.status, message: (await response.json()).error })))
+  })()`)
+  const expected = [
+    'Esa conversación no está en tu bandeja de entrada.',
+    'Escribe un mensaje antes de enviarlo.',
+    'Los mensajes de Bluesky pueden tener hasta 1000 caracteres.',
+    'Elige una cuenta de X en la Bandeja de entrada.',
+  ]
+  if (errors.length !== expected.length || errors.some(({ status, message }, index) => status !== 422 || message !== expected[index]))
+    throw new Error('The Inbox API did not explain its rejected requests in Spanish.')
+
   const sections = `${inbox}.querySelector('[role=group][aria-label="Secciones de la bandeja de entrada"]')`
   const publicInbox = "document.querySelector('[data-testid=public-inbox]')"
   await evaluate(cdp, `${sections}.querySelectorAll('button')[1].focus()`)

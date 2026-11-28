@@ -859,6 +859,29 @@
       "requestFailed": "Request failed.",
       "pagedOverview": "{conversations}+ conversations · {unread} unread"
     },
+    "inboxErrors": {
+      "unavailable": {
+        "threads": "Threads has no public messaging API — its inbox is app-only.",
+        "instagram": "Instagram messages need Meta's app review (Advanced Access), which an app you made for yourself does not have.",
+        "linkedin": "LinkedIn messaging is limited to partner-approved apps."
+      },
+      "enableX": "Enable X API messages in Channels to sync direct messages.",
+      "reconnectX": "Reconnect your X account in Channels to authorize Inbox messages.",
+      "chooseXAccount": "Choose an X account in Inbox.",
+      "emptyReply": "Write a message before sending.",
+      "replyTooLong": "{network} messages must be {limit} characters or fewer.",
+      "noXAccount": "This conversation is not linked to a connected X account.",
+      "missingConversation": "That conversation is not in your inbox.",
+      "xEnableFirst": "Enable X API messages in Channels first.",
+      "xAuthorizeAccount": "Reconnect this X account in Channels to allow Inbox messages.",
+      "xPartialPage": "X returned an incomplete message page. Refresh again to retry this page.",
+      "xRefreshing": "This X inbox is already refreshing.",
+      "xNoOlderMessages": "There are no more older X messages to load.",
+      "xRepeatedPage": "X returned the same message page again. Refresh again to retry.",
+      "xAccountChanged": "This X account changed during the refresh. Refresh it again from Inbox.",
+      "xCursorExpired": "X expired the message cursor. Refresh again to resume from the last saved messages.",
+      "xReadBudget": "This X API read would exceed the workspace’s daily read budget. The budget resets at midnight UTC."
+    },
     "inboxPublic": {
       "syncPublic": "Sync public activity",
       "openQueue": "Open Queue",

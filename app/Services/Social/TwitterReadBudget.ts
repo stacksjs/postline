@@ -1,5 +1,6 @@
 import { db } from '@stacksjs/database'
 import { UserFacingError } from '../../Support/Http/user-error'
+import { workspaceInboxErrors } from '../../Support/Localization/workspace'
 
 const MICROS_PER_DOLLAR = 1_000_000
 const DEFAULT_DAILY_LIMIT = 2 * MICROS_PER_DOLLAR
@@ -43,10 +44,7 @@ export async function withTwitterReadBudget<T>(
 ): Promise<T> {
   const day = utcDay()
   const limit = dailyLimit()
-  const budgetError = new UserFacingError(
-    'This X API read would exceed the workspace’s daily read budget. The budget resets at midnight UTC.',
-    'twitter_read_budget',
-  )
+  const budgetError = new UserFacingError(workspaceInboxErrors.xReadBudget, 'twitter_read_budget')
   if (maximumMicros > limit) throw budgetError
   const rows = await db.unsafe(`
     INSERT INTO twitter_read_usage (day, estimated_micros) VALUES (?, ?)
