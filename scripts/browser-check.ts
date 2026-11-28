@@ -521,6 +521,44 @@ async function checkNotificationSettings(cdp: Cdp): Promise<void> {
   `), 5_000)
 }
 
+async function checkActivityAlertFocus(cdp: Cdp): Promise<void> {
+  const attention = "document.querySelector('[data-activity-attention]')"
+  const mark = `${attention}.querySelector('button')`
+  const heading = "document.getElementById('activity-sends-heading')"
+  const filter = "document.querySelector('[data-testid=activity-page] [aria-pressed=true]')"
+
+  for (const moveFocus of [false, true]) {
+    {
+      using fixture = new Database(database)
+      fixture.query(`INSERT INTO alerts (kind, title, dedupe_key, created_at, updated_at)
+        VALUES ('post-failed', 'An unread activity fixture', ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`)
+        .run(crypto.randomUUID())
+    }
+    await auditPage(`${site}/activity`, { cdp })
+    await waitUntil('Activity displays an unread alert', () => evaluate<boolean>(cdp, `
+      Boolean(${mark}?.getClientRects().length) && ${attention}.innerText.includes('An unread activity fixture')
+    `), 5_000)
+    await evaluate(cdp, `(() => {
+      const original = window.fetch.bind(window)
+      window.fetch = (target, options) => {
+        if (new URL(target instanceof Request ? target.url : target, location.href).pathname !== '/api/postline/alerts/read')
+          return original(target, options)
+        return new Promise(resolve => { window.finishActivityMark = () => resolve(original(target, options)) })
+      }
+      ${mark}.focus()
+    })()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('The Activity read action is busy', () => evaluate<boolean>(cdp, `
+      Boolean(window.finishActivityMark) && ${mark}.getAttribute('aria-busy') === 'true'
+    `), 5_000)
+    if (moveFocus) await evaluate(cdp, `${filter}.focus()`)
+    await evaluate(cdp, 'window.finishActivityMark()')
+    await waitUntil(moveFocus ? 'Activity respects focus moved to the filter' : 'Activity moves focus to Sends after clearing alerts', () => evaluate<boolean>(cdp, `
+      !${attention}.getClientRects().length && document.activeElement === ${moveFocus ? filter : heading}
+    `), 5_000)
+  }
+}
+
 async function checkDesktopUpdateControls(cdp: Cdp): Promise<void> {
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     let permission = 'notDetermined'
@@ -5055,8 +5093,8 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     await waitUntil('Spanish Activity heading and Blog send', () => evaluate<boolean>(cdp, `
       document.querySelector('[data-testid="activity-page"][lang="es"] h1')?.textContent === 'Actividad'
         && document.title === 'Postline - Actividad'
-        && document.querySelector('[aria-label="Envíos"] [data-activity-row]')?.innerText.includes('Enviado')
-        && document.querySelector('[aria-label="Envíos"] [data-activity-row]')?.innerText.includes('Blog')
+        && document.querySelector('[aria-labelledby=activity-sends-heading] [data-activity-row]')?.innerText.includes('Enviado')
+        && document.querySelector('[aria-labelledby=activity-sends-heading] [data-activity-row]')?.innerText.includes('Blog')
     `), 5_000)
     await waitUntil('Spanish Activity scheduler status', () => evaluate<boolean>(cdp, `
       document.querySelector('[aria-label="Tareas en segundo plano"]')?.innerText.includes('Aún no se ha ejecutado ninguna tarea.')
@@ -5069,8 +5107,9 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Spanish Activity failed-sends keyboard filter', () => evaluate<boolean>(cdp, `
       document.activeElement?.getAttribute('aria-pressed') === 'true'
-        && document.querySelector('[aria-label="Envíos"]')?.innerText.includes('No hay envíos fallidos')
+        && document.querySelector('[aria-labelledby=activity-sends-heading]')?.innerText.includes('No hay envíos fallidos')
     `), 5_000)
+    await checkActivityAlertFocus(cdp)
 
     const timeline = await auditPage(`${site}/timeline`, { cdp })
     for (const error of timeline.errors) fail('timeline', 'Spanish', error)
@@ -5388,6 +5427,7 @@ async function checkWorkspace(cdp: Cdp): Promise<void> {
   }
   await checkDesktopUpdateControls(cdp)
   await checkNotificationSettings(cdp)
+  await checkActivityAlertFocus(cdp)
   await checkWorkspaceShell(cdp)
   await checkWorkspaceCommands(cdp)
   await checkWorkspaceBootstrap(cdp)
