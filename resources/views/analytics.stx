@@ -68,8 +68,9 @@ export const analyticsClient = { locale: workspaceLocale, messages: workspaceAna
             <span class="text-muted text-xs">{{ analyticsText.utcDates }}</span>
           </header>
           <p class="m-0 p-3.5 text-muted text-ui" :show="!enoughDays()">{{ analyticsText.trendEmpty }}</p>
-          <div class="relative mx-3.5 my-3.5 h-56 sm:h-64" :show="enoughDays()">
-            <canvas class="block h-full w-full" ref="chartCanvas" data-analytics-chart role="img" aria-label="{{ analyticsText.chartName }}"></canvas>
+          <p class="m-0 p-3.5 text-muted text-ui" role="status" :show="enoughDays() && chartUnavailable()">{{ analyticsText.chartUnavailable }}</p>
+          <div class="relative mx-3.5 my-3.5 h-56 sm:h-64" :show="enoughDays() && !chartUnavailable()">
+            <canvas class="block h-full w-full" ref="chartCanvas" data-analytics-chart data-view-code="/assets/scripts/view-code.ts" role="img" aria-label="{{ analyticsText.chartName }}"></canvas>
           </div>
           <details class="p-3.5 text-ui border-line border-t">
             <summary class="font-medium text-info cursor-pointer">{{ analyticsText.dailyTotals }}</summary>
@@ -164,7 +165,7 @@ export const analyticsClient = { locale: workspaceLocale, messages: workspaceAna
     import type { EngagementCounts } from '../../app/Support/Social/engagement-analytics'
     import type { AnalyticsPayload } from '../assets/scripts/lib/analytics'
     import { createI18n } from '@stacksjs/i18n/client'
-    import { drawPublishingChart, formatPostDate, formatWindow } from '../assets/scripts/lib/analytics'
+    import { formatPostDate, formatWindow } from '../assets/scripts/lib/analytics'
     import { providerLabel } from '../functions/networks'
     import { requestJson } from '../functions/postline-client'
 
@@ -176,17 +177,18 @@ export const analyticsClient = { locale: workspaceLocale, messages: workspaceAna
     const averages = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
     const metricNames = ['likes', 'reposts', 'replies', 'quotes', 'views', 'shares', 'reach', 'saves'] as const
 
-    const chartCanvas = useRef('chartCanvas')
+    const chartCanvas = useRef<HTMLCanvasElement>('chartCanvas')
     const postsHeading = useRef('postsHeading')
     const data = state<AnalyticsPayload | null>(null)
     const days = state(30)
     const page = state(1)
     const loading = state(true)
     const error = state('')
+    const chartUnavailable = state(false)
     const refreshingMetrics = state(false)
     const metricsFeedback = state('')
     let request: AbortController | undefined
-    let chart: ReturnType<typeof drawPublishingChart> | undefined
+    let chart: ReturnType<typeof import('../assets/scripts/analytics-chart').drawPublishingChart> | undefined
 
     const total = derived(() => data()?.totalPosts ?? 0)
     const series = derived(() => (data()?.series ?? []).map(day => locale && day.date
@@ -266,6 +268,19 @@ export const analyticsClient = { locale: workspaceLocale, messages: workspaceAna
       }
     }
 
+    async function renderChart(canvas: HTMLCanvasElement, signal: AbortSignal) {
+      try {
+        const path = canvas.dataset.viewCode!
+        const { loadAnalyticsChart } = await import(path) as typeof import('../assets/scripts/view-code')
+        const { drawPublishingChart } = await loadAnalyticsChart()
+        if (!signal.aborted && chartCanvas.current === canvas)
+          chart = drawPublishingChart(canvas, series(), copy.postsPublished)
+      }
+      catch {
+        if (!signal.aborted) chartUnavailable.set(true)
+      }
+    }
+
     async function loadAnalytics(nextPage: number, { focusPosts = false, background = false } = {}) {
       request?.abort()
       const controller = new AbortController()
@@ -280,14 +295,15 @@ export const analyticsClient = { locale: workspaceLocale, messages: workspaceAna
         if (controller.signal.aborted) return
         chart?.destroy()
         chart = undefined
+        chartUnavailable.set(false)
         data.set(payload.data)
         page.set(payload.data.page)
         loading.set(false)
         await nextTick()
         if (controller.signal.aborted) return
-        if (enoughDays() && chartCanvas.current)
-          chart = drawPublishingChart(chartCanvas.current, series(), copy.postsPublished)
         if (focusPosts) postsHeading.current?.focus()
+        if (enoughDays() && chartCanvas.current)
+          void renderChart(chartCanvas.current, controller.signal)
       }
       catch (problem) {
         if (controller.signal.aborted) return

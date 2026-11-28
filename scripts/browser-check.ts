@@ -3312,19 +3312,20 @@ async function checkAnalytics(cdp: Cdp): Promise<void> {
       const days = Number(url.searchParams.get('days'))
       const page = Number(url.searchParams.get('page'))
       window.analyticsReads++
+      const singleDay = days === 7 || window.analyticsReads === 1
       const counts = { likes: 1 + window.xMetricsRefreshes, replies: 0, views: 12 }
       const provider = window.xMetricsEnabled ? 'twitter' : 'instagram'
       return Promise.resolve(Response.json({ ok: true, data: {
-        totalPosts: days === 7 ? 1 : 26,
+        totalPosts: singleDay ? 1 : 26,
         stats: {
           minSample: 3,
           engagement: { likes: counts.likes, replies: 0, reposts: 0, countsByProvider: [{ provider, ...counts }] },
         },
-        series: [{ label: 'Monday', value: days === 7 ? 0 : 25 }, { label: 'Tuesday', value: 1 }],
-        channelMix: [{ provider, published: days === 7 ? 1 : 26, share: 100 }],
+        series: [{ label: 'Monday', value: singleDay ? 0 : 25 }, { label: 'Tuesday', value: 1 }],
+        channelMix: [{ provider, published: singleDay ? 1 : 26, share: 100 }],
         posts: [{ id: page, title: page === 1 ? 'First example' : 'Next example', publishedAt: '2026-11-25 10:00:00', targets: [{ id: page, provider, handle: null, counts }] }],
         page,
-        pageCount: days === 7 ? 1 : 2,
+        pageCount: singleDay ? 1 : 2,
         xMetricsEnabled: window.xMetricsEnabled,
       } }))
     }
@@ -3338,9 +3339,17 @@ async function checkAnalytics(cdp: Cdp): Promise<void> {
         && document.querySelector('[data-analytics-network-engagement] li')?.textContent.includes('1 like · 0 replies · 12 views')
         && document.querySelector('[aria-labelledby=published-posts-title] tbody').textContent.includes('First example')
         && document.querySelector('[aria-labelledby=published-posts-title] tbody').textContent.includes('1 like · 0 replies · 12 views')`), 10_000)
+    const chartRequested = `performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname.startsWith('/assets/scripts/analytics-chart.'))`
+    if (await evaluate<boolean>(cdp, chartRequested))
+      fail('analytics', 'chart loading', 'downloaded the chart with only one publishing day')
+    await evaluate(cdp, `(() => {
+      const range = document.querySelector('[data-postline-page=analytics] select')
+      range.value = '90'
+      range.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
     await waitUntil('The chart is drawn with the dark theme series colour', () => evaluate<boolean>(cdp, `(() => {
       const canvas = document.querySelector('[data-analytics-chart]')
-      if (!document.documentElement.classList.contains('dark') || !canvas?.clientWidth || !canvas?.clientHeight) return false
+      if (!(${chartRequested}) || !document.documentElement.classList.contains('dark') || !canvas?.clientWidth || !canvas?.clientHeight) return false
       const [r, g, b] = getComputedStyle(canvas).getPropertyValue('--info').trim().slice(1).match(/../g).map(part => parseInt(part, 16))
       const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
       for (let i = 0; i < pixels.length; i += 4) {
@@ -3364,7 +3373,7 @@ async function checkAnalytics(cdp: Cdp): Promise<void> {
     await waitUntil('Leaving Analytics for Queue', () => evaluate<boolean>(cdp, "location.pathname === '/queue'"), 5_000)
     await evaluate(cdp, `document.querySelector('aside a[href="/analytics"]').click()`)
     await waitUntil('Analytics reloads its data on revisit', () => evaluate<boolean>(cdp, `
-      location.pathname === '/analytics' && window.analyticsReads === 4
+      location.pathname === '/analytics' && window.analyticsReads === 5
         && document.querySelector('[data-analytics-total]')?.textContent === '26'`), 5_000)
     const refresh = `document.querySelector('button[aria-describedby="analytics-refresh-cost"]')`
     if (await evaluate<boolean>(cdp, `Boolean(${refresh}?.getClientRects().length)`))

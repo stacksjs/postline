@@ -35,6 +35,7 @@ describe('code loads only where it is used', () => {
     const referenced = referencedClientScripts(root)
     expect(referenced).not.toContain('richtext-editor.ts')
     expect(referenced).not.toContain('desktop-alerts.ts')
-    expect(lazyClientScripts(root, referenced)).toEqual(['browser-share.ts', 'desktop-alerts.ts', 'richtext-editor.ts'])
+    expect(referenced).not.toContain('analytics-chart.ts')
+    expect(lazyClientScripts(root, referenced)).toEqual(['analytics-chart.ts', 'browser-share.ts', 'desktop-alerts.ts', 'richtext-editor.ts'])
   })
 })

@@ -705,6 +705,7 @@
       "activity": "Publishing activity",
       "utcDates": "Dates in UTC",
       "trendEmpty": "Publish on at least two days to see a trend.",
+      "chartUnavailable": "The chart is unavailable. Daily totals are below.",
       "chartName": "Posts published each day. A data table follows.",
       "dailyTotals": "Daily publishing totals",
       "dateUtc": "Date (UTC)",

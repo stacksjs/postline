@@ -9,6 +9,11 @@ export function loadDesktopAlerts(): Promise<typeof import('./desktop-alerts')> 
   return import(url.href)
 }
 
+export function loadAnalyticsChart(): Promise<typeof import('./analytics-chart')> {
+  const url = new URL('/assets/scripts/analytics-chart.ts', import.meta.url)
+  return import(url.href)
+}
+
 function watchComposer(): void {
   const root = document.querySelector<HTMLElement>('[data-postline-page="composer"]')
   if (root && location.hash.startsWith('#postline-share=') && !location.search) {

@@ -1,8 +1,7 @@
 import type { EngagementCounts } from '../../../../app/Support/Social/engagement-analytics'
-import Chart from '@stacksjs/charts'
 
 interface Sample { average: number, count: number }
-interface Point { date?: string, label: string, value: number }
+export interface Point { date?: string, label: string, value: number }
 
 export interface AnalyticsPayload {
   totalPosts: number
@@ -31,42 +30,4 @@ export function formatPostDate(value: string, locale?: string, unavailable = 'Da
 export function formatWindow(hour: number, locale?: string): string {
   const clock = new Date(Date.UTC(2000, 0, 1, hour))
   return clock.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })
-}
-
-export function drawPublishingChart(canvas: HTMLCanvasElement, series: Point[], datasetLabel: string): Chart {
-  const colors = getComputedStyle(canvas)
-  const token = (name: string) => colors.getPropertyValue(name).trim()
-  const ink = token('--ink')
-  const body = token('--body')
-  const line = token('--line')
-  const info = token('--info')
-
-  return new Chart(canvas, {
-    type: 'line',
-    data: {
-      labels: series.map(point => point.label),
-      datasets: [{
-        label: datasetLabel,
-        data: series.map(point => point.value),
-        borderColor: info,
-        backgroundColor: token('--info-soft'),
-        borderWidth: 2,
-        pointRadius: series.length <= 30 ? 2 : 0,
-        fill: true,
-      }],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: false,
-      scales: {
-        x: { grid: { display: false }, ticks: { color: body, font: { size: 12 }, maxTicksLimit: 6 } },
-        y: { beginAtZero: true, grid: { color: line }, ticks: { color: body, font: { size: 12 }, precision: 0 } },
-      },
-      plugins: {
-        legend: { display: false },
-        tooltip: { backgroundColor: token('--panel'), titleColor: ink, bodyColor: body, borderColor: line, borderWidth: 1 },
-      },
-    },
-  })
 }

@@ -155,6 +155,9 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   const alertsScript = await call('GET', '/assets/scripts/desktop-alerts.ts')
   check('the compiled workspace can load native alerts on demand', alertsScript.status === 200
     && alertsScript.type === 'text/javascript' && alertsScript.text.includes('bindDesktopAlerts'))
+  const chartScript = await call('GET', '/assets/scripts/analytics-chart.ts')
+  check('the compiled Analytics view can load its chart on demand', analytics.text.includes('data-view-code="/assets/scripts/view-code.ts"')
+    && chartScript.status === 200 && chartScript.type === 'text/javascript' && chartScript.text.includes('drawPublishingChart'))
 
   for (const path of ['/api/csrf', '/api/postline/bootstrap', '/api/postline/providers', '/api/postline/queue', '/api/postline/recurring-posts', '/api/postline/draft-feeds', '/api/postline/accounts', '/api/postline/analytics', '/api/postline/campaigns', '/api/postline/listening', '/api/postline/inbox/mentions', '/api/postline/settings/retention']) {
     const read = await call('GET', path)

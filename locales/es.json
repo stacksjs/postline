@@ -705,6 +705,7 @@
       "activity": "Actividad de publicación",
       "utcDates": "Fechas en UTC",
       "trendEmpty": "Publica en al menos dos días distintos para ver una tendencia.",
+      "chartUnavailable": "El gráfico no está disponible. Consulta los totales diarios a continuación.",
       "chartName": "Publicaciones realizadas cada día. A continuación se muestra una tabla con los datos.",
       "dailyTotals": "Total de publicaciones por día",
       "dateUtc": "Fecha (UTC)",
