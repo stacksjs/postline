@@ -268,7 +268,7 @@ export const settingsAppearanceOptions = [
             </ul>
           </SettingsRow>
           <SettingsRow label="{{ settingsText.addPasskey }}" :description="passkeyHint()" setting="passkey-add">
-            <Button appearance="mac" :disabled="securityBusy() || !passkeysSupported()" @click="addPasskey">{{ settingsText.addPasskeyAction }}</Button>
+            <Button appearance="mac" :disabled="securityBusy() || !passkeysLoaded() || !passkeysSupported()" @click="addPasskey">{{ settingsText.addPasskeyAction }}</Button>
           </SettingsRow>
         </SettingsGroup>
 
@@ -362,7 +362,6 @@ export const settingsAppearanceOptions = [
     import { passkeys } from '../functions/passkeys'
     import { requestJson, WorkspaceResponseError } from '../functions/postline-client'
     import { fetchProviders } from '../functions/social-client'
-    import { removeXBrowserProfile, withXBrowserProfile } from '../functions/x-browser-session'
 
     /**
      * The stored theme preference.
@@ -744,8 +743,6 @@ export const settingsAppearanceOptions = [
       }
     }
 
-    if (!ownWindow()) void loadSecurity()
-
     // --- Automatic deletion ---------------------------------------------
     interface RetentionSettings {
       enabled: boolean
@@ -901,21 +898,10 @@ export const settingsAppearanceOptions = [
       await dataAction(async () => {
         const { data } = await requestJson('/api/postline/system', { cache: 'no-store' }, copy.checkLocalDataFailed)
         const profile: string | null = data.localTwitterProfile
-        const body = new FormData()
-        body.set('confirmation', confirmation)
-        const erase = async () => {
-          if (profile) {
-            const host = desktop()
-            if (!host) throw new Error(copy.openMacForErasure)
-            const result = await removeXBrowserProfile(host, profile)
-            if (result === 'unsupported') throw new Error(copy.updateMacForErasure)
-            if (result === 'busy') throw new Error(copy.profileErasureBusy)
-            body.set('removedTwitterProfile', profile)
-          }
-          await requestJson('/api/postline/settings/delete-everything', { method: 'POST', body }, copy.deleteDataFailed)
-        }
-        if (profile) await withXBrowserProfile(erase)
-        else await erase()
+        const path = '/assets/scripts/view-code.ts'
+        const { loadWorkspaceErasure } = await import(path) as typeof import('../assets/scripts/view-code')
+        const { eraseWorkspace } = await loadWorkspaceErasure()
+        await eraseWorkspace(confirmation, profile, desktop(), copy)
         deletePhrase.set('')
         return profile ? copy.deleteDataAndProfileCompleted : copy.deleteDataCompleted
       })
@@ -1218,12 +1204,22 @@ export const settingsAppearanceOptions = [
       }
     }
 
+    const firstPaneReads = new Map<string, () => Promise<void>>([
+      ['notifications', loadDelivery],
+      ownWindow() ? ['about', requestDesktopUpdate] : ['account', loadSecurity],
+    ])
+    effect(() => {
+      const current = pane()
+      const load = firstPaneReads.get(current)
+      if (!load) return
+      firstPaneReads.delete(current)
+      peek(() => void load())
+    })
+
     onMount(() => {
       void loadWorkspace()
       void loadRetention()
       void loadAi()
-      void loadDelivery()
-      if (ownWindow()) void requestDesktopUpdate()
       onDestroy(() => workspace?.close())
       onDestroy(bindWorkspaceChanges())
 

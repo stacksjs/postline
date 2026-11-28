@@ -166,6 +166,10 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     && xReview.status === 200 && xReview.type === 'text/javascript' && xReview.text.includes('reviewXPost'), `Queue ${queueView.status}, inspector ${xReview.status} ${xReview.type}`)
   check('the compiled Queue can load X deletion on demand', script.text.includes('/assets/scripts/x-browser-delete.ts')
     && xDelete.status === 200 && xDelete.type === 'text/javascript' && xDelete.text.includes('deleteXBrowserPost'), `${xDelete.status} ${xDelete.type}`)
+  const erasure = await call('GET', '/assets/scripts/workspace-erasure.ts')
+  check('the compiled Settings can load erasure on demand', settings.status === 200
+    && !settings.text.includes('AppTabBar_Profile_Link') && script.text.includes('/assets/scripts/workspace-erasure.ts')
+    && erasure.status === 200 && erasure.type === 'text/javascript' && erasure.text.includes('eraseWorkspace'), `${erasure.status} ${erasure.type}`)
 
   for (const path of ['/api/csrf', '/api/postline/bootstrap', '/api/postline/providers', '/api/postline/queue', '/api/postline/recurring-posts', '/api/postline/draft-feeds', '/api/postline/accounts', '/api/postline/analytics', '/api/postline/campaigns', '/api/postline/listening', '/api/postline/inbox/mentions', '/api/postline/settings/retention']) {
     const read = await call('GET', path)

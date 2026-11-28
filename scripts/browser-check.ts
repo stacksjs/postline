@@ -558,6 +558,8 @@ async function checkDesktopUpdateControls(cdp: Cdp): Promise<void> {
     for (const request of report.failed) fail('settings', 'desktop controls', request)
     const about = "document.querySelector('[data-settings-item=about]')"
     await waitUntil('The About pane', () => evaluate<boolean>(cdp, `Boolean(${about}?.getClientRects().length)`), 5_000)
+    if (!await evaluate<boolean>(cdp, 'window.postlineUpdateTestActions.length === 0'))
+      throw new Error('Settings checked for updates before opening About.')
     await evaluate(cdp, `${about}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Settings displays the installed desktop version', () => evaluate<boolean>(cdp, `
@@ -825,9 +827,11 @@ async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     const actualFetch = window.fetch.bind(window)
     let attempts = 0
+    const reads = window.settingsPaneReads = []
     window.fetch = (input, options) => {
       const request = new Request(input, options)
       const path = new URL(request.url).pathname
+      if (['/api/auth/passkeys', '/api/auth/two-factor', '/api/postline/system'].includes(path)) reads.push(path)
       if (path === '/api/postline/bootstrap') return Promise.resolve(new Response('Service unavailable', { status: 503 }))
       if (path === '/api/auth/passkeys') return Promise.resolve(Response.json({ passkeys: attempts < 2 ? [{ id: 'fixture', device: 'singleDevice' }] : [] }))
       if (path === '/api/auth/passkeys/fixture' && request.method === 'DELETE') {
@@ -840,6 +844,7 @@ async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
   const workspaceMessage = "document.querySelector('[data-workspace-message]')"
   const securityMessage = "document.querySelector('[data-security-message]')"
   const account = "document.querySelector('[data-settings-item=account]')"
+  const notifications = "document.querySelector('[data-settings-item=notifications]')"
   const general = "document.querySelector('[data-settings-item=general]')"
   const remove = "document.querySelector('[data-passkey-row] button')"
   const prompt = "document.querySelector('[data-security-confirm]')"
@@ -851,9 +856,13 @@ async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
       ${workspaceMessage}?.getAttribute('data-tone') === 'error' && ${workspaceMessage}.textContent === ${JSON.stringify(copy.workspace)}`), 5_000)
     if (!await evaluate<boolean>(cdp, `document.documentElement.lang === ${JSON.stringify(spanishWorkspace ? 'es' : 'en')}`))
       throw new Error('Settings did not declare the workspace language on its document.')
+    if (!await evaluate<boolean>(cdp, 'window.settingsPaneReads.length === 0'))
+      throw new Error('Settings loaded Account or Notifications data before opening those panes.')
     await evaluate(cdp, `${account}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('The fixture passkey can be removed', () => evaluate<boolean>(cdp, `Boolean(${remove}?.getClientRects().length)`), 5_000)
+    if (!await evaluate<boolean>(cdp, `window.settingsPaneReads.join(',') === '/api/auth/passkeys,/api/auth/two-factor'`))
+      throw new Error('Opening Account should read its passkey and authenticator data once.')
     await evaluate(cdp, `${remove}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Passkey removal asks for the password', () => evaluate<boolean>(cdp, `Boolean(${password}?.getClientRects().length)`), 5_000)
@@ -870,6 +879,10 @@ async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
     await waitUntil('An already removed passkey is cleared from Settings', () => evaluate<boolean>(cdp, `
       ${securityMessage}?.getAttribute('data-tone') === 'success' && ${securityMessage}.textContent === ${JSON.stringify(copy.removed)}
         && !${remove} && !${prompt}.getClientRects().length`), 5_000)
+    await evaluate(cdp, `${notifications}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('Notifications reads delivery settings on first visit', () => evaluate<boolean>(cdp, `
+      window.settingsPaneReads.filter(path => path === '/api/postline/system').length === 1`), 5_000)
   }
   finally {
     await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier })
@@ -1471,6 +1484,7 @@ async function checkWorkspaceErasure(cdp: Cdp): Promise<void> {
   const phrase = "document.querySelector('[data-delete-phrase] input')"
   const button = "[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Delete Everything')"
   const confirm = "[...document.querySelectorAll('[role=alertdialog] button')].find(button => button.textContent.trim() === 'Delete everything')"
+  const erasureModuleLoaded = `performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname.startsWith('/assets/scripts/workspace-erasure.'))`
   const perform = async (): Promise<void> => {
     await waitUntil('The previous workspace erasure dialog is gone', () => evaluate<boolean>(cdp, "!document.querySelector('[role=alertdialog]')"), 5_000)
     await evaluate(cdp, `${button}.click()`)
@@ -1487,10 +1501,13 @@ async function checkWorkspaceErasure(cdp: Cdp): Promise<void> {
   }
   try {
     await typeConfirmation()
+    if (await evaluate<boolean>(cdp, erasureModuleLoaded))
+      throw new Error('Settings loaded erasure code before the owner confirmed deletion.')
     await perform()
     await waitUntil('Profile erasure errors are shown without clearing the workspace', () => evaluate<boolean>(cdp, `
       document.body.innerText.includes('Close any other window using this X profile, then try again.')
-        && window.erasureSteps.join(',') === 'remove,getState-session,destroy-session,getState-composer,destroy-composer,remove'`), 5_000)
+        && window.erasureSteps.join(',') === 'remove,getState-session,destroy-session,getState-composer,destroy-composer,remove'
+        && ${erasureModuleLoaded}`), 5_000)
     await evaluate(cdp, 'window.allowProfileErasure = true')
     await perform()
     await waitUntil('An unsuccessful workspace reset reports a retry after profile removal', () => evaluate<boolean>(cdp, `
