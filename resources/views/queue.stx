@@ -72,28 +72,28 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
       </header>
       <div class="flex flex-wrap gap-2 items-end p-3 border-b border-line" x-show="selectionOpen()">
         <span class="self-center font-semibold text-muted text-xs" role="status" :text="queueWords.t('selectedCount', { count: selectedPosts().length })"></span>
-        <button class="px-3 h-9 font-semibold text-on-accent text-ui bg-accent hover:bg-accent-hover rounded-lg disabled:opacity-50" type="button" x-show="hasScheduledRows()" :disabled="!canReschedule() || queueChanging()" @click="rescheduleSelection({ days: 7 })">
+        <Button size="sm" className="min-h-9" :show="hasScheduledRows()" :disabled="!canReschedule() || queueChanging()" @click="rescheduleSelection({ days: 7 })">
           {{ queueText.moveWeek }}
-        </button>
+        </Button>
         <form class="flex flex-wrap gap-2 items-end" x-show="hasScheduledRows()" @submit.prevent="rescheduleSelection({ date: rescheduleDate() })">
           <PostlineDatePicker :value="rescheduleDate" :timeZone="zone" @change="selectRescheduleDate" />
-          <button class="px-3 h-9 font-semibold text-ink text-ui bg-panel hover:bg-hover border border-line rounded-lg disabled:opacity-50" type="submit" :disabled="!canReschedule() || !rescheduleDate() || queueChanging()">
+          <Button variant="secondary" size="sm" className="min-h-9" type="submit" :disabled="!canReschedule() || !rescheduleDate() || queueChanging()">
             {{ queueText.moveDate }}
-          </button>
+          </Button>
         </form>
-        <button class="px-3 h-9 font-semibold text-danger text-ui bg-panel hover:bg-danger-soft border border-danger-line rounded-lg disabled:opacity-50" type="button" :disabled="!selectedPosts().length || queueChanging()" @click="deleteSelected">
+        <Button variant="danger" size="sm" className="min-h-9" :disabled="!selectedPosts().length || queueChanging()" @click="deleteSelected">
           {{ queueText.deleteSelected }}
-        </button>
-        <button class="px-3 h-9 font-semibold text-muted text-ui hover:text-ink rounded-lg disabled:opacity-50" type="button" :disabled="!selectedPosts().length || queueChanging()" @click="clearSelection">
+        </Button>
+        <Button variant="ghost" size="sm" className="min-h-9" :disabled="!selectedPosts().length || queueChanging()" @click="clearSelection">
           {{ queueText.clearSelection }}
-        </button>
+        </Button>
       </div>
       <div class="grid gap-2.5 p-3" id="queue-results" :role="activeSearch() ? 'region' : 'tabpanel'" :aria-label="activeSearch() ? queueCopy.matchingPosts : null" :aria-labelledby="activeSearch() ? null : 'queue-tab-' + tab()">
         <WorkspaceListSkeleton :show="!loaded() && !loadError()" label="{{ queueText.loadingPosts }}" />
         <ErrorState retryLabel="{{ queueText.retry }}" busyLabel="{{ queueText.retrying }}" :show="loadError()" title="{{ queueText.couldNotLoadPosts }}" :message="loadError()" :busy="readingQueue()" @retry="refresh()" />
         <EmptyState :show="showEmpty()" variant="bare" :title="emptyQueue().title" :description="emptyQueue().description">
           <StxLink class="text-info text-ui underline" to="/composer" :show="!activeSearch() && tab() !== 'attention'">{{ queueText.writePost }}</StxLink>
-          <button class="text-info text-ui underline" type="button" :show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</button>
+          <Button variant="ghost" size="sm" :show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</Button>
         </EmptyState>
         <article class="grid gap-2.5 p-3.5 bg-panel border border-line rounded-2xl group" x-for="row in visible()" :data-command-context="row.body">
           <header class="flex gap-3 items-start justify-between">
@@ -158,7 +158,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
       </div>
       {{-- The list is paged; this fetches the page of older posts. --}}
       <div class="flex justify-center p-3" x-show="(activeSearch() || tab() === 'published') && nextCursor()">
-        <button class="inline-flex items-center justify-center px-3 h-8 font-medium text-ink text-ui bg-panel hover:bg-hover border border-line rounded-lg shadow-sm disabled:opacity-50 transition-colors" type="button" :disabled="loadingMore()" @click="loadMore" :text="loadingMore() ? queueCopy.loading : (activeSearch() ? queueCopy.moreResults : queueCopy.olderPosts)">{{ queueText.olderPosts }}</button>
+        <Button variant="secondary" size="sm" :loading="loadingMore()" :label="loadingMore() ? queueCopy.loading : (activeSearch() ? queueCopy.moreResults : queueCopy.olderPosts)" @click="loadMore">{{ queueText.olderPosts }}</Button>
       </div>
     </section>
 
@@ -169,7 +169,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
             <button class="inline-flex items-center justify-center h-8 w-8 text-muted bg-panel hover:bg-hover border border-line rounded-lg shadow-sm transition-colors" type="button" :aria-label="calendarPeriod() === 'week' ? queueCopy.previousWeek : queueCopy.previousMonth" @click="shiftCalendar(-1)">
               <span class="h-4 w-4 i-hugeicons-arrow-left-02" aria-hidden="true"></span>
             </button>
-            <button class="inline-flex items-center justify-center px-3 h-8 font-semibold text-ink text-xs bg-panel hover:bg-hover border border-line rounded-lg shadow-sm transition-colors" type="button" @click="goToday">{{ queueText.today }}</button>
+            <Button variant="secondary" size="sm" @click="goToday">{{ queueText.today }}</Button>
             <button class="inline-flex items-center justify-center h-8 w-8 text-muted bg-panel hover:bg-hover border border-line rounded-lg shadow-sm transition-colors" type="button" :aria-label="calendarPeriod() === 'week' ? queueCopy.nextWeek : queueCopy.nextMonth" @click="shiftCalendar(1)">
               <span class="h-4 w-4 i-hugeicons-arrow-right-02" aria-hidden="true"></span>
             </button>

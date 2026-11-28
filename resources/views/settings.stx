@@ -262,7 +262,7 @@ export const settingsAppearanceOptions = [
                   <span class="text-ink text-ui truncate" :text="key.name"></span>
                   <span class="text-muted text-xs" :text="key.detail"></span>
                 </span>
-                <button class="px-2 h-6 text-danger text-xs bg-panel border border-line rounded-md disabled:opacity-50" type="button" :disabled="securityBusy()" @click="askRemovePasskey(key.id)">{{ settingsText.removePasskey }}</button>
+                <Button appearance="mac" variant="danger" :disabled="securityBusy()" @click="askRemovePasskey(key.id)">{{ settingsText.removePasskey }}</Button>
               </li>
               <li class="text-muted text-xs" x-show="!passkeyRows().length" :text="passkeyEmpty()">{{ settingsCopy.messages.emptyPasskeys }}</li>
             </ul>

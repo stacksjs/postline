@@ -3102,11 +3102,19 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
   await waitUntil('Five scheduled posts with the selection control', () => evaluate<boolean>(cdp, `
     ${checkboxes}.length === 5 && ${select}.getClientRects().length > 0`), 5_000)
   await evaluate(cdp, `${select}.click(); ${checkboxes}.forEach(checkbox => checkbox.click())`)
+  const clearSelection = `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Clear selection')`
+  await waitUntil('Selected posts can be cleared', () => evaluate<boolean>(cdp, `Boolean(${clearSelection} && !${clearSelection}.disabled)`), 5_000)
+  await evaluate(cdp, `${clearSelection}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Clearing the selection leaves all five posts available', () => evaluate<boolean>(cdp, `
+    ${checkboxes}.length === 5 && ${checkboxes}.every(checkbox => !checkbox.checked) && ${clearSelection}.disabled`), 5_000)
+  await evaluate(cdp, `${checkboxes}.forEach(checkbox => checkbox.click())`)
   const move = `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Move one week later')`
   await waitUntil('Five posts selected for one move', () => evaluate<boolean>(cdp, `
     ${checkboxes}.every(checkbox => checkbox.checked) && !${move}.disabled
       && [...document.querySelectorAll('[role=status]')].some(status => status.textContent === '5 selected')`), 5_000)
-  await evaluate(cdp, `${move}.click()`)
+  await evaluate(cdp, `${move}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
   await waitUntil('The bulk rescheduling success notice', () => evaluate<boolean>(cdp, `
     document.querySelector('#stx-toast-container')?.textContent.includes('Moved 5 posts.')`), 5_000)
   const moved = await evaluate<Array<{ id: number, scheduledAt: string }>>(cdp, `(async () => {
@@ -3122,7 +3130,9 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
   await waitUntil('The moved posts can be selected for removal', () => evaluate<boolean>(cdp, `
     ${checkboxes}.length === 5 && ${checkboxes}.every(checkbox => !checkbox.checked && !checkbox.disabled)`), 5_000)
   await evaluate(cdp, `${checkboxes}.forEach(checkbox => checkbox.click())`)
-  await evaluate(cdp, `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Delete selected').click()`)
+  const deleteSelected = `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Delete selected')`
+  await evaluate(cdp, `${deleteSelected}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
   const confirm = `[...document.querySelectorAll('[role=alertdialog] button')].find(button => button.textContent === 'Delete posts')`
   await waitUntil('The bulk removal confirms the selected posts', () => evaluate<boolean>(cdp, `
     ${confirm}?.closest('[role=alertdialog]')?.textContent.includes('Delete 5 posts?')`), 5_000)
@@ -3159,8 +3169,9 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
   await evaluate(cdp, `${chooseDay}.click()`)
   const moveToDate = `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Move to date')`
   await waitUntil('The selected calendar date is ready to submit', () => evaluate<boolean>(cdp, `
-    !document.querySelector('${dayPicker}').open && !${moveToDate}.disabled`), 5_000)
-  await evaluate(cdp, `${moveToDate}.click()`)
+    !document.querySelector('${dayPicker}').open && ${moveToDate}.type === 'submit' && !${moveToDate}.disabled`), 5_000)
+  await evaluate(cdp, `${moveToDate}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
   await waitUntil('The date move completes', () => evaluate<boolean>(cdp, `document.querySelector('#stx-toast-container')?.textContent.includes('Moved 1 post.')`), 5_000)
   const preservesClock = await evaluate<boolean>(cdp, `(async () => {
     const items = (await (await fetch('/api/postline/queue?limit=500')).json()).data.items
@@ -3224,6 +3235,14 @@ async function checkQueueCalendar(cdp: Cdp): Promise<void> {
   })()`)
   if (newTime !== `${fixture.to} 15:00:00`)
     fail('queue', 'calendar', 'the dropped post lost its scheduled clock time')
+
+  const today = new Date().toISOString().slice(0, 10)
+  const todayButton = `[...document.querySelectorAll('[aria-label="Queue calendar"] button')].find(button => button.textContent.trim() === 'Today')`
+  await evaluate(cdp, `${todayButton}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Today returns to the current week from the keyboard', () => evaluate<boolean>(cdp, `
+    Boolean(document.querySelector('[data-calendar-date="${today}"]')?.getClientRects().length)
+  `), 5_000)
 
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true })
   await waitUntil('The weekly agenda on a phone', () => evaluate<boolean>(cdp, `(() => {
