@@ -37,6 +37,16 @@ let consent: AbortController | undefined
 
 onUnmounted(() => consent?.abort())
 
+function showConsentResult(provider: string, result: string | null | undefined, message: string | null): boolean {
+  const name = providerLabel(provider)
+  if (result === 'connected') oauthFeedback.set(words.t('connected', { network: name }))
+  else if (result === 'tested') oauthFeedback.set(words.t('connectionPassed', { network: name }))
+  else if (result === 'error') oauthFeedback.set(message || words.t('connectionFailed', { network: name }))
+  else return false
+  oauthFailed.set(result === 'error')
+  return true
+}
+
 async function startConsent(provider: string, test: boolean) {
   const host = desktop()
   if (!host) {
@@ -51,7 +61,18 @@ async function startConsent(provider: string, test: boolean) {
   oauthFeedback.set('')
   try {
     const destination = await openNativeNetworkConsent(host, provider, test, signal, copy, () => oauthFeedback.set(copy.completeInBrowser))
-    navigate(destination, { reload: true })
+    signal.throwIfAborted()
+    const params = new URLSearchParams(destination.slice('/accounts?'.length))
+    const result = params.get(provider)
+    if (!showConsentResult(provider, result, params.get('message'))) {
+      navigate(destination, { reload: true })
+      return
+    }
+    if (result === 'connected') {
+      bootstrap.invalidate()
+      void bootstrap.refresh()
+      announceWorkspaceChange()
+    }
   }
   catch (error) {
     if (!signal.aborted) {
@@ -186,20 +207,14 @@ async function copyRedirect(provider: string) {
 
 onMount(() => {
   const route = useRoute()
+  const params = new URLSearchParams(route.fullPath.split('?')[1] || '')
   for (const provider of ['linkedin', 'twitter', 'instagram', 'threads']) {
     const result = route.query[provider]
-    if (!['connected', 'tested', 'error'].includes(result)) continue
-    const params = new URLSearchParams(route.fullPath.split('?')[1] || '')
-    const message = params.get('message')
+    if (!showConsentResult(provider, result, params.get('message'))) continue
     params.delete(provider)
     params.delete('message')
     const query = params.toString()
     channels.current?.ownerDocument.defaultView?.history.replaceState({}, '', `${route.path}${query ? `?${query}` : ''}`)
-    oauthFailed.set(result === 'error')
-    const name = providerLabel(provider)
-    if (result === 'connected') oauthFeedback.set(words.t('connected', { network: name }))
-    else if (result === 'tested') oauthFeedback.set(words.t('connectionPassed', { network: name }))
-    else oauthFeedback.set(message || words.t('connectionFailed', { network: name }))
     if (result === 'connected') {
       // The redirected page reads the fresh account as it mounts.
       // Notify any existing workspace windows as well.

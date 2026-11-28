@@ -2216,29 +2216,56 @@ async function checkInstagramPagePicker(cdp: Cdp): Promise<void> {
   const state = 'a'.repeat(64)
   const picker = `document.querySelector('[aria-labelledby="instagram-page-choice-title"]')`
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
+    window.craft = {
+      app: { nativePlatformControls: false },
+      capabilities: { nativePlatformControls: false },
+      shell: { openExternal: async url => sessionStorage.setItem('test-instagram-browser', url) },
+    }
     const send = window.fetch.bind(window)
-    window.fetch = (input, options) => {
+    window.fetch = async (input, options) => {
       const url = new URL(input instanceof Request ? input.url : input, location.href)
+      if (url.pathname === '/api/postline/desktop-network-consent') {
+        const request = new Request(input, options)
+        const body = await request.json()
+        if (body.operation === 'begin' && body.provider === 'instagram' && !body.test)
+          return Response.json({ ok: true, data: { id: 'instagram-consent', launchUrl: location.origin + url.pathname + '/launch?ticket=instagram-consent' } })
+        if (body.operation === 'result' && body.id === 'instagram-consent')
+          return Response.json({ ok: true, data: { state: 'complete', location: '/accounts?instagram=choose&instagram_state=${state}' } })
+        return Response.json({ ok: false, error: 'Unexpected Instagram consent request' }, { status: 422 })
+      }
+      if (url.pathname === '/api/postline/bootstrap') {
+        const response = await send(input, options)
+        if (!response.ok) return response
+        const payload = await response.json()
+        const instagram = payload.data.providers.find(provider => provider.provider === 'instagram')
+        instagram.oauthConfigured = true
+        return Response.json(payload)
+      }
       if (url.pathname !== '/api/postline/instagram/pages') return send(input, options)
       if (options?.method === 'POST') {
         const selection = JSON.parse(options.body)
         if (selection.state !== '${state}' || selection.page_id !== '701')
-          return Promise.resolve(Response.json({ ok: false, error: 'Unexpected Page selection' }, { status: 422 }))
+          return Response.json({ ok: false, error: 'Unexpected Page selection' }, { status: 422 })
         sessionStorage.setItem('test-instagram-page', selection.page_id)
-        return Promise.resolve(Response.json({ ok: true, data: { handle: 'second.page' } }))
+        return Response.json({ ok: true, data: { handle: 'second.page' } })
       }
       if (url.searchParams.get('state') !== '${state}')
-        return Promise.resolve(Response.json({ ok: false, error: 'Missing connection state' }, { status: 422 }))
-      return Promise.resolve(Response.json({ ok: true, data: [
+        return Response.json({ ok: false, error: 'Missing connection state' }, { status: 422 })
+      return Response.json({ ok: true, data: [
         { pageId: '700', pageName: 'First Page', username: 'first.page', igUserId: '9001' },
         { pageId: '701', pageName: 'Second Page', username: 'second.page', igUserId: '9002' },
-      ] }))
+      ] })
     }
   ` })
   try {
-    await auditPage(`${site}/accounts?instagram=choose&instagram_state=${state}`, { cdp })
+    await auditPage(`${site}/accounts`, { cdp })
+    const connect = "[...document.querySelectorAll('[data-channel=instagram] button')].find(button => button.textContent.trim() === 'Connect Instagram')"
+    await waitUntil('The Mac can request Instagram consent', () => evaluate<boolean>(cdp, `Boolean((${connect})?.getClientRects().length)`), 5_000)
+    await evaluate(cdp, `(${connect}).focus()`)
+    await pressKey(cdp, 'Enter', 13)
     await waitUntil('The Instagram Page picker shows both authorized Pages', () => evaluate<boolean>(cdp, `
       Boolean(${picker}?.getClientRects().length
+        && sessionStorage.getItem('test-instagram-browser')?.includes('/desktop-network-consent/launch?ticket=instagram-consent')
         && ${picker}.querySelector('select')?.options[2]?.textContent.includes('Second Page · @second.page')
         && ${picker}.querySelector('button[type="submit"]').disabled)`), 5_000)
     await evaluate(cdp, `(() => {
@@ -2255,7 +2282,7 @@ async function checkInstagramPagePicker(cdp: Cdp): Promise<void> {
   }
   finally {
     await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier })
-    await evaluate(cdp, "sessionStorage.removeItem('test-instagram-page')")
+    await evaluate(cdp, "sessionStorage.removeItem('test-instagram-page'); sessionStorage.removeItem('test-instagram-browser')")
   }
 }
 
@@ -2668,6 +2695,7 @@ async function checkDesktopNetworkConsent(cdp: Cdp): Promise<void> {
         browser: 'Completa la conexión en tu navegador predeterminado y vuelve a Postline.',
         denied: 'La red no autorizó la conexión. Vuelve a intentarlo desde Canales.',
         tested: 'Se verificó el inicio de sesión en X.',
+        connected: 'Se conectó X.',
       }
     : {
         linkedIn: 'Use LinkedIn native sign-in with a client ID only',
@@ -2676,6 +2704,7 @@ async function checkDesktopNetworkConsent(cdp: Cdp): Promise<void> {
         browser: 'Complete the connection in your default browser, then return to Postline.',
         denied: 'The network did not authorize the connection. Try connecting again from Channels.',
         tested: 'X sign-in passed.',
+        connected: 'X connected.',
       }
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     window.craft = {
@@ -2683,6 +2712,7 @@ async function checkDesktopNetworkConsent(cdp: Cdp): Promise<void> {
       capabilities: { nativePlatformControls: false },
       shell: { openExternal: async url => { window.consentBrowser = url } },
     }
+    window.consentWorkspaceReads = 0
     const send = window.fetch.bind(window)
     window.fetch = async (input, options) => {
       const request = new Request(input, options)
@@ -2692,14 +2722,15 @@ async function checkDesktopNetworkConsent(cdp: Cdp): Promise<void> {
         if (body.operation === 'begin') {
           window.consentStart = body
           window.consentBrowser = ''
+          window.consentFinished = ''
           return Response.json({ ok: true, data: {
             id: 'fixture-consent', launchUrl: location.origin + path + '/launch?ticket=fixture-consent',
           } })
         }
-        const destination = window.consentStart.test ? '/accounts?twitter=tested'
-          : '/accounts?twitter=error&message=' + encodeURIComponent(${JSON.stringify(copy.denied)})
+        const params = new URLSearchParams({ twitter: window.consentFinished })
+        if (window.consentFinished === 'error') params.set('message', ${JSON.stringify(copy.denied)})
         return Response.json({ ok: true, data: !window.consentFinished ? { state: 'pending' }
-          : { state: 'complete', location: destination } })
+          : { state: 'complete', location: '/accounts?' + params } })
       }
       if (path === '/api/postline/network-apps' && request.method === 'POST') {
         const form = await request.clone().formData()
@@ -2710,6 +2741,7 @@ async function checkDesktopNetworkConsent(cdp: Cdp): Promise<void> {
       }
       const response = await send(input, options)
       if (path !== '/api/postline/bootstrap' || !response.ok) return response
+      window.consentWorkspaceReads++
       const payload = await response.json()
       for (const provider of payload.data.providers) {
         if (provider.provider === 'twitter') provider.oauthConfigured = true
@@ -2746,7 +2778,9 @@ async function checkDesktopNetworkConsent(cdp: Cdp): Promise<void> {
     const connect = `[...document.querySelectorAll('[data-channel=twitter] button')].find(button => button.textContent.trim() === ${JSON.stringify(copy.connect)})`
     const test = `[...document.querySelectorAll('[data-network-app=twitter] button')].find(button => button.textContent.trim() === ${JSON.stringify(copy.test)})`
     const twitterSettings = "document.querySelector('[data-network-app=twitter] summary')"
-    for (const testOnly of [false, true]) {
+    const timeOrigin = await evaluate<number>(cdp, 'performance.timeOrigin')
+    for (const [result, message] of [['error', copy.denied], ['tested', copy.tested], ['connected', copy.connected]]) {
+      const testOnly = result === 'tested'
       const trigger = testOnly ? test : connect
       if (testOnly) {
         await waitUntil('The X developer app settings are visible', () => evaluate<boolean>(cdp, `Boolean(${twitterSettings}?.getClientRects().length)`), 5_000)
@@ -2762,12 +2796,18 @@ async function checkDesktopNetworkConsent(cdp: Cdp): Promise<void> {
           && (${trigger}).disabled
           && document.querySelector('[data-testid=accounts-page]').textContent.includes(${JSON.stringify(copy.browser)})
       `), 5_000)
-      await evaluate(cdp, 'window.consentFinished = true')
-      const message = testOnly ? copy.tested : copy.denied
+      const reads = await evaluate<number>(cdp, 'window.consentWorkspaceReads')
+      await evaluate(cdp, `window.consentFinished = ${JSON.stringify(result)}`)
       await waitUntil('The Postline window displays the consent result', () => evaluate<boolean>(cdp, `
-        location.pathname === '/accounts' && !location.search && !window.consentStart
+        location.pathname === '/accounts' && !location.search && performance.timeOrigin === ${timeOrigin}
+          && (${trigger})?.disabled === false
           && [...document.querySelectorAll('[role=status]')].some(node => node.textContent.includes(${JSON.stringify(message)}))
       `), 8_000)
+      if (result === 'connected') {
+        await waitUntil('The current workspace refreshes after connecting', () => evaluate<boolean>(cdp, `
+          window.consentWorkspaceReads > ${reads} && performance.timeOrigin === ${timeOrigin}
+        `), 5_000)
+      }
     }
   }
   finally {
