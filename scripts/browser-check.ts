@@ -818,6 +818,65 @@ async function checkWorkspaceBootstrap(cdp: Cdp): Promise<void> {
   await waitUntil('The bootstrap after a change in another window', () => evaluate<boolean>(cdp, `${reads}.length === ${requests.length + 1}`), 5_000)
 }
 
+async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
+  const copy = spanishWorkspace
+    ? { workspace: 'No se pudo cargar el espacio de trabajo.', failed: 'No se pudo completar la solicitud.', confirm: 'Confirmar', removed: 'Se quitó la llave de acceso.' }
+    : { workspace: 'Could not load the workspace.', failed: 'That did not work.', confirm: 'Confirm', removed: 'Passkey removed.' }
+  const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
+    const actualFetch = window.fetch.bind(window)
+    let attempts = 0
+    window.fetch = (input, options) => {
+      const request = new Request(input, options)
+      const path = new URL(request.url).pathname
+      if (path === '/api/postline/bootstrap') return Promise.resolve(new Response('Service unavailable', { status: 503 }))
+      if (path === '/api/auth/passkeys') return Promise.resolve(Response.json({ passkeys: attempts < 2 ? [{ id: 'fixture', device: 'singleDevice' }] : [] }))
+      if (path === '/api/auth/passkeys/fixture' && request.method === 'DELETE') {
+        if (++attempts === 1) return Promise.resolve(new Response('Bad gateway', { status: 502 }))
+        return Promise.resolve(Response.json({ error: 'The credential was removed in another session.' }, { status: 404 }))
+      }
+      return actualFetch(input, options)
+    }
+  ` })
+  const workspaceMessage = "document.querySelector('[data-workspace-message]')"
+  const securityMessage = "document.querySelector('[data-security-message]')"
+  const account = "document.querySelector('[data-settings-item=account]')"
+  const general = "document.querySelector('[data-settings-item=general]')"
+  const remove = "document.querySelector('[data-passkey-row] button')"
+  const prompt = "document.querySelector('[data-security-confirm]')"
+  const password = `${prompt}.querySelector('input[type=password]')`
+  const confirm = `[...${prompt}.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(copy.confirm)})`
+  try {
+    await auditPage(`${site}/settings`, { cdp })
+    await waitUntil('Settings announces the workspace request failure in its own language', () => evaluate<boolean>(cdp, `
+      ${workspaceMessage}?.getAttribute('data-tone') === 'error' && ${workspaceMessage}.textContent === ${JSON.stringify(copy.workspace)}`), 5_000)
+    if (!await evaluate<boolean>(cdp, `document.documentElement.lang === ${JSON.stringify(spanishWorkspace ? 'es' : 'en')}`))
+      throw new Error('Settings did not declare the workspace language on its document.')
+    await evaluate(cdp, `${account}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('The fixture passkey can be removed', () => evaluate<boolean>(cdp, `Boolean(${remove}?.getClientRects().length)`), 5_000)
+    await evaluate(cdp, `${remove}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('Passkey removal asks for the password', () => evaluate<boolean>(cdp, `Boolean(${password}?.getClientRects().length)`), 5_000)
+    await evaluate(cdp, `${password}.focus()`)
+    await cdp.send('Input.insertText', { text: 'fixture-password' })
+    await waitUntil('The passkey confirmation is ready', () => evaluate<boolean>(cdp, `(${confirm})?.disabled === false`), 5_000)
+    await evaluate(cdp, `(${confirm}).focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('A failed passkey removal explains the request failure and can be retried', () => evaluate<boolean>(cdp, `
+      ${securityMessage}?.getAttribute('data-tone') === 'error' && ${securityMessage}.textContent === ${JSON.stringify(copy.failed)}
+        && Boolean(${remove}) && (${confirm})?.disabled === false`), 5_000)
+    await evaluate(cdp, `(${confirm}).focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('An already removed passkey is cleared from Settings', () => evaluate<boolean>(cdp, `
+      ${securityMessage}?.getAttribute('data-tone') === 'success' && ${securityMessage}.textContent === ${JSON.stringify(copy.removed)}
+        && !${remove} && !${prompt}.getClientRects().length`), 5_000)
+  }
+  finally {
+    await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier })
+    await evaluate(cdp, `${general}?.click()`)
+  }
+}
+
 async function checkLocalComposerDraft(cdp: Cdp): Promise<void> {
   await auditPage(`${site}/queue`, { cdp })
   const draftKey = 'postline:composer-draft:v1'
@@ -1744,12 +1803,15 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
     const button = (label: string, scope = queue) => `[...${scope}.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(label)})`
     const findOnX = button('Find on X')
     const linkPost = button('Link open X post')
+    const reviewModuleLoaded = `performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname.startsWith('/assets/scripts/x-browser-review.'))`
     await waitUntil('An uncertain X target offers profile review and keeps Retry hidden', () => evaluate<boolean>(cdp, `
       Boolean(${findOnX}?.getClientRects().length) && !${button('Try again now')}?.getClientRects().length`), 5_000)
+    if (await evaluate<boolean>(cdp, reviewModuleLoaded))
+      throw new Error('Queue loaded the X inspector before starting a review.')
     await evaluate(cdp, `${findOnX}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Queue opens the original X account profile', () => evaluate<boolean>(cdp, `
-      window.xSessionNavigations.at(-1)?.url === 'https://x.com/postline_test' && !${findOnX}.disabled`), 5_000)
+      window.xSessionNavigations.at(-1)?.url === 'https://x.com/postline_test' && !${findOnX}.disabled && ${reviewModuleLoaded}`), 5_000)
 
     await evaluate(cdp, `window.xSessionState.posts = [
       { id: '246811', authorHandle: 'postline_test', body: 'A reviewed X post', postedAt: new Date().toISOString() },
@@ -5293,7 +5355,10 @@ ${migration.stderr.toString()}`)
   try {
     if (production) await watchPageSecurity(cdp)
     await checkFirstRun(cdp)
-    if (!marketingScreenshots) await checkRejectedPublishInputs(cdp)
+    if (!marketingScreenshots) {
+      await checkRejectedPublishInputs(cdp)
+      await checkWorkspaceRequestErrors(cdp)
+    }
     if (marketingScreenshots) await captureMarketingScreenshots(cdp)
     else if (spanishWorkspace) {
       await checkSpanishShell(cdp)

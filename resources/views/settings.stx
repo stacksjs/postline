@@ -360,6 +360,7 @@ export const settingsAppearanceOptions = [
     import type { DesktopAlertsBridge } from '../functions/desktop-alerts'
     import { COMPOSER_AUTOSAVE_KEY, COMPOSER_DEFAULT_FORMAT_KEY } from '../functions/composer-draft'
     import { passkeys } from '../functions/passkeys'
+    import { requestJson, WorkspaceResponseError } from '../functions/postline-client'
     import { fetchProviders } from '../functions/social-client'
     import { removeXBrowserProfile, withXBrowserProfile } from '../functions/x-browser-session'
 
@@ -714,7 +715,7 @@ export const settingsAppearanceOptions = [
         // already removed, from another tab or device.
         await requestJson(`/api/auth/passkeys/${encodeURIComponent(confirmTarget())}`, { method: 'DELETE', body: JSON.stringify({ password: confirmValue() }) })
           .catch((error) => {
-            if (!(error instanceof Error) || error.message !== 'Not found.') throw error
+            if (!(error instanceof WorkspaceResponseError) || error.status !== 404) throw error
           })
         saySecurity(copy.passkeyRemoved, 'success')
       }

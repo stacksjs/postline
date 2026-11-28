@@ -8,9 +8,10 @@ export const xBrowserSessionClient = { locale: workspaceLocale, messages: worksp
 <script client>
 import { createI18n } from '@stacksjs/i18n/client'
 import type { TwitterBrowserSessionSnapshot } from '../../app/Services/Social/TwitterBrowserSession'
-import type { XBrowserWindow } from '../functions/x-browser-session'
+import type { XBrowserWindow } from '../functions/x-browser-window'
 import { requestJson } from '../functions/postline-client'
-import { openXBrowser, readXBrowserSession, withXBrowserProfile, xBrowserWindow, xComposerWindowName, xListeningWindowName } from '../functions/x-browser-session'
+import { openXBrowser, readXBrowserSession, withXBrowserProfile, xComposerWindowName, xListeningWindowName } from '../functions/x-browser-session'
+import { xBrowserWindow } from '../functions/x-browser-window'
 
 const { locale: language, messages: copy } = {{ xBrowserSessionClient }}
 const words = createI18n({ locale: language, messages: { [language]: copy } })

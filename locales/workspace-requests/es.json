@@ -1,0 +1,6 @@
+{
+  "notFound": "No se encontró el recurso.",
+  "requestFailed": "No se pudo completar la solicitud.",
+  "workspaceLoadFailed": "No se pudo cargar el espacio de trabajo.",
+  "disconnectFailed": "No se pudo desconectar la cuenta."
+}

@@ -124,7 +124,7 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
   <script client>
     import { createI18n } from '@stacksjs/i18n/client'
     import { showNotification } from '../functions/notification'
-    import { xBrowserWindow } from '../functions/x-browser-session'
+    import { xBrowserWindow } from '../functions/x-browser-window'
     const { locale: language, messages: copy } = {{ listeningClient }}
     const words = createI18n({ locale: language, messages: { [language]: copy } })
     const elapsed = language === 'en' ? undefined : new Intl.RelativeTimeFormat(language, { numeric: 'auto' })

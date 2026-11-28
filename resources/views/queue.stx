@@ -230,7 +230,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
     import { showNotification } from '../functions/notification'
     import { fetchWorkspace, targetLabel } from '../functions/social-client'
     import { postStatusVariant } from '../functions/status-badge'
-    import { openXBrowser, readXBrowserSession, withXBrowserProfile, xBrowserWindow } from '../functions/x-browser-session'
+    import { xBrowserWindow } from '../functions/x-browser-window'
 
     const { locale: language, messages: queueCopy, activity: activityLabel } = {{ queueClient }}
     const queueWords = createI18n({ locale: language, messages: { [language]: queueCopy } })
@@ -238,6 +238,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
     const native = useNativeDesktop()
     const xBrowser = state<ReturnType<typeof xBrowserWindow>>(null)
     native.onReady(host => xBrowser.set(xBrowserWindow(host)))
+    const viewCode = '/assets/scripts/view-code.ts'
 
     /**
      * Wire shapes for `/api/postline/queue/*`, declared where they are used.
@@ -981,26 +982,9 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
       if (!browser || !target || busyId()) return
       busyId.set(row.id)
       try {
-        const found = await withXBrowserProfile(async () => {
-          const { data: session } = await requestJson('/api/postline/twitter/browser-session')
-          if (session.needsCheck || session.handle?.toLowerCase() !== target.handle.toLowerCase())
-            throw new Error(queueCopy.checkXSignIn)
-          const profile = session.profile
-          if (!confirmPost) {
-            const url = 'https://x.com/' + encodeURIComponent(target.handle)
-            const current = await readXBrowserSession(browser, profile)
-            await openXBrowser(browser, profile, url)
-            if (current.state === 'unavailable') return null
-            if (current.state !== 'connected' || current.handle.toLowerCase() !== target.handle.toLowerCase())
-              throw new Error(queueCopy.checkXSignIn)
-            await browser._call('loadURL', { url }, profile)
-            return null
-          }
-          const current = await readXBrowserSession(browser, profile, 'post')
-          if (current.state !== 'connected' || current.handle.toLowerCase() !== target.handle.toLowerCase()
-            || current.posts?.length !== 1) throw new Error(queueCopy.openMatchingXPost)
-          return current.posts[0]
-        })
+        const { loadXBrowserReview } = await import(viewCode) as typeof import('../assets/scripts/view-code')
+        const { reviewXPost } = await loadXBrowserReview()
+        const found = await reviewXPost(browser, target.handle, confirmPost, queueCopy)
         if (!found) {
           showNotification({ title: queueCopy.findOnX, message: queueCopy.openMatchingXPost, tone: 'success' })
           return
@@ -1031,8 +1015,8 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
           title: queueCopy.deleteFromX, type: 'error', confirmText: queueCopy.deleteFromX, cancelText: queueCopy.cancel,
         })) return
         menu?.removeAttribute('open')
-        const module = '/assets/scripts/x-browser-delete.ts'
-        const { deleteXBrowserPost } = await import(module)
+        const { loadXBrowserDelete } = await import(viewCode) as typeof import('../assets/scripts/view-code')
+        const { deleteXBrowserPost } = await loadXBrowserDelete()
         const state = await deleteXBrowserPost(browser, target.id)
         if (state === 'deleted') showNotification({ title: queueCopy.deletedFromX, tone: 'success' })
         else showNotification({

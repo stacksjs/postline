@@ -1,6 +1,8 @@
 import type { NetworkAppSummary } from '../../app/Services/NetworkAppService'
 import type { WorkspaceProfile } from '../../app/Services/WorkspaceService'
 import type { AccountStatus, ProviderStatus } from './social-client'
+import en from '../../locales/workspace-requests/en.json'
+import es from '../../locales/workspace-requests/es.json'
 
 interface WorkspaceBootstrap {
   workspace: WorkspaceProfile
@@ -11,6 +13,18 @@ interface WorkspaceBootstrap {
 }
 
 const bootstrapUrl = '/api/postline/bootstrap'
+const requestCopy = { en, es: es satisfies typeof en }
+
+function requestText(): typeof en {
+  return typeof document !== 'undefined' && document.documentElement.lang === 'es' ? requestCopy.es : requestCopy.en
+}
+
+export class WorkspaceResponseError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message)
+  }
+}
+
 const workspaceWrites = new Set([
   '/api/postline/accounts/default',
   '/api/postline/accounts/disconnect',
@@ -75,8 +89,11 @@ export async function requestJson(url: string, options: RequestInit = {}, errorM
 
   const response = await fetch(url, { ...options, headers })
   const payload = await response.json().catch(() => null)
-  if (!response.ok || !payload || payload.ok === false)
-    throw new Error(payload?.error || payload?.message || errorMessage || (response.status === 404 ? 'Not found.' : 'That did not work.'))
+  if (!response.ok || !payload || payload.ok === false) {
+    const copy = requestText()
+    const message = payload?.error || payload?.message || errorMessage || (response.status === 404 ? copy.notFound : copy.requestFailed)
+    throw new WorkspaceResponseError(response.status, message)
+  }
   if (options.method && !/^(?:get|head)$/i.test(options.method) && workspaceWrites.has(url)) {
     void refreshWorkspaceBootstrap()
     announceWorkspaceChange()
@@ -90,7 +107,7 @@ export function workspaceBootstrapQuery() {
     scope: false, // Keep the authenticated snapshot in this document's memory.
     staleTime: 60_000,
     load: async ({ signal }) => {
-      const payload = await requestJson(bootstrapUrl, { cache: 'no-store', signal }, 'Could not load the workspace.')
+      const payload = await requestJson(bootstrapUrl, { cache: 'no-store', signal }, requestText().workspaceLoadFailed)
       return payload.data
     },
   })
@@ -99,7 +116,7 @@ export function workspaceBootstrapQuery() {
 export async function fetchWorkspaceBootstrap(): Promise<WorkspaceBootstrap> {
   const query = workspaceBootstrapQuery()
   const data = await query.load()
-  if (!data) throw new Error(query.error() || 'Could not load the workspace.')
+  if (!data) throw new Error(query.error() || requestText().workspaceLoadFailed)
   return data
 }
 
@@ -130,5 +147,5 @@ export function bindWorkspaceChanges(): () => void {
 export async function disconnectSocialAccount(id: number): Promise<void> {
   const body = new FormData()
   body.set('id', String(id))
-  await requestJson('/api/postline/accounts/disconnect', { method: 'POST', body }, 'Could not disconnect the account.')
+  await requestJson('/api/postline/accounts/disconnect', { method: 'POST', body }, requestText().disconnectFailed)
 }

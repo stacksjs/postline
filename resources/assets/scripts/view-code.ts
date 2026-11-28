@@ -14,6 +14,16 @@ export function loadAnalyticsChart(): Promise<typeof import('./analytics-chart')
   return import(url.href)
 }
 
+export function loadXBrowserReview(): Promise<typeof import('./x-browser-review')> {
+  const url = new URL('/assets/scripts/x-browser-review.ts', import.meta.url)
+  return import(url.href)
+}
+
+export function loadXBrowserDelete(): Promise<typeof import('./x-browser-delete')> {
+  const url = new URL('/assets/scripts/x-browser-delete.ts', import.meta.url)
+  return import(url.href)
+}
+
 function watchComposer(): void {
   const root = document.querySelector<HTMLElement>('[data-postline-page="composer"]')
   if (root && location.hash.startsWith('#postline-share=') && !location.search) {

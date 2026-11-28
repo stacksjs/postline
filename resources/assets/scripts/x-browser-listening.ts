@@ -1,4 +1,4 @@
-import type { XBrowserWindow } from '../../functions/x-browser-session'
+import type { XBrowserWindow } from '../../functions/x-browser-window'
 import { requestJson } from '../../functions/postline-client'
 import { readXBrowserSession, withXBrowserProfile, xListeningWindowName } from '../../functions/x-browser-session'
 

@@ -1,13 +1,5 @@
 import type { EngagementCounts } from '../../app/Support/Social/engagement-analytics'
-
-export interface XBrowserWindow {
-  openExternal: (options: { name: string, url: string, title: string, dataStore: string, headless?: boolean }) => Promise<{ name: string }>
-  _call: {
-    (action: 'executeJavaScript', input: { code: string }, name: string): Promise<unknown>
-    (action: 'loadURL', input: { url: string }, name: string): void | Promise<unknown>
-    (action: 'show' | 'destroy' | 'getState', input: undefined, name: string): Promise<unknown>
-  }
-}
+import type { XBrowserWindow } from './x-browser-window'
 
 interface XBrowserPost {
   id: string
@@ -21,13 +13,6 @@ type XBrowserRead = 'sign-in' | 'listening' | 'metrics' | 'post'
 type XBrowserStatus =
   | { state: 'connected', handle: string, measurements: Array<{ id: string, counts: EngagementCounts }>, posts?: XBrowserPost[], readIssue?: 'layout' | 'loading' }
   | { state: 'signed-out' | 'needs-attention' | 'unavailable' }
-
-export function xBrowserWindow(host: unknown): XBrowserWindow | null {
-  const browser = (host as { window?: Partial<XBrowserWindow> } | null)?.window
-  return typeof browser?.openExternal === 'function' && typeof browser._call === 'function'
-    ? browser as XBrowserWindow
-    : null
-}
 
 export function xComposerWindowName(profile: string): string {
   return `${profile}-composer`

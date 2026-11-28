@@ -158,6 +158,14 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   const chartScript = await call('GET', '/assets/scripts/analytics-chart.ts')
   check('the compiled Analytics view can load its chart on demand', analytics.text.includes('data-view-code="/assets/scripts/view-code.ts"')
     && chartScript.status === 200 && chartScript.type === 'text/javascript' && chartScript.text.includes('drawPublishingChart'))
+  const queueView = await call('GET', '/queue')
+  const xReview = await call('GET', '/assets/scripts/x-browser-review.ts')
+  const xDelete = await call('GET', '/assets/scripts/x-browser-delete.ts')
+  check('the compiled Queue can load the X inspector on demand', queueView.status === 200
+    && !queueView.text.includes('AppTabBar_Profile_Link') && script.text.includes('/assets/scripts/x-browser-review.ts')
+    && xReview.status === 200 && xReview.type === 'text/javascript' && xReview.text.includes('reviewXPost'), `Queue ${queueView.status}, inspector ${xReview.status} ${xReview.type}`)
+  check('the compiled Queue can load X deletion on demand', script.text.includes('/assets/scripts/x-browser-delete.ts')
+    && xDelete.status === 200 && xDelete.type === 'text/javascript' && xDelete.text.includes('deleteXBrowserPost'), `${xDelete.status} ${xDelete.type}`)
 
   for (const path of ['/api/csrf', '/api/postline/bootstrap', '/api/postline/providers', '/api/postline/queue', '/api/postline/recurring-posts', '/api/postline/draft-feeds', '/api/postline/accounts', '/api/postline/analytics', '/api/postline/campaigns', '/api/postline/listening', '/api/postline/inbox/mentions', '/api/postline/settings/retention']) {
     const read = await call('GET', path)

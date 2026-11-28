@@ -1,5 +1,5 @@
 import type { XBrowserWrite, XBrowserWriteResult } from '../../../app/Support/Social/x-browser-write'
-import type { XBrowserWindow } from '../../functions/x-browser-session'
+import type { XBrowserWindow } from '../../functions/x-browser-window'
 import { requestJson } from '../../functions/postline-client'
 import { inspectXPage, withXBrowserProfile, xComposerWindowName } from '../../functions/x-browser-session'
 import { inspectXComposer } from './x-composer-health'

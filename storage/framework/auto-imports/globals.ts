@@ -51,6 +51,7 @@ declare global {
   const workspaceBootstrapQuery: typeof autoImports.workspaceBootstrapQuery
   const announceWorkspaceChange: typeof autoImports.announceWorkspaceChange
   const bindWorkspaceChanges: typeof autoImports.bindWorkspaceChanges
+  const WorkspaceResponseError: typeof autoImports.WorkspaceResponseError
   const fetchWorkspace: typeof autoImports.fetchWorkspace
   const fetchProviders: typeof autoImports.fetchProviders
   const formatHandle: typeof autoImports.formatHandle
@@ -61,11 +62,11 @@ declare global {
   const openXBrowser: typeof autoImports.openXBrowser
   const removeXBrowserProfile: typeof autoImports.removeXBrowserProfile
   const readXBrowserSession: typeof autoImports.readXBrowserSession
-  const xBrowserWindow: typeof autoImports.xBrowserWindow
   const xComposerWindowName: typeof autoImports.xComposerWindowName
   const xListeningWindowName: typeof autoImports.xListeningWindowName
   const withXBrowserProfile: typeof autoImports.withXBrowserProfile
   const inspectXPage: typeof autoImports.inspectXPage
+  const xBrowserWindow: typeof autoImports.xBrowserWindow
 }
 
 export {}
