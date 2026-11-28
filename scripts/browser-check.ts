@@ -483,6 +483,14 @@ async function checkQueueKeyboard(cdp: Cdp): Promise<void> {
   await waitUntil('Undo restores the draft to the search results', () => evaluate<boolean>(cdp, `
     document.querySelector('#queue-results[aria-label="Matching posts"] article')?.textContent.includes('A draft for the keyboard smoke test')
       && document.querySelector('#stx-toast-container')?.textContent.includes('Post restored to the queue.')`), 5_000)
+
+  const clearSearch = `document.querySelector('form[role="search"] button[type="button"]')`
+  await waitUntil('Clear search is visible', () => evaluate<boolean>(cdp, `Boolean(${clearSearch}?.getClientRects().length)`), 5_000)
+  await evaluate(cdp, `${clearSearch}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Clearing the search restores the tab panel and focuses the empty search field', () => evaluate<boolean>(cdp, `
+    document.activeElement?.id === 'queue-search' && document.activeElement.value === ''
+      && document.querySelector('#queue-results[role="tabpanel"]')`), 5_000)
 }
 
 async function checkNotificationSettings(cdp: Cdp): Promise<void> {

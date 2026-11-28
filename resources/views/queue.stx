@@ -47,7 +47,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
 
     <form class="flex flex-wrap gap-2 items-center" role="search" aria-label="{{ queueText.posts }}" @submit.prevent="searchPosts">
       <label class="sr-only" for="queue-search">{{ queueText.searchField }}</label>
-      <input class="px-3 h-9 w-full sm:max-w-xs text-ink text-ui bg-panel border border-field-line rounded-lg" id="queue-search" type="search" placeholder="{{ queueText.searchPlaceholder }}" maxlength="200" x-model="searchText">
+      <input class="px-3 h-9 w-full sm:max-w-xs text-ink text-ui bg-panel border border-field-line rounded-lg" id="queue-search" ref="searchField" type="search" placeholder="{{ queueText.searchPlaceholder }}" maxlength="200" x-model="searchText">
       <Button size="sm" className="min-h-9" type="submit">{{ queueText.search }}</Button>
       <Button variant="ghost" size="sm" className="min-h-9" :show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</Button>
     </form>
@@ -336,6 +336,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
     const loadError = state('')
     const loaded = state(false)
     const readingQueue = state(false)
+    const searchField = useRef<HTMLInputElement>('searchField')
     const searchText = state('')
     const activeSearch = state('')
     const queueRequest = state(0)
@@ -815,6 +816,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
     function clearSearch() {
       searchText.set('')
       searchPosts()
+      searchField.current?.focus()
     }
 
     // --- Scheduler: say so when it is not running ---
