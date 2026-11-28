@@ -2333,6 +2333,9 @@ async function checkSettingsChannels(cdp: Cdp): Promise<void> {
   // without a remembered pane, then deliberately set one before the deep link.
   await evaluate(cdp, "localStorage.removeItem('stx:settings:postline')")
   await auditPage(`${site}/settings`, { cdp })
+  if (production && !await evaluate<boolean>(cdp, `Array.from(document.styleSheets).some(sheet =>
+    sheet.href?.includes('/_stx/css.') && Array.from(sheet.cssRules).some(rule => rule.cssText.includes('--stx-settings-sidebar-width')))`))
+    fail('settings', 'styles', 'the document did not load Settings component styles from the served CSS asset')
   await waitUntil('Settings opens General with the Channels pane hidden', () => evaluate<boolean>(cdp, `
     document.querySelector('[data-settings-item=general]')?.getAttribute('aria-selected') === 'true'
       && Boolean(${tab}?.getClientRects().length) && !${channels}?.getClientRects().length
