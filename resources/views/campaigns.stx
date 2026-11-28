@@ -592,6 +592,7 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
     }
 
     async function openCampaignForm(current) {
+      const opener = focusedCampaignControl()
       if (!await canLeaveForm()) return
       const source = current || null
       const draft = source
@@ -604,6 +605,7 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
       campaignTone.set(draft.tone)
       campaignStartDate.set(draft.startDate)
       campaignEndDate.set(draft.endDate)
+      panelOpener = opener
       panelMode.set('campaign')
       openedWith = formSnapshot()
     }
@@ -627,11 +629,16 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
 
     const campaignPage = useRef<HTMLElement>('campaignPage')
     const postTitleInput = useRef<HTMLInputElement>('postTitleInput')
-    let postOpener: HTMLElement | undefined
+    let panelOpener: HTMLElement | undefined
 
-    async function openPostForm(item, day) {
+    function focusedCampaignControl() {
       const page = campaignPage.current
       const active = page?.ownerDocument.activeElement
+      return active instanceof HTMLElement && page?.contains(active) ? active : undefined
+    }
+
+    async function openPostForm(item, day) {
+      const opener = focusedCampaignControl()
       if (!await canLeaveForm()) return
       if (!campaign()) return
       const draft = item
@@ -647,9 +654,9 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
       const timestamp = draft.scheduledAt.replace('T', ' ')
       const selected = instantFromWallTime(timestamp.length === 16 ? `${timestamp}:00` : timestamp, postScheduleZone())
       postScheduledAt.set(selected?.toISOString() ?? null)
+      panelOpener = opener
       panelMode.set('post')
       openedWith = formSnapshot()
-      postOpener = active instanceof HTMLElement && page?.contains(active) ? active : undefined
       if (!queuedPostId()) void nextTick(() => postTitleInput.current?.focus())
     }
 
@@ -674,8 +681,8 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
 
     async function closePanel() {
       if (!await canLeaveForm()) return
-      const opener = panelMode() === 'post' ? postOpener : undefined
-      postOpener = undefined
+      const opener = panelOpener
+      panelOpener = undefined
       panelMode.set(campaign() ? 'planner' : '')
       if (opener) void nextTick(() => { if (opener.isConnected) opener.focus() })
     }

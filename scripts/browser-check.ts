@@ -3590,11 +3590,18 @@ async function checkCampaignLocalDates(cdp: Cdp): Promise<void> {
     await auditPage(`${site}/campaigns`, { cdp })
     const create = `[...document.querySelectorAll('[data-postline-page=campaigns] button')].find(button => button.getClientRects().length && ['New campaign', 'Create a campaign'].includes(button.textContent.trim()))`
     await waitUntil('A new campaign can be opened', () => evaluate<boolean>(cdp, `Boolean(${create})`), 5_000)
-    await evaluate(cdp, `${create}.click()`)
+    await evaluate(cdp, `${create}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
     const name = `document.querySelector('input[placeholder="Autumn product launch"]')`
     const start = `${name}.closest('form').querySelector('input[type=date]')`
     await waitUntil('At 11 pm Pacific the campaign starts on the workspace calendar day', () => evaluate<boolean>(cdp, `
       ${name}?.getClientRects().length > 0 && ${start}.value === '2026-11-26'`), 5_000)
+    await evaluate(cdp, `${name}.focus()`)
+    await pressKey(cdp, 'Escape', 27)
+    await waitUntil('Closing the campaign brief restores focus to its opener', () => evaluate<boolean>(cdp, `
+      !${name}?.getClientRects().length && document.activeElement === ${create}`), 5_000)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('The keyboard can reopen the campaign brief', () => evaluate<boolean>(cdp, `Boolean(${name}?.getClientRects().length)`), 5_000)
     await evaluate(cdp, `${name}.focus()`)
     await cdp.send('Input.insertText', { text: 'Pacific kickoff' })
     await pressKey(cdp, 'Escape', 27)
