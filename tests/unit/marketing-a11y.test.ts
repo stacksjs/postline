@@ -25,7 +25,7 @@ describe('marketing accessibility', () => {
     expect(layout).toContain('/assets/scripts/site-interactions.ts')
     const script = read('resources/assets/scripts/site-interactions.ts')
     expect(script).toContain('\'Escape\'')
-    expect(script).toContain('stx:load')
+    expect(script).toContain("addEventListener('pageshow'")
     expect(read('resources/components/Marketing/SiteHeader.stx').match(/name="site-menu"/g)?.length).toBe(2)
   })
 
