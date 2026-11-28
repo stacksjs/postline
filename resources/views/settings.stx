@@ -26,7 +26,7 @@ export const settingsAppearanceOptions = [
     layouts/app.stx); in a browser it is the whole page, with a way back.
   --}}
   <main id="workspace-content" tabindex="-1" data-postline-page="settings" data-testid="settings-page" lang="{{ settingsLocale }}">
-    <SettingsWindow id="postline-settings" title="{{ settingsText.title }}" searchPlaceholder="{{ settingsText.search }}" storageKey="postline" v-model:pane="pane">
+    <SettingsWindow id="postline-settings" title="{{ settingsText.title }}" searchPlaceholder="{{ settingsText.search }}" storageKey="postline" v-model:pane="pane" @pane="openRequestedPane">
       <template #account>
         <a class="inline-flex gap-1.5 items-center px-2 py-1 text-muted text-ui hover:text-ink" href="/composer" data-no-router x-show="!ownWindow()" data-settings-back>
           <span class="h-3.5 w-3.5 i-hugeicons-arrow-left-01" aria-hidden="true"></span>
@@ -101,7 +101,7 @@ export const settingsAppearanceOptions = [
         </div>
       </SettingsPane>
 
-      <SettingsPane id="appearance" title="{{ settingsText.appearance }}">
+      <SettingsPane id="appearance" title="{{ settingsText.appearance }}" defer>
         <SettingsGroup footer="{{ settingsText.appearanceHelp }}">
           <SettingsRow label="{{ settingsText.appearance }}" layout="stacked" setting="appearance" keywords="{{ settingsText.appearanceKeywords }}">
             <AppearancePicker v-model:value="appearance" label="{{ settingsText.appearance }}" :options="appearanceOptions" @change="setAppearance" />
@@ -109,15 +109,11 @@ export const settingsAppearanceOptions = [
         </SettingsGroup>
       </SettingsPane>
 
-      <SettingsPane id="channels" title="{{ settingsText.channels }}">
-        <SettingsGroup footer="{{ settingsText.credentials }}">
-          <SettingsRow label="{{ settingsText.publishingChannels }}" :description="channelSummary()" setting="channels" keywords="{{ settingsText.manageKeywords }}">
-            <Button appearance="mac" @click="openWorkspacePage('/accounts')">{{ settingsText.manageChannels }}</Button>
-          </SettingsRow>
-        </SettingsGroup>
+      <SettingsPane id="channels" title="{{ settingsText.channels }}" defer>
+        <WorkspaceChannels />
       </SettingsPane>
 
-      <SettingsPane id="notifications" title="{{ settingsText.notifications }}">
+      <SettingsPane id="notifications" title="{{ settingsText.notifications }}" defer>
         <SettingsGroup footer="{{ settingsText.alertsHelp }}">
           <SettingsRow label="{{ settingsText.alerts }}" setting="activity-alerts">
             <Button appearance="mac" @click="openWorkspacePage('/activity')">{{ settingsText.openActivity }}</Button>
@@ -138,7 +134,7 @@ export const settingsAppearanceOptions = [
         the environment, which is the only way the Mac app can have one. The
         key is sealed on the server and never sent back to this page.
       --}}
-      <SettingsPane id="ai" title="{{ settingsText.ai }}">
+      <SettingsPane id="ai" title="{{ settingsText.ai }}" defer>
         <SettingsGroup footer="{{ settingsText.aiHelp }}">
           <SettingsRow label="{{ settingsText.provider }}" setting="ai-provider" keywords="anthropic openai ollama">
             <Select variant="mac" v-model:value="aiProvider" placeholder="" :options="aiProviderOptions" data-ai-provider />
@@ -162,7 +158,7 @@ export const settingsAppearanceOptions = [
         </div>
       </SettingsPane>
 
-      <SettingsPane id="composer" title="{{ settingsText.composer }}">
+      <SettingsPane id="composer" title="{{ settingsText.composer }}" defer>
         <SettingsGroup footer="{{ settingsText.characterHelp }}">
           <SettingsRow label="{{ settingsText.characterLimit }}" :description="charLimitSource()" setting="character-limit">
             <span :text="charLimitText()">—</span>
@@ -181,7 +177,7 @@ export const settingsAppearanceOptions = [
         by the AutoDeletePosts job through the same purge engine as the manual
         tool under Channels, so it has the same caps and audit trail.
       --}}
-      <SettingsPane id="deletion" title="{{ settingsText.cleanup }}">
+      <SettingsPane id="deletion" title="{{ settingsText.cleanup }}" defer>
         <SettingsGroup footer="{{ settingsText.retentionCheck }}">
           <SettingsRow label="{{ settingsText.enableRetention }}" :description="statusPill()" setting="auto-delete" keywords="{{ settingsText.retentionKeywords }}">
             <Switch variant="mac" v-model:checked="autoEnabled" data-retention-enabled />
@@ -225,7 +221,7 @@ export const settingsAppearanceOptions = [
         The workspace as one file (#209): export it, bring it into another
         install, or delete everything here. Sign-ins and keys never travel.
       --}}
-      <SettingsPane id="data" title="{{ settingsText.data }}">
+      <SettingsPane id="data" title="{{ settingsText.data }}" defer>
         <SettingsGroup footer="{{ settingsText.archiveHelp }}">
           <SettingsRow label="{{ settingsText.exportWorkspace }}" setting="export" keywords="{{ settingsText.exportKeywords }}">
             <a class="inline-flex items-center px-3 h-7 text-ink text-ui bg-panel border border-line rounded-md" href="/api/postline/settings/export" download data-no-router>{{ settingsText.exportArchive }}</a>
@@ -248,7 +244,7 @@ export const settingsAppearanceOptions = [
         </div>
       </SettingsPane>
 
-      <SettingsPane id="account" title="{{ settingsText.account }}">
+      <SettingsPane id="account" title="{{ settingsText.account }}" defer>
         {{--
           Ways in besides the password (#95). The password always keeps
           working, so neither a lost passkey nor a lost phone locks the owner
@@ -329,7 +325,7 @@ export const settingsAppearanceOptions = [
           </SettingsRow>
         </SettingsGroup>
       </SettingsPane>
-      <SettingsPane id="about" title="{{ settingsText.about }}">
+      <SettingsPane id="about" title="{{ settingsText.about }}" defer>
         <SettingsPaneHeader icon="i-hugeicons-sent" tone="red" title="Postline" description="{{ settingsText.aboutDescription }}" />
         <SettingsGroup>
           <SettingsRow label="{{ settingsText.versionLabel }}" setting="desktop-version" keywords="{{ settingsText.updateKeywords }}" :description="desktopUpdate()?.currentVersion || '{{ buildVersion }}'">
@@ -388,6 +384,13 @@ export const settingsAppearanceOptions = [
     const age = new Intl.NumberFormat(language, { style: 'unit', unit: 'day', unitDisplay: 'long' })
     const themePref = state(readStoredTheme())
     const pane = state('general')
+    const requestedPane = useRoute().query.pane === 'channels' ? 'channels' : ''
+    let openedRequestedPane = false
+    function openRequestedPane() {
+      if (!requestedPane || openedRequestedPane) return
+      openedRequestedPane = true
+      void nextTick(() => pane.set(requestedPane))
+    }
     const composerFormat = useLocalStorage<ComposerFormat>(COMPOSER_DEFAULT_FORMAT_KEY, 'single')
     const composerAutosave = useLocalStorage(COMPOSER_AUTOSAVE_KEY, true)
     const composerFormatOptions = [{ value: 'single', label: copy.singlePost }, { value: 'thread', label: copy.thread }]
@@ -506,7 +509,7 @@ export const settingsAppearanceOptions = [
       setTheme(mode === 'light' || mode === 'dark' ? mode : 'system')
     }
 
-    const openWorkspacePage = (path: '/accounts' | '/activity'): void => {
+    const openWorkspacePage = (path: '/activity'): void => {
       if (ownWindow()) {
         tellWorkspace({ type: 'navigate', path })
         return

@@ -130,17 +130,30 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   }
   const settings = await call('GET', '/settings')
   check('Settings comes from the built views', settings.status === 200 && settings.text.includes('data-testid="settings-page"'), `${settings.status} ${settings.type}`)
+  let channelsFragment: string | null = null
+  new HTMLRewriter().on('[data-settings-pane="channels"]', {
+    element(element) { channelsFragment = element.getAttribute('data-stx-fragment') },
+  }).transform(settings.text)
+  check('the compiled Settings shell defers the Channels pane',
+    Boolean(channelsFragment) && !settings.text.includes('data-workspace-channels'))
+  if (channelsFragment) {
+    const anonymous = await fetch(origin + channelsFragment)
+    check('the desktop gate protects deferred Channels controls', anonymous.status === 401, `${anonymous.status}`)
+    const content = await call('GET', channelsFragment)
+    check('the signed-in desktop window can get the Channels controls',
+      content.status === 200 && content.type === 'application/json' && /\bdata-workspace-channels\b/.test(JSON.parse(content.text).html))
+  }
   const hasCsrfBootstrap = (source: string): boolean => source.includes('/api/csrf') && source.includes('X-CSRF-Token')
-  async function bootstrapsCsrf(html: string): Promise<boolean> {
-    if (hasCsrfBootstrap(html)) return true
+  async function pageIncludes(html: string, matches: (source: string) => boolean): Promise<boolean> {
+    if (matches(html)) return true
     for (const [, path] of html.matchAll(/<script\b[^>]*\bsrc="(\/_stx\/[^" ]+)"/g)) {
       const script = await call('GET', path!)
-      if (script.status === 200 && hasCsrfBootstrap(script.text)) return true
+      if (script.status === 200 && matches(script.text)) return true
     }
     return false
   }
-  check('Composer bootstraps CSRF protection', await bootstrapsCsrf(page.text))
-  check('Settings bootstraps CSRF protection', await bootstrapsCsrf(settings.text))
+  check('Composer bootstraps CSRF protection', await pageIncludes(page.text, hasCsrfBootstrap))
+  check('Settings bootstraps CSRF protection', await pageIncludes(settings.text, hasCsrfBootstrap))
   const analytics = await call('GET', '/analytics')
   check('the desktop Analytics view survives its marketing namesake', analytics.status === 200 && analytics.text.includes('data-testid="analytics-page"'))
   const channels = await call('GET', '/accounts')
@@ -163,7 +176,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   const guideStep = spanish ? 'Abre developer.x.com' : 'Open developer.x.com'
   check('the compiled Channels view uses its network setup guide', channels.status === 200
     && channels.text.includes(`<html lang="${language}">`)
-    && channels.text.includes(guidePath) && channels.text.includes(guideStep))
+    && await pageIncludes(channels.text, source => source.includes(guidePath) && source.includes(guideStep)))
   const marketing = await call('GET', '/features/analytics')
   check('the desktop does not serve the marketing Analytics page', marketing.status !== 200)
 

@@ -2324,6 +2324,39 @@ async function checkInstagramPagePicker(cdp: Cdp): Promise<void> {
   }
 }
 
+async function checkSettingsChannels(cdp: Cdp): Promise<void> {
+  const tab = "document.querySelector('[data-settings-item=channels]')"
+  const panel = "document.querySelector('[data-settings-pane=channels]')"
+  const channels = `${panel}?.querySelector('[data-workspace-channels]')`
+  // The earlier notification check leaves its pane selected. Start this flow
+  // without a remembered pane, then deliberately set one before the deep link.
+  await evaluate(cdp, "localStorage.removeItem('stx:settings:postline')")
+  await auditPage(`${site}/settings`, { cdp })
+  await waitUntil('Settings opens General with the Channels pane hidden', () => evaluate<boolean>(cdp, `
+    document.querySelector('[data-settings-item=general]')?.getAttribute('aria-selected') === 'true'
+      && Boolean(${tab}?.getClientRects().length) && !${channels}?.getClientRects().length
+  `), 5_000)
+  await evaluate(cdp, `${tab}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Channels loads in the Settings window', () => evaluate<boolean>(cdp, `
+    location.pathname === '/settings' && ${tab}.getAttribute('aria-selected') === 'true'
+      && Boolean(${channels}?.querySelector('[data-channel=bluesky]')?.getClientRects().length)
+      && Boolean(${channels}?.querySelector('[data-network-app=linkedin]')?.getClientRects().length)
+  `), 5_000)
+  await checkAccessibleControls(cdp, 'settings (channels)')
+  await evaluate(cdp, "document.querySelector('[data-settings-item=general]').focus()")
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Settings remembers General before opening the consent link', () => evaluate<boolean>(cdp, `
+    document.querySelector('[data-settings-item=general]')?.getAttribute('aria-selected') === 'true'
+  `), 5_000)
+  await auditPage(`${site}/settings?pane=channels&linkedin=tested`, { cdp })
+  await waitUntil('A channel consent result opens its Settings pane', () => evaluate<boolean>(cdp, `
+    ${tab}?.getAttribute('aria-selected') === 'true'
+      && [...(${channels}?.querySelectorAll('[role=status]') || [])].some(node => node.innerText.includes('LinkedIn sign-in passed.'))
+      && !new URLSearchParams(location.search).has('linkedin')
+  `), 5_000)
+}
+
 async function checkChannels(cdp: Cdp): Promise<void> {
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     const send = window.fetch.bind(window)
@@ -5491,6 +5524,7 @@ async function checkWorkspace(cdp: Cdp): Promise<void> {
   await checkWorkspaceShell(cdp)
   await checkWorkspaceCommands(cdp)
   await checkWorkspaceBootstrap(cdp)
+  await checkSettingsChannels(cdp)
   await checkChannels(cdp)
   await checkXPublicAppSettings(cdp)
   await checkCleanupPreview(cdp)
