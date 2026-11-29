@@ -1,5 +1,5 @@
 import type { SocialProvider } from '../Support/Social/types'
-import { db } from '@stacksjs/database'
+import { db, sqliteWriteOptions } from '@stacksjs/database'
 import type { CampaignAIStrategy, CampaignAISuggestion } from './CampaignAIService'
 import { campaignAI } from './CampaignAIService'
 import { postQueue } from './Social/QueueService'
@@ -286,14 +286,19 @@ export class CampaignService {
   }
 
   async get(id: number): Promise<{ campaign: CampaignView, posts: CampaignPostView[] }> {
-    const row = await database.selectFrom('launch_campaigns').selectAll().where('id', '=', id).executeTakeFirst()
+    return this.readCampaign(id)
+  }
+
+  private readCampaign(id: number, tx = database): { campaign: CampaignView, posts: CampaignPostView[] } {
+    const row = tx.selectFrom('launch_campaigns').selectAll().where('id', '=', id).executeTakeFirst()
     if (!row) throw new Error(campaignErrors.campaignMissing)
-    const posts = await database
+    const posts = tx
       .selectFrom('campaign_posts')
       .selectAll()
       .where('launch_campaign_id', '=', id)
       .orderBy('scheduled_at', 'asc')
       .orderBy('position', 'asc')
+      .orderBy('id', 'asc')
       .execute()
     return {
       campaign: campaignRow(row, { posts: posts.length, queued: posts.filter((post: any) => post.status === 'queued' || post.status === 'published').length }),
@@ -332,25 +337,27 @@ export class CampaignService {
   }
 
   async update(id: number, input: Partial<CampaignInput> & { status?: string }): Promise<CampaignView> {
-    const current = (await this.get(id)).campaign
-    const startDate = input.startDate ? assertDate(input.startDate, campaignErrors.startDate) : current.startDate
-    const endDate = input.endDate ? assertDate(input.endDate, campaignErrors.endDate) : current.endDate
-    if (endDate < startDate) throw new Error(campaignErrors.dateOrder)
-    const statuses = ['draft', 'active', 'paused', 'completed', 'archived']
-    const tones = CAMPAIGN_TONES as readonly string[]
+    return await database.transaction((tx: typeof database) => {
+      const current = this.readCampaign(id, tx).campaign
+      const startDate = input.startDate ? assertDate(input.startDate, campaignErrors.startDate) : current.startDate
+      const endDate = input.endDate ? assertDate(input.endDate, campaignErrors.endDate) : current.endDate
+      if (endDate < startDate) throw new Error(campaignErrors.dateOrder)
+      const statuses = ['draft', 'active', 'paused', 'completed', 'archived']
+      const tones = CAMPAIGN_TONES as readonly string[]
 
-    await database.updateTable('launch_campaigns').set({
-      name: input.name?.trim() || current.name,
-      objective: input.objective === undefined ? current.objective || null : input.objective?.trim() || null,
-      audience: input.audience === undefined ? current.audience || null : input.audience?.trim() || null,
-      tone: input.tone && tones.includes(input.tone) ? input.tone : current.tone,
-      status: input.status && statuses.includes(input.status) ? input.status : current.status,
-      start_date: startDate,
-      end_date: endDate,
-      timezone: campaignZone(input.timezone) || current.timezone,
-      updated_at: now(),
-    }).where('id', '=', id).execute()
-    return (await this.get(id)).campaign
+      tx.updateTable('launch_campaigns').set({
+        name: input.name?.trim() || current.name,
+        objective: input.objective === undefined ? current.objective || null : input.objective?.trim() || null,
+        audience: input.audience === undefined ? current.audience || null : input.audience?.trim() || null,
+        tone: input.tone && tones.includes(input.tone) ? input.tone : current.tone,
+        status: input.status && statuses.includes(input.status) ? input.status : current.status,
+        start_date: startDate,
+        end_date: endDate,
+        timezone: campaignZone(input.timezone) || current.timezone,
+        updated_at: now(),
+      }).where('id', '=', id).execute()
+      return this.readCampaign(id, tx).campaign
+    }, sqliteWriteOptions())
   }
 
   async savePost(input: CampaignPostInput): Promise<CampaignPostView> {
@@ -375,12 +382,12 @@ export class CampaignService {
     }
 
     if (input.id) {
-      const existing = await database.selectFrom('campaign_posts').selectAll().where('id', '=', input.id).where('launch_campaign_id', '=', input.campaignId).executeTakeFirst()
-      if (!existing) throw new Error(campaignErrors.postMissing)
-      if (existing.post_id) throw new Error(campaignErrors.editQueued)
-      await database.updateTable('campaign_posts').set(values).where('id', '=', input.id).execute()
-      const updated = await database.selectFrom('campaign_posts').selectAll().where('id', '=', input.id).executeTakeFirstOrThrow()
-      return postRow(updated)
+      const id = input.id
+      return await database.transaction((tx: typeof database) => {
+        this.assertEditablePost(tx, input.campaignId, id, campaignErrors.editQueued)
+        const updated = tx.updateTable('campaign_posts').set(values).where('id', '=', id).returningAll().executeTakeFirstOrThrow()
+        return postRow(updated)
+      }, sqliteWriteOptions())
     }
 
     const postUuid = uuid()
@@ -396,20 +403,28 @@ export class CampaignService {
   }
 
   async movePost(campaignId: number, id: number, scheduledAt: string, position = 0): Promise<CampaignPostView> {
-    const existing = await database.selectFrom('campaign_posts').selectAll().where('id', '=', id).where('launch_campaign_id', '=', campaignId).executeTakeFirst()
-    if (!existing) throw new Error(campaignErrors.postMissing)
-    if (existing.post_id) throw new Error(campaignErrors.moveQueued)
-    await database.updateTable('campaign_posts').set({ scheduled_at: sqliteTimestamp(scheduledAt), position: Math.max(0, Math.round(position)), updated_at: now() }).where('id', '=', id).execute()
-    const updated = await database.selectFrom('campaign_posts').selectAll().where('id', '=', id).executeTakeFirstOrThrow()
-    return postRow(updated)
+    return await database.transaction((tx: typeof database) => {
+      this.assertEditablePost(tx, campaignId, id, campaignErrors.moveQueued)
+      const updated = tx.updateTable('campaign_posts').set({
+        scheduled_at: sqliteTimestamp(scheduledAt), position: Math.max(0, Math.round(position)), updated_at: now(),
+      }).where('id', '=', id).returningAll().executeTakeFirstOrThrow()
+      return postRow(updated)
+    }, sqliteWriteOptions())
   }
 
   async removePost(campaignId: number, id: number): Promise<void> {
-    const existing = await database.selectFrom('campaign_posts').select(['id', 'post_id']).where('id', '=', id).where('launch_campaign_id', '=', campaignId).executeTakeFirst()
+    await database.transaction((tx: typeof database) => {
+      this.assertEditablePost(tx, campaignId, id, campaignErrors.removeQueued)
+      tx.deleteFrom('campaign_posts').where('id', '=', id).execute()
+      tx.updateTable('launch_campaigns').set({ updated_at: now() }).where('id', '=', campaignId).execute()
+    }, sqliteWriteOptions())
+  }
+
+  private assertEditablePost(tx: typeof database, campaignId: number, id: number, queuedError: string): void {
+    const existing = tx.selectFrom('campaign_posts').select('post_id').where('id', '=', id)
+      .where('launch_campaign_id', '=', campaignId).executeTakeFirst()
     if (!existing) throw new Error(campaignErrors.postMissing)
-    if (existing.post_id) throw new Error(campaignErrors.removeQueued)
-    await database.deleteFrom('campaign_posts').where('id', '=', id).execute()
-    await database.updateTable('launch_campaigns').set({ updated_at: now() }).where('id', '=', campaignId).execute()
+    if (existing.post_id) throw new Error(queuedError)
   }
 
   async generate(id: number, input: { count?: number, providers?: SocialProvider[], direction?: string, strategy?: CampaignAIStrategy }): Promise<{
@@ -503,21 +518,16 @@ export class CampaignService {
     }
   }
 
-  /**
-   * Queue a campaign's ready posts, all of them or none.
-   *
-   * Every post is checked first and every problem is reported together: one
-   * still an idea, a time already past, Instagram without an image. With any
-   * problem nothing is queued, so a campaign is never half on the calendar.
-   * The writes then run one after another; if one fails anyway, the posts
-   * queued before it are taken back off the queue and the campaign is left
-   * as it was.
-   */
+  /** Validate the whole plan, then commit the queue, post links, and campaign together. */
   async activate(id: number): Promise<{ queued: number, skipped: number, errors: string[] }> {
-    const { campaign, posts } = await this.get(id)
+    const { campaign, posts } = this.readCampaign(id)
     let skipped = 0
     const errors: string[] = []
-    const ready: Array<{ item: (typeof posts)[number], schedule: string }> = []
+    const ready: Array<{
+      item: CampaignPostView
+      schedule: string
+      write: Awaited<ReturnType<typeof postQueue.prepareSave>>
+    }> = []
 
     for (const item of posts) {
       if (item.postId || item.status === 'skipped') {
@@ -527,41 +537,58 @@ export class CampaignService {
       const problems: string[] = []
       if (item.status !== 'ready')
         problems.push(campaignErrors.idea)
-      const schedule = zonedTimestampToUtc(sqliteTimestamp(item.scheduledAt), campaign.timezone)
-      if (schedule <= now())
-        problems.push(campaignErrors.past)
-      // Instagram rejects a post without an image, and a planned post cannot
-      // carry one yet. Queued, it would sit there until its time and then fail.
-      if (item.providers.some(provider => String(provider).split(':')[0] === 'instagram'))
+      let schedule: string | undefined
+      try {
+        schedule = zonedTimestampToUtc(item.scheduledAt, campaign.timezone)
+        if (schedule <= now()) problems.push(campaignErrors.past)
+      }
+      catch (error) {
+        problems.push(publicMessage(error))
+      }
+      if (item.providers.includes('instagram'))
         problems.push(campaignErrors.instagramImage)
+      if (schedule && !problems.length) {
+        try {
+          const write = await postQueue.prepareSave({ text: item.body, title: item.title, providers: item.providers, scheduledAt: schedule })
+          ready.push({ item, schedule, write })
+        }
+        catch (error) {
+          problems.push(publicMessage(error))
+        }
+      }
       if (problems.length)
         errors.push(`${item.title}: ${problems.join('; ')}`)
-      else
-        ready.push({ item, schedule })
     }
 
     if (errors.length || !ready.length)
       return { queued: 0, skipped, errors }
 
-    const done: Array<{ campaignPostId: number, postId: number }> = []
     try {
-      for (const { item, schedule } of ready) {
-        const result = await postQueue.save({ text: item.body, title: item.title, providers: item.providers, scheduledAt: schedule })
-        done.push({ campaignPostId: item.id, postId: result.postId })
-        await database.updateTable('campaign_posts').set({ post_id: result.postId, status: 'queued', updated_at: now() }).where('id', '=', item.id).execute()
-      }
+      return await database.transaction((tx: typeof database) => {
+        // Queue preparation yields. Recheck the reviewed plan under the write
+        // lock so an edit or another activation cannot invalidate it.
+        const current = this.readCampaign(id, tx)
+        if (current.campaign.uuid !== campaign.uuid || current.campaign.status !== campaign.status
+          || current.campaign.timezone !== campaign.timezone || JSON.stringify(current.posts) !== JSON.stringify(posts))
+          return { queued: 0, skipped, errors: [campaignErrors.changed] }
+
+        const at = now()
+        const expired = ready.filter(({ schedule }) => schedule <= at)
+        if (expired.length)
+          return { queued: 0, skipped, errors: expired.map(({ item }) => `${item.title}: ${campaignErrors.past}`) }
+
+        for (const { item, write } of ready) {
+          const { postId } = write(tx)
+          tx.updateTable('campaign_posts').set({ post_id: postId, status: 'queued', updated_at: at }).where('id', '=', item.id).execute()
+        }
+        tx.updateTable('launch_campaigns').set({ status: 'active', updated_at: at }).where('id', '=', id).execute()
+        return { queued: ready.length, skipped, errors: [] }
+      }, sqliteWriteOptions())
     }
     catch (error) {
-      for (const entry of done.reverse()) {
-        await postQueue.remove(entry.postId).catch(() => {})
-        await database.updateTable('campaign_posts').set({ post_id: null, status: 'ready', updated_at: now() }).where('id', '=', entry.campaignPostId).execute().catch(() => {})
-      }
       const message = publicMessage(error)
       return { queued: 0, skipped, errors: [workspaceText('workspace.campaignErrors.nothingQueued', { message })] }
     }
-
-    await this.update(id, { status: 'active' })
-    return { queued: done.length, skipped, errors }
   }
 }
 

@@ -401,6 +401,20 @@ export class QueueService {
     const previous = submission && findPostSubmission(submission)
     if (previous) return previous
 
+    const write = await this.prepareSave(input, submission)
+    try {
+      return await database.transaction(write)
+    }
+    catch (error) {
+      // A competing process can finish the same submission first.
+      const existing = submission && findPostSubmission(submission)
+      if (existing) return existing
+      throw error
+    }
+  }
+
+  /** Validate and stage a queue write before entering a synchronous transaction. */
+  async prepareSave(input: SaveQueueInput, submission?: PostSubmission): Promise<(tx: typeof database) => QueueReceipt> {
     const body = input.text.trim()
     if (!body)
       throw new Error(workspaceQueueErrors.missingText)
@@ -437,46 +451,38 @@ export class QueueService {
 
     const column = await contentColumn()
     const timezone = await workspace.timezone()
-    try {
-      return await database.transaction((tx: typeof database) => {
-        const existing = submission && findPostSubmission(submission, tx)
-        if (existing) return existing
+    return (tx) => {
+      const existing = submission && findPostSubmission(submission, tx)
+      if (existing) return existing
 
-        tx.insertInto('posts').values({
-          uuid: postUuid,
-          title: input.title?.trim() || body.slice(0, 80),
-          body,
-          status,
-          [column]: Object.keys(stored).length ? JSON.stringify(stored) : null,
-          scheduled_at: scheduledAt,
-          timezone,
-          source: submission && !submission.origin ? 'api' : 'composer',
-          account_id: accountId,
+      tx.insertInto('posts').values({
+        uuid: postUuid,
+        title: input.title?.trim() || body.slice(0, 80),
+        body,
+        status,
+        [column]: Object.keys(stored).length ? JSON.stringify(stored) : null,
+        scheduled_at: scheduledAt,
+        timezone,
+        source: submission && !submission.origin ? 'api' : 'composer',
+        account_id: accountId,
+        created_at: createdAt,
+        updated_at: createdAt,
+      }).execute()
+
+      const post = tx.selectFrom('posts').select(['id']).where('uuid', '=', postUuid).executeTakeFirstOrThrow()
+      const receipt: QueueReceipt = { postId: Number(post.id), status, scheduledAt }
+      this.writePlaceholders(receipt.postId, targets, status, scheduledAt, createdAt, tx)
+      if (submission) {
+        tx.insertInto('post_submissions').values({
+          request_key: submission.requestKey,
+          fingerprint: submission.fingerprint,
+          receipt: JSON.stringify(receipt),
           created_at: createdAt,
           updated_at: createdAt,
         }).execute()
-
-        const post = tx.selectFrom('posts').select(['id']).where('uuid', '=', postUuid).executeTakeFirstOrThrow()
-        const receipt: QueueReceipt = { postId: Number(post.id), status, scheduledAt }
-        this.writePlaceholders(receipt.postId, targets, status, scheduledAt, createdAt, tx)
-        if (submission) {
-          tx.insertInto('post_submissions').values({
-            request_key: submission.requestKey,
-            fingerprint: submission.fingerprint,
-            receipt: JSON.stringify(receipt),
-            created_at: createdAt,
-            updated_at: createdAt,
-          }).execute()
-          if (!submission.origin) postWebhooks.enqueue(tx, 'post.created', receipt)
-        }
-        return receipt
-      })
-    }
-    catch (error) {
-      // A competing process can finish the same submission first.
-      const existing = submission && findPostSubmission(submission)
-      if (existing) return existing
-      throw error
+        if (!submission.origin) postWebhooks.enqueue(tx, 'post.created', receipt)
+      }
+      return receipt
     }
   }
 

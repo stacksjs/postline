@@ -473,6 +473,7 @@
       "confirmAutomaticDeletion": "Confirma que quieres eliminar publicaciones definitivamente antes de activar la eliminación automática."
     },
     "campaignErrors": {
+      "changed": "La campaña cambió durante la programación. Revisa el plan actualizado y vuelve a intentarlo.",
       "startDate": "El inicio de la campaña debe ser una fecha válida.",
       "endDate": "El fin de la campaña debe ser una fecha válida.",
       "dateOrder": "La campaña debe terminar en la fecha de inicio o después.",

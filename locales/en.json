@@ -473,6 +473,7 @@
       "confirmAutomaticDeletion": "Confirm that posts will be permanently deleted before turning automatic deletion on."
     },
     "campaignErrors": {
+      "changed": "The campaign changed while scheduling. Check the updated plan and try again.",
       "startDate": "Campaign start must be a valid date.",
       "endDate": "Campaign end must be a valid date.",
       "dateOrder": "Campaign end must be on or after its start.",

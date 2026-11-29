@@ -34,7 +34,7 @@ Use **Check now** for an immediate refresh. Pausing or removing a feed keeps the
 
 ## Build a campaign
 
-Open **Campaigns** and create a brief with an objective, audience, tone, and date range. Add planned posts by hand or ask the planner to draft a sequence. Review the copy, channels, and timing. Send the posts you want to publish to the Queue. A draft on the campaign board needs to be queued before the scheduler can publish it.
+Open **Campaigns** and create a brief with an objective, audience, tone, and date range. Add planned posts by hand or ask the planner to draft a sequence. Review the copy, channels, and timing, then mark each post **Ready**. Schedule the campaign to add the ready posts to Queue together. If the plan has validation errors, Campaigns lists them and leaves the queue unchanged.
 
 ## Configure campaign AI
 
