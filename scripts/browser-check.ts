@@ -5561,16 +5561,24 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
         && document.getElementById('import-heading')?.textContent === 'Importar publicaciones'
     `), 5_000)
     const blogRow = "document.querySelector('[aria-label=\"Publicaciones del blog\"] [data-blog-row]')"
-    await evaluate(cdp, `[...${blogRow}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Editar').focus()`)
-    await pressKey(cdp, 'Enter', 13)
+    const editBlog = `${blogRow}.querySelector('[data-blog-edit]')`
     const blogTitle = `${blogRow}.querySelector('[data-blog-edit-title]')`
-    await waitUntil('The Spanish Blog edit form opens', () => evaluate<boolean>(cdp, `Boolean(${blogTitle}?.getClientRects().length)`), 5_000)
+    const cancelBlog = `[...${blogRow}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Cancelar')`
+    await evaluate(cdp, `${editBlog}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('Opening the Blog editor focuses the title', () => evaluate<boolean>(cdp, `document.activeElement === ${blogTitle}`), 5_000)
+    await evaluate(cdp, `${cancelBlog}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('Cancelling the Blog edit returns focus to Edit', () => evaluate<boolean>(cdp, `document.activeElement === ${editBlog}`), 5_000)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('Reopening the Blog editor focuses the title', () => evaluate<boolean>(cdp, `document.activeElement === ${blogTitle}`), 5_000)
     await evaluate(cdp, `(() => {
       const beforeSave = window.fetch.bind(window)
       window.fetch = (input, options) => {
         const response = beforeSave(input, options)
         if (new URL(input instanceof Request ? input.url : input, location.href).pathname !== '/api/postline/blog/update')
           return response
+        window.fetch = beforeSave
         return new Promise(resolve => { window.finishBlogSave = () => resolve(response) })
       }
     })()`)
@@ -5586,7 +5594,13 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     await waitUntil('Saving an empty Blog title gives a Spanish error without closing the edit form', () => evaluate<boolean>(cdp, `
       document.querySelector('#stx-toast-container')?.textContent.includes('La publicación del blog necesita un título.')
         && ${blogTitle}.getClientRects().length > 0 && ${blogTitle}.value === '' && !${blogTitle}.readOnly
+        && document.activeElement === ${blogTitle}
         && !${saveBlog}.disabled && ${saveBlog}.getAttribute('aria-busy') === 'false'
+    `), 5_000)
+    await cdp.send('Input.insertText', { text: 'Título revisado' })
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('Saving a Blog edit updates the title and restores focus to Edit', () => evaluate<boolean>(cdp, `
+      ${blogRow}.querySelector('h3')?.textContent === 'Título revisado' && document.activeElement === ${editBlog}
     `), 5_000)
     await evaluate(cdp, `(() => {
       const fetchImport = window.fetch.bind(window)

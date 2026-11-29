@@ -54,16 +54,16 @@ export const writingClient = { locale: workspaceLocale, messages: workspaceWriti
                   {{ writingText.viewLive }}
                   <span class="h-3.5 w-3.5 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span>
                 </a>
-                <Button variant="secondary" size="xs" :disabled="actionsLocked()" @click="startEdit(item.id)">{{ writingText.edit }}</Button>
+                <Button variant="secondary" size="xs" :disabled="actionsLocked()" @click="startEdit(item.id, $event)" data-blog-edit>{{ writingText.edit }}</Button>
                 <Button variant="secondary" size="xs" :disabled="actionsLocked()" :loading="isUpdating(item.id, 'visibility')" :label="item.published ? copy.takeDown : copy.putBack" @click="toggleLive(item.id)">{{ writingText.takeDown }}</Button>
                 <Button variant="danger" size="xs" :disabled="actionsLocked()" :loading="isUpdating(item.id, 'delete')" @click="removePost(item.id)">{{ writingText.deleteAction }}</Button>
               </div>
             </div>
-            <form class="grid gap-2" x-show="item.editing" @submit.prevent="saveEdit(item.id)">
+            <form class="grid gap-2" x-show="item.editing" @submit.prevent="saveEdit(item.id, $event)">
               <input class="px-3 h-9 text-ink text-sm bg-panel border border-field-line outline-none rounded-xl focus:border-info-solid focus:ring-2 focus:ring-info-soft" type="text" maxlength="200" aria-label="{{ writingText.title }}" :value="item.draftTitle" :readonly="isUpdating(item.id, 'save')" @input="setDraft(item.id, 'title', $event)" data-blog-edit-title>
               <textarea class="px-3 py-2 min-h-40 text-ink text-ui bg-panel border border-field-line outline-none rounded-xl focus:border-info-solid focus:ring-2 focus:ring-info-soft resize-y" aria-label="{{ writingText.text }}" :value="item.draftBody" :readonly="isUpdating(item.id, 'save')" @input="setDraft(item.id, 'body', $event)" data-blog-edit-body></textarea>
               <div class="flex gap-2 justify-end">
-                <Button variant="ghost" size="xs" :disabled="actionsLocked()" @click="cancelEdit">{{ writingText.cancel }}</Button>
+                <Button variant="ghost" size="xs" :disabled="actionsLocked()" @click="cancelEdit($event)">{{ writingText.cancel }}</Button>
                 <Button size="xs" type="submit" :disabled="actionsLocked()" :loading="isUpdating(item.id, 'save')" :label="isUpdating(item.id, 'save') ? copy.saving : copy.save">{{ writingText.save }}</Button>
               </div>
             </form>
@@ -250,15 +250,29 @@ export const writingClient = { locale: workspaceLocale, messages: workspaceWriti
       return payload.data
     }
 
-    const startEdit = (id: number) => {
+    function moveEditorFocus(origin: HTMLElement, target?: HTMLElement | null) {
+      if (!target) return
+      void nextTick(() => {
+        const owner = origin.ownerDocument
+        if (target.isConnected && (owner.activeElement === origin || owner.activeElement === owner.body))
+          target.focus()
+      })
+    }
+
+    const startEdit = (id: number, event: Event) => {
       if (actionsLocked()) return
       const item = items().find(entry => entry.id === id)
       if (!item) return
+      const button = event.currentTarget as HTMLButtonElement
       drafts.set({ title: item.title, body: item.body })
       editingId.set(id)
+      moveEditorFocus(button, button.closest('[data-blog-row]')?.querySelector<HTMLInputElement>('[data-blog-edit-title]'))
     }
-    const cancelEdit = () => {
-      if (!actionsLocked()) editingId.set(0)
+    const cancelEdit = (event: Event) => {
+      if (actionsLocked()) return
+      const button = event.currentTarget as HTMLButtonElement
+      editingId.set(0)
+      moveEditorFocus(button, button.closest('[data-blog-row]')?.querySelector<HTMLButtonElement>('[data-blog-edit]'))
     }
     const setDraft = (id: number, field: 'title' | 'body', event: Event) => {
       if (editingId() !== id) return
@@ -278,14 +292,23 @@ export const writingClient = { locale: workspaceLocale, messages: workspaceWriti
       finally { pending.set(null) }
     }
 
-    function saveEdit(id: number) {
+    async function saveEdit(id: number, event: SubmitEvent) {
       if (editingId() !== id) return
-      return mutatePost(id, 'save', async () => {
+      const form = event.currentTarget as HTMLFormElement
+      const owner = form.ownerDocument
+      const initialFocus = owner.activeElement
+      const edit = form.closest('[data-blog-row]')?.querySelector<HTMLButtonElement>('[data-blog-edit]')
+      let restoreFrom: HTMLElement | undefined
+      await mutatePost(id, 'save', async () => {
         await send('update', { id: String(id), title: drafts().title, body: drafts().body })
+        const focused = owner.activeElement
+        if (focused instanceof HTMLElement && (form.contains(focused) || (focused === owner.body && form.contains(initialFocus))))
+          restoreFrom = focused
         editingId.set(0)
         await loadPosts()
         toast(copy.saved)
       })
+      if (restoreFrom) moveEditorFocus(restoreFrom, edit)
     }
 
     function toggleLive(id: number) {
