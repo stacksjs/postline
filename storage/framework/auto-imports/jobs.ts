@@ -18,6 +18,8 @@ export { default as PruneModelsJob } from '@stacksjs/defaults/app/Jobs/PruneMode
 export { default as PruneQueryLogsJob } from '@stacksjs/defaults/app/Jobs/PruneQueryLogsJob.ts'
 export { default as PruneRetainedDataJob } from '@stacksjs/defaults/app/Jobs/PruneRetainedDataJob.ts'
 export { default as PublishScheduledPagesJob } from '@stacksjs/defaults/app/Jobs/PublishScheduledPagesJob.ts'
+export { default as ScanStagedUploadJob } from '@stacksjs/defaults/app/Jobs/ScanStagedUploadJob.ts'
+export { default as ScanStorageFileJob } from '@stacksjs/defaults/app/Jobs/ScanStorageFileJob.ts'
 export { default as SendCampaignJob } from '@stacksjs/defaults/app/Jobs/SendCampaignJob.ts'
 export { default as SendEmailJob } from '@stacksjs/defaults/app/Jobs/SendEmailJob.ts'
 export { default as SendPasswordResetEmailJob } from '@stacksjs/defaults/app/Jobs/SendPasswordResetEmailJob.ts'

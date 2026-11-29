@@ -1498,6 +1498,7 @@ declare module '@stacksjs/database' {
       provider: "bluesky" | "twitter" | "mastodon" | "facebook" | "instagram" | "tiktok" | "linkedin" | "threads" | "blog" | "opentimes"
       status: "draft" | "scheduled" | "publishing" | "published" | "failed" | "skipped"
       scheduled_at: string
+      published_at: string
       remote_uri: string
       remote_url: string
       remote_cid: string
@@ -1961,7 +1962,7 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       disk: string
       path: string
-      kind: "optimize" | "transcode" | "tag" | "preview"
+      kind: "scan" | "optimize" | "transcode" | "tag" | "preview"
       state: "queued" | "running" | "done" | "failed" | "skipped"
       attempts: number
       error: string

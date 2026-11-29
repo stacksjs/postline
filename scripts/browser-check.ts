@@ -3584,8 +3584,10 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
         window.queueListRequests === 1 && ${fragment}?.childNodes.length === 0 && ${fragment}.getAttribute('aria-busy') === 'true'
           && [...document.querySelectorAll('#queue-results [role=status]')].some(status => status.getClientRects().length > 0)
       `), 5_000)
-      await evaluate(cdp, 'window.releaseQueueList()')
     }
+    // The dev server streams the rows as a deferred fragment too; the gate
+    // above holds that request in either mode until it is released.
+    await evaluate(cdp, 'window.releaseQueueList()')
     await waitUntil('The scheduled Blog post has a quiet Publish now button', () => evaluate<boolean>(cdp, `
       ${publishBlog}?.textContent.trim() === 'Publish now' && !(${publishBlog}).disabled`), 5_000)
     await waitUntil('The scheduler warning and unread alerts appear', () => evaluate<boolean>(cdp, `

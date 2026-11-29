@@ -173,6 +173,8 @@ declare global {
   const PruneQueryLogsJob: typeof import('@stacksjs/defaults/app/Jobs/PruneQueryLogsJob.ts')['default']
   const PruneRetainedDataJob: typeof import('@stacksjs/defaults/app/Jobs/PruneRetainedDataJob.ts')['default']
   const PublishScheduledPagesJob: typeof import('@stacksjs/defaults/app/Jobs/PublishScheduledPagesJob.ts')['default']
+  const ScanStagedUploadJob: typeof import('@stacksjs/defaults/app/Jobs/ScanStagedUploadJob.ts')['default']
+  const ScanStorageFileJob: typeof import('@stacksjs/defaults/app/Jobs/ScanStorageFileJob.ts')['default']
   const SendCampaignJob: typeof import('@stacksjs/defaults/app/Jobs/SendCampaignJob.ts')['default']
   const SendEmailJob: typeof import('@stacksjs/defaults/app/Jobs/SendEmailJob.ts')['default']
   const SendPasswordResetEmailJob: typeof import('@stacksjs/defaults/app/Jobs/SendPasswordResetEmailJob.ts')['default']

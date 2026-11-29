@@ -135,6 +135,8 @@
     "Release": true,
     "Review": true,
     "ScanKeywordMonitors": true,
+    "ScanStagedUploadJob": true,
+    "ScanStorageFileJob": true,
     "SendCampaignJob": true,
     "SendEmailJob": true,
     "SendPasswordResetEmailJob": true,

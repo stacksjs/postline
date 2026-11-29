@@ -579,6 +579,7 @@ export const actions = {
   'Actions/Dashboard/Content/file-metadata': '@stacksjs/defaults/app/Actions/Dashboard/Content/file-metadata.ts',
   'Actions/Dashboard/Content/file-preview': '@stacksjs/defaults/app/Actions/Dashboard/Content/file-preview.ts',
   'Actions/Dashboard/Content/file-response': '@stacksjs/defaults/app/Actions/Dashboard/Content/file-response.ts',
+  'Actions/Dashboard/Content/file-scan': '@stacksjs/defaults/app/Actions/Dashboard/Content/file-scan.ts',
   'Actions/Dashboard/Content/page-input': '@stacksjs/defaults/app/Actions/Dashboard/Content/page-input.ts',
   'Actions/Dashboard/Content/page-list': '@stacksjs/defaults/app/Actions/Dashboard/Content/page-list.ts',
   'Actions/Dashboard/Content/post-input': '@stacksjs/defaults/app/Actions/Dashboard/Content/post-input.ts',
