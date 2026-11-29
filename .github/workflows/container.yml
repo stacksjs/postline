@@ -31,13 +31,18 @@ jobs:
             test -s "$POSTLINE_WORKSPACE_CSS_DIR/es.json"
           '
 
-      - name: Read the Spanish network guides from the image
+      - name: Read both locales of the network guides from the image
         run: |
           docker run --rm --entrypoint bun postline:container-check -e '
             import { loadNetworkSetupGuides } from "./app/Support/Social/network-setup-guides"
-            const guides = Object.values(await loadNetworkSetupGuides("es"))
-            if (guides.length !== 6 || guides.some(guide => guide.language !== "es" || !guide.steps.length))
-              throw new Error("The container needs all six Spanish setup guides.")
+            for (const locale of ["en", "es"]) {
+              const guides = await loadNetworkSetupGuides(locale)
+              const entries = Object.values(guides)
+              if (entries.length !== 6 || entries.some(guide => guide.language !== locale || !guide.steps.length))
+                throw new Error(`The container needs all six ${locale} setup guides.`)
+              if (!guides.instagram?.steps.some(step => step.includes("Valid OAuth Redirect URI")))
+                throw new Error(`The ${locale} Instagram guide is missing the redirect setup step.`)
+            }
           '
 
       - name: Verify first run, data persistence, and owner recovery
@@ -54,7 +59,7 @@ jobs:
           }
           trap cleanup EXIT
           set -E
-          trap 'docker logs --tail 60 "$name" >&2' ERR
+          trap 'printf "Container check failed on line %s.\n" "$LINENO" >&2; docker logs --tail 60 "$name" >&2' ERR
 
           docker volume create "$volume"
 
@@ -130,10 +135,11 @@ jobs:
             | jq -e '.ok and .data.token_type == "Bearer"' >/dev/null
           channels=$(curl --fail --silent --show-error --cookie "$session" "$origin/accounts")
           grep -Fq 'data-testid="accounts-page"' <<< "$channels"
-          grep -Fq 'Valid OAuth Redirect URI' <<< "$channels"
+          grep -Fq 'data-network-apps' <<< "$channels"
           test "$(workspace_stylesheet "$channels")" = "$setup_css"
           curl --fail --silent --show-error --dump-header - --output /dev/null "$origin$setup_css" \
             | grep -Eiq '^cache-control: public, max-age=31536000, immutable'
+          printf 'Setup and Channels share %s with immutable caching.\n' "$setup_css"
           before=$(print_key_digest)
           docker exec "$name" bun -e '
             import { Database } from "bun:sqlite"
