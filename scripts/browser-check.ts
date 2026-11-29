@@ -3264,11 +3264,14 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
     return { key: day.toISOString().slice(0, 10), label: day.toLocaleDateString('en-US', { timeZone: 'UTC' }), zone }
   })()`)
   const dayPicker = '[data-schedule-day-details]'
+  const openDayPicker = `document.querySelector('${dayPicker} summary')`
   const chooseDay = `document.querySelector('${dayPicker} button[aria-label="${day.label}"]')`
   await evaluate(cdp, `${select}.click()
     document.querySelector('input[aria-label^="Select Bulk move fixture 1,"]').click()
-    document.querySelector('${dayPicker} summary').click()
   `)
+  await waitUntil('The deferred Queue date picker trigger is available', () => evaluate<boolean>(cdp, `Boolean(${openDayPicker}?.getClientRects().length)`), 5_000)
+  await evaluate(cdp, `${openDayPicker}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
   await waitUntil('The Queue date picker opens the shared Calendar', () => evaluate<boolean>(cdp, `
     document.querySelector('${dayPicker}')?.open
       && document.querySelector('${dayPicker}').textContent.includes(${JSON.stringify(day.zone)})
