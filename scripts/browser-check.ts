@@ -2187,10 +2187,10 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     const realFetch = window.fetch.bind(window)
     const older = {}
-    const input = { older }
+    const input = { older, loadedThreads: [], readThreads: [], threadFragmentRequests: 0 }
     window.directMessageFixture = input
     const conversations = [
-      { id: 701, provider: 'bluesky', participantHandle: 'first.example', participantName: 'First conversation', unreadCount: 0 },
+      { id: 701, provider: 'bluesky', participantHandle: 'first.example', participantName: 'First conversation', unreadCount: 1 },
       { id: 702, provider: 'mastodon', participantHandle: 'second.example', participantName: 'Second conversation', unreadCount: 0 },
     ]
     const archived = new Set()
@@ -2202,6 +2202,9 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
     window.fetch = async (target, options) => {
       const request = new Request(target, options)
       const url = new URL(request.url)
+      if (request.headers.get('X-STX-Deferred-Fragment') === 'inbox-conversation'
+        && ++input.threadFragmentRequests === 1)
+        return new Response(null, { status: 503 })
       if (url.pathname === '/api/postline/inbox') {
         const provider = url.searchParams.get('provider')
         const showingArchived = url.searchParams.get('status') === 'archived'
@@ -2217,9 +2220,17 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
           if (failure) return Response.json({ ok: false, error: 'Could not load older messages. Try again.' }, { status: 503 })
           return ok({ messages: [fresh(id, 1, person + ' older message')], olderOffset: null })
         }
-        return ok({ messages: [fresh(id, 2, person + ' latest message')], olderOffset: 1 })
+        input.loadedThreads.push(id)
+        const recent = id === 701 ? Array.from({ length: 16 }, (_, index) => fresh(id, index + 10, 'First earlier message ' + index)) : []
+        return ok({ messages: [...recent, fresh(id, 2, person + ' latest message')], olderOffset: 1 })
       }
-      if (url.pathname === '/api/postline/inbox/read') return ok({})
+      if (url.pathname === '/api/postline/inbox/read') {
+        const { conversation_id: id } = await request.json()
+        input.readThreads.push(id)
+        const record = conversations.find(item => item.id === id)
+        if (record) record.unreadCount = 0
+        return ok({})
+      }
       if (url.pathname === '/api/postline/inbox/reply') {
         input.sent = await request.json()
         await new Promise(resolve => { input.finishReply = resolve })
@@ -2244,6 +2255,8 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
   const statusSwitch = `[...${aside}.querySelectorAll('button')].find(button => ['Show archived', 'Show inbox'].includes(button.innerText.trim()))`
   const network = `${aside}.querySelector('select[aria-label=Network]')`
   const thread = "document.querySelector('[data-inbox-thread]')"
+  const threadPanel = "document.querySelector('[data-stx-defer-fragment=inbox-conversation]')"
+  const retry = `${threadPanel}?.parentElement.querySelector('button[data-deferred-retry]')`
   const older = `[...${thread}.querySelectorAll('button')].find(button => ['Show older messages', 'Loading…'].includes(button.innerText.trim()) && button.getClientRects().length)`
   const editor = "document.querySelector('[data-testid=inbox-page] textarea[aria-label=Reply]')"
   const submit = `${editor}.closest('form').querySelector('button[type=submit]')`
@@ -2264,7 +2277,24 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
     })()`)
   try {
     await auditPage(`${site}/inbox`, { cdp })
-    await select('First')
+    await waitUntil('Inbox leaves the conversation controls out until selection', () => evaluate<boolean>(cdp, `
+      ${threadPanel}?.getAttribute('data-stx-fragment') === 'request:inbox-conversation'
+        && !${thread} && !${editor} && window.directMessageFixture.threadFragmentRequests === 0`), 5_000)
+    await activate(entry('First conversation'))
+    await waitUntil('Inbox offers a retry when the selected conversation controls fail to load', () => evaluate<boolean>(cdp, `
+      Boolean((${retry})?.getClientRects().length) && !${thread}
+        && window.directMessageFixture.loadedThreads.includes(701)
+        && window.directMessageFixture.threadFragmentRequests === 1`), 5_000)
+    await evaluate(cdp, 'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+    if (await evaluate<boolean>(cdp, 'window.directMessageFixture.readThreads.length > 0'))
+      throw new Error('A conversation was marked read while its panel could not be shown.')
+    await activate(retry)
+    await waitUntil('Retry mounts the selected conversation at its newest messages with focus in the panel', () => evaluate<boolean>(cdp, `
+      ${thread}?.innerText.includes('First latest message')
+        && ${thread}.scrollTop > 0 && ${thread}.scrollHeight - ${thread}.scrollTop - ${thread}.clientHeight <= 1
+        && document.activeElement === ${threadPanel}
+        && window.directMessageFixture.readThreads.join(',') === '701'
+        && window.directMessageFixture.threadFragmentRequests === 2`), 5_000)
     await activate(older)
     await waitUntil('The first conversation requests older messages', () => evaluate<boolean>(cdp, 'Boolean(window.directMessageFixture.older[701])'), 5_000)
     await select('Second')
@@ -4547,6 +4577,8 @@ async function checkSpanishInbox(cdp: Cdp): Promise<void> {
     document.title === 'Postline - Bandeja de entrada'
       && ${inbox}?.querySelector('h1')?.textContent === 'Bandeja de entrada'
       && ${inbox}?.querySelector('select[aria-label="Red"] option')?.textContent === 'Todas las redes'
+      && ${inbox}?.querySelector('[data-stx-fragment="request:inbox-conversation"]')
+      && !${inbox}?.querySelector('[data-inbox-thread]')
       && ${inbox}?.innerText.includes('1 conversación · 1 sin leer')
       && ${conversation}?.querySelector('time')?.textContent.startsWith('hace ')
   `), 5_000)

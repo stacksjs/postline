@@ -5,6 +5,7 @@ export const loadingLabel = workspaceText('workspace.deferred.loading')
 export const failedLabel = workspaceText('workspace.deferred.failed')
 export const retryLabel = workspaceText('workspace.deferred.retry')
 export const fragmentKey = $props.name
+export const flexColumn = $bool($props.flexColumn, false)
 </script>
 
 <script client>
@@ -53,8 +54,8 @@ onMount(() => effect(() => {
 onDestroy(() => request?.abort())
 </script>
 
-<div class="contents">
-  <div ref="content" data-stx-defer-fragment="{{ fragmentKey }}"><slot /></div>
+<div class="contents" :data-stx-layout-root="flexColumn ? 'true' : null">
+  <div class="{{ flexColumn ? 'flex flex-1 flex-col' : '' }}" ref="content" data-stx-defer-fragment="{{ fragmentKey }}"><slot /></div>
   <p class="m-0 p-2 text-muted text-xs" role="status" x-show="active() && loading()" x-cloak>{{ loadingLabel }}</p>
   <div class="p-2 text-xs" x-show="active() && failed()" x-cloak>
     <p class="m-0 text-danger" role="alert">{{ failedLabel }}</p>

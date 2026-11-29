@@ -114,49 +114,51 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
         </div>
 
         <div class="contents" ref="activeThread" x-show="activeId()">
-          <header class="flex flex-wrap gap-3 items-center justify-between px-4 py-3.5 border-b border-line">
-            <div class="flex gap-3 items-center min-w-0">
-              <NetworkChip :provider="activeProvider()" />
-              <div class="min-w-0">
-                <h2 class="m-0 font-semibold text-ink text-sm truncate" :text="activeTitle()"></h2>
-                <p class="m-0 mt-0.5 text-muted text-xs truncate" :text="activeSubtitle()"></p>
-              </div>
-            </div>
-            <div class="flex gap-2 items-center">
-              <Button variant="secondary" size="sm" :show="activeProvider() !== 'twitter'" :loading="refreshing()" :label="refreshing() ? copy.refreshing : copy.refresh" @click="refreshThread">{{ inboxText.refresh }}</Button>
-              <Button variant="secondary" size="sm" :show="statusFilter() === 'archived'" @click="toggleArchive">{{ inboxText.restore }}</Button>
-              <Button variant="danger" size="sm" :show="statusFilter() !== 'archived'" @click="toggleArchive">{{ inboxText.archive }}</Button>
-            </div>
-          </header>
-
-          <div class="grid overflow-y-auto content-start flex-1 gap-3 px-4 py-4 max-h-[30rem]" ref="threadList" data-inbox-thread>
-            <WorkspaceListSkeleton :show="threadLoading()" label="{{ inboxText.loadingMessages }}" />
-            <ErrorState :show="threadError() && !threadLoading()" title="{{ inboxText.couldNotLoadMessages }}" :message="threadError()" @retry="loadThread()" />
-            <EmptyState :show="!threadLoading() && !threadError() && !messages().length" variant="bare" title="{{ inboxText.noSyncedMessages }}" description="{{ inboxText.syncHistory }}">
-              <Button variant="secondary" size="sm" :show="activeProvider() !== 'twitter'" :loading="syncing()" :label="syncing() ? copy.syncing : copy.sync" @click="runSync">{{ inboxText.sync }}</Button>
-            </EmptyState>
-            <Button variant="ghost" size="xs" className="justify-self-center" :show="olderOffset() !== null" :loading="loadingOlder()" :label="loadingOlder() ? copy.loading : copy.olderMessages" @click="loadOlderMessages">{{ inboxText.olderMessages }}</Button>
-            <article class="flex" x-for="message in messages()" :class="message.direction === 'outgoing' ? 'justify-end' : 'justify-start'">
-              <div class="grid gap-1 max-w-[80%]">
-                <div class="px-3.5 py-2.5 rounded-2xl" :class="message.direction === 'outgoing' ? 'bg-accent text-on-accent' : 'bg-panel-2 text-body border border-line'">
-                  <p class="m-0 leading-5 text-ui whitespace-pre-line" :text="message.body"></p>
-                </div>
-                <div class="flex gap-2 items-center px-1" :class="message.direction === 'outgoing' ? 'justify-end' : 'justify-start'">
-                  <span class="text-muted text-xs" :text="message.direction === 'outgoing' ? copy.you : (message.authorName || message.authorHandle)"></span>
-                  <time class="text-muted text-xs" :datetime="message.sentAt" :text="relativeTime(message.sentAt, { formatter: elapsed })"></time>
-                  <span class="font-semibold text-danger text-xs" x-show="message.status === 'failed'" :text="message.failureReason || copy.failedToSend"></span>
+          <WorkspaceDeferredContent name="inbox-conversation" flexColumn :active="activeId() > 0 && inboxSection() === 'messages'" @loaded="onThreadContentLoaded">
+            <header class="flex flex-wrap gap-3 items-center justify-between px-4 py-3.5 border-b border-line">
+              <div class="flex gap-3 items-center min-w-0">
+                <NetworkChip :provider="activeProvider()" />
+                <div class="min-w-0">
+                  <h2 class="m-0 font-semibold text-ink text-sm truncate" :text="activeTitle()"></h2>
+                  <p class="m-0 mt-0.5 text-muted text-xs truncate" :text="activeSubtitle()"></p>
                 </div>
               </div>
-            </article>
-          </div>
+              <div class="flex gap-2 items-center">
+                <Button variant="secondary" size="sm" :show="activeProvider() !== 'twitter'" :loading="refreshing()" :label="refreshing() ? copy.refreshing : copy.refresh" @click="refreshThread">{{ inboxText.refresh }}</Button>
+                <Button variant="secondary" size="sm" :show="statusFilter() === 'archived'" @click="toggleArchive">{{ inboxText.restore }}</Button>
+                <Button variant="danger" size="sm" :show="statusFilter() !== 'archived'" @click="toggleArchive">{{ inboxText.archive }}</Button>
+              </div>
+            </header>
 
-          <form class="grid gap-2 px-4 py-3 border-line border-t" @submit="sendReply($event)">
-            <textarea class="px-3 py-2.5 min-h-20 text-ink text-sm bg-bg border border-field-line outline-none rounded-xl focus:ring-2 focus:ring-focus resize-y" placeholder="{{ inboxText.writeReply }}" aria-label="{{ inboxText.reply }}" x-model="draftBody" :maxlength="String(characterLimit())" @keydown="maybeSend($event)"></textarea>
-            <div class="flex flex-wrap gap-2 items-center justify-between">
-              <span class="text-muted text-xs" :text="words.tc('replyCharacters', remaining())"></span>
-              <Button size="sm" type="submit" :disabled="!canReply() || !draftBody().trim()" :loading="sending()" :label="sending() ? copy.sending : replyLabel()" leftIcon="<span class='i-hugeicons-sent' aria-hidden='true'></span>">{{ inboxText.send }}</Button>
+            <div class="grid overflow-y-auto content-start flex-1 gap-3 px-4 py-4 max-h-[30rem]" ref="threadList" data-inbox-thread>
+              <WorkspaceListSkeleton :show="threadLoading()" label="{{ inboxText.loadingMessages }}" />
+              <ErrorState :show="threadError() && !threadLoading()" title="{{ inboxText.couldNotLoadMessages }}" :message="threadError()" @retry="loadThread()" />
+              <EmptyState :show="!threadLoading() && !threadError() && !messages().length" variant="bare" title="{{ inboxText.noSyncedMessages }}" description="{{ inboxText.syncHistory }}">
+                <Button variant="secondary" size="sm" :show="activeProvider() !== 'twitter'" :loading="syncing()" :label="syncing() ? copy.syncing : copy.sync" @click="runSync">{{ inboxText.sync }}</Button>
+              </EmptyState>
+              <Button variant="ghost" size="xs" className="justify-self-center" :show="olderOffset() !== null" :loading="loadingOlder()" :label="loadingOlder() ? copy.loading : copy.olderMessages" @click="loadOlderMessages">{{ inboxText.olderMessages }}</Button>
+              <article class="flex" x-for="message in messages()" :class="message.direction === 'outgoing' ? 'justify-end' : 'justify-start'">
+                <div class="grid gap-1 max-w-[80%]">
+                  <div class="px-3.5 py-2.5 rounded-2xl" :class="message.direction === 'outgoing' ? 'bg-accent text-on-accent' : 'bg-panel-2 text-body border border-line'">
+                    <p class="m-0 leading-5 text-ui whitespace-pre-line" :text="message.body"></p>
+                  </div>
+                  <div class="flex gap-2 items-center px-1" :class="message.direction === 'outgoing' ? 'justify-end' : 'justify-start'">
+                    <span class="text-muted text-xs" :text="message.direction === 'outgoing' ? copy.you : (message.authorName || message.authorHandle)"></span>
+                    <time class="text-muted text-xs" :datetime="message.sentAt" :text="relativeTime(message.sentAt, { formatter: elapsed })"></time>
+                    <span class="font-semibold text-danger text-xs" x-show="message.status === 'failed'" :text="message.failureReason || copy.failedToSend"></span>
+                  </div>
+                </div>
+              </article>
             </div>
-          </form>
+
+            <form class="grid gap-2 px-4 py-3 border-line border-t" @submit="sendReply($event)">
+              <textarea class="px-3 py-2.5 min-h-20 text-ink text-sm bg-bg border border-field-line outline-none rounded-xl focus:ring-2 focus:ring-focus resize-y" placeholder="{{ inboxText.writeReply }}" aria-label="{{ inboxText.reply }}" x-model="draftBody" :maxlength="String(characterLimit())" @keydown="maybeSend($event)"></textarea>
+              <div class="flex flex-wrap gap-2 items-center justify-between">
+                <span class="text-muted text-xs" :text="words.tc('replyCharacters', remaining())"></span>
+                <Button size="sm" type="submit" :disabled="!canReply() || !draftBody().trim()" :loading="sending()" :label="sending() ? copy.sending : replyLabel()" leftIcon="<span class='i-hugeicons-sent' aria-hidden='true'></span>">{{ inboxText.send }}</Button>
+              </div>
+            </form>
+          </WorkspaceDeferredContent>
         </div>
 
         <div role="alert">
@@ -218,6 +220,7 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
     const threadError = state('')
     const activeId = state(0)
     let threadSelection = 0
+    let pendingThreadRead = 0
     let listRequest = 0
     const statusFilter = state('open')
     const providerFilter = state('')
@@ -333,6 +336,7 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
     const selectConversation = (id: number) => {
       keepDraft()
       threadSelection++
+      pendingThreadRead = 0
       activeId.set(id)
       messages.set([])
       threadError.set('')
@@ -342,6 +346,27 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
       olderOffset.set(null)
       activeCharacterLimit.set(1000)
       draftBody.set(drafts.get(id) || '')
+    }
+
+    const markThreadRead = async (conversationId: number): Promise<void> => {
+      await postJson('/api/postline/inbox/read', { conversation_id: conversationId })
+      const opened = conversations().find(item => item.id === conversationId)
+      unreadCount.set(Math.max(0, unreadCount() - Number(opened?.unreadCount || 0)))
+      conversations.set(conversations().map(item => item.id === conversationId ? { ...item, unreadCount: 0 } : item))
+    }
+
+    async function onThreadContentLoaded(): Promise<void> {
+      scrollToNewest()
+      const conversationId = pendingThreadRead
+      pendingThreadRead = 0
+      if (!conversationId) return
+      const selection = threadSelection
+      try {
+        await markThreadRead(conversationId)
+      }
+      catch (error) {
+        if (selection === threadSelection) threadError.set(error instanceof Error ? error.message : String(error))
+      }
     }
 
     const loadThread = async ({ markRead = true, quiet = false } = {}) => {
@@ -371,10 +396,10 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
         activeCharacterLimit.set(Number(payload.data?.characterLimit || 1000))
         if (following) scrollToNewest()
         if (markRead) {
-          await postJson('/api/postline/inbox/read', { conversation_id: conversationId })
-          const opened = conversations().find(item => item.id === conversationId)
-          unreadCount.set(Math.max(0, unreadCount() - Number(opened?.unreadCount || 0)))
-          conversations.set(conversations().map(item => item.id === conversationId ? { ...item, unreadCount: 0 } : item))
+          // Data can arrive before the conversation panel. Leave its unread
+          // count intact until there is a panel to display the messages.
+          if (threadList.current?.isConnected) await markThreadRead(conversationId)
+          else pendingThreadRead = conversationId
         }
       }
       catch (error) {
