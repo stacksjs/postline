@@ -29,5 +29,7 @@
   "removeSavedImages": "Quitar las imágenes guardadas",
   "removeFile": "Quitar {file}",
   "moveEarlier": "Subir {file}",
-  "moveLater": "Bajar {file}"
+  "moveLater": "Bajar {file}",
+  "malwareRejected": "El analizador de malware rechazó ese archivo.",
+  "malwareUnchecked": "No se pudo comprobar si ese archivo contiene malware. Inténtalo de nuevo en unos minutos."
 }

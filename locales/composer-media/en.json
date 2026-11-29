@@ -29,5 +29,7 @@
   "removeSavedImages": "Remove the saved images",
   "removeFile": "Remove {file}",
   "moveEarlier": "Move {file} earlier",
-  "moveLater": "Move {file} later"
+  "moveLater": "Move {file} later",
+  "malwareRejected": "That file was rejected by the malware scanner.",
+  "malwareUnchecked": "That file could not be checked for malware. Try again shortly."
 }
