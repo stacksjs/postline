@@ -783,6 +783,13 @@
       }
     },
     "analyticsLinks": {
+      "utmErrors": {
+        "addressLength": "Enter a web address of up to 4,096 characters.",
+        "completeAddress": "Enter a complete HTTP or HTTPS address.",
+        "protocolAndCredentials": "Enter an HTTP or HTTPS address without a username or password.",
+        "fieldLength": "Use up to 120 characters for each UTM field.",
+        "taggedLength": "The tagged address must fit within 4,096 characters."
+      },
       "title": "Tracked links",
       "description": "Add tags for your destination’s analytics or create a short link that counts redirects here.",
       "destination": "Destination URL",
@@ -1484,7 +1491,47 @@
         "deleteDataAndProfileCompleted": "Workspace data and the X browser profile on this Mac were deleted."
       }
     },
+    "queueValidation": {
+      "invalidSlot": "Choose a valid network, day, and time for the posting slot.",
+      "chooseFeed": "Choose a saved feed.",
+      "feedName": "Give the feed a name of up to 120 characters.",
+      "feedState": "Choose whether the feed should be active.",
+      "feedStatus": "The feed returned HTTP {status}.",
+      "feedTooLarge": "The feed is larger than 1 MB.",
+      "feedMissing": "That feed is no longer in this workspace.",
+      "feedDuplicate": "This address is already in your draft feeds.",
+      "feedCheckFailed": "Could not check this feed.",
+      "feedAddress": "Enter the full address of a public HTTP or HTTPS feed.",
+      "feedAddressLength": "Use a feed address of up to 2,048 characters.",
+      "feedDocumentType": "Feeds with XML document types are unsupported.",
+      "feedXml": "The feed contains invalid XML.",
+      "feedEmpty": "The feed is empty.",
+      "feedFormat": "This address must return an RSS, Atom, or JSON feed.",
+      "feedJson": "The feed contains invalid JSON.",
+      "repeatInterval": "Choose a daily, weekly, or monthly repeat.",
+      "repeatLocalTime": "Choose a date and time that exists in the workspace time zone.",
+      "repeatFuture": "Choose a repeat time in the future.",
+      "repeatMissing": "That recurring post is no longer in the Queue.",
+      "choosePost": "Choose a post to repeat.",
+      "repeatReconnect": "Reconnect the account before setting up a repeat.",
+      "repeatAction": "Choose a recurring post action.",
+      "repeatChanged": "This recurring post changed. Refresh the Queue and try again.",
+      "repeatReconnectNamed": "Reconnect {handle} before this post can repeat.",
+      "repeatRestoreReconnect": "Reconnect the original accounts before resuming this repeat.",
+      "repeatSourceUnavailable": "Choose a post that is available in the Queue.",
+      "repeatThreadUnavailable": "Wait until this thread is available in the Queue.",
+      "repeatInstagramImage": "Instagram needs an image. Attach one before setting up the repeat."
+    },
+    "trackedLinkErrors": {
+      "publicDestination": "Short links need a public destination.",
+      "originalDestination": "Use the original destination when shortening a link.",
+      "nameLength": "Give the short link a name of up to 100 characters.",
+      "chooseLink": "Choose a short link."
+    },
     "archiveErrors": {
+      "invalidDraftFeed": "That export contains an invalid draft feed.",
+      "invalidShortLink": "That export contains an invalid short link.",
+      "invalidRecurringPost": "That export contains an invalid recurring post.",
       "notArchive": "That is not a Postline workspace export.",
       "invalidVersion": "That workspace export has an invalid version.",
       "newerVersion": "That export is from a newer Postline. Update this one, then import it.",

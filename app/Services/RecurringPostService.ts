@@ -4,6 +4,7 @@ import type { SocialProvider } from '../Support/Social/types'
 import { db } from '@stacksjs/database'
 import { log } from '@stacksjs/logging'
 import { UserFacingError } from '../Support/Http/user-error'
+import { workspaceArchiveErrors, workspaceQueueValidation, workspaceText } from '../Support/Localization/workspace'
 import { nextRecurringAt, RECURRENCE_INTERVALS } from '../Support/Social/recurring-posts'
 import { parseStoredContent, referencedMediaFiles } from '../Support/Social/stored-content'
 import { instantFromWallTime, isRealTimestamp, isValidTimeZone } from '../Support/time'
@@ -57,16 +58,16 @@ export interface ArchivedRecurringPost extends Omit<RecurringPost, 'targets' | '
 
 function intervalOf(value: unknown): RecurrenceInterval {
   const interval = RECURRENCE_INTERVALS.find(interval => interval === value)
-  if (!interval) throw new UserFacingError('Choose a daily, weekly, or monthly repeat.')
+  if (!interval) throw new UserFacingError(workspaceQueueValidation.repeatInterval)
   return interval
 }
 
 function startTime(value: unknown, timezone: string): string {
   const local = String(value ?? '').replace('T', ' ')
   const instant = instantFromWallTime(local.length === 16 ? local + ':00' : local, timezone)
-  if (!instant) throw new UserFacingError('Choose a date and time that exists in the workspace time zone.')
+  if (!instant) throw new UserFacingError(workspaceQueueValidation.repeatLocalTime)
   const timestamp = instant.toISOString().slice(0, 19).replace('T', ' ')
-  if (timestamp <= now()) throw new UserFacingError('Choose a repeat time in the future.')
+  if (timestamp <= now()) throw new UserFacingError(workspaceQueueValidation.repeatFuture)
   return timestamp
 }
 
@@ -86,7 +87,7 @@ function view(row: RecurringRow): RecurringPost {
 }
 
 export function readArchivedRecurringPost(value: unknown): ArchivedRecurringPost {
-  const invalid = () => new UserFacingError('That export contains an invalid recurring post.')
+  const invalid = () => new UserFacingError(workspaceArchiveErrors.invalidRecurringPost)
   if (!value || typeof value !== 'object') throw invalid()
   const { uuid, title, interval, startsAt, nextAt, timezone, active, template } = value as ArchivedRecurringPost
   if (typeof uuid !== 'string' || !uuidPattern.test(uuid) || typeof title !== 'string' || !title.trim() || title.length > 160
@@ -117,7 +118,7 @@ export class RecurringPostService {
     const row = typeof key === 'string' && uuidPattern.test(key)
       ? await database.selectFrom('recurring_posts').selectAll().where('account_id', '=', accountId).where('uuid', '=', key).executeTakeFirst()
       : null
-    if (!row) throw new UserFacingError('That recurring post is no longer in the Queue.')
+    if (!row) throw new UserFacingError(workspaceQueueValidation.repeatMissing)
     return row
   }
 
@@ -130,7 +131,7 @@ export class RecurringPostService {
 
   async create(input: { id: unknown, interval: unknown, startAt: unknown, withoutImages?: boolean }): Promise<RecurringPost> {
     const id = Number(input.id)
-    if (!Number.isSafeInteger(id) || id <= 0) throw new UserFacingError('Choose a post to repeat.')
+    if (!Number.isSafeInteger(id) || id <= 0) throw new UserFacingError(workspaceQueueValidation.choosePost)
     const interval = intervalOf(input.interval)
     const timezone = await workspace.timezone()
     const startsAt = startTime(input.startAt, timezone)
@@ -140,7 +141,7 @@ export class RecurringPostService {
     for (const target of targets) {
       const row = target.identityId ? await database.selectFrom('social_identities').select(['uuid', 'handle'])
         .where('id', '=', target.identityId).where('provider', '=', target.provider).executeTakeFirst() : null
-      if (target.identityId && !row?.handle) throw new UserFacingError('Reconnect the account before setting up a repeat.')
+      if (target.identityId && !row?.handle) throw new UserFacingError(workspaceQueueValidation.repeatReconnect)
       addresses.push({ provider: target.provider, account: row ? { uuid: row.uuid, handle: row.handle } : null })
     }
     const key = uuid()
@@ -177,13 +178,13 @@ export class RecurringPostService {
       const startsAt = startTime(input.startAt, rule.timezone)
       values = { starts_at: startsAt, next_at: startsAt, interval: intervalOf(input.interval) }
     }
-    else throw new UserFacingError('Choose a recurring post action.')
+    else throw new UserFacingError(workspaceQueueValidation.repeatAction)
 
     const changed = await database.updateTable('recurring_posts').set({ ...values, updated_at: clock })
       .where('id', '=', rule.id).where('next_at', '=', rule.next_at).where('active', '=', rule.active)
       .where('interval', '=', rule.interval).where('starts_at', '=', rule.starts_at)
       .returningAll().executeTakeFirst()
-    if (!changed) throw new UserFacingError('This recurring post changed. Refresh the Queue and try again.')
+    if (!changed) throw new UserFacingError(workspaceQueueValidation.repeatChanged)
     return view(changed)
   }
 
@@ -197,7 +198,7 @@ export class RecurringPostService {
       const key = account.uuid ? 'uuid' : 'handle'
       const row = await database.selectFrom('social_identities').select('id').where('provider', '=', provider)
         .where(key, '=', account.uuid ?? account.handle).where('auth_status', '!=', 'revoked').executeTakeFirst()
-      if (!row) throw new UserFacingError(`Reconnect ${account.handle} before this post can repeat.`)
+      if (!row) throw new UserFacingError(workspaceText('workspace.queueValidation.repeatReconnectNamed', { handle: account.handle }))
       return { provider, identityId: Number(row.id) }
     }))
   }
@@ -272,7 +273,7 @@ export class RecurringPostService {
         uuid: archive.uuid, account_id: accountId, title: archive.title, template: JSON.stringify(archive.template),
         starts_at: archive.startsAt, next_at: nextAt, interval: archive.interval, timezone: archive.timezone,
         active: Number(archive.active && Boolean(destinations)),
-        last_error: archive.active && !destinations ? 'Reconnect the original accounts before resuming this repeat.' : null,
+        last_error: archive.active && !destinations ? workspaceQueueValidation.repeatRestoreReconnect : null,
         created_at: clock, updated_at: clock,
       }).execute()
       return true

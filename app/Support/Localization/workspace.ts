@@ -51,12 +51,14 @@ export function workspaceRoutePath(url: string): string {
 
 export const workspaceErrorStateText = workspaceI18n.tm('workspace.errorState') as typeof en.workspace.errorState
 export const workspaceQueueText = workspaceI18n.tm('workspace.queue') as typeof en.workspace.queue
+export const workspaceQueueValidation = workspaceI18n.tm('workspace.queueValidation') as typeof en.workspace.queueValidation
 export const workspaceQueuePanelsText = workspaceI18n.tm('workspace.queuePanels') as typeof en.workspace.queuePanels
 
 export const workspaceActivityText = workspaceI18n.tm('workspace.activity') as typeof en.workspace.activity
 export const workspaceTimelineText = workspaceI18n.tm('workspace.timeline') as typeof en.workspace.timeline
 export const workspaceListeningText = workspaceI18n.tm('workspace.listening') as typeof en.workspace.listening
 export const workspaceAnalyticsText = workspaceI18n.tm('workspace.analytics') as typeof en.workspace.analytics
+export const workspaceTrackedLinkErrors = workspaceI18n.tm('workspace.trackedLinkErrors') as typeof en.workspace.trackedLinkErrors
 export const workspaceAnalyticsLinksText = workspaceI18n.tm('workspace.analyticsLinks') as typeof en.workspace.analyticsLinks
 export const workspaceWritingText = workspaceI18n.tm('workspace.writing') as typeof en.workspace.writing
 export const workspaceBlogErrors = workspaceI18n.tm('workspace.blogErrors') as typeof en.workspace.blogErrors

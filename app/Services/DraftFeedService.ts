@@ -2,6 +2,7 @@ import type { DraftFeedItem } from '../Support/Social/draft-feed'
 import { db } from '@stacksjs/database'
 import { safeFetch, UnsafeUrlError } from '../Support/Http/safe-fetch'
 import { UserFacingError } from '../Support/Http/user-error'
+import { workspaceArchiveErrors, workspaceQueueValidation, workspaceText } from '../Support/Localization/workspace'
 import { feedAddress, parseDraftFeed } from '../Support/Social/draft-feed'
 import { ensureAccount, now, uuid } from './Social/support'
 import { workspace } from './WorkspaceService'
@@ -44,13 +45,13 @@ interface FeedRow {
 }
 
 function feedKey(value: unknown): string {
-  if (typeof value !== 'string' || !keyPattern.test(value)) throw new UserFacingError('Choose a saved feed.')
+  if (typeof value !== 'string' || !keyPattern.test(value)) throw new UserFacingError(workspaceQueueValidation.chooseFeed)
   return value.toLowerCase()
 }
 
 function feedName(value: unknown): string {
   const name = typeof value === 'string' ? value.trim() : ''
-  if (!name || name.length > 120) throw new UserFacingError('Give the feed a name of up to 120 characters.')
+  if (!name || name.length > 120) throw new UserFacingError(workspaceQueueValidation.feedName)
   return name
 }
 
@@ -70,11 +71,11 @@ function recordEntry(tx: typeof database, feedId: number, entryKey: string): boo
 }
 
 export function readArchivedDraftFeed(value: unknown): ArchivedDraftFeed {
-  if (!value || typeof value !== 'object') throw new UserFacingError('That export contains an invalid draft feed.')
+  if (!value || typeof value !== 'object') throw new UserFacingError(workspaceArchiveErrors.invalidDraftFeed)
   const { uuid, name, url, active, initialized, seen } = value as Record<string, unknown>
   if (typeof active !== 'boolean' || typeof initialized !== 'boolean'
     || !Array.isArray(seen) || seen.some(key => typeof key !== 'string' || !entryPattern.test(key)))
-    throw new UserFacingError('That export contains an invalid draft feed.')
+    throw new UserFacingError(workspaceArchiveErrors.invalidDraftFeed)
   return { uuid: feedKey(uuid), name: feedName(name), url: feedAddress(url).href, active, initialized, seen: [...new Set(seen)] }
 }
 
@@ -84,8 +85,8 @@ async function readFeed(url: string): Promise<DraftFeedItem[]> {
     maxBytes: 1024 * 1024,
     headers: { accept: 'application/rss+xml, application/atom+xml, application/feed+json, application/xml, text/xml, application/json' },
   })
-  if (result.status !== 200) throw new UserFacingError(`The feed returned HTTP ${result.status}.`)
-  if (result.truncated) throw new UserFacingError('The feed is larger than 1 MB.')
+  if (result.status !== 200) throw new UserFacingError(workspaceText('workspace.queueValidation.feedStatus', { status: result.status }))
+  if (result.truncated) throw new UserFacingError(workspaceQueueValidation.feedTooLarge)
   return parseDraftFeed(result.bytes, result.url)
 }
 
@@ -95,7 +96,7 @@ export class DraftFeedService {
   private async row(accountId: number, key: unknown): Promise<FeedRow> {
     const row = await database.selectFrom('draft_feeds').selectAll()
       .where('account_id', '=', accountId).where('uuid', '=', feedKey(key)).executeTakeFirst()
-    if (!row) throw new UserFacingError('That feed is no longer in this workspace.')
+    if (!row) throw new UserFacingError(workspaceQueueValidation.feedMissing)
     return row
   }
 
@@ -113,7 +114,7 @@ export class DraftFeedService {
       VALUES (?, ?, ?, 1, ?, ?, ?, ?)
       ON CONFLICT (account_id, url) DO NOTHING RETURNING id
     `, [key, feedName(name), feedAddress(address).href, Number(includeExisting), accountId, stamp, stamp])
-    if (!added.length) throw new UserFacingError('This address is already in your draft feeds.')
+    if (!added.length) throw new UserFacingError(workspaceQueueValidation.feedDuplicate)
     return this.check(key)
   }
 
@@ -121,7 +122,7 @@ export class DraftFeedService {
     const row = await this.row(await ensureAccount(), key)
     const updated = await database.updateTable('draft_feeds').set({ active: Number(active), updated_at: now() })
       .where('id', '=', row.id).returning(['uuid', 'name', 'url', 'active', 'initialized', 'last_checked_at', 'last_error']).executeTakeFirst()
-    if (!updated) throw new UserFacingError('That feed is no longer in this workspace.')
+    if (!updated) throw new UserFacingError(workspaceQueueValidation.feedMissing)
     return toFeed(updated)
   }
 
@@ -178,7 +179,7 @@ export class DraftFeedService {
     }
     catch (error) {
       const at = now()
-      const message = error instanceof UserFacingError || error instanceof UnsafeUrlError ? error.message : 'Could not check this feed.'
+      const message = error instanceof UserFacingError || error instanceof UnsafeUrlError ? error.message : workspaceQueueValidation.feedCheckFailed
       await database.updateTable('draft_feeds')
         .set({ last_checked_at: at, last_error: message, updated_at: at })
         .where('id', '=', row.id).where('active', '=', 1).execute()

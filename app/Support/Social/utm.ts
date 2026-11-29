@@ -2,23 +2,31 @@ const fields = ['source', 'medium', 'campaign', 'content', 'term'] as const
 
 export type UtmFields = Partial<Record<typeof fields[number], unknown>>
 
-export function addUtmParameters(destination: unknown, values: UtmFields): string {
+interface UtmErrors {
+  addressLength: string
+  completeAddress: string
+  protocolAndCredentials: string
+  fieldLength: string
+  taggedLength: string
+}
+
+export function addUtmParameters(destination: unknown, values: UtmFields, errors: UtmErrors): string {
   const raw = typeof destination === 'string' ? destination.trim() : ''
-  if (!raw || raw.length > 4096) throw new Error('Enter a web address of up to 4,096 characters.')
+  if (!raw || raw.length > 4096) throw new Error(errors.addressLength)
   let url: URL
   try { url = new URL(raw) }
-  catch { throw new Error('Enter a complete HTTP or HTTPS address.') }
+  catch { throw new Error(errors.completeAddress) }
   if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password)
-    throw new Error('Enter an HTTP or HTTPS address without a username or password.')
+    throw new Error(errors.protocolAndCredentials)
 
   for (const field of fields) {
     const input = values[field]
     if (input === undefined || input === null) continue
-    if (typeof input !== 'string' || input.length > 120) throw new Error(`Use up to 120 characters for ${field}.`)
+    if (typeof input !== 'string' || input.length > 120) throw new Error(errors.fieldLength)
     const value = input.trim()
     if (value) url.searchParams.set(`utm_${field}`, value)
   }
 
-  if (url.href.length > 4096) throw new Error('The tagged address must fit within 4,096 characters.')
+  if (url.href.length > 4096) throw new Error(errors.taggedLength)
   return url.href
 }

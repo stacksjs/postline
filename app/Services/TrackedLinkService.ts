@@ -4,6 +4,7 @@ import { db } from '@stacksjs/database'
 import { env } from '@stacksjs/env'
 import { isDesktopAgent } from '../Support/Auth/native'
 import { UserFacingError } from '../Support/Http/user-error'
+import { workspaceAnalyticsLinksText, workspaceArchiveErrors, workspaceTrackedLinkErrors } from '../Support/Localization/workspace'
 import { isMarketingSite } from '../Support/Marketing/site'
 import { isPublicBase } from '../Support/Social/uploads'
 import { addUtmParameters } from '../Support/Social/utm'
@@ -33,25 +34,25 @@ function configuredOrigin(): string | null {
 }
 
 function checkedDestination(raw: unknown, values: UtmFields, origin: string | null): string {
-  const destination = addUtmParameters(raw, values)
+  const destination = addUtmParameters(raw, values, workspaceAnalyticsLinksText.utmErrors)
   const url = new URL(destination)
-  if (!isPublicBase(url.origin)) throw new UserFacingError('Short links need a public destination.')
+  if (!isPublicBase(url.origin)) throw new UserFacingError(workspaceTrackedLinkErrors.publicDestination)
   if (origin && url.hostname.replace(/\.$/, '') === new URL(origin).hostname.replace(/\.$/, '') && url.pathname.startsWith(TRACKED_LINK_PATH))
-    throw new UserFacingError('Use the original destination when shortening a link.')
+    throw new UserFacingError(workspaceTrackedLinkErrors.originalDestination)
   return destination
 }
 
 function checkedName(raw: unknown): string {
   const name = typeof raw === 'string' ? raw.trim() : ''
-  if (!name || name.length > 100) throw new UserFacingError('Give the short link a name of up to 100 characters.')
+  if (!name || name.length > 100) throw new UserFacingError(workspaceTrackedLinkErrors.nameLength)
   return name
 }
 
 export function readArchivedTrackedLink(value: unknown): TrackedLink {
-  if (!value || typeof value !== 'object') throw new UserFacingError('That export contains an invalid short link.')
+  if (!value || typeof value !== 'object') throw new UserFacingError(workspaceArchiveErrors.invalidShortLink)
   const { code, name, destination, visits, disabled } = value as Record<string, unknown>
   if (typeof code !== 'string' || !validCode.test(code) || typeof visits !== 'number' || visits < 0 || !Number.isSafeInteger(visits) || typeof disabled !== 'boolean')
-    throw new UserFacingError('That export contains an invalid short link.')
+    throw new UserFacingError(workspaceArchiveErrors.invalidShortLink)
   return { code, name: checkedName(name), destination: checkedDestination(destination, {}, configuredOrigin()), visits, disabled }
 }
 
@@ -72,7 +73,7 @@ export class TrackedLinkService {
 
   async create(input: { name: unknown, destination: unknown, utm: UtmFields }) {
     const origin = configuredOrigin()
-    if (!origin) throw new UserFacingError('Short links need a public HTTPS Postline server.')
+    if (!origin) throw new UserFacingError(workspaceAnalyticsLinksText.requiresPublic)
     const link = {
       code: randomBytes(12).toString('base64url'),
       name: checkedName(input.name),
@@ -86,7 +87,7 @@ export class TrackedLinkService {
   }
 
   async disable(code: unknown): Promise<void> {
-    if (typeof code !== 'string' || !validCode.test(code)) throw new UserFacingError('Choose a short link.')
+    if (typeof code !== 'string' || !validCode.test(code)) throw new UserFacingError(workspaceTrackedLinkErrors.chooseLink)
     await db.updateTable('tracked_links').set({ disabled: true, updated_at: now() })
       .where('code', '=', code).where('account_id', '=', await ensureAccount()).execute()
   }

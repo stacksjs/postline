@@ -61,7 +61,7 @@ function build(form: HTMLFormElement, action: 'tag' | 'shorten') {
   if (busy()) return
   const fields = Object.fromEntries(new FormData(form).entries())
   void run({ action }, async () => {
-    const tagged = addUtmParameters(fields.destination, fields)
+    const tagged = addUtmParameters(fields.destination, fields, copyText.utmErrors)
     if (action === 'shorten') {
       const { data } = await requestJson(endpoint, { method: 'POST', body: JSON.stringify(fields) }, copyText.createFailed)
       links.update(rows => [data, ...rows])

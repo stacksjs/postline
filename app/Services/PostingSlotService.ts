@@ -1,6 +1,7 @@
 import type { PostingSlot } from '../Support/Social/posting-slots'
 import { db } from '@stacksjs/database'
 import { UserFacingError } from '../Support/Http/user-error'
+import { workspaceQueueValidation } from '../Support/Localization/workspace'
 import { crosspostProviders } from './Social/CrosspostService'
 import { ensureAccount } from './Social/support'
 import { workspace } from './WorkspaceService'
@@ -12,7 +13,7 @@ export function readPostingSlot(value: unknown): PostingSlot {
   if (!provider || !crosspostProviders().includes(provider)
     || typeof weekday !== 'number' || !Number.isInteger(weekday) || weekday < 0 || weekday > 6
     || typeof minute !== 'number' || !Number.isInteger(minute) || minute < 0 || minute > 1439)
-    throw new UserFacingError('Choose a valid network, day, and time for the posting slot.')
+    throw new UserFacingError(workspaceQueueValidation.invalidSlot)
   return { provider, weekday, minute }
 }
 

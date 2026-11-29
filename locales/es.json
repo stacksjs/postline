@@ -783,6 +783,13 @@
       }
     },
     "analyticsLinks": {
+      "utmErrors": {
+        "addressLength": "Introduce una dirección web de hasta 4096 caracteres.",
+        "completeAddress": "Introduce una dirección HTTP o HTTPS completa.",
+        "protocolAndCredentials": "Introduce una dirección HTTP o HTTPS sin nombre de usuario ni contraseña.",
+        "fieldLength": "Usa hasta 120 caracteres en cada campo UTM.",
+        "taggedLength": "La dirección con etiquetas debe tener como máximo 4096 caracteres."
+      },
       "title": "Enlaces con seguimiento",
       "description": "Añade etiquetas para las estadísticas del sitio de destino o crea un enlace corto para contar las redirecciones aquí.",
       "destination": "URL de destino",
@@ -1484,7 +1491,47 @@
         "deleteDataAndProfileCompleted": "Se borraron los datos del espacio de trabajo y el perfil de X de este Mac."
       }
     },
+    "queueValidation": {
+      "invalidSlot": "Elige una red, un día y una hora válidos para el horario de publicación.",
+      "chooseFeed": "Elige una fuente guardada.",
+      "feedName": "Escribe un nombre de hasta 120 caracteres para la fuente.",
+      "feedState": "Indica si la fuente debe estar activa.",
+      "feedStatus": "La fuente devolvió el estado HTTP {status}.",
+      "feedTooLarge": "La fuente supera 1 MB.",
+      "feedMissing": "Esa fuente ya no está en este espacio de trabajo.",
+      "feedDuplicate": "Esta dirección ya está en tus fuentes de borradores.",
+      "feedCheckFailed": "No se pudo consultar esta fuente.",
+      "feedAddress": "Introduce la dirección completa de una fuente pública HTTP o HTTPS.",
+      "feedAddressLength": "Usa una dirección de fuente de hasta 2048 caracteres.",
+      "feedDocumentType": "Las fuentes con declaraciones de tipo de documento XML no son compatibles.",
+      "feedXml": "La fuente contiene XML no válido.",
+      "feedEmpty": "La fuente está vacía.",
+      "feedFormat": "Esta dirección debe devolver una fuente RSS, Atom o JSON.",
+      "feedJson": "La fuente contiene JSON no válido.",
+      "repeatInterval": "Elige una repetición diaria, semanal o mensual.",
+      "repeatLocalTime": "Elige una fecha y una hora válidas en la zona horaria del espacio de trabajo.",
+      "repeatFuture": "Elige una hora futura para la repetición.",
+      "repeatMissing": "Esa publicación recurrente ya no está en la Cola.",
+      "choosePost": "Elige una publicación para repetir.",
+      "repeatReconnect": "Vuelve a conectar la cuenta antes de configurar una repetición.",
+      "repeatAction": "Elige una acción para la publicación recurrente.",
+      "repeatChanged": "Esta publicación recurrente cambió. Actualiza la Cola y vuelve a intentarlo.",
+      "repeatReconnectNamed": "Vuelve a conectar {handle} para que esta publicación pueda repetirse.",
+      "repeatRestoreReconnect": "Vuelve a conectar las cuentas originales antes de reanudar esta repetición.",
+      "repeatSourceUnavailable": "Elige una publicación disponible en la Cola.",
+      "repeatThreadUnavailable": "Espera a que este hilo esté disponible en la Cola.",
+      "repeatInstagramImage": "Instagram necesita una imagen. Adjunta una antes de configurar la repetición."
+    },
+    "trackedLinkErrors": {
+      "publicDestination": "Los enlaces cortos necesitan un destino público.",
+      "originalDestination": "Usa el destino original al acortar un enlace.",
+      "nameLength": "Escribe un nombre de hasta 100 caracteres para el enlace corto.",
+      "chooseLink": "Elige un enlace corto."
+    },
     "archiveErrors": {
+      "invalidDraftFeed": "Esa exportación contiene una fuente de borradores que no es válida.",
+      "invalidShortLink": "Esa exportación contiene un enlace corto que no es válido.",
+      "invalidRecurringPost": "Esa exportación contiene una publicación recurrente que no es válida.",
       "notArchive": "Ese archivo no es una exportación de Postline.",
       "invalidVersion": "La versión de esa exportación del espacio de trabajo no es válida.",
       "newerVersion": "Esa exportación se creó con una versión más reciente de Postline. Actualiza esta instalación antes de importarla.",

@@ -1,4 +1,4 @@
-import { workspaceComposerErrors, workspaceLocale } from '../../Support/Localization/workspace'
+import { workspaceComposerErrors, workspaceLocale, workspaceQueueValidation } from '../../Support/Localization/workspace'
 import { composerMediaText } from '../../Support/Social/media-messages'
 import { log } from '@stacksjs/logging'
 import { MAX_POST_IMAGES, mediaObjections } from '../../Support/Social/media-rules'
@@ -164,7 +164,7 @@ export async function copyRecurringSegments<T>(segments: readonly RecurringSegme
       const content = parseStoredContent(segment.content) ?? {}
       if (withoutImages) delete content.media
       if (!content.media?.length && providers.includes('instagram'))
-        throw new UserFacingError('Instagram needs an image. Attach one before setting up the repeat.')
+        throw new UserFacingError(workspaceQueueValidation.repeatInstagramImage)
       if (content.media?.length) {
         const hydrated = await hydrateStoredContent(segment.content)
         const attachments = hydrated?.video ? [hydrated.video] : hydrated?.media ?? []
@@ -722,10 +722,10 @@ export class QueueService {
     const source = await database.transaction((tx: typeof database) => {
       const post = tx.selectFrom('posts').selectAll().where('id', '=', id).where('account_id', '=', accountId).executeTakeFirst()
       if (!post || post.status === 'archived' || post.status === 'publishing')
-        throw new UserFacingError('Choose a post that is available in the Queue.')
+        throw new UserFacingError(workspaceQueueValidation.repeatSourceUnavailable)
       const rows: any[] = post.thread_key ? this.threadPosts(post.thread_key, tx) : [post]
       if (rows.some(row => row.status === 'publishing') || (post.thread_key && this.pendingThreadRemoval(post.thread_key, tx)))
-        throw new UserFacingError('Wait until this thread is available in the Queue.')
+        throw new UserFacingError(workspaceQueueValidation.repeatThreadUnavailable)
       const sourceTargets: Array<{ id: number, provider: SocialProvider, social_identity_id: number | null, archived_account: string | null }> = tx
         .selectFrom('post_targets').select(['id', 'provider', 'social_identity_id', 'archived_account'])
         .where('post_id', 'in', rows.map(row => row.id)).execute()

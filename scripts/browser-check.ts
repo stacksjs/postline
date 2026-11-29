@@ -5325,6 +5325,12 @@ async function checkSpanishAnalytics(cdp: Cdp): Promise<void> {
 
   const links = `${analytics}.querySelector('[data-tracked-links]')`
   await evaluate(cdp, `${links}.querySelector('input[name=destination]').focus()`)
+  await cdp.send('Input.insertText', { text: 'ftp://example.org/articulo' })
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Spanish Analytics explains a rejected tagged URL', () => evaluate<boolean>(cdp, `
+    ${links}.querySelector('[role=alert]')?.innerText === 'Introduce una dirección HTTP o HTTPS sin nombre de usuario ni contraseña.'
+  `), 5_000)
+  await evaluate(cdp, `${links}.querySelector('input[name=destination]').select()`)
   await cdp.send('Input.insertText', { text: 'https://example.org/articulo' })
   await evaluate(cdp, `${links}.querySelector('input[name=source]').focus()`)
   await cdp.send('Input.insertText', { text: 'boletin' })
@@ -5335,6 +5341,12 @@ async function checkSpanishAnalytics(cdp: Cdp): Promise<void> {
       && ${links}.querySelector('[data-tracked-link-result]')?.value === 'https://example.org/articulo?utm_source=boletin'
       && ${links}.querySelector('[role=status]')?.innerText === 'El enlace está listo para copiar.'
   `), 5_000)
+  await checkSpanishRejectedPosts(cdp, [
+    { path: '/analytics/links/disable', fields: { code: 'invalid' }, message: 'Elige un enlace corto.' },
+    { path: '/posting-slots', fields: { provider: 'invalid', weekday: '0', minute: '0' }, message: 'Elige una red, un día y una hora válidos para el horario de publicación.' },
+    { path: '/draft-feeds', fields: { name: 'Fuente de prueba', url: 'ftp://example.org/feed' }, message: 'Introduce la dirección completa de una fuente pública HTTP o HTTPS.' },
+    { path: '/recurring-posts', fields: { action: 'create', id: '0' }, message: 'Elige una publicación para repetir.' },
+  ])
 }
 
 async function checkSpanishChannels(cdp: Cdp): Promise<void> {
@@ -5637,6 +5649,7 @@ async function checkSpanishSettings(cdp: Cdp): Promise<void> {
   for (const [content, message] of [
     ['{', 'Ese archivo no es una exportación de Postline.'],
     [JSON.stringify({ format: 'postline-workspace', version: 1000 }), 'Esa exportación se creó con una versión más reciente de Postline. Actualiza esta instalación antes de importarla.'],
+    [JSON.stringify({ format: 'postline-workspace', version: 5, composerPresets: [], trackedLinks: [{}] }), 'Esa exportación contiene un enlace corto que no es válido.'],
   ]) {
     await evaluate(cdp, `(() => {
       const transfer = new DataTransfer()
