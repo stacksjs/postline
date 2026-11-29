@@ -730,7 +730,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       if (!showLanguage() || languageOptions().length) return
       const path = '/assets/scripts/composer-languages.ts'
       void import(path)
-        .then(module => languageOptions.set(module.composerLanguages(locale)))
+        .then(module => languageOptions.set(module.composerLanguages(locale, copy.languageNotSet)))
         .catch(() => setStatus(copy.languagesFailed, 'error'))
     })
 

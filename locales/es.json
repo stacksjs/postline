@@ -1,5 +1,13 @@
 {
   "workspace": {
+    "notFound": {
+      "title": "Página no encontrada",
+      "description": "Esta página no forma parte de Postline.",
+      "heading": "Esta página no existe",
+      "hint": "Puede haber un error en la dirección o la página puede haberse movido. Lo que escribiste sigue guardado.",
+      "composer": "Abrir el editor",
+      "queue": "Ver la cola"
+    },
     "navigation": {
       "composer": "Redacción",
       "compose": "Redactar",
@@ -1771,6 +1779,7 @@
         "xBrowserAccount": "Navegador de X {handle}",
         "networksReady": "{networks} con conexión",
         "languagesFailed": "No se pudieron cargar los idiomas de publicación.",
+        "languageNotSet": "Sin especificar",
         "countSummary": "{length} / {limit} caracteres - {posts}",
         "countTooLong": "{length} caracteres - supera el límite de {networks}",
         "onePost": "1 publicación",

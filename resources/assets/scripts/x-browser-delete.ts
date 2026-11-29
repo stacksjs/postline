@@ -1,6 +1,7 @@
 import type { XBrowserWindow } from '../../functions/x-browser-window'
 import { requestJson } from '../../functions/postline-client'
 import { inspectXPage, withXBrowserProfile, xComposerWindowName } from '../../functions/x-browser-session'
+import { openXBrowserWindow } from './lib/x-browser-windows'
 
 type Stage = 'open' | 'ready' | 'select' | 'result'
 type Outcome = 'deleted' | 'refused' | 'attention' | 'uncertain'
@@ -141,7 +142,7 @@ export function deleteXBrowserPost(browser: XBrowserWindow, targetId: number): P
 
     let keepOpen = false
     let token: string | undefined
-    await browser.openExternal({ name, url, title: 'Delete X post', dataStore: target.profile, headless: true })
+    await openXBrowserWindow(browser, { name, url, title: 'deletePost', dataStore: target.profile, headless: true })
     try {
       const opened = await wait('open', 16)
       let result = opened === 'open' ? await wait('ready', 12) : opened

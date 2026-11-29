@@ -1,6 +1,7 @@
 import type { XBrowserWindow } from '../../functions/x-browser-window'
 import { requestJson } from '../../functions/postline-client'
 import { inspectXPage, withXBrowserProfile, xComposerWindowName } from '../../functions/x-browser-session'
+import { openXBrowserWindow } from './lib/x-browser-windows'
 
 type ComposerHealth = 'ready' | 'layout' | 'unavailable' | 'attention'
 const endpoint = '/api/postline/twitter/browser-session/composer-check'
@@ -46,7 +47,7 @@ async function runCheck(
   try {
     let health: ComposerHealth = 'unavailable'
     try {
-      await browser.openExternal({ name, url: composerUrl, title: 'X Composer check', dataStore: profile, headless: true })
+      await openXBrowserWindow(browser, { name, url: composerUrl, title: 'composer', dataStore: profile, headless: true })
       opened = true
       for (const delay of [0, 750, 1250, 2000, 3000]) {
         if (delay) await sleep(delay, { signal })

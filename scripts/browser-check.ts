@@ -1014,6 +1014,9 @@ async function checkBrowserShare(cdp: Cdp): Promise<void> {
   const share = `document.querySelector('[data-stx-toast-key="browser-share"]:not([data-stx-toast-exiting])')`
   const editor = `document.querySelector('[data-bluesky-text]')`
   const path = shareComposerPath(shared)
+  const signInHint = spanishWorkspace ? 'añadir el enlace compartido' : 'add the shared link'
+  const shareTitle = spanishWorkspace ? 'Enlace compartido desde el navegador' : 'Shared browser link'
+  const addLink = spanishWorkspace ? 'Añadir enlace a la publicación' : 'Add link to post'
 
   await auditPage(`${site}/queue`, { cdp })
   await evaluate(cdp, `localStorage.setItem(${JSON.stringify(draftKey)}, JSON.stringify({
@@ -1024,7 +1027,7 @@ async function checkBrowserShare(cdp: Cdp): Promise<void> {
     await auditPage(`${site}${path}`, { cdp })
     await waitUntil('Browser share carries the private fragment into sign-in', () => evaluate<boolean>(cdp, `
       location.pathname === '/login' && location.hash === ${JSON.stringify(new URL(path, site).hash)}
-        && document.querySelector('[data-testid=login-page]')?.textContent.includes('add the shared link')`), 5000)
+        && document.querySelector('[data-testid=login-page]')?.textContent.includes(${JSON.stringify(signInHint)})`), 5000)
     await evaluate(cdp, `document.querySelector('[name=email]').focus()`)
     await cdp.send('Input.insertText', { text: 'check@postline.test' })
     await evaluate(cdp, `document.querySelector('[name=password]').focus()`)
@@ -1033,7 +1036,10 @@ async function checkBrowserShare(cdp: Cdp): Promise<void> {
 
     await waitUntil('Signing in offers the link and preserves the existing draft', () => evaluate<boolean>(cdp, `
       location.pathname === '/composer' && Boolean(${share}?.getClientRects().length)
-        && ${share}?.textContent.includes(${JSON.stringify(shared)}) && ${editor}?.value === ${JSON.stringify(draft)}`), 10000)
+        && ${share}.textContent.includes(${JSON.stringify(shared)})
+        && ${share}.textContent.includes(${JSON.stringify(shareTitle)})
+        && ${share}.querySelector('[data-stx-toast-action]')?.textContent === ${JSON.stringify(addLink)}
+        && ${editor}?.value === ${JSON.stringify(draft)}`), 10000)
     await evaluate(cdp, `${share}.querySelector('[data-stx-toast-action]').focus()`)
     await pressKey(cdp, 'Enter', 13)
     const combined = `${draft}\n\n${shared}`
@@ -1458,6 +1464,10 @@ async function checkComposerNetworkOptions(cdp: Cdp): Promise<void> {
     ${target('mastodon')}?.getAttribute('aria-pressed') === 'true'
       && ${target('bluesky')}?.getAttribute('aria-pressed') === 'true'
       && Boolean(${field('pollChoices')} && ${field('blueskyQuote')})`), 5_000)
+  const unspecified = spanishWorkspace ? 'Sin especificar' : 'Not set'
+  await waitUntil('The post language menu names its empty option in the workspace language', () => evaluate<boolean>(cdp, `
+    document.querySelector('[data-post-language] option[value=""]')?.textContent === ${JSON.stringify(unspecified)}`), 5_000)
+  if (spanishWorkspace) return
   await evaluate(cdp, `(() => {
     ${field('pollChoices')}.closest('details').open = true
     ${field('blueskyQuote')}.closest('details').open = true
@@ -1759,6 +1769,9 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
   const section = `document.querySelector('[aria-labelledby="x-browser-session-title"]')`
   const open = `${section}?.querySelector('button')`
   const check = `${section}?.querySelectorAll('button')[1]`
+  const readyHint = spanishWorkspace ? 'Abre X y espera' : 'Open X and wait'
+  const windowTitle = spanishWorkspace ? 'Sesión de X en el navegador' : 'X browser session'
+  const confirmedHandle = spanishWorkspace ? 'Última sesión confirmada como @postline_test' : 'Last confirmed as @postline_test'
   const queuePrefs = await evaluate<Array<[string, string | null]>>(cdp, `
     ['postline.queue.view.v2', 'postline.queue.tab'].map(key => [key, localStorage.getItem(key)])`)
   try {
@@ -1767,16 +1780,18 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
     await evaluate(cdp, `${check}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Checking sign-in requires an open X window', () => evaluate<boolean>(cdp, `
-      ${section}.textContent.includes('Open X and wait') && window.xSessionOpens.length === 0`), 5_000)
+      ${section}.textContent.includes(${JSON.stringify(readyHint)}) && window.xSessionOpens.length === 0`), 5_000)
     await evaluate(cdp, `${open}.focus()`)
     await pressKey(cdp, 'Enter', 13)
-    await waitUntil('The visible isolated X window is requested', () => evaluate<boolean>(cdp, `
+    await waitUntil('The visible isolated X window uses the workspace title', () => evaluate<boolean>(cdp, `
       window.xSessionOpens.length === 1 && window.xSessionOpens[0].url === 'https://x.com/home'
+        && window.xSessionOpens[0].title === ${JSON.stringify(windowTitle)}
         && window.xSessionOpens[0].name === window.xSessionOpens[0].dataStore && !window.xSessionOpens[0].headless`), 5_000)
     await evaluate(cdp, `${check}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('The checked X handle is saved', () => evaluate<boolean>(cdp, `
-      ${section}.textContent.includes('Last confirmed as @postline_test') && window.xSessionWrites === 1`), 5_000)
+      ${section}.textContent.includes(${JSON.stringify(confirmedHandle)}) && window.xSessionWrites === 1`), 5_000)
+    if (spanishWorkspace) return
     await evaluate(cdp, `${section}.querySelectorAll('button')[4].focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('The confirmed X profile opens in the isolated child window', () => evaluate<boolean>(cdp, `
@@ -1934,7 +1949,9 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
     await evaluate(cdp, `${findOnX}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Queue opens the original X account profile', () => evaluate<boolean>(cdp, `
-      window.xSessionNavigations.at(-1)?.url === 'https://x.com/postline_test' && !${findOnX}.disabled && ${reviewModuleLoaded}`), 5_000)
+      window.xSessionNavigations.at(-1)?.url === 'https://x.com/postline_test'
+        && window.xSessionOpens.at(-1)?.title === ${JSON.stringify(windowTitle)}
+        && !${findOnX}.disabled && ${reviewModuleLoaded}`), 5_000)
 
     await evaluate(cdp, `window.xSessionState.posts = [
       { id: '246811', authorHandle: 'postline_test', body: 'A reviewed X post', postedAt: new Date().toISOString() },
@@ -1969,6 +1986,7 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('A confirmed browser deletion preserves Queue history and removes the live link', () => evaluate<boolean>(cdp, `
       window.xDeleteOperations.map(item => item.operation).join(',') === 'prepare,authorize,result'
+        && window.xSessionOpens.at(-1)?.title === 'Delete X post'
         && ${queue}.textContent.includes('A reviewed X post') && ${queue}.textContent.includes('Deleted from X')
         && !${queue}.querySelector('a[href="https://x.com/postline_test/status/246811"]')`), 8_000)
   }
@@ -5812,8 +5830,18 @@ ${migration.stderr.toString()}`)
     else if (spanishWorkspace) {
       await checkSpanishShell(cdp)
       await checkSpanishWorkspace(cdp)
+      await checkXBrowserSession(cdp)
       await checkDesktopNetworkConsent(cdp)
+      await checkBrowserShare(cdp)
+      await checkComposerNetworkOptions(cdp)
       await checkBrowserPasskey(cdp)
+      await auditPage(`${site}/postline-browser-check-not-found`, { cdp })
+      await waitUntil('The missing-page fallback uses the workspace language', () => evaluate<boolean>(cdp, `
+        document.documentElement.lang === 'es'
+          && document.title === 'Postline - Página no encontrada'
+          && document.querySelector('[data-testid=not-found-page] h1')?.textContent === 'Esta página no existe'
+          && document.querySelector('[data-testid=not-found-page] a[href="/queue"]')?.textContent === 'Ver la cola'
+      `), 5_000)
     }
     else await checkWorkspace(cdp)
   }

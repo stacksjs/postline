@@ -1,5 +1,6 @@
 import type { EngagementCounts } from '../../app/Support/Social/engagement-analytics'
 import type { XBrowserWindow } from './x-browser-window'
+import { openXBrowserWindow } from '../assets/scripts/lib/x-browser-windows'
 
 interface XBrowserPost {
   id: string
@@ -28,10 +29,10 @@ export function withXBrowserProfile<T>(work: () => Promise<T>, signal?: AbortSig
 }
 
 export async function openXBrowser(browser: XBrowserWindow, profile: string, url = 'https://x.com/home', name = profile): Promise<void> {
-  await browser.openExternal({
+  await openXBrowserWindow(browser, {
     name,
     url,
-    title: 'X browser session',
+    title: 'session',
     dataStore: profile,
   })
 }

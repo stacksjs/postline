@@ -1,5 +1,13 @@
 {
   "workspace": {
+    "notFound": {
+      "title": "Page not found",
+      "description": "This page is not part of Postline.",
+      "heading": "This page does not exist",
+      "hint": "The address may have a typo, or the page moved. Nothing you wrote is lost.",
+      "composer": "Open the composer",
+      "queue": "See the queue"
+    },
     "navigation": {
       "composer": "Composer",
       "compose": "Compose",
@@ -1771,6 +1779,7 @@
         "xBrowserAccount": "X browser {handle}",
         "networksReady": "{networks} ready",
         "languagesFailed": "Could not load post languages.",
+        "languageNotSet": "Not set",
         "countSummary": "{length} / {limit} characters - {posts}",
         "countTooLong": "{length} characters - too long for {networks}",
         "onePost": "1 post",

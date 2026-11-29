@@ -1,6 +1,7 @@
 import type { XBrowserWindow } from '../../functions/x-browser-window'
 import { requestJson } from '../../functions/postline-client'
 import { readXBrowserSession, withXBrowserProfile, xListeningWindowName } from '../../functions/x-browser-session'
+import { openXBrowserWindow } from './lib/x-browser-windows'
 
 const endpoint = '/api/postline/twitter/browser-session/listening-check'
 
@@ -23,7 +24,7 @@ export function scanXListening(
       let state: 'attention' | 'layout' | 'captured' | 'unavailable' = 'unavailable'
       let posts: unknown[] | undefined
       try {
-        await browser.openExternal({ name, url: url.href, title: 'X Listening check', dataStore: profile, headless: true })
+        await openXBrowserWindow(browser, { name, url: url.href, title: 'listening', dataStore: profile, headless: true })
         opened = true
         for (const delay of [0, 750, 1250, 2000, 3000, 3000]) {
           if (delay) await sleep(delay, { signal })

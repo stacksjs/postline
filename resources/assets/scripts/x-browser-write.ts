@@ -2,6 +2,7 @@ import type { XBrowserWrite, XBrowserWriteResult } from '../../../app/Support/So
 import type { XBrowserWindow } from '../../functions/x-browser-window'
 import { requestJson } from '../../functions/postline-client'
 import { inspectXPage, withXBrowserProfile, xComposerWindowName } from '../../functions/x-browser-session'
+import { openXBrowserWindow } from './lib/x-browser-windows'
 import { inspectXComposer } from './x-composer-health'
 import { saveXImageDescriptions } from './x-image-descriptions'
 
@@ -208,7 +209,7 @@ export function bindXBrowserWrites(
     let authorized = false
     let outcome: XBrowserWriteResult = { state: 'unavailable' }
     try {
-      await browser.openExternal({ name, url: 'https://x.com/compose/post', title: 'Publish to X', dataStore: work.profile, headless: true })
+      await openXBrowserWindow(browser, { name, url: 'https://x.com/compose/post', title: 'publish', dataStore: work.profile, headless: true })
       opened = true
       let state: BrowserResult = { state: 'unavailable' }
       for (let attempt = 0; attempt < 12; attempt++) {
