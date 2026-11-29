@@ -270,6 +270,13 @@ async function checkWorkspaceCommands(cdp: Cdp): Promise<void> {
   await waitUntil('The existing Settings pane action', () => evaluate<boolean>(cdp, `!${dialog}.open && document.querySelector('[data-settings-item=appearance]')?.getAttribute('aria-selected') === 'true' && Boolean(document.querySelector('[data-settings-pane=appearance]')?.getClientRects().length)`), 5_000)
 }
 
+async function hasFocusOutline(cdp: Cdp, control: string): Promise<boolean> {
+  return await evaluate<boolean>(cdp, `(() => {
+    const style = getComputedStyle(${control})
+    return style.outlineStyle === 'solid' && style.outlineWidth === '2px' && style.outlineOffset === '2px'
+  })()`)
+}
+
 async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
   const shell = "document.querySelector('[data-postline-shell]')"
   const toggle = "document.querySelector('button[aria-controls=workspace-sidebar]')"
@@ -289,6 +296,7 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
       && getComputedStyle(document.getElementById('workspace-content')).overflowY === 'auto'
       && ${location}.innerText.includes('Queue')`))
     fail('queue', 'shell', 'the desktop toolbar or inset workspace was not rendered')
+  await pressKey(cdp, 'Tab', 9)
   await evaluate(cdp, `${toggle}.focus()`)
   const hint = `document.getElementById(${toggle}.getAttribute('aria-describedby'))`
   await waitUntil('The sidebar disclosure shows its tooltip on keyboard focus', () => evaluate<boolean>(cdp, `
@@ -296,6 +304,8 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
       && ${toggle}.getAttribute('aria-expanded') === 'true'
       && Boolean(${hint}?.getClientRects().length) && ${hint}.textContent.includes('Collapse sidebar')
   `), 5_000)
+  if (!await hasFocusOutline(cdp, toggle))
+    fail('queue', 'keyboard', 'the focused sidebar disclosure did not show its focus ring')
   await pressKey(cdp, 'Escape', 27)
   await waitUntil('Escape hides the sidebar tooltip and keeps focus', () => evaluate<boolean>(cdp, `
     !${hint}?.getClientRects().length && document.activeElement === ${toggle}
@@ -327,6 +337,11 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
     window.location.pathname === '/settings'
       && document.querySelector('[data-settings-item=channels]')?.getAttribute('aria-selected') === 'true'
       && Boolean(document.querySelector('[data-workspace-channels]')?.getClientRects().length)`), 5_000)
+  const settingsCommands = "document.querySelector('button[aria-controls=workspace-commands]')"
+  await pressKey(cdp, 'Tab', 9)
+  await evaluate(cdp, `${settingsCommands}.focus()`)
+  if (!await hasFocusOutline(cdp, settingsCommands))
+    fail('settings', 'keyboard', 'the focused command palette button did not show its focus ring')
   await auditPage(`${site}/queue`, { cdp })
   await evaluate(cdp, `${sidebar}.querySelector('a[href="/inbox"]').click()`)
   await waitUntil('The workspace toolbar tracks Inbox', () => evaluate<boolean>(cdp, `
