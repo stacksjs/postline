@@ -54,6 +54,49 @@ Used for every release. Each step either passes or stops the release.
    `config/desktop.ts`. The storage credential can publish to the private
    update bucket. The production feed uses its own read-only credential.
 
+## Release from a replacement Mac
+
+Use this procedure if the primary runner is unavailable. Start with a clean
+checkout from GitHub on an Apple Silicon Mac. Use the Bun version pinned in
+`.reviewos/workflows/release.yml`, the approved Developer ID identity and
+notarytool profile, and the same Postline Keychain entries listed above.
+Check that no workflow is publishing this tag before starting.
+
+After the owner approves the tag and ReviewOS CI passes on its commit, build
+the four release artifacts with the same command ReviewOS runs. Set
+`DESKTOP_SIGNING_IDENTITY`, `DESKTOP_NOTARY_PROFILE` and
+`POSTLINE_UPDATES_BUCKET` to the approved release settings. Use a new output
+directory for each attempt.
+
+```bash
+git fetch --tags origin main
+git switch --detach vX.Y.Z
+bun scripts/desktop-release-assets.ts release vX.Y.Z "$HOME/postline-release-vX.Y.Z"
+```
+
+The command checks the tag against GitHub, confirms its commit is on main, and
+requires that commit's ReviewOS verdict before installing the locked dependencies.
+It checks the compiled agent, signs the app, notarizes and verifies the disk
+image, publishes the signed stable update and verifies the resulting feed.
+
+Publish the verified artifacts to GitHub with the approved Postline release
+credential. Save the approved version’s section of `CHANGELOG.md` as the notes
+file and pass it to the release command.
+
+```bash
+gh release create vX.Y.Z --repo stacksjs/postline --verify-tag --title vX.Y.Z \
+  --notes-file /path/to/approved-release-notes.md \
+  "$HOME/postline-release-vX.Y.Z/Postline-X.Y.Z-macos-arm64.dmg" \
+  "$HOME/postline-release-vX.Y.Z/checksums.txt" \
+  "$HOME/postline-release-vX.Y.Z/checksums.txt.sig" \
+  "$HOME/postline-release-vX.Y.Z/release-manifest.json"
+```
+
+For a rehearsal, use `preview` in place of `release` in a clean checkout and
+use a new preview output directory. This uses the same locked build, app signature,
+disk image verification and signed checksums. Buddy's dry run keeps the signed
+preview artifacts on the Mac.
+
 ## After
 
 5. Download the DMG, `checksums.txt`, and `checksums.txt.sig` into one directory.

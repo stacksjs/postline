@@ -104,105 +104,20 @@ jobs:
           fi
           git worktree add --detach "$RUNNER_TEMP/postline-release" "$tag_commit"
 
-      - name: Check the tag matches package.json
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/postline-release"
-          declared=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json | head -1)
-          test "$declared" = "$VERSION" || { echo "::error::Tag v$VERSION does not match package.json version $declared." >&2; exit 1; }
-
-      - name: Require passing CI on the approved tag
-        run: |
-          cd "$RUNNER_TEMP/postline-release"
-          bun scripts/publication-check.ts --ci-only
-
-      - name: Install dependencies
-        run: |
-          cd "$RUNNER_TEMP/postline-release"
-          bun install --frozen-lockfile
-
-      # Start a compiled agent from an empty directory and verify real API
-      # requests against its workspace before imaging the app.
-      - name: Check the compiled agent
-        run: |
-          cd "$RUNNER_TEMP/postline-release"
-          bun scripts/desktop-check.ts
-
-      # Compiles the agent with the built views inside it and assembles
-      # Postline.app with the verified Craft runtime that matches bun.lock.
-      #
-      - name: Build the app
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/postline-release"
-          if [[ ! "${DESKTOP_SIGNING_IDENTITY:-}" =~ ^[[:xdigit:]]{40}$ && "${DESKTOP_SIGNING_IDENTITY:-}" != 'Developer ID Application: '* ]]; then
-            echo '::error::Set DESKTOP_SIGNING_IDENTITY to the approved Developer ID certificate name or fingerprint.' >&2
-            exit 1
-          fi
-          # CFBundleVersion, so two builds of one version can be told apart
-          # (#203): the number of commits behind this one, which only grows.
-          DESKTOP_BUILD_NUMBER="$(git rev-list --count HEAD)"
-          export DESKTOP_BUILD_NUMBER
-          bun scripts/build-desktop-release.ts
-          app=storage/framework/desktop/webview/darwin-arm64/Postline.app
-          codesign --verify --deep --strict "$app"
-          codesign --display --verbose=4 "$app" 2>&1 | grep '^Authority=Developer ID Application:'
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$VERSION"
-
-      - name: Notarize and publish the signed desktop update
-        env:
-          DESKTOP_NOTARY_PROFILE: ${{ vars.DESKTOP_NOTARY_PROFILE }}
-          POSTLINE_UPDATES_BUCKET: postline-desktop-updates-923076644019
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/postline-release"
-          test -n "$DESKTOP_NOTARY_PROFILE" || { echo '::error::Set DESKTOP_NOTARY_PROFILE to the approved notarytool profile.' >&2; exit 1; }
-
-          update_secret() {
-            bun -e '
-              const value = await Bun.secrets.get({ service: "postline-desktop-updates", name: Bun.argv[1] })
-              if (!value) throw new Error("A required release credential is missing from the runner’s Keychain.")
-              process.stdout.write(value)
-            ' "$1"
-          }
-          DESKTOP_UPDATE_PRIVATE_KEY=$(update_secret main)
-          POSTLINE_UPDATES_ACCESS_KEY_ID=$(update_secret storage-access-key-id)
-          POSTLINE_UPDATES_SECRET_ACCESS_KEY=$(update_secret storage-secret-access-key)
-          export DESKTOP_UPDATE_PRIVATE_KEY POSTLINE_UPDATES_ACCESS_KEY_ID POSTLINE_UPDATES_SECRET_ACCESS_KEY
-
-          bun scripts/desktop-feed-check.ts
-          ./buddy release:desktop --target darwin-arm64 --skip-build
-          bun scripts/desktop-feed-check.ts "$VERSION"
-
-      - name: Verify and collect the notarized disk image
+      - name: Build and verify the release artifacts
         id: dmg
         env:
+          TAG: ${{ steps.version.outputs.tag }}
           VERSION: ${{ steps.version.outputs.version }}
+          DESKTOP_NOTARY_PROFILE: ${{ vars.DESKTOP_NOTARY_PROFILE }}
+          POSTLINE_UPDATES_BUCKET: postline-desktop-updates-923076644019
         run: |
           set -euo pipefail
-          staged="$RUNNER_TEMP/postline-release/storage/framework/desktop/webview/release/darwin-arm64"
-          target=storage/framework/desktop-dmg
-          mkdir -p "$target"
-          dmg="$target/Postline-$VERSION-macos-arm64.dmg"
-          cp "$staged/Postline-$VERSION-arm64.dmg" "$dmg"
-          cp "$staged/latest.json" "$target/release-manifest.json"
-          hdiutil verify "$dmg"
-          xcrun stapler validate "$dmg"
-          spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
-          echo "path=$dmg" >> "$GITHUB_OUTPUT"
-
-      - name: Sign and verify the checksums
-        env:
-          DMG: ${{ steps.dmg.outputs.path }}
-        run: |
-          artifact="$(pwd)/$DMG"
+          target="$(pwd)/storage/framework/desktop-dmg"
+          release_driver="$(pwd)/scripts/desktop-release-assets.ts"
           cd "$RUNNER_TEMP/postline-release"
-          bun scripts/release-checksums.ts sign "$artifact"
+          bun "$release_driver" release "$TAG" "$target"
+          echo "path=storage/framework/desktop-dmg/Postline-$VERSION-macos-arm64.dmg" >> "$GITHUB_OUTPUT"
 
       # Published on GitHub through the Pantry action: notes from this
       # version's section of CHANGELOG.md, the DMG and a checksums file. The

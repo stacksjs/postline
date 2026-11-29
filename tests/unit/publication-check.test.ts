@@ -132,4 +132,41 @@ describe('the release gate (#234)', () => {
       expect(rejected.stderr.toString()).toContain('the working tree has uncommitted changes')
     })
   })
+
+  test('the shared artifact command checks the remote tag and main before building', () => {
+    releaseFixture(({ directory, checkout, env, git }) => {
+      const script = join(checkout, 'scripts/desktop-release-assets.ts')
+      const output = join(directory, 'artifacts')
+      mkdirSync(join(checkout, 'scripts'))
+      writeFileSync(script, readFileSync(join(root, 'scripts/desktop-release-assets.ts')))
+      writeFileSync(join(checkout, 'scripts/publication-check.ts'), "throw new Error('ReviewOS verdict fixture')\n")
+      writeFileSync(join(checkout, 'package.json'), '{"version":"1.0.0"}\n')
+      git('add', 'scripts', 'package.json')
+      git('commit', '-m', 'Add the artifact command')
+      const main = git('rev-parse', 'HEAD')
+      const remote = join(directory, 'remote.git')
+      git('init', '--bare', '--initial-branch=main', remote)
+      git('remote', 'add', 'origin', remote)
+      git('config', `url.${remote}.insteadOf`, 'https://github.com/stacksjs/postline.git')
+      git('push', 'origin', 'main')
+      git('tag', '-a', 'v1.0.0', '-m', 'Approved fixture tag')
+
+      const run = (tag = 'v1.0.0') => Bun.spawnSync([
+        process.execPath, '--no-env-file', script, 'release', tag, output,
+      ], { cwd: checkout, env })
+
+      expect(run('v1.0.1').stderr.toString()).toContain('must match package.json')
+      expect(run().stderr.toString()).toContain('Git ls-remote failed')
+      git('push', 'origin', 'refs/tags/v1.0.0')
+      expect(run().stderr.toString()).toContain('ReviewOS verdict fixture')
+
+      const unmerged = git('commit-tree', 'HEAD^{tree}', '-p', main, '-m', 'Unmerged fixture')
+      git('switch', '--detach', unmerged)
+      expect(run().stderr.toString()).toContain('Check out the approved tag from GitHub')
+      git('tag', '-f', 'v1.0.0')
+      git('push', '--force', 'origin', 'refs/tags/v1.0.0')
+      expect(run().stderr.toString()).toContain('Git merge-base failed')
+      expect(existsSync(output)).toBe(false)
+    })
+  })
 })

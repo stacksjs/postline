@@ -156,7 +156,9 @@ While the primary runner is offline, dispatch `ci.yml` on `main` and confirm
 the job ran on the replacement. Check the exact commit's `ReviewOS / CI`
 verdict on GitHub. Then use the normal release workflow for an approved tag.
 It will use the same Bun version, build, checksum signing, and CI checks.
-[Release checklist](releasing.md).
+[Release checklist](releasing.md). A provisioned Mac can also run the
+[release artifact command directly](releasing.md#release-from-a-replacement-mac)
+for an approved tag with a passing verdict.
 
 ## Deploying the public site
 
