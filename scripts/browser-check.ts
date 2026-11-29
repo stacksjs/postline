@@ -4705,7 +4705,8 @@ async function checkSpanishChannels(cdp: Cdp): Promise<void> {
       && document.querySelector('[data-testid="accounts-page"][lang="es"] h1')?.textContent === 'Conecta tus canales'
       && document.querySelector('[data-testid="accounts-page"] header')?.innerText.includes('canales de publicación')
       && document.querySelector('[data-channel="blog"]')?.innerText.includes('Incluido en Postline')
-      && document.querySelector('[data-testid="accounts-page"] [role=status]')?.innerText.includes('Se verificó el inicio de sesión en X.')
+      && [...document.querySelectorAll('[data-testid="accounts-page"] [role=status]')]
+        .some(status => status.getClientRects().length && status.innerText.includes('Se verificó el inicio de sesión en X.'))
   `), 5_000)
 
   const browserSessionError = await evaluate<{ status: number, message: string }>(cdp, `(async () => {
