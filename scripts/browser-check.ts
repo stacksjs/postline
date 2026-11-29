@@ -1605,19 +1605,36 @@ async function checkComposerNetworkOptions(cdp: Cdp): Promise<void> {
   const gate = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     const read = window.fetch.bind(window)
     window.fetch = async (input, options) => {
-      if (new Headers(options?.headers).get('X-STX-Deferred-Fragment') === 'composer-network-options')
+      const fragment = new Headers(options?.headers).get('X-STX-Deferred-Fragment')
+      if (fragment === 'composer-network-options')
         await new Promise(resolve => { window.releaseComposerOptions = resolve })
+      if (fragment === 'composer-preview')
+        await new Promise(resolve => { window.releaseComposerPreview = resolve })
       return read(input, options)
     }
   ` })
   try {
     await auditPage(`${site}/composer?edit=${id}`, { cdp })
     if (production) {
-      await waitUntil('The queued draft is open while its provider controls are still loading', () => evaluate<boolean>(cdp, `
-        Boolean(window.releaseComposerOptions && document.querySelector('[data-edit-banner]')?.getClientRects().length)
+      const previewHost = `document.querySelector('[data-stx-fragment="request:composer-preview"]')`
+      await waitUntil('The queued draft opens before the preview and provider options arrive', () => evaluate<boolean>(cdp, `
+        Boolean(window.releaseComposerOptions && window.releaseComposerPreview
+          && document.querySelector('[data-edit-banner]')?.getClientRects().length)
           && !${field('pollChoices')}
+          && ${previewHost}?.childNodes.length === 0
+          && ${previewHost}.getAttribute('aria-busy') === 'true'
       `), 5_000)
-      await evaluate(cdp, 'window.releaseComposerOptions()')
+      const editor = `[...document.querySelectorAll('[data-bluesky-text], [data-compose-title]')].find(field => field.getClientRects().length)`
+      await waitUntil('The draft has a visible editor while the preview is pending', () => evaluate<boolean>(cdp, `Boolean(${editor})`), 5_000)
+      await evaluate(cdp, `(${editor}).focus()`)
+      if (!await evaluate<boolean>(cdp, `document.activeElement === ${editor}`))
+        fail('composer', 'preview', 'the restored draft did not accept focus while its preview was loading')
+      await evaluate(cdp, 'window.releaseComposerOptions(); window.releaseComposerPreview()')
+      await waitUntil('The deferred preview shows the restored draft and leaves focus in the editor', () => evaluate<boolean>(cdp, `
+        Boolean(${blueskyPreview}?.getClientRects().length)
+          && ${blueskyPreview}.querySelector('[data-preview-copy]')?.textContent === ${JSON.stringify(text)}
+          && document.activeElement === ${editor}
+      `), 5_000)
     }
     await waitUntil('Opening a queued draft restores its poll, labels and quote', () => evaluate<boolean>(cdp, `
       ${field('pollChoices')}?.value === ${JSON.stringify(choices)}

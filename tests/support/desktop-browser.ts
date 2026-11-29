@@ -79,9 +79,17 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
     await craft.window.open({ name, url: launchUrl, headless: true, persistentStorage: true })
     await waitFor('hydrate Composer', `Boolean(${actions} && window.craft &&
       document.readyState === 'complete' && typeof window.stx?.hydrate === 'function')`)
-    if (!await evaluate(`Boolean(${actions}.querySelector('[data-stx-fragment]')) && !(${picker}) &&
-      !performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname.startsWith('/_stx-fragments/'))`))
+    const scheduleFragment = `${actions}.querySelector('[data-stx-fragment]')`
+    if (!await evaluate(`Boolean(${scheduleFragment}) && !(${picker}) &&
+      !performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname === ${scheduleFragment}.getAttribute('data-stx-fragment'))`))
       throw new Error('The desktop Composer downloaded its scheduling controls before opening the menu.')
+
+    phase = 'load the Composer preview'
+    const blog = '[data-provider-toggle="blog"]'
+    await waitFor('show the Blog channel', `Boolean(document.querySelector('${blog}')?.getClientRects().length)`)
+    if (!await evaluate(`document.querySelector('${blog}').getAttribute('aria-pressed') === 'true'`))
+      await activate(blog)
+    await waitFor('show the deferred Blog preview', `Boolean(document.querySelector('[data-network-preview="blog"] [data-preview-copy]')?.getClientRects().length)`)
 
     const stylesheetTiming = `JSON.stringify(performance.getEntriesByType('resource')
       .filter(entry => new URL(entry.name).origin === location.origin && entry.name.endsWith('.css'))

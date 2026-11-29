@@ -159,6 +159,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   await checkDeferredControls(page.text, 'Workspace command search panel', '[data-command-dialog] [data-stx-fragment]', 'id="workspace-command-results"')
   await checkDeferredControls(page.text, 'Workspace More navigation', '[data-postline-mobile-menu] [data-stx-fragment]', 'data-mobile-more-links')
   await checkDeferredControls(page.text, 'Composer attachment rows', '[data-attached-images] [data-stx-fragment]', 'data-image-alt')
+  await checkDeferredControls(page.text, 'Composer live preview', '[data-stx-defer-fragment="composer-preview"]', 'data-preview-copy')
   await checkDeferredControls(page.text, 'Composer Saved Text dialog', '[data-stx-defer-fragment="composer-saved-text"]', 'data-saved-text-library')
   const queue = await call('GET', '/queue')
   await checkDeferredControls(queue.text, 'Queue posting slots', '[data-posting-slots] [data-stx-fragment]', 'data-posting-slot-form')

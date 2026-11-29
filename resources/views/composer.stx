@@ -277,39 +277,45 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       <aside class="grid content-start gap-3 min-w-0" aria-labelledby="composer-preview-title">
         <h2 id="composer-preview-title" class="m-0 font-semibold text-ink text-sm">{{ composerText.livePreview }}</h2>
         <p :if="providersLoaded() && !selectedNetworks().length" class="m-0 p-4 text-muted text-ui bg-panel border border-line rounded-2xl">{{ composerText.selectPreviewChannel }}</p>
-        <section x-for="card in previewCards()" :key="card.provider" :data-network-preview="card.provider" class="grid overflow-hidden min-w-0 bg-panel border border-line rounded-2xl">
-          <header class="flex gap-2.5 items-center p-3 bg-panel-2 border-b border-line">
-            <span class="shrink-0 h-4 w-4 text-ink" :class="card.icon" aria-hidden="true"></span>
-            <h3 class="m-0 font-semibold text-ink text-sm" :text="card.name"></h3>
-            <span :if="card.handle" class="min-w-0 text-muted text-xs truncate" :text="card.handle"></span>
-          </header>
-          <article x-for="(post, index) in card.posts" :key="post.id" class="grid gap-2 p-3 min-w-0 border-b border-line last:border-b-0" data-preview-segment>
-            <div class="flex gap-2 items-center justify-between text-xs" :class="post.overflow ? 'text-danger' : 'text-muted'">
-              <span :if="card.posts.length > 1" :text="card.chained && index > 0 ? numberedPost(copy.replyNumber, index) : numberedPost(copy.postNumber, index + 1)"></span>
-              <span class="inline-flex gap-1.5 items-center ml-auto tabular-nums">
-                <span class="shrink-0 h-4 w-4" :data-preview-count-ring="post.progress" aria-hidden="true"></span>
-                <span class="sr-only">{{ composerText.characters }}</span>
-                <span :text="post.count" data-preview-count></span>
-              </span>
+        <div class="contents" x-cloak x-show="selectedNetworks().length > 0">
+          <WorkspaceDeferredContent name="composer-preview" revealAfterLoad :active="selectedNetworks().length > 0">
+            <div class="grid gap-3">
+              <section x-for="card in previewCards()" :key="card.provider" :data-network-preview="card.provider" class="grid overflow-hidden min-w-0 bg-panel border border-line rounded-2xl">
+                <header class="flex gap-2.5 items-center p-3 bg-panel-2 border-b border-line">
+                  <span class="shrink-0 h-4 w-4 text-ink" :class="card.icon" aria-hidden="true"></span>
+                  <h3 class="m-0 font-semibold text-ink text-sm" :text="card.name"></h3>
+                  <span :if="card.handle" class="min-w-0 text-muted text-xs truncate" :text="card.handle"></span>
+                </header>
+                <article x-for="(post, index) in card.posts" :key="post.id" class="grid gap-2 p-3 min-w-0 border-b border-line last:border-b-0" data-preview-segment>
+                  <div class="flex gap-2 items-center justify-between text-xs" :class="post.overflow ? 'text-danger' : 'text-muted'">
+                    <span :if="card.posts.length > 1" :text="card.chained && index > 0 ? numberedPost(copy.replyNumber, index) : numberedPost(copy.postNumber, index + 1)"></span>
+                    <span class="inline-flex gap-1.5 items-center ml-auto tabular-nums">
+                      <span class="shrink-0 h-4 w-4" :data-preview-count-ring="post.progress" aria-hidden="true"></span>
+                      <span class="sr-only">{{ composerText.characters }}</span>
+                      <span :text="post.count" data-preview-count></span>
+                    </span>
+                  </div>
+                  <p :if="post.spoiler" class="m-0 px-2 py-1 text-muted text-ui bg-panel-2 rounded-md" :text="post.spoiler"></p>
+                  <h4 :if="post.title" class="m-0 break-words font-semibold text-ink text-lg" :text="post.title"></h4>
+                  <div :if="post.html" class="max-w-none break-words text-ui prose" x-html="post.html" data-preview-copy></div>
+                  <p :if="!post.html" class="m-0 leading-normal text-ui whitespace-pre-wrap [overflow-wrap:anywhere]" :class="post.text ? 'text-ink' : 'text-muted'" :text="post.text ? post.text + (post.overflow ? '…' : '') : copy.previewEmpty" data-preview-copy></p>
+                  <p :if="post.overflow" class="m-0 text-danger text-xs" :text="previewOverflow(post.overflow)" data-preview-overflow></p>
+                  <div :if="post.images.length" class="grid overflow-hidden gap-1 rounded-lg" :class="post.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'" data-preview-images>
+                    <img x-for="image in post.images" :key="image.id" class="block aspect-[4/3] object-cover w-full bg-panel-2" :src="image.src" :alt="image.alt" referrerpolicy="no-referrer">
+                  </div>
+                  <div :if="post.card" class="overflow-hidden bg-panel-2 border border-line rounded-lg" data-link-preview>
+                    <img :if="post.card.image" class="block aspect-[2/1] object-cover w-full bg-panel-3 border-b border-line" :src="post.card.image" alt="" referrerpolicy="no-referrer">
+                    <div class="grid gap-1 p-2.5">
+                      <span class="font-semibold text-muted text-xs truncate uppercase" :text="post.card.domain"></span>
+                      <span class="break-words font-semibold text-ink text-sm" :text="post.card.title"></span>
+                      <span :if="post.card.description" class="break-words line-clamp-2 text-muted text-ui" :text="post.card.description"></span>
+                    </div>
+                  </div>
+                </article>
+              </section>
             </div>
-            <p :if="post.spoiler" class="m-0 px-2 py-1 text-muted text-ui bg-panel-2 rounded-md" :text="post.spoiler"></p>
-            <h4 :if="post.title" class="m-0 break-words font-semibold text-ink text-lg" :text="post.title"></h4>
-            <div :if="post.html" class="max-w-none break-words text-ui prose" x-html="post.html" data-preview-copy></div>
-            <p :if="!post.html" class="m-0 leading-normal text-ui whitespace-pre-wrap [overflow-wrap:anywhere]" :class="post.text ? 'text-ink' : 'text-muted'" :text="post.text ? post.text + (post.overflow ? '…' : '') : copy.previewEmpty" data-preview-copy></p>
-            <p :if="post.overflow" class="m-0 text-danger text-xs" :text="previewOverflow(post.overflow)" data-preview-overflow></p>
-            <div :if="post.images.length" class="grid overflow-hidden gap-1 rounded-lg" :class="post.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'" data-preview-images>
-              <img x-for="image in post.images" :key="image.id" class="block aspect-[4/3] object-cover w-full bg-panel-2" :src="image.src" :alt="image.alt" referrerpolicy="no-referrer">
-            </div>
-            <div :if="post.card" class="overflow-hidden bg-panel-2 border border-line rounded-lg" data-link-preview>
-              <img :if="post.card.image" class="block aspect-[2/1] object-cover w-full bg-panel-3 border-b border-line" :src="post.card.image" alt="" referrerpolicy="no-referrer">
-              <div class="grid gap-1 p-2.5">
-                <span class="font-semibold text-muted text-xs truncate uppercase" :text="post.card.domain"></span>
-                <span class="break-words font-semibold text-ink text-sm" :text="post.card.title"></span>
-                <span :if="post.card.description" class="break-words line-clamp-2 text-muted text-ui" :text="post.card.description"></span>
-              </div>
-            </div>
-          </article>
-        </section>
+          </WorkspaceDeferredContent>
+        </div>
       </aside>
     </div>
   </section>
