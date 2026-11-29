@@ -146,6 +146,37 @@ async function checkWorkspaceCommands(cdp: Cdp): Promise<void> {
     await cdp.send('Input.insertText', { text: value })
   }
 
+  if (production) {
+    await evaluate(cdp, `(() => {
+      const fetchFragment = window.fetch
+      window.fetch = async (input, options) => {
+        if (new Headers(options?.headers).get('X-STX-Deferred-Fragment') === 'workspace-command-panel') {
+          window.fetch = fetchFragment
+          await new Promise(resolve => { window.finishCommandPanel = resolve })
+        }
+        return fetchFragment.call(window, input, options)
+      }
+    })()`)
+    await evaluate(cdp, `${trigger}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('The command heading has focus while the panel loads', () => evaluate<boolean>(cdp, `
+      typeof window.finishCommandPanel === 'function' && document.activeElement === ${dialog}.querySelector('h2')
+    `), 5_000)
+    await pressKey(cdp, 'Tab', 9)
+    await pressKey(cdp, 'Tab', 9)
+    if (!await evaluate<boolean>(cdp, `document.activeElement === ${close}`))
+      throw new Error('Tab did not reach Close while the command panel was loading.')
+    await evaluate(cdp, 'window.finishCommandPanel()')
+    await waitUntil('The loaded command panel preserves focus on Close', () => evaluate<boolean>(cdp, `
+      Boolean(${search}?.getClientRects().length) && document.activeElement === ${close}
+    `), 5_000)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('Closing the loaded palette returns focus to its trigger', () => evaluate<boolean>(cdp, `
+      !${dialog}.open && document.activeElement === ${trigger}
+    `), 5_000)
+    await auditPage(`${site}/queue`, { cdp })
+  }
+
   await evaluate(cdp, "document.getElementById('queue-search').focus()")
   await pressKey(cdp, '?', 191, 8)
   if (await evaluate<boolean>(cdp, `${dialog}.open`)) fail('queue', 'commands', 'typing a question mark opened the shortcuts over a text field')

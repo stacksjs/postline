@@ -15,6 +15,7 @@ export const commandModeText = {
 <script client>
 const modeText = {{ commandModeText }}
 const commandDialog = useRef<HTMLDialogElement>('commandDialog')
+const commandHeading = useRef<HTMLHeadingElement>('commandHeading')
 const commandSearch = useRef<HTMLInputElement>('commandSearch')
 const commandResults = useRef('commandResults')
 const open = state(false)
@@ -46,8 +47,14 @@ function showCommands(showSheet = false) {
   focusCommandSearch()
 }
 
-function focusCommandSearch() {
-  if (commandDialog.current?.open && !sheet()) commandSearch.current?.focus()
+function focusCommandSearch(fragment?: HTMLElement) {
+  const dialog = commandDialog.current
+  if (!dialog?.open || sheet()) return
+  if (fragment) {
+    const focused = dialog.ownerDocument.activeElement
+    if (focused !== fragment && focused !== commandHeading.current) return
+  }
+  commandSearch.current?.focus()
 }
 
 function closeCommands() {
@@ -143,7 +150,7 @@ useEventListener('keydown', handleShortcut)
     >
       <div class="grid gap-3 p-4">
         <header class="flex gap-3 items-center justify-between">
-          <h2 class="m-0 font-semibold text-base" id="workspace-commands-title" tabindex="-1" autofocus :text="sheet() ? modeText.shortcutsTitle : modeText.title">{{ commandText.title }}</h2>
+          <h2 class="m-0 font-semibold text-base" id="workspace-commands-title" ref="commandHeading" tabindex="-1" autofocus :text="sheet() ? modeText.shortcutsTitle : modeText.title">{{ commandText.title }}</h2>
           <div class="flex gap-2 items-center">
             <WorkspaceActionButton variant="toolbar" className="px-2.5 py-1.5 min-h-9 text-xs" data-command-mode @click="sheet.set(!sheet())">
               <span :text="sheet() ? modeText.label : modeText.shortcuts">{{ commandText.shortcuts }}</span>
@@ -155,7 +162,7 @@ useEventListener('keydown', handleShortcut)
             </Tooltip>
           </div>
         </header>
-        <WorkspaceDeferredContent name="workspace-command-panel" :active="open()" @loaded="focusCommandSearch">
+        <WorkspaceDeferredContent name="workspace-command-panel" :active="open()" @loaded="focusCommandSearch($event)">
           <div class="grid gap-3">
             <div class="grid gap-2" x-cloak x-show="!sheet()">
               <input
