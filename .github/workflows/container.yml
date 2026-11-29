@@ -27,6 +27,8 @@ jobs:
             test ! -e /app/.env.keys
             test ! -e /app/.env.production
             test ! -e /app/database/postline.sqlite
+            test -s "$POSTLINE_WORKSPACE_CSS_DIR/en.json"
+            test -s "$POSTLINE_WORKSPACE_CSS_DIR/es.json"
           '
 
       - name: Read the Spanish network guides from the image
@@ -92,6 +94,12 @@ jobs:
               | awk 'tolower($1) == "set-cookie:" && $2 ~ /^X-CSRF-Token=/ { sub(/;.*/, "", $2); print $2 }'
           }
 
+          workspace_stylesheet() {
+            local css_link='<link data-css="group" rel="stylesheet" href="(/_stx/css\.[0-9a-f]{16}\.css)">'
+            [[ "$1" =~ $css_link ]] || return 1
+            printf '%s\n' "${BASH_REMATCH[1]}"
+          }
+
           login_as_owner() {
             local password="$1" cookie
             cookie=$(read_csrf_cookie)
@@ -107,6 +115,7 @@ jobs:
             | jq -e '. == {product: "postline", protocol: 1}' >/dev/null
           setup=$(curl --fail --silent --show-error "$origin/setup")
           grep -Fq 'data-testid="setup-page"' <<< "$setup"
+          setup_css=$(workspace_stylesheet "$setup")
           curl --fail --silent --show-error "$origin/api/postline/setup/availability" \
             | jq -e '.ok and .data.available == true' >/dev/null
           csrf_cookie=$(read_csrf_cookie)
@@ -122,6 +131,9 @@ jobs:
           channels=$(curl --fail --silent --show-error --cookie "$session" "$origin/accounts")
           grep -Fq 'data-testid="accounts-page"' <<< "$channels"
           grep -Fq 'Valid OAuth Redirect URI' <<< "$channels"
+          test "$(workspace_stylesheet "$channels")" = "$setup_css"
+          curl --fail --silent --show-error --dump-header - --output /dev/null "$origin$setup_css" \
+            | grep -Eiq '^cache-control: public, max-age=31536000, immutable'
           before=$(print_key_digest)
           docker exec "$name" bun -e '
             import { Database } from "bun:sqlite"

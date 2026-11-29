@@ -14,6 +14,10 @@ const availableHere = !isMarketingSite()
 
 @section('title'){{ setupText.documentTitle }}@endsection
 
+@section('pageHead')
+  <meta name="stx-css-group" content="postline-workspace" data-stx-bundle-styles>
+@endsection
+
 @section('content')
   @meta('description', setupText.description)
   @meta('robots', 'noindex, nofollow')

@@ -1,6 +1,7 @@
 @head
   <FontFaces />
   <CsrfScripts />
+  @yield('pageHead')
 @endhead
 @yield('content')
 

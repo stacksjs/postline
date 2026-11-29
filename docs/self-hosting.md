@@ -39,10 +39,18 @@ can find the API. Production startup checks that the application key is usable.
 Use the same `.env` and workspace database for each process. Restore the original
 key when moving an existing workspace.
 
+Build the shared workspace stylesheet for your configured language. Pass `es`
+instead of `en` if the workspace uses Spanish. Rebuild it from the new source
+after each upgrade. The Docker image builds and includes both languages.
+
+```bash
+bun scripts/build-workspace-styles.ts en
+```
+
 Start each command in its own service so it can restart after a reboot.
 
 ```bash
-./buddy serve
+POSTLINE_WORKSPACE_CSS_DIR=storage/framework/dist-workspace-css ./buddy serve
 ```
 
 ```bash

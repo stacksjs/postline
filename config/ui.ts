@@ -1,4 +1,6 @@
 import type { StxOptions as UiOptions } from '@stacksjs/stx'
+import { join } from 'node:path'
+import { workspaceLocale } from '../app/Support/Localization/workspace'
 import { url } from './domains'
 
 /**
@@ -26,11 +28,14 @@ import { url } from './domains'
  * point the whole app at a non-existent `pages/` directory.
  */
 
+const workspaceCssDirectory = process.env.POSTLINE_WORKSPACE_CSS_DIR
+
 export default {
   site: { url },
   csp: { enabled: true, precompile: true },
   deferScripts: true,
   serveDeferredFragments: true,
+  serveCssGroups: workspaceCssDirectory && join(workspaceCssDirectory, `${workspaceLocale}.json`),
 
   // Project root. Pinned so directory keys are never double-prefixed.
   root: '.',

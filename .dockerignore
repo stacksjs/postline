@@ -10,6 +10,7 @@
 !public/**
 !resources/**
 !routes/**
+!scripts/build-workspace-styles.ts
 !scripts/migrate-workspace.ts
 !scripts/serve-container.ts
 !storage/framework/**

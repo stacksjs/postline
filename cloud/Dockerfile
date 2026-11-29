@@ -1,3 +1,14 @@
+FROM oven/bun:1.4.4-debian AS workspace-styles
+
+USER root
+WORKDIR /app
+COPY --chown=bun:bun . .
+RUN chown bun:bun /app
+USER bun
+RUN bun install --frozen-lockfile \
+    && bun scripts/build-workspace-styles.ts en \
+    && bun scripts/build-workspace-styles.ts es
+
 FROM oven/bun:1.4.4-debian
 
 USER root
@@ -8,6 +19,7 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY --chown=bun:bun . .
+COPY --from=workspace-styles --chown=bun:bun /app/storage/framework/dist-workspace-css ./storage/framework/dist-workspace-css
 RUN install -d -o bun -g bun -m 0700 /var/lib/postline \
     && chown bun:bun /app \
     && install -d -o bun -g bun content \
@@ -18,7 +30,7 @@ RUN bun install --production --frozen-lockfile
 
 ENV APP_ENV=production NODE_ENV=production APP_URL=http://localhost:3000 \
     PORT=3000 PORT_API=3008 DB_CONNECTION=sqlite DB_DATABASE_PATH=/var/lib/postline/postline.sqlite \
-    POSTLINE_MEDIA_DIR=/var/lib/postline/media
+    POSTLINE_MEDIA_DIR=/var/lib/postline/media POSTLINE_WORKSPACE_CSS_DIR=/app/storage/framework/dist-workspace-css
 
 EXPOSE 3000
 VOLUME ["/var/lib/postline"]
