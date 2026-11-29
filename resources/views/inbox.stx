@@ -23,8 +23,8 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
     </WorkspacePageHeader>
 
     <div class="flex flex-wrap gap-2" role="group" aria-label="{{ inboxText.sections }}">
-      <button class="px-3 py-2 font-semibold text-ui border border-line rounded-xl" type="button" :class="inboxSection() === 'messages' ? 'bg-accent text-on-accent' : 'bg-panel text-ink hover:bg-raised'" :aria-pressed="inboxSection() === 'messages'" @click="inboxSection.set('messages')">{{ inboxText.direct }}</button>
-      <button class="px-3 py-2 font-semibold text-ui border border-line rounded-xl" type="button" aria-controls="inbox-public-activity" :class="inboxSection() === 'public' ? 'bg-accent text-on-accent' : 'bg-panel text-ink hover:bg-raised'" :aria-pressed="inboxSection() === 'public'" @click="inboxSection.set('public')">{{ inboxText.publicActivity }}</button>
+      <Button variant="secondary" size="sm" className="aria-pressed:text-on-accent aria-pressed:bg-accent" :ariaPressed="inboxSection() === 'messages'" @click="inboxSection.set('messages')">{{ inboxText.direct }}</Button>
+      <Button variant="secondary" size="sm" className="aria-pressed:text-on-accent aria-pressed:bg-accent" ariaControls="inbox-public-activity" :ariaPressed="inboxSection() === 'public'" @click="inboxSection.set('public')">{{ inboxText.publicActivity }}</Button>
     </div>
 
     <div id="inbox-public-activity" x-cloak x-show="inboxSection() === 'public'">
@@ -71,19 +71,21 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
           </EmptyState>
 
           <div class="overflow-y-auto max-h-80 lg:max-h-[32rem] divide-line divide-y" x-show="!loading() && conversations().length">
-            <button class="grid gap-1.5 p-3 w-full text-left hover:bg-panel-2 transition-colors" type="button" x-for="conversation in conversations()" :aria-current="conversation.id === activeId() ? 'true' : 'false'" @click="openConversation(conversation.id)" :class="conversation.id === activeId() ? 'bg-panel-2' : conversation.unreadCount ? 'bg-info-soft' : ''">
-              <div class="flex gap-2 items-center">
-                <NetworkChip :provider="conversation.provider" size="small" />
-                <div class="flex-1 min-w-0">
-                  <div class="flex gap-2 items-center justify-between">
-                    <strong class="text-ink text-ui truncate" :text="conversation.participantName || conversation.participantHandle"></strong>
-                    <time class="shrink-0 text-muted text-xs" :datetime="conversation.lastMessageAt" :text="relativeTime(conversation.lastMessageAt, { formatter: elapsed })"></time>
-                  </div>
-                  <p class="m-0 mt-0.5 text-muted text-xs truncate" :text="previewFor(conversation)"></p>
-                </div>
-                <span class="grid place-items-center shrink-0 px-1.5 h-5 min-w-5 font-semibold text-on-solid text-xs bg-net-bluesky rounded-full" x-show="conversation.unreadCount > 0" :text="String(conversation.unreadCount)"></span>
-              </div>
-            </button>
+            <div x-for="conversation in conversations()" :key="conversation.id">
+              <WorkspaceListButton :aria-current="conversation.id === activeId() ? 'true' : 'false'" :data-unread="conversation.id !== activeId() && conversation.unreadCount > 0" @click="openConversation(conversation.id)">
+                <span class="flex gap-2 items-center">
+                  <NetworkChip :provider="conversation.provider" size="small" />
+                  <span class="flex-1 min-w-0">
+                    <span class="flex gap-2 items-center justify-between">
+                      <strong class="text-ink text-ui truncate" :text="conversation.participantName || conversation.participantHandle"></strong>
+                      <time class="shrink-0 text-muted text-xs" :datetime="conversation.lastMessageAt" :text="relativeTime(conversation.lastMessageAt, { formatter: elapsed })"></time>
+                    </span>
+                    <span class="block mt-0.5 text-muted text-xs truncate" :text="previewFor(conversation)"></span>
+                  </span>
+                  <span class="grid place-items-center shrink-0 px-1.5 h-5 min-w-5 font-semibold text-on-solid text-xs bg-net-bluesky rounded-full" x-show="conversation.unreadCount > 0" :text="String(conversation.unreadCount)"></span>
+                </span>
+              </WorkspaceListButton>
+            </div>
             <div :show="nextOffset() !== null">
               <Button variant="ghost" size="sm" fullWidth="true" :loading="loadingMore()" :label="loadingMore() ? copy.loading : copy.moreConversations" @click="loadMoreConversations">{{ inboxText.moreConversations }}</Button>
             </div>

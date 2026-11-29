@@ -4520,6 +4520,7 @@ async function checkSpanishInbox(cdp: Cdp): Promise<void> {
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Spanish Inbox opens and marks the conversation read', () => evaluate<boolean>(cdp, `
     ${inbox}?.innerText.includes('1 conversación · 0 sin leer')
+      && ${conversation}?.getAttribute('aria-current') === 'true'
       && ${inbox}?.querySelector('[data-inbox-thread] article p')?.textContent === 'Hola desde Bluesky'
       && ${inbox}?.querySelector('textarea[aria-label="Responder"]')?.placeholder === 'Escribe una respuesta…'
   `), 5_000)
@@ -4556,6 +4557,7 @@ async function checkSpanishInbox(cdp: Cdp): Promise<void> {
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Spanish Inbox loads the public mention', () => evaluate<boolean>(cdp, `
     ${publicInbox}?.querySelector('h2')?.textContent === 'Respuestas y menciones'
+      && ${sections}.querySelector('button[aria-controls="inbox-public-activity"]')?.getAttribute('aria-pressed') === 'true'
       && ${publicInbox}?.querySelector('article')?.innerText.includes('Mención')
       && ${publicInbox}?.querySelector('article p')?.textContent === 'Una mención pública'
   `), 5_000)
@@ -4620,6 +4622,13 @@ async function checkSpanishListening(cdp: Cdp): Promise<void> {
       && ${mentions}?.querySelector('select[aria-label="Regla"]')?.selectedOptions[0]?.textContent === 'Marca de prueba'
       && [...${listening}.querySelectorAll('aside button')].some(button => button.innerText === 'Eliminar' && button.getClientRects().length)
   `), 5_000)
+  const network = `[...${listening}.querySelectorAll('fieldset button')].find(button => button.textContent.trim() === 'X')`
+  await waitUntil('The X watch choice has its initial unpressed state', () => evaluate<boolean>(cdp, `${network}?.getAttribute('aria-pressed') === 'false'`), 5_000)
+  await evaluate(cdp, `${network}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Listening selects the X network from the keyboard', () => evaluate<boolean>(cdp, `${network}.getAttribute('aria-pressed') === 'true'`), 5_000)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Listening deselects the X network from the keyboard', () => evaluate<boolean>(cdp, `${network}.getAttribute('aria-pressed') === 'false'`), 5_000)
   const clear = `${listening}.querySelector('button[aria-label="Limpiar formulario"]')`
   const tooltip = `document.getElementById(${clear}.getAttribute('aria-describedby'))`
   await evaluate(cdp, `${clear}.focus()`)
@@ -4853,6 +4862,18 @@ async function checkSpanishCampaigns(cdp: Cdp): Promise<void> {
   await waitUntil('The Spanish planned post editor opens from the calendar', () => evaluate<boolean>(cdp, `
     Boolean(${postTitle}?.getClientRects().length)
       && ${page}.querySelector('option[value="follow-up"]')?.textContent.trim() === 'Seguimiento'
+  `), 5_000)
+  const channel = `[...${postTitle}.form.querySelectorAll('button[aria-pressed]')].find(button => button.textContent.trim().endsWith('Blog'))`
+  await waitUntil('The planned post can select the Blog channel', () => evaluate<boolean>(cdp, `Boolean(${channel}?.getClientRects().length)`), 5_000)
+  const pressed = await evaluate<string>(cdp, `${channel}.getAttribute('aria-pressed')`)
+  await evaluate(cdp, `${channel}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Campaigns changes a planned post channel from the keyboard', () => evaluate<boolean>(cdp, `
+    ${channel}?.getAttribute('aria-pressed') === '${pressed === 'true' ? 'false' : 'true'}'
+  `), 5_000)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Campaigns restores the original planned post channel choice', () => evaluate<boolean>(cdp, `
+    ${channel}?.getAttribute('aria-pressed') === '${pressed}'
   `), 5_000)
   await evaluate(cdp, `${postTitle}.focus()`)
   await cdp.send('Input.insertText', { text: 'Anuncio de prueba' })

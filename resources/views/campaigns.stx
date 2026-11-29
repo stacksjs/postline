@@ -179,10 +179,12 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
           </div>
 
           <div class="flex flex-wrap gap-1.5" role="group" aria-label="{{ campaignText.shortcuts }}">
-            <button class="inline-flex gap-1.5 items-center px-2 py-1 font-medium text-muted text-xs aria-pressed:text-info bg-panel aria-pressed:bg-info-soft hover:bg-hover border border-line rounded-lg aria-pressed:border-info-line" type="button" x-for="suggestion in assistantSuggestions" :aria-pressed="assistantStrategy() === suggestion.id" @click="chooseAssistantPrompt(suggestion)">
-              <span class="size-3" :class="suggestion.icon" aria-hidden="true"></span>
-              <span>{{ suggestion.label }}</span>
-            </button>
+            <span class="contents" x-for="suggestion in assistantSuggestions" :key="suggestion.id">
+              <Button variant="ghost" size="xs" className="aria-pressed:text-info aria-pressed:bg-info-soft" :ariaPressed="assistantStrategy() === suggestion.id" @click="chooseAssistantPrompt(suggestion)">
+                <span class="size-3" :class="suggestion.icon" aria-hidden="true"></span>
+                <span>{{ suggestion.label }}</span>
+              </Button>
+            </span>
           </div>
 
           {{-- A group, not a <label>: a label names one control, and wrapping
@@ -190,9 +192,11 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
           <div class="grid gap-1.5" role="group" aria-label="{{ campaignText.channels }}">
             <span class="font-medium text-body text-ui" aria-hidden="true">{{ campaignText.channels }}</span>
             <div class="flex flex-wrap gap-1.5" x-show="connectedProviders().length">
-              <button class="inline-flex gap-1.5 items-center px-2 py-1 font-medium text-muted text-xs aria-pressed:text-info bg-panel aria-pressed:bg-info-soft hover:bg-hover border border-line rounded-lg aria-pressed:border-info-line group" type="button" x-for="provider in connectedProviders()" :aria-pressed="plannerProviders().includes(provider.provider)" @click="togglePlannerProvider(provider.provider)">
-                <span class="grid place-items-center size-5 text-body text-xs group-aria-pressed:text-info bg-panel-3 group-aria-pressed:bg-panel rounded">{{ providerInitial(provider.provider) }}</span><span>{{ providerLabel(provider.provider) }}</span>
-              </button>
+              <span class="contents" x-for="provider in connectedProviders()" :key="provider.provider">
+                <Button variant="ghost" size="xs" className="aria-pressed:text-info aria-pressed:bg-info-soft group" :ariaPressed="plannerProviders().includes(provider.provider)" @click="togglePlannerProvider(provider.provider)">
+                  <span class="grid place-items-center size-5 text-body text-xs group-aria-pressed:text-info bg-panel-3 group-aria-pressed:bg-panel rounded">{{ providerInitial(provider.provider) }}</span><span>{{ providerLabel(provider.provider) }}</span>
+                </Button>
+              </span>
             </div>
             <a class="text-info text-xs underline underline-offset-2" href="/settings?pane=channels" data-stx-link data-no-router x-show="providersLoaded() && connectedProviders().length === 0">{{ campaignText.connectAccount }}</a>
             <small class="text-muted text-xs" x-show="!providersLoaded()">{{ campaignText.checkingAccounts }}</small>
@@ -231,11 +235,13 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
             <div><h2 class="m-0 font-semibold text-ink text-ui" :text="campaignDraftId() ? copy.editCampaign : copy.newCampaign"></h2><p class="m-0 mt-0.5 text-muted text-xs">{{ campaignText.briefHelp }}</p></div>
           </header>
           <form class="grid gap-3" @submit="saveCampaign($event)">
-            <button class="flex gap-2.5 items-center p-2.5 text-ink text-left bg-info-soft border border-info-line rounded-xl hover:border-info transition-colors" type="button" x-show="!campaignDraftId()" @click="applyStacksLaunchPreset">
-              <span class="shrink-0 size-5 text-info i-hugeicons-source-code" aria-hidden="true"></span>
-              <span class="flex-1"><strong class="block text-ui">{{ campaignText.useStacksBrief }}</strong><small class="block mt-0.5 text-muted text-xs">{{ campaignText.stacksBriefDescription }}</small></span>
-              <span class="shrink-0 size-4 text-info i-hugeicons-arrow-right-02" aria-hidden="true"></span>
-            </button>
+            <Button variant="secondary" size="sm" fullWidth :show="!campaignDraftId()" @click="applyStacksLaunchPreset">
+              <span class="flex gap-2.5 items-center w-full text-left">
+                <span class="shrink-0 size-5 text-info i-hugeicons-source-code" aria-hidden="true"></span>
+                <span class="flex-1"><strong class="block text-ui">{{ campaignText.useStacksBrief }}</strong><small class="block mt-0.5 text-muted text-xs">{{ campaignText.stacksBriefDescription }}</small></span>
+                <span class="shrink-0 size-4 text-info i-hugeicons-arrow-right-02" aria-hidden="true"></span>
+              </span>
+            </Button>
             <label class="grid gap-1.5 font-medium text-body text-ui">
               <span>{{ campaignText.name }}</span>
               <input class="px-2.5 h-9 w-full font-normal text-ink bg-panel border border-field-line rounded-xl focus:ring-2 focus:ring-focus" required maxlength="120" placeholder="{{ campaignText.namePlaceholder }}" x-model="campaignName">
@@ -310,9 +316,11 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
               <div class="grid gap-1.5" role="group" aria-label="{{ campaignText.channels }}">
                 <span class="font-medium text-body text-ui" aria-hidden="true">{{ campaignText.channels }}</span>
                 <div class="flex flex-wrap gap-1.5">
-                  <button class="inline-flex gap-1.5 items-center px-2 py-1 font-medium text-muted text-xs aria-pressed:text-info bg-panel aria-pressed:bg-info-soft hover:bg-hover border border-line rounded-lg aria-pressed:border-info-line group" type="button" x-for="provider in connectedProviders()" :aria-pressed="postProviders().includes(provider.provider)" @click="togglePostProvider(provider.provider)">
-                    <span class="grid place-items-center size-5 text-body text-xs group-aria-pressed:text-info bg-panel-3 group-aria-pressed:bg-panel rounded">{{ providerInitial(provider.provider) }}</span><span>{{ providerLabel(provider.provider) }}</span>
-                  </button>
+                  <span class="contents" x-for="provider in connectedProviders()" :key="provider.provider">
+                    <Button variant="ghost" size="xs" className="aria-pressed:text-info aria-pressed:bg-info-soft group" :ariaPressed="postProviders().includes(provider.provider)" @click="togglePostProvider(provider.provider)">
+                      <span class="grid place-items-center size-5 text-body text-xs group-aria-pressed:text-info bg-panel-3 group-aria-pressed:bg-panel rounded">{{ providerInitial(provider.provider) }}</span><span>{{ providerLabel(provider.provider) }}</span>
+                    </Button>
+                  </span>
                 </div>
               </div>
               <label class="flex gap-2 items-start p-2.5 bg-panel-2 border border-line rounded-xl">
