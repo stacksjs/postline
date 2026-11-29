@@ -1,4 +1,7 @@
 <script server>
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
+
+export const pickerLocale = workspaceLocale === 'en' ? 'en-US' : workspaceLocale
 export const value = $props.value || null
 export const timeZone = $props.timeZone || 'UTC'
 export const label = $props.label || 'Schedule post'
@@ -61,6 +64,6 @@ function change(detail: { value: string | null }) {
 
 <template>
   <div class="min-w-0" data-postline-schedule-picker>
-    <DateTimePicker :value="value" :timeZone="timeZone" :minDate="pickerMinimum" :label="label" :placeholder="placeholder" :suggestedTime="suggestedTime" :clearable="clearable" @open="prepare" @change="change" />
+    <DateTimePicker locale="{{ pickerLocale }}" :value="value" :timeZone="timeZone" :minDate="pickerMinimum" :label="label" :placeholder="placeholder" :suggestedTime="suggestedTime" :clearable="clearable" @open="prepare" @change="change" />
   </div>
 </template>

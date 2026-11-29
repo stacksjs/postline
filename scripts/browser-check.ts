@@ -6471,6 +6471,15 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
       Boolean(${hour}?.getClientRects().length)
         && document.activeElement === ${editor}.querySelector('[data-date-time-clock]')
     `), 5_000)
+    await waitUntil('The Spanish scheduling calendar formats its month in the workspace language', () => evaluate<boolean>(cdp, `(() => {
+      const panel = ${editor}.querySelector('[data-date-time-panel]')
+      const timeZone = document.getElementById(panel?.getAttribute('aria-describedby'))?.lastElementChild?.textContent
+      if (!timeZone) return false
+      const today = new Date()
+      const month = new Intl.DateTimeFormat('es', { month: 'long', timeZone }).format(today)
+      const year = new Intl.DateTimeFormat('es', { year: 'numeric', timeZone }).format(today)
+      return [...panel.querySelectorAll('div')].some(element => element.textContent === month + ' ' + year)
+    })()`), 5_000)
     await evaluate(cdp, `${hour}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Picking a time shows the Spanish scheduled action', () => evaluate<boolean>(cdp, `
