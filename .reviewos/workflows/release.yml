@@ -10,8 +10,9 @@
 # this up, and this one picks up nothing else.
 #
 # NEEDED ON THE INSTANCE before the first release:
-#   secret   GH_RELEASE_TOKEN a GitHub token that may create releases on
-#                             stacksjs/postline (contents: write)
+#   secret   GH_RELEASE_TOKEN a fine-grained GitHub token limited to
+#                             stacksjs/postline, Contents read and write
+#                             only, expiring after 90 days (docs/ci.md)
 #   variable DESKTOP_NOTARY_PROFILE name of the approved notarytool profile
 #   Keychain service postline-desktop-updates holds the signing and storage keys
 #

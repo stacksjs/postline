@@ -78,9 +78,13 @@ Recorded so it can be repeated on another machine. All of it is done.
    command again rotates the token.
 
 The release publishes with the repository secret `GH_RELEASE_TOKEN` in
-ReviewOS, a GitHub token with `contents: write` on `stacksjs/postline`. It is
-set and was used for v0.1.0 and v0.1.1. Repository-only permissions are tracked
-in [#235](https://github.com/stacksjs/postline/issues/235).
+ReviewOS: a fine-grained GitHub token whose only repository is
+`stacksjs/postline` and whose only permission is Contents read and write. It
+can create the release and attach its files, and nothing else. It expires
+after 90 days; when it does, the publish step fails before anything is made
+public. To replace it, generate a new fine-grained token with the same settings
+and store it as the secret again (`POST /api/repos/secrets` with `owner`,
+`repo`, `name` and `value`).
 
 ## Linux container check
 
