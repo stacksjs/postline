@@ -1,18 +1,27 @@
 import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions'
-import { Auth, authCookieForBrowserSession, displayNameMessage, displayNameProblem, normalizeAuthEmail, normalizeDisplayName } from '@stacksjs/auth'
+import { Auth, authCookieForBrowserSession, DISPLAY_NAME_MAX_LENGTH, DISPLAY_NAME_MIN_LENGTH, displayNameProblem, normalizeAuthEmail, normalizeDisplayName } from '@stacksjs/auth'
 import { db } from '@stacksjs/database'
 import { response } from '@stacksjs/router'
 import { makeHash } from '@stacksjs/security'
 import { isDesktopAgent } from '../../Support/Auth/native'
 import { actionFailure } from '../../Support/Http/action-error'
 import { workspaceHasOwner } from '../../Support/Http/workspace-owner'
+import { workspaceSetupErrors, workspaceText } from '../../Support/Localization/workspace'
 import { isMarketingSite } from '../../Support/Marketing/site'
 
 const database = db as any
+const displayNameErrors = {
+  empty: workspaceText('workspace.setupErrors.displayNameRange', { minimum: DISPLAY_NAME_MIN_LENGTH, maximum: DISPLAY_NAME_MAX_LENGTH }),
+  too_long: workspaceText('workspace.setupErrors.displayNameLength', { maximum: DISPLAY_NAME_MAX_LENGTH }),
+  control: workspaceSetupErrors.displayNameCharacters,
+  markup: workspaceSetupErrors.displayNameCharacters,
+  link: workspaceSetupErrors.displayNameLink,
+  characters: workspaceSetupErrors.displayNameCharacters,
+}
 
 function workspaceOwned() {
-  return response.json({ ok: false, error: 'This workspace already has an account. Sign in instead.' }, { status: 403 })
+  return response.json({ ok: false, error: workspaceSetupErrors.owned }, { status: 403 })
 }
 
 /**
@@ -29,7 +38,7 @@ export default new Action({
     if (isMarketingSite() || isDesktopAgent()) {
       return response.json({
         ok: false,
-        error: 'Registration is available on your own Postline install.',
+        error: workspaceSetupErrors.registrationUnavailable,
       }, { status: 403 })
     }
 
@@ -40,14 +49,14 @@ export default new Action({
     const name = String(request.get('name') || '').trim()
 
     if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-      return response.json({ ok: false, error: 'Email must be a valid email address.' }, { status: 422 })
+      return response.json({ ok: false, error: workspaceSetupErrors.email }, { status: 422 })
     if (password.length < 8 || password.length > 255)
-      return response.json({ ok: false, error: 'Password must be between 8 and 255 characters.' }, { status: 422 })
+      return response.json({ ok: false, error: workspaceSetupErrors.passwordLength }, { status: 422 })
     if (name.length < 2 || name.length > 255)
-      return response.json({ ok: false, error: 'Name must be between 2 and 255 characters.' }, { status: 422 })
+      return response.json({ ok: false, error: workspaceSetupErrors.nameLength }, { status: 422 })
     const nameProblem = displayNameProblem(name)
     if (nameProblem && nameProblem !== 'too_short')
-      return response.json({ ok: false, error: displayNameMessage(nameProblem) }, { status: 422 })
+      return response.json({ ok: false, error: displayNameErrors[nameProblem] }, { status: 422 })
 
     try {
       const hashedPassword = await makeHash(password, { algorithm: 'bcrypt' })
@@ -63,7 +72,7 @@ export default new Action({
 
       const result = await Auth.loginUsingId(Number(owner.id), { name: 'user-auth-token' })
       if (!result)
-        throw new Error('Registration failed.')
+        throw new Error(workspaceSetupErrors.registrationFailed)
 
       // The token also goes out as the httpOnly session cookie, exactly as
       // the framework's LoginAction does it. Returning it only in the body

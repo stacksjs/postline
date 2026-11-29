@@ -4452,6 +4452,7 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
     ? {
         login: 'Inicia sesión en Postline', setup: 'Configurar un espacio de trabajo nuevo',
         account: 'Crea la cuenta del propietario', mismatch: 'Las contraseñas no coinciden.',
+        invalidName: "El nombre solo puede contener letras, números, espacios y los signos . , ' - ( )",
         workspace: 'Ponle un nombre a tu espacio de trabajo', channels: 'Elige un canal para publicar',
         complete: 'Tu primera publicación está lista',
         signingIn: 'Iniciando sesión…', rejected: 'El correo electrónico o la contraseña son incorrectos.',
@@ -4461,6 +4462,7 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
     : {
         login: 'Sign in to Postline', setup: 'Set up a new workspace',
         account: 'Create the owner account', mismatch: 'Passwords do not match.',
+        invalidName: "Name can only contain letters, numbers, spaces, and the punctuation . , ' - ( )",
         workspace: 'Name your workspace', channels: 'Choose a publishing channel', complete: 'Your first post is ready',
         signingIn: 'Signing in…', rejected: 'Incorrect email or password.',
         verifying: 'Verifying…', badCode: 'That code is not right.', otherAccount: 'Use a different account',
@@ -4575,6 +4577,15 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
   await waitUntil('Registration confirms the password before creating an account', () => evaluate<boolean>(cdp, `${setup}.querySelector('[role=alert]').textContent === ${JSON.stringify(copy.mismatch)}`), 5_000)
   const setupSubmit = `${setup}.querySelector('button[type=submit]')`
   await type(input('password_confirmation'), 'browser-check-password')
+  if (!marketingScreenshots) {
+    await type(input('name'), '<Browser Check>')
+    await submitFromKeyboard(setupSubmit)
+    await waitUntil('Registration announces the localized server validation for a name', () => evaluate<boolean>(cdp, `
+      ${setup}.querySelector('[role=alert]').textContent === ${JSON.stringify(copy.invalidName)}
+        && !${setupSubmit}.disabled && !${input('name')}.readOnly
+    `), 5_000)
+    await type(input('name'), 'Browser Check')
+  }
   await holdPost('/api/register')
   await submitFromKeyboard(setupSubmit)
   await waitForPendingForm(setupSubmit, input('name'), copy.creatingAccount)
@@ -5654,6 +5665,15 @@ async function checkSpanishSettings(cdp: Cdp): Promise<void> {
     const result = await fetch('/api/auth/two-factor').then(response => response.json())
     return !${securitySetup}?.getClientRects().length && result.data?.twoFactor === false
   })()`), 5_000)
+  const badRecoveryCode = await evaluate<boolean>(cdp, `(async () => {
+    const response = await fetch('/api/auth/two-factor/recovery-codes', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: '000000' }),
+    })
+    const result = await response.json()
+    return response.status === 422 && result.code === 'invalid_code'
+      && result.error === 'El código no es correcto. Comprueba tu aplicación de autenticación y vuelve a intentarlo.'
+  })()`)
+  if (!badRecoveryCode) throw new Error('The server did not return the localized recovery-code validation with status 422.')
 
   await evaluate(cdp, `${tab('data')}.focus()`)
   await pressKey(cdp, 'Enter', 13)

@@ -3,6 +3,7 @@ import { Action } from '@stacksjs/actions'
 import { regenerateTwoFactorRecoveryCodes } from '@stacksjs/auth'
 import { response } from '@stacksjs/router'
 import { actionFailure } from '../../Support/Http/action-error'
+import { workspaceRecoveryCodeErrors } from '../../Support/Localization/workspace'
 
 /**
  * A fresh set of recovery codes (#95), replacing every earlier one.
@@ -22,10 +23,10 @@ export default new Action({
       if (!user) return response.unauthorized('Unauthorized')
       const code = String(request.get('code') ?? '').trim()
       if (!code)
-        return response.json({ ok: false, error: 'Enter a code from your authenticator app.', code: 'code_required' }, { status: 422 })
+        return response.json({ ok: false, error: workspaceRecoveryCodeErrors.required, code: 'code_required' }, { status: 422 })
       const codes = await regenerateTwoFactorRecoveryCodes(Number(user.id), code)
       if (!codes)
-        return response.json({ ok: false, error: 'That code is not right. Check your authenticator app and try again.', code: 'invalid_code' }, { status: 422 })
+        return response.json({ ok: false, error: workspaceRecoveryCodeErrors.invalid, code: 'invalid_code' }, { status: 422 })
       return response.json({ ok: true, data: { recoveryCodes: codes } }, { headers: { 'Cache-Control': 'private, no-store' } })
     }
     catch (error) {

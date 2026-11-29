@@ -475,6 +475,24 @@
     "actionErrors": {
       "internal": "Something went wrong on our side. Try again."
     },
+    "setupErrors": {
+      "owned": "This workspace already has an account. Sign in instead.",
+      "registrationUnavailable": "Registration is available on your own Postline install.",
+      "email": "Email must be a valid email address.",
+      "passwordLength": "Password must be between 8 and 255 characters.",
+      "nameLength": "Name must be between 2 and 255 characters.",
+      "displayNameRange": "Name must be between {minimum} and {maximum} characters.",
+      "displayNameLength": "Name must be at most {maximum} characters.",
+      "displayNameCharacters": "Name can only contain letters, numbers, spaces, and the punctuation . , ' - ( )",
+      "displayNameLink": "Name cannot contain a link or web address. If your name has a dot in it, add a space after the dot.",
+      "registrationFailed": "Registration failed.",
+      "invalidPostId": "A valid post id is required.",
+      "postNotFound": "Post not found."
+    },
+    "recoveryCodeErrors": {
+      "required": "Enter a code from your authenticator app.",
+      "invalid": "That code is not right. Check your authenticator app and try again."
+    },
     "profileErrors": {
       "nameLength": "Your name must be between 2 and 120 characters.",
       "workspaceNameLength": "The workspace name must be between 2 and 120 characters.",

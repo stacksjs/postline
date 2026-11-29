@@ -475,6 +475,24 @@
     "actionErrors": {
       "internal": "Se produjo un error en Postline. Vuelve a intentarlo."
     },
+    "setupErrors": {
+      "owned": "Este espacio de trabajo ya tiene una cuenta. Inicia sesión.",
+      "registrationUnavailable": "Puedes crear una cuenta en tu propia instalación de Postline.",
+      "email": "Introduce una dirección de correo electrónico válida.",
+      "passwordLength": "La contraseña debe tener entre 8 y 255 caracteres.",
+      "nameLength": "El nombre debe tener entre 2 y 255 caracteres.",
+      "displayNameRange": "El nombre debe tener entre {minimum} y {maximum} caracteres.",
+      "displayNameLength": "El nombre debe tener como máximo {maximum} caracteres.",
+      "displayNameCharacters": "El nombre solo puede contener letras, números, espacios y los signos . , ' - ( )",
+      "displayNameLink": "El nombre no puede contener un enlace ni una dirección web. Si tu nombre tiene un punto, añade un espacio después.",
+      "registrationFailed": "No se pudo crear la cuenta.",
+      "invalidPostId": "Se necesita un identificador de publicación válido.",
+      "postNotFound": "No se encontró la publicación."
+    },
+    "recoveryCodeErrors": {
+      "required": "Introduce un código de tu aplicación de autenticación.",
+      "invalid": "El código no es correcto. Comprueba tu aplicación de autenticación y vuelve a intentarlo."
+    },
     "profileErrors": {
       "nameLength": "Tu nombre debe tener entre 2 y 120 caracteres.",
       "workspaceNameLength": "El nombre del espacio de trabajo debe tener entre 2 y 120 caracteres.",
