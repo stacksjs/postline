@@ -22,14 +22,18 @@ function mockBluesky(respond: () => Response | Promise<Response>): void {
   }) as typeof fetch
 }
 
-function blueskyFinds(posts: Array<{ id: string, text: string }>): void {
-  mockBluesky(() => Response.json({
+function blueskyPosts(posts: Array<{ id: string, text: string }>): Response {
+  return Response.json({
     posts: posts.map(post => ({
       uri: `at://did:plc:writer/app.bsky.feed.post/${post.id}`,
       author: { handle: 'writer.bsky.social', displayName: 'Writer' },
       record: { text: post.text, createdAt: '2026-11-20T10:00:00.000Z' },
     })),
-  }))
+  })
+}
+
+function blueskyFinds(posts: Array<{ id: string, text: string }>): void {
+  mockBluesky(() => blueskyPosts(posts))
 }
 
 async function alertsFor(monitorId: number): Promise<Array<{ title: string, kind: string, link: string }>> {
@@ -76,8 +80,41 @@ describe('keyword alerts', () => {
       await scan
     }
 
+    expect((await scan).errors).toEqual([])
     const watch = (await keywordMonitoring.list()).monitors.find((item: { id: number }) => item.id === id)
     expect(watch?.lastError).toBeNull()
+  })
+
+  test.each(['edit', 'pause', 'delete'])('discards matches and alerts after a watch %s', async (change) => {
+    const original = { name: 'In-flight search', keywords: ['postline'], providers: ['bluesky'] }
+    const { id } = await keywordMonitoring.save(0, original)
+    const started = Promise.withResolvers<void>()
+    const response = Promise.withResolvers<Response>()
+    mockBluesky(() => {
+      started.resolve()
+      return response.promise
+    })
+    const scan = keywordMonitoring.scan(id)
+
+    await started.promise
+    try {
+      if (change === 'delete') await keywordMonitoring.remove(id)
+      else await keywordMonitoring.save(id, change === 'pause'
+        ? { ...original, status: 'paused' }
+        : { ...original, keywords: ['stacks'] })
+    }
+    finally {
+      response.resolve(blueskyPosts([{ id: 'late-match', text: 'Trying postline today' }]))
+      await scan
+    }
+
+    expect(await scan).toMatchObject({ scanned: 1, found: 0, created: 0, errors: [] })
+    const mentions = await database.selectFrom('keyword_mentions').select('id').where('keyword_monitor_id', '=', id).execute()
+    expect(mentions).toEqual([])
+    expect(await alertsFor(id)).toEqual([])
+    const watch = (await keywordMonitoring.list()).monitors.find((item: { id: number }) => item.id === id)
+    if (change === 'delete') expect(watch).toBeUndefined()
+    else expect(watch?.lastCheckedAt).toBeNull()
   })
 
   test('new mentions raise one alert per scan, and a scan with nothing new raises none', async () => {

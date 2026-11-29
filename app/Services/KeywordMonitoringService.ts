@@ -552,6 +552,7 @@ export class KeywordMonitoringService {
       scanned++
       const mode = LISTENING_MATCH_MODES.includes(monitor.match_mode) ? monitor.match_mode as MatchMode : 'any'
       const candidates: MentionCandidate[] = []
+      const monitorErrors: typeof errors = []
       let twitterCursor: TwitterSearchCursor | undefined
 
       for (const provider of providers) {
@@ -567,37 +568,36 @@ export class KeywordMonitoringService {
           }
         }
         catch (error) {
-          errors.push({ monitorId: Number(monitor.id), provider, message: describeNetworkError(provider, error, 'search') })
+          monitorErrors.push({ monitorId: Number(monitor.id), provider, message: describeNetworkError(provider, error, 'search') })
         }
       }
 
-      const saved = await this.saveMatchingMentions(monitor, candidates)
+      const saved = await database.transaction((tx: typeof database) => {
+        const current = tx.selectFrom('keyword_monitors').selectAll()
+          .where('id', '=', monitor.id).where('uuid', '=', monitor.uuid)
+          .where('account_id', '=', monitor.account_id).where('status', '=', 'active').executeTakeFirst()
+        // Requests run outside the write transaction. Discard their results
+        // if the owner changed the search while we were waiting for a network.
+        if (!current || current.keywords !== monitor.keywords || current.match_mode !== monitor.match_mode
+          || current.providers !== monitor.providers || current.twitter_read_source !== monitor.twitter_read_source) return null
+
+        const matches = this.insertMatchingMentions(tx, current, candidates)
+        const checkedAt = now()
+        tx.updateTable('keyword_monitors').set({
+          last_checked_at: checkedAt,
+          last_error: monitorErrors.length ? monitorErrors.map(error => error.message).join('\n').slice(0, 2000) : null,
+          updated_at: checkedAt,
+          ...(twitterCursor && current.twitter_search_cursor === monitor.twitter_search_cursor
+            && { twitter_search_cursor: JSON.stringify(twitterCursor) }),
+        }).where('id', '=', current.id).execute()
+        return { monitor: current, ...matches }
+      }, sqliteWriteOptions())
+
+      if (!saved) continue
       found += saved.found
-      created += saved.count
-
-      if (twitterCursor) {
-        const previous = monitor.twitter_search_cursor
-        await database.updateTable('keyword_monitors')
-          .set({ twitter_search_cursor: JSON.stringify(twitterCursor) })
-          .where('id', '=', monitor.id)
-          .where('keywords', '=', monitor.keywords)
-          .where('match_mode', '=', monitor.match_mode)
-          .where('twitter_read_source', '=', 'api')
-          .where('twitter_search_cursor', previous == null ? 'is' : '=', previous ?? null)
-          .execute()
-      }
-
-      const monitorErrors = errors.filter(error => error.monitorId === Number(monitor.id))
-      await database.updateTable('keyword_monitors').set({
-        last_checked_at: now(),
-        last_error: monitorErrors.length ? monitorErrors.map(error => error.message).join('\n').slice(0, 2000) : null,
-        updated_at: now(),
-      }).where('id', '=', monitor.id)
-        .where('keywords', '=', monitor.keywords)
-        .where('match_mode', '=', monitor.match_mode)
-        .where('providers', '=', monitor.providers)
-        .where('twitter_read_source', '=', monitor.twitter_read_source)
-        .execute()
+      created += saved.fresh.length
+      errors.push(...monitorErrors)
+      await this.alertMatchingMentions(saved.monitor, saved.fresh, false)
     }
 
     return { scanned, found, created, errors }
