@@ -11,6 +11,11 @@
 
 Postline solicita `threads_basic` y `threads_content_publish`. En modo de desarrollo, la aplicación publica solo para las cuentas de prueba. Para una instalación con un solo propietario basta con tu propia cuenta de prueba, sin revisión.
 
+Conectar y Probar conexión requieren que Threads emita un token de larga duración.
+Si falla el intercambio, revisa la app de desarrollador y vuelve a intentarlo desde Canales.
+Postline conserva la conexión existente con Threads.
+[Documentación de los tokens de Threads](https://developers.facebook.com/documentation/threads/get-started/long-lived-tokens).
+
 - **Límites.** Cada publicación admite 500 caracteres y hasta cuatro imágenes. Threads descarga las imágenes desde una dirección pública. Si usas un portátil o la aplicación para Mac, activa **Configuración > General > Compartir imágenes mediante un enlace temporal**.
 - **Eliminación.** Threads permite 100 eliminaciones al día por perfil. Limpieza se detiene al llegar al límite y te informa.
 - **Bandeja de entrada.** Threads carece de una API de mensajería.

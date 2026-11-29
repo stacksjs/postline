@@ -13,7 +13,7 @@ import { ensureAccount, now, uuid } from './support'
 import { explainNetworkError } from '../../Support/Social/network-errors'
 import { networkApps } from '../NetworkAppService'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { workspaceText } from '../../Support/Localization/workspace'
+import { workspaceNetworkConsentText, workspaceText } from '../../Support/Localization/workspace'
 import { classifyFailure } from '../../Support/Social/retry'
 import { pendingFirstComment } from '../../Support/Social/post-options'
 
@@ -167,7 +167,7 @@ export class InstagramService {
 
   async exchangeAuthorizationCode(code: string, { testOnly }: NetworkOAuthExchangeOptions = {}): Promise<InstagramPageSelection | undefined> {
     const cfg = (await this.config())
-    if (!code) throw new Error('Facebook did not return an authorization code.')
+    if (!code) throw new UserFacingError(workspaceNetworkConsentText.missingCode)
 
     const token = await this.driver.exchangeCode({
       clientId: cfg.clientId,
@@ -184,11 +184,11 @@ export class InstagramService {
       userToken = longLived.accessToken
     }
     catch {
-      throw new UserFacingError('Facebook could not authorize a lasting Instagram connection. Check your Meta app settings, then try connecting again.', 'instagram_token_exchange_failed')
+      throw new UserFacingError(workspaceNetworkConsentText.instagramLongLived, 'instagram_token_exchange_failed')
     }
 
     const pages = await this.driver.listAccounts(userToken)
-    if (!pages.length) throw new UserFacingError('Facebook did not return a Page linked to an Instagram professional account.')
+    if (!pages.length) throw new UserFacingError(workspaceNetworkConsentText.instagramNoPage)
     if (testOnly) return
     return {
       pages,

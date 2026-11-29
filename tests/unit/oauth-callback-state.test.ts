@@ -1,10 +1,12 @@
 import type { RequestInstance } from '@stacksjs/types'
 import type { AppNetwork } from '../../app/Services/NetworkAppService'
 import type { NetworkOAuthExchangeOptions } from '../../app/Support/Social/network-oauth'
-import { describe, expect, mock, test } from 'bun:test'
+import { describe, expect, mock, spyOn, test } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { oauthFlowDigest } from '@stacksjs/socials'
 import { APP_NETWORKS } from '../../app/Services/NetworkAppService'
+import { ThreadsDriver } from '../../app/Services/Social/Drivers/ThreadsDriver'
+import { threads } from '../../app/Services/Social/ThreadsService'
 import { workspaceLocale } from '../../app/Support/Localization/workspace'
 import { finishNetworkConsent, redirectToNetworkConsent } from '../../app/Support/Social/network-oauth'
 
@@ -104,6 +106,50 @@ describe('network OAuth flow state', () => {
     const otherOwner = await finishNetworkConsent(request(fields, cookie, 8), 'linkedin', exchange)
     expect(otherOwner.headers.get('Location')).toStartWith('/settings?pane=channels&linkedin=error&')
     expect(exchange).not.toHaveBeenCalled()
+  })
+
+  test('preserves the existing Threads account when a new OAuth grant cannot be upgraded', async () => {
+    const memberId = 'oauth-durable-threads-fixture'
+    const token = spyOn(ThreadsDriver.prototype, 'exchangeCode').mockResolvedValue({ accessToken: 'short-lived-fixture', expiresIn: 3600 })
+    const durable = spyOn(ThreadsDriver.prototype, 'exchangeLongLivedToken')
+      .mockResolvedValueOnce({ accessToken: 'durable-fixture', expiresIn: 5184000 })
+      .mockResolvedValueOnce({ accessToken: 'durable-test-fixture', expiresIn: 5184000 })
+      .mockRejectedValue(new Error('Internal exchange failure'))
+    const resolve = spyOn(ThreadsDriver.prototype, 'resolveAccount').mockImplementation(async accessToken => ({
+      threadsUserId: memberId, username: memberId, accessToken,
+    }))
+    const finish = async (testOnly: boolean) => {
+      const { state, cookie } = await start('threads', undefined, testOnly)
+      const reply = await finishNetworkConsent(request({ state, code: 'test-code' }, cookie), 'threads',
+        (code, options) => threads.exchangeAuthorizationCode(code, options))
+      expect(reply.headers.get('Set-Cookie')).toContain('Max-Age=0')
+      return new URL(reply.headers.get('Location')!, 'https://postline.example')
+    }
+    const readAccount = () => db.unsafe(
+      'SELECT id, access_token, token_expires_at, auth_status FROM social_identities WHERE provider = ? AND external_id = ?',
+      ['threads', memberId],
+    )
+    try {
+      expect((await finish(false)).searchParams.get('threads')).toBe('connected')
+      const prior = await readAccount()
+      expect(prior).toHaveLength(1)
+      expect(prior[0]).toMatchObject({ auth_status: 'connected' })
+      expect((await finish(true)).searchParams.get('threads')).toBe('tested')
+      expect(await readAccount()).toEqual(prior)
+      for (const testOnly of [false, true]) {
+        const result = await finish(testOnly)
+        expect(result.searchParams.get('threads')).toBe('error')
+        expect(result.searchParams.get('message')).toBe(workspaceLocale === 'es'
+          ? 'Threads no emitió un token de larga duración. Revisa la app de desarrollador y vuelve a intentarlo.'
+          : 'Threads did not issue a lasting token. Check the developer app and try again.')
+        expect(await readAccount()).toEqual(prior)
+      }
+      expect(resolve.mock.calls).toEqual([['durable-fixture'], ['durable-test-fixture']])
+    }
+    finally {
+      for (const stub of [token, durable, resolve]) stub.mockRestore()
+      await db.unsafe('DELETE FROM social_identities WHERE provider = ? AND external_id = ?', ['threads', memberId])
+    }
   })
 
   test('carries the requested connection test through the stored flow', async () => {

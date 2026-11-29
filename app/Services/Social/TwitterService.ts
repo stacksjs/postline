@@ -12,7 +12,7 @@ import { ensureAccount, expiresAt, now, uuid } from './support'
 import { explainNetworkError } from '../../Support/Social/network-errors'
 import { networkApps } from '../NetworkAppService'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { workspaceInboxErrors, workspaceText } from '../../Support/Localization/workspace'
+import { workspaceInboxErrors, workspaceNetworkConsentText, workspaceText } from '../../Support/Localization/workspace'
 import { classifyFailure } from '../../Support/Social/retry'
 import { TWITTER_READ_PRICE, withTwitterReadBudget } from './TwitterReadBudget'
 import { syncConnectedMetrics } from './sync-connected-metrics'
@@ -155,8 +155,8 @@ export class TwitterService {
   /** Handle the OAuth redirect: exchange the code and store the tokens. */
   async exchangeAuthorizationCode(code: string, { codeVerifier, testOnly, requestedScopes }: NetworkOAuthExchangeOptions = {}) {
     const cfg = (await this.config())
-    if (!code) throw new Error('X/Twitter did not return an authorization code.')
-    if (!codeVerifier) throw new UserFacingError('Start a new X connection from Channels to continue.')
+    if (!code) throw new UserFacingError(workspaceNetworkConsentText.missingCode)
+    if (!codeVerifier) throw new UserFacingError(workspaceNetworkConsentText.xRestart)
 
     const token = await this.driver.exchangeCode({
       clientId: cfg.clientId,

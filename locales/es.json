@@ -552,6 +552,12 @@
       "wrongBrowser": "La conexión caducó o se inició en otro navegador. Vuelve a iniciarla desde Canales.",
       "denied": "La red no autorizó la conexión. Vuelve a intentarlo desde Canales.",
       "missingCode": "La red no envió un código de autorización. Vuelve a intentarlo desde Canales.",
+      "threadsLongLived": "Threads no emitió un token de larga duración. Revisa la app de desarrollador y vuelve a intentarlo.",
+      "instagramLongLived": "Facebook no pudo autorizar una conexión duradera con Instagram. Revisa la configuración de tu app de Meta y vuelve a conectarla.",
+      "instagramNoPage": "Facebook no devolvió ninguna página vinculada a una cuenta profesional de Instagram.",
+      "linkedinMemberMissing": "LinkedIn no devolvió el perfil de la persona que inició sesión. Revisa el producto OpenID Connect y vuelve a intentarlo.",
+      "linkedinAuthorMissing": "No se pudo identificar el URN de tu perfil de LinkedIn.",
+      "xRestart": "Para continuar, inicia una nueva conexión con X desde Canales.",
       "returnToApp": "Vuelve a Postline para terminar la conexión. Puedes cerrar esta pestaña.",
       "failed": "Postline no pudo terminar la conexión. Vuelve a intentarlo desde Canales."
     },

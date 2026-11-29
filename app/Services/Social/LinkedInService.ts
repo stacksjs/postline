@@ -154,7 +154,7 @@ export class LinkedInService {
   /** Handle the OAuth redirect: exchange the code and store the token. */
   async exchangeAuthorizationCode(code: string, { codeVerifier, testOnly }: NetworkOAuthExchangeOptions = {}) {
     const cfg = (await this.config())
-    if (!code) throw new Error('LinkedIn did not return an authorization code.')
+    if (!code) throw new UserFacingError(workspaceNetworkConsentText.missingCode)
     if (cfg.publicClient !== Boolean(codeVerifier))
       throw new UserFacingError(workspaceNetworkConsentText.settingsChanged)
 
@@ -169,11 +169,11 @@ export class LinkedInService {
 
     const profile = await this.driver.getProfile(token.accessToken).catch(() => undefined)
     if (testOnly) {
-      if (!profile?.sub) throw new UserFacingError('LinkedIn did not return the signed-in member. Check the OpenID Connect product and try again.')
+      if (!profile?.sub) throw new UserFacingError(workspaceNetworkConsentText.linkedinMemberMissing)
       return
     }
     const authorUrn = profile?.sub ? `urn:li:person:${profile.sub}` : cfg.authorUrn
-    if (!authorUrn) throw new Error('Could not resolve your LinkedIn member URN.')
+    if (!authorUrn) throw new Error(workspaceNetworkConsentText.linkedinAuthorMissing)
 
     const session = { accessToken: token.accessToken, refreshToken: token.refreshToken, expiresIn: token.expiresIn }
     const identity = await this.saveSession({ ...session, authorUrn, name: profile?.name })

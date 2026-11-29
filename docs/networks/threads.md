@@ -17,6 +17,11 @@ Postline asks for `threads_basic` and `threads_content_publish`. An app in
 development mode posts only for its testers, which is all a single-owner
 install needs: no app review.
 
+Connect and Test connection both require Threads to issue a long-lived
+token. If the exchange fails, check the developer app and try again from
+Channels. Postline keeps any existing Threads connection.
+[Threads token documentation](https://developers.facebook.com/documentation/threads/get-started/long-lived-tokens).
+
 - **Limits:** 500 characters, up to four images. Threads fetches images from a
   public address: on a laptop or in the Mac app, switch on **Settings >
   General > Share images through a temporary link**.

@@ -552,6 +552,12 @@
       "wrongBrowser": "This connection expired or was started in another browser. Start again from Channels.",
       "denied": "The network did not authorize the connection. Try connecting again from Channels.",
       "missingCode": "The network did not send an authorization code. Try connecting again from Channels.",
+      "threadsLongLived": "Threads did not issue a lasting token. Check the developer app and try again.",
+      "instagramLongLived": "Facebook could not authorize a lasting Instagram connection. Check your Meta app settings, then try connecting again.",
+      "instagramNoPage": "Facebook did not return a Page linked to an Instagram professional account.",
+      "linkedinMemberMissing": "LinkedIn did not return the signed-in member. Check the OpenID Connect product and try again.",
+      "linkedinAuthorMissing": "Could not resolve your LinkedIn member URN.",
+      "xRestart": "Start a new X connection from Channels to continue.",
       "returnToApp": "Return to Postline to finish connecting. You can close this tab.",
       "failed": "Postline could not finish connecting. Try again from Channels."
     },

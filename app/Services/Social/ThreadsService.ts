@@ -2,7 +2,6 @@ import type { NetworkOAuthExchangeOptions } from '../../Support/Social/network-o
 import type { PublicAccount } from '../../Support/Social/accounts'
 import type { CrosspostTargetResult, ProviderPurgeAdapter, PublishContent } from '../../Support/Social/types'
 import { db } from '@stacksjs/database'
-import { log } from '@stacksjs/logging'
 import { env } from '@stacksjs/env'
 import { isUsableIdentity, pickDefaultIdentity, toPublicAccount } from '../../Support/Social/accounts'
 import { ThreadsDriver } from './Drivers/ThreadsDriver'
@@ -14,7 +13,7 @@ import { ensureAccount, expiresAt, now, uuid } from './support'
 import { explainNetworkError } from '../../Support/Social/network-errors'
 import { networkApps } from '../NetworkAppService'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { workspaceText } from '../../Support/Localization/workspace'
+import { workspaceNetworkConsentText, workspaceText } from '../../Support/Localization/workspace'
 import { classifyFailure } from '../../Support/Social/retry'
 
 const database = db as any
@@ -140,7 +139,7 @@ export class ThreadsService {
 
   async exchangeAuthorizationCode(code: string, { testOnly }: NetworkOAuthExchangeOptions = {}) {
     const cfg = (await this.config())
-    if (!code) throw new Error('Threads did not return an authorization code.')
+    if (!code) throw new UserFacingError(workspaceNetworkConsentText.missingCode)
 
     const token = await this.driver.exchangeCode({
       clientId: cfg.clientId,
@@ -149,31 +148,19 @@ export class ThreadsService {
       code,
     })
 
-    // Upgrade the short-lived (~1h) token to a long-lived (~60-day) one so
-    // scheduled posts keep working, then resolve the account against it. If the
-    // exchange fails, fall back to the short-lived token — publishing still
-    // works, just briefly.
-    let accessToken = token.accessToken
-    let expiresIn = token.expiresIn
-    try {
-      const longLived = await this.driver.exchangeLongLivedToken(cfg.clientSecret, token.accessToken)
-      accessToken = longLived.accessToken
-      expiresIn = longLived.expiresIn
-    }
-    catch (error) {
-      if (testOnly) throw new UserFacingError('Threads did not issue a lasting token. Check the developer app and try again.')
-      // The account still connects, on a token that lasts about an hour. Say
-      // so: silently, the first sign of it was a failed post.
-      log.warn(`[postline] threads: could not get a long-lived token, the connection will lapse within hours: ${error instanceof Error ? error.message : String(error)}`)
-    }
+    // A successful connection must outlast the short-lived authorization
+    // token. Leave any existing account in place if the upgrade fails.
+    const longLived = await this.driver.exchangeLongLivedToken(cfg.clientSecret, token.accessToken).catch(() => {
+      throw new UserFacingError(workspaceNetworkConsentText.threadsLongLived, 'threads_token_exchange_failed')
+    })
 
-    const account = await this.driver.resolveAccount(accessToken)
+    const account = await this.driver.resolveAccount(longLived.accessToken)
     if (testOnly) return
     const identity = await this.saveSession({
       accessToken: account.accessToken,
       threadsUserId: account.threadsUserId,
       username: account.username,
-      expiresIn,
+      expiresIn: longLived.expiresIn,
     })
     return this.publicIdentity(identity)
   }
