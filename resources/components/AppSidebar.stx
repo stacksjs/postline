@@ -108,19 +108,19 @@ effect(() => {
         @endif
       </a>
     @endforeach
-    <button class="grid content-center gap-0.5 justify-items-center mx-0.5 px-1 h-12 font-semibold text-muted text-xs rounded-xl" type="button" aria-controls="workspace-more" aria-haspopup="dialog" :aria-expanded="moreOpen()" @click="showMore">
-      <span class="h-5 w-5 i-hugeicons-more-horizontal" aria-hidden="true"></span>
-      <span>{{ shellText.more }}</span>
-    </button>
+    <Button variant="ghost" size="xs" fullWidth className="!p-0 h-12" ariaControls="workspace-more" aria-haspopup="dialog" :ariaExpanded="moreOpen()" @click="showMore">
+      <span class="grid content-center gap-0.5 justify-items-center">
+        <span class="size-5 i-hugeicons-more-horizontal" aria-hidden="true"></span>
+        <span>{{ shellText.more }}</span>
+      </span>
+    </Button>
   </nav>
 
   <dialog id="workspace-more" ref="moreDialog" class="p-0 text-ink bg-panel border border-line rounded-t-2xl shadow-xl" aria-labelledby="workspace-more-title" data-postline-mobile-menu @close="moreOpen.set(false)" @click="dismissOutside($event)">
     <div class="p-4">
       <header class="flex gap-3 items-center justify-between mb-2">
         <h2 id="workspace-more-title" class="m-0 font-semibold text-base">{{ shellText.moreViews }}</h2>
-        <button class="grid place-items-center h-11 w-11 text-muted bg-panel-2 hover:bg-raised rounded-xl" type="button" aria-label="{{ shellText.closeMenu }}" autofocus @click="closeMore">
-          <span class="h-5 w-5 i-hugeicons-cancel-01" aria-hidden="true"></span>
-        </button>
+        <Button variant="secondary" size="sm" className="min-h-11" aria-label="{{ shellText.closeMenu }}" autofocus @click="closeMore">{{ shellText.closeMenu }}</Button>
       </header>
       <nav class="grid gap-1.5 grid-cols-2" aria-label="{{ shellText.moreViews }}">
         @foreach (moreLinks as link)

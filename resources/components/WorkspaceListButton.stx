@@ -1,3 +1,0 @@
-<button class="grid gap-2 p-3 w-full text-left aria-[current=true]:bg-panel-2 data-[unread=true]:bg-info-soft hover:bg-panel-2 transition-colors" type="button">
-  <slot />
-</button>

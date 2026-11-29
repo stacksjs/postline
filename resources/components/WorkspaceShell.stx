@@ -212,12 +212,18 @@ onDestroy(() => {
             </Button>
           </Tooltip>
           <span class="mx-1 h-3.5 w-px bg-line" aria-hidden="true"></span>
-          <button class="grid place-items-center size-7 text-muted enabled:hover:text-ink enabled:hover:bg-panel-2 rounded-lg disabled:opacity-45" type="button" aria-label="{{ shellText.back }}" title="{{ shellText.back }}" disabled :disabled="historyPosition().index === 0" data-workspace-back data-craft-no-drag @click="goBack()">
-            <span class="size-4 i-hugeicons-arrow-left-01" aria-hidden="true"></span>
-          </button>
-          <button class="grid place-items-center size-7 text-muted enabled:hover:text-ink enabled:hover:bg-panel-2 rounded-lg disabled:opacity-45" type="button" aria-label="{{ shellText.forward }}" title="{{ shellText.forward }}" disabled :disabled="historyPosition().index >= historyPosition().end" data-workspace-forward data-craft-no-drag @click="goForward()">
-            <span class="size-4 i-hugeicons-arrow-right-01" aria-hidden="true"></span>
-          </button>
+          <Tooltip content="{{ shellText.back }}" position="bottom">
+            <Button variant="ghost" size="xs" className="!p-0 size-7" aria-label="{{ shellText.back }}" disabled="true" :disabled="historyPosition().index === 0"
+              data-workspace-back data-craft-no-drag @click="goBack()">
+              <span class="size-4 i-hugeicons-arrow-left-01" aria-hidden="true"></span>
+            </Button>
+          </Tooltip>
+          <Tooltip content="{{ shellText.forward }}" position="bottom">
+            <Button variant="ghost" size="xs" className="!p-0 size-7" aria-label="{{ shellText.forward }}" disabled="true" :disabled="historyPosition().index >= historyPosition().end"
+              data-workspace-forward data-craft-no-drag @click="goForward()">
+              <span class="size-4 i-hugeicons-arrow-right-01" aria-hidden="true"></span>
+            </Button>
+          </Tooltip>
         </div>
 
         <div class="flex gap-1.5 items-center min-w-0 text-ui" data-workspace-location>

@@ -55,45 +55,46 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
                 sees them, and the static class is the pre-hydration state. --}}
             <span class="flex items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 border border-line rounded-xl" :class="{ 'hidden': !providersPending() }">{{ composerText.loadingAccounts }}</span>
             <a class="flex hidden items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 hover:bg-raised border border-line rounded-xl transition-colors" :class="{ 'hidden': !providersEmpty() }" href="/settings?pane=channels" data-stx-link data-no-router>{{ composerText.connectAccount }}</a>
-            <button class="flex hidden gap-1.5 items-center px-2.5 min-h-8 text-danger text-xs bg-danger-soft hover:bg-raised border border-line rounded-xl transition-colors" :class="{ 'hidden': !providersFailed() }" type="button" @click="retryProviders()">
-              <span class="h-3.5 w-3.5 i-hugeicons-refresh" aria-hidden="true"></span>
-              {{ composerText.retryAccounts }}
-            </button>
-            <button
-              class="inline-flex gap-1.5 items-center px-2.5 min-h-8 font-semibold text-xs border rounded-xl transition-colors"
-              type="button"
-              x-for="row in providerRows()"
-              :data-provider-toggle="row.key"
-              :data-selected="row.selected"
-              :data-over="row.over"
-              :data-connect="!row.connected"
-              :title="row.title"
-              :aria-pressed="row.selected"
-              @click="toggleProvider(row.key)"
-            >
-              <span class="h-2 w-2 rounded-full" data-provider-dot aria-hidden="true"></span>
-              <span class="shrink-0 h-3.5 w-3.5" :class="row.icon || 'hidden'" aria-hidden="true"></span>
-              <span :text="row.connected ? row.label : `Connect ${row.label}`"></span>
-            </button>
+            <Button variant="secondary" size="xs" :show="providersFailed()" @click="retryProviders">
+              <span class="size-3.5 text-danger i-hugeicons-refresh" aria-hidden="true"></span>
+              <span class="text-danger">{{ composerText.retryAccounts }}</span>
+            </Button>
+            <span class="contents" x-for="row in providerRows()" :key="row.key">
+              <WorkspaceActionButton variant="channel"
+                :data-provider-toggle="row.key"
+                :data-selected="row.selected"
+                :data-over="row.over"
+                :data-connect="!row.connected"
+                :title="row.title"
+                :aria-pressed="row.selected"
+                @click="toggleProvider(row.key)"
+              >
+                <span class="h-2 w-2 rounded-full" data-provider-dot aria-hidden="true"></span>
+                <span class="shrink-0 h-3.5 w-3.5" :class="row.icon || 'hidden'" aria-hidden="true"></span>
+                <span :text="row.connected ? row.label : `Connect ${row.label}`"></span>
+              </WorkspaceActionButton>
+            </span>
           </div>
           <div class="hidden mb-3" :class="{ 'hidden': !variantsAvailable() }" data-variant-section>
-            <button class="inline-flex gap-1.5 items-center px-2.5 min-h-7 font-semibold text-muted text-xs bg-panel-2 hover:bg-raised border border-line rounded-lg transition-colors" type="button" data-variant-toggle :aria-expanded="variantsOpen()" @click="toggleVariantPanel">
+            <Button variant="secondary" size="xs" data-variant-toggle :ariaExpanded="variantsOpen()" @click="toggleVariantPanel">
               <span class="h-3.5 w-3.5 i-hugeicons-edit-02" aria-hidden="true"></span>
               <span :text="variantToggleLabel()">{{ composerMessages.showVariants }}</span>
-            </button>
-            <div :if="variantsOpen() && variantsAvailable()" class="grid gap-2 mt-2" data-variant-panel>
-              <div class="grid gap-2 p-3 bg-panel-2 border border-line rounded-xl" x-for="row in variantRows()" :key="row.provider" :data-variant-row="row.provider">
-                <div class="flex gap-2 items-center justify-between">
-                  <span class="font-semibold text-ink text-xs" :text="row.name"></span>
-                  <button class="inline-flex items-center px-2.5 min-h-7 font-semibold text-muted text-xs bg-panel hover:bg-raised border border-line rounded-lg transition-colors" type="button" :data-variant-action="row.custom ? 'reset' : 'fork'" :data-variant-provider="row.provider" :text="row.custom ? copy.resetVariant : copy.customizeVariant" @click="toggleVariant(row.provider)"></button>
+            </Button>
+            <WorkspaceDeferredContent name="composer-variants" :active="variantsOpen() && variantsAvailable()">
+              <div :if="variantsOpen() && variantsAvailable()" class="grid gap-2 mt-2" data-variant-panel>
+                <div class="grid gap-2 p-3 bg-panel-2 border border-line rounded-xl" x-for="row in variantRows()" :key="row.provider" :data-variant-row="row.provider" :data-variant-action="row.custom ? 'reset' : 'fork'">
+                  <div class="flex gap-2 items-center justify-between">
+                    <span class="font-semibold text-ink text-xs" :text="row.name"></span>
+                    <Button variant="secondary" size="xs" data-variant-edit :label="row.custom ? copy.resetVariant : copy.customizeVariant" @click="toggleVariant(row.provider)" />
+                  </div>
+                  <template :if="row.custom">
+                    <ComposerVariantField :provider="row.provider" :label="copy.variantBody.replace('{network}', row.name)" :value="row.text" :autoFocus="newVariant() === row.provider" @edit="editVariant(row.provider, $event)" />
+                  </template>
+                  <p class="m-0 text-xs" :class="row.over ? 'text-danger' : 'text-muted'" :text="row.description"></p>
+                  <p :if="row.stale" class="m-0 text-warning text-xs" :data-variant-stale="row.provider">{{ composerText.variantStale }}</p>
                 </div>
-                <template :if="row.custom">
-                  <ComposerVariantField :provider="row.provider" :label="copy.variantBody.replace('{network}', row.name)" :value="row.text" :autoFocus="newVariant() === row.provider" @edit="editVariant(row.provider, $event)" />
-                </template>
-                <p class="m-0 text-xs" :class="row.over ? 'text-danger' : 'text-muted'" :text="row.description"></p>
-                <p :if="row.stale" class="m-0 text-warning text-xs" :data-variant-stale="row.provider">{{ composerText.variantStale }}</p>
               </div>
-            </div>
+            </WorkspaceDeferredContent>
           </div>
           <label class="hidden gap-2 items-center mb-2.5" :class="{ 'hidden': !showImageUrl(), 'flex': showImageUrl() }" data-compose-image-row>
             <span class="h-4 w-4 text-muted i-hugeicons-image-01" aria-hidden="true"></span>
@@ -103,13 +104,12 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
           <div class="grid overflow-y-auto content-start gap-4 pr-1 max-h-72" data-composer-posts>
             <article class="gap-2 pb-3 last:pb-0 border-b border-line last:border-b-0" x-for="row in postRows()" :key="row.id" :class="composerFormat() === 'thread' || row.number === 1 ? 'grid' : 'hidden'" data-composer-post :data-active="row.id === activeSegmentId()">
               <header class="flex gap-3 items-center justify-between" x-show="composerFormat() === 'thread'">
-                <button class="inline-flex gap-1.5 items-center px-2.5 min-h-7 font-semibold text-xs rounded-lg" type="button" data-select-post :class="row.id === activeSegmentId() ? 'text-on-accent bg-accent' : 'text-muted bg-panel-3'" :aria-pressed="row.id === activeSegmentId()" @click="activateSegment(row.id)">
+                <Button variant="secondary" size="xs" className="aria-pressed:text-on-accent aria-pressed:bg-accent" data-select-post :ariaPressed="row.id === activeSegmentId()" @click="activateSegment(row.id)">
                   <span class="h-3.5 w-3.5 i-hugeicons-edit-02" aria-hidden="true"></span>
                   <span :text="numberedPost(copy.postNumber, row.number)"></span>
-                </button>
-                <button :if="row.canRemove" class="inline-flex items-center justify-center h-7 w-7 text-muted hover:text-ink bg-panel hover:bg-hover border border-line rounded-lg shadow-sm transition-colors" type="button" :aria-label="numberedPost(copy.removePost, row.number)" :disabled="submitting()" @click="removeSegment(row.id)" data-remove-post>
-                  <span class="h-3.5 w-3.5 i-hugeicons-cancel-01" aria-hidden="true"></span>
-                </button>
+                </Button>
+                <WorkspaceIconButton :if="row.canRemove" label="{{ composerMessages.removePost.replace(' {number}', '') }}" :label="numberedPost(copy.removePost, row.number)" icon="i-hugeicons-cancel-01"
+                  variant="secondary" className="!p-0 size-7" :disabled="submitting()" @activate="removeSegment(row.id)" />
               </header>
               <ComposerSegmentField :text="row.text" :label="numberedPost(copy.postBody, row.number)" :placeholder="row.number === 1 ? copy.writePrompt : ''" :focusRequest="segmentFocus().id === row.id ? segmentFocus().revision : 0" :readonly="submitting()" @activate="activateSegment(row.id)" @edit="editSegment(row.id, $event)" />
               <div :if="row.number === 1" class="hidden" data-richtext-host data-editor-label="{{ composerText.blogBody }}" data-editor-placeholder="{{ composerText.blogPrompt }}"></div>
@@ -239,22 +239,25 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
             <input class="hidden" type="file" :accept="composerAttachmentTypes" multiple aria-label="{{ composerText.attach }}" ref="attachInput" @change="chooseImages" data-attach-input>
             <WorkspaceIconButton label="{{ composerText.attach }}" hint="{{ composerText.attachHelp }}" icon="i-hugeicons-image-01" variant="secondary" size="sm" :disabled="submitting()" @activate="openImageChooser" data-attach-button />
             <WorkspaceIconButton label="{{ composerText.addPost }}" icon="i-hugeicons-plus-sign" variant="secondary" size="sm" :disabled="submitting()" x-show="!editingQueued() || composerFormat() === 'thread'" @activate="appendSegment" data-add-post />
-            <div class="inline-flex ml-auto sm:ml-0 text-on-accent bg-accent rounded-xl">
-              <button class="inline-flex gap-2 items-center justify-center px-4 h-9 font-semibold hover:bg-accent-hover rounded-l-xl disabled:opacity-50 transition-colors disabled:cursor-not-allowed" type="button" ref="publishTrigger" data-bluesky-publish aria-keyshortcuts="Meta+Enter Control+Enter" :disabled="!canPublish() || submitting() || attaching() || mediaWarnings().length > 0" @click="runPostAction">
+            <div class="inline-flex ml-auto sm:ml-0 text-on-accent bg-accent rounded-xl" ref="publishControl">
+              <Button size="sm" className="min-h-9 !rounded-l-xl !rounded-r-none !shadow-none" data-bluesky-publish aria-keyshortcuts="Meta+Enter Control+Enter"
+                :loading="submitting()" :disabled="!canPublish() || attaching() || mediaWarnings().length > 0" @click="runPostAction">
                 <span class="shrink-0 h-4 w-4 i-hugeicons-sent" aria-hidden="true"></span>
                 <span data-bluesky-publish-label :text="postActionLabel()">{{ composerText.publish }}</span>
-              </button>
+              </Button>
               <details class="relative border-current border-l" ref="publishActions" data-composer-actions @toggle="publishMenuOpen.set($event.currentTarget.open)" @keydown="closePublishActionsOnEscape">
                 <summary class="grid place-items-center h-9 w-9 list-none hover:bg-accent-hover rounded-r-xl cursor-pointer" aria-label="{{ composerText.publishMenu }}" ref="publishMenuTrigger">
                   <span class="h-4 w-4 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
                 </summary>
                 <div class="grid absolute bottom-full right-0 z-30 gap-1 mb-1 p-1.5 min-w-40 text-ink text-ui bg-panel border border-line rounded-xl shadow-lg">
-                  <button class="px-3 py-2 text-left hover:bg-hover rounded-lg" type="button" x-show="!editingQueued()" @click="choosePostAction('publish')">{{ composerText.publishNow }}</button>
-                  <WorkspaceDeferredContent name="composer-schedule" :active="publishMenuOpen()">
-                    <PostlineSchedulePicker :value="scheduledIso" :timeZone="scheduleZone" label="{{ composerText.schedule }}" @change="selectSchedule" />
+                  <WorkspaceDeferredContent name="composer-publish-actions" :active="publishMenuOpen()">
+                    <div class="grid gap-1">
+                      <Button variant="ghost" size="sm" fullWidth :show="!editingQueued()" @click="choosePostAction('publish')"><span class="w-full text-left">{{ composerText.publishNow }}</span></Button>
+                      <PostlineSchedulePicker :value="scheduledIso" :timeZone="scheduleZone" label="{{ composerText.schedule }}" @change="selectSchedule" />
+                      <Button variant="ghost" size="sm" fullWidth :show="!editingQueued() || editingDraft()" :disabled="!canPublish() || submitting() || attaching() || mediaWarnings().length > 0" @click="addToQueue"><span class="w-full text-left">{{ composerText.queuePost }}</span></Button>
+                      <Button variant="ghost" size="sm" fullWidth aria-keyshortcuts="Meta+S Control+S" @click="choosePostAction('draft')"><span class="w-full text-left">{{ composerText.saveDraft }}</span></Button>
+                    </div>
                   </WorkspaceDeferredContent>
-                  <button class="px-3 py-2 text-left hover:bg-hover rounded-lg disabled:opacity-50" type="button" x-show="!editingQueued() || editingDraft()" :disabled="!canPublish() || submitting() || attaching() || mediaWarnings().length > 0" @click="addToQueue">{{ composerText.queuePost }}</button>
-                  <button class="px-3 py-2 text-left hover:bg-hover rounded-lg" type="button" aria-keyshortcuts="Meta+S Control+S" @click="choosePostAction('draft')">{{ composerText.saveDraft }}</button>
                 </div>
               </details>
             </div>
@@ -358,7 +361,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     })
     const scheduledIso = state<string | null>(null)
     const scheduleZone = state(systemTimeZone())
-    const publishTrigger = useRef('publishTrigger')
+    const publishControl = useRef<HTMLElement>('publishControl')
     const publishActions = useRef('publishActions')
     const publishMenuOpen = state(false)
     const publishMenuTrigger = useRef('publishMenuTrigger')
@@ -385,8 +388,9 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
 
     function closePublishActions(restoreMenuFocus = false) {
       if (publishActions.current) publishActions.current.open = false
-      if (restoreMenuFocus || publishTrigger.current?.disabled) publishMenuTrigger.current?.focus()
-      else publishTrigger.current?.focus()
+      const trigger = publishControl.current?.querySelector<HTMLButtonElement>('button[data-bluesky-publish]')
+      if (restoreMenuFocus || trigger?.disabled) publishMenuTrigger.current?.focus()
+      else trigger?.focus()
     }
 
     function closePublishActionsOnEscape(event: KeyboardEvent) {

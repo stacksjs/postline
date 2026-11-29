@@ -74,11 +74,11 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
           <header class="px-4 py-3 border-b border-line"><h2 class="m-0 font-semibold text-ink text-sm">{{ listeningText.savedWatches }}</h2></header>
           <div class="divide-line divide-y">
             <div x-for="monitor in monitors()" :key="monitor.id">
-              <WorkspaceListButton :aria-current="monitor.id === draftId() ? 'true' : 'false'" @click="selectMonitor(monitor)">
+              <WorkspaceActionButton :aria-current="monitor.id === draftId() ? 'true' : 'false'" @click="selectMonitor(monitor)">
                 <span class="flex gap-2 items-center justify-between"><strong class="text-ink text-ui" :text="monitor.name"></strong><span class="px-2 py-0.5 font-semibold text-xs rounded-full" :class="monitor.status === 'active' ? 'text-success bg-success-soft' : 'text-muted bg-panel-2'" :text="copy.statuses[monitor.status] || monitor.status"></span></span>
                 <span class="line-clamp-2 text-muted text-xs" :text="monitor.keywords.join(', ')"></span>
                 <span class="flex gap-2 items-center text-muted text-xs"><span :text="words.t('unreadCount', { count: monitor.unreadCount })"></span><span>·</span><span :text="monitor.providers.map(providerLabel).join(', ')"></span></span>
-              </WorkspaceListButton>
+              </WorkspaceActionButton>
             </div>
           </div>
         </section>

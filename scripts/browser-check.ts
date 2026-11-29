@@ -128,6 +128,9 @@ async function checkWorkspaceCommands(cdp: Cdp): Promise<void> {
   const search = `${dialog}.querySelector('input')`
   const option = `${dialog}.querySelector('[role=option][aria-selected=true]')`
   const trigger = "document.querySelector('button[aria-controls=workspace-commands]')"
+  if (production && !await evaluate<boolean>(cdp, `!${search} && Boolean(
+    ${dialog}.querySelector('[data-stx-fragment="request:workspace-command-panel"]'))`))
+    fail('queue', 'commands', 'the initial document shipped the unopened command search panel')
   const openPalette = async (modifier: number): Promise<void> => {
     await waitUntil('The command trigger is ready', () => evaluate<boolean>(cdp, `
       Boolean(${trigger}?.getClientRects().length && ${trigger}.getAttribute('aria-expanded') === 'false')
@@ -219,8 +222,8 @@ async function checkWorkspaceCommands(cdp: Cdp): Promise<void> {
 async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
   const shell = "document.querySelector('[data-postline-shell]')"
   const toggle = "document.querySelector('button[aria-controls=workspace-sidebar]')"
-  const back = "document.querySelector('[data-workspace-back]')"
-  const forward = "document.querySelector('[data-workspace-forward]')"
+  const back = "document.querySelector('button[data-workspace-back]')"
+  const forward = "document.querySelector('button[data-workspace-forward]')"
   const location = "document.querySelector('[data-workspace-location]')"
   const sidebar = "document.getElementById('workspace-sidebar')"
   const workspace = "document.querySelector('[data-postline-workspace]')"
@@ -787,7 +790,7 @@ async function checkNetworkComponents(cdp: Cdp): Promise<void> {
     const variantToggle = "document.querySelector('[data-variant-toggle]')"
     const variant = "document.querySelector('[data-variant-input=bluesky]')"
     await evaluate(cdp, `${variantToggle}.click()`)
-    const customize = "document.querySelector('[data-variant-action=fork][data-variant-provider=bluesky]')"
+    const customize = "document.querySelector('[data-variant-row=bluesky][data-variant-action=fork] button[data-variant-edit]')"
     await waitUntil('Bluesky can customize the shared text', () => evaluate<boolean>(cdp, `Boolean(${customize})`), 5_000)
     await evaluate(cdp, `${customize}.click()`)
     await waitUntil('The Bluesky override copies shared text and takes focus', () => evaluate<boolean>(cdp, `
@@ -802,7 +805,7 @@ async function checkNetworkComponents(cdp: Cdp): Promise<void> {
         && document.querySelector('[data-bluesky-count]').textContent.includes('too long for Bluesky')
         && document.querySelector('[data-network-preview=bluesky] [data-preview-overflow]')?.textContent === 'Over the limit by 2 characters'
         && document.querySelector('[data-network-preview=bluesky] [data-preview-copy]')?.textContent === 'aaZ' + 'a'.repeat(297) + '…'`), 5_000)
-    await evaluate(cdp, "document.querySelector('[data-variant-action=reset][data-variant-provider=bluesky]').click()")
+    await evaluate(cdp, "document.querySelector('[data-variant-row=bluesky][data-variant-action=reset] button[data-variant-edit]').click()")
     await waitUntil('Resetting the override restores the shared copy and count', () => evaluate<boolean>(cdp, `
       !${variant} && ${target}.getAttribute('data-over') !== 'true'
         && document.querySelector('[data-bluesky-count]').textContent.includes('1 / 300')`), 5_000)
@@ -3477,9 +3480,12 @@ async function checkPostingSlots(cdp: Cdp): Promise<void> {
     editor.value = ${JSON.stringify(body)}
     editor.dispatchEvent(new Event('input', { bubbles: true }))
     ${actions}.querySelector('summary').click()
-    const add = [...${actions}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Add to queue')
-    add.focus()
   })()`)
+  const add = `[...${actions}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Add to queue')`
+  await waitUntil('The publishing menu can add the selected post to the queue', () => evaluate<boolean>(cdp, `
+    Boolean((${add})?.getClientRects().length && !(${add}).disabled)
+  `), 5_000)
+  await evaluate(cdp, `(${add}).focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Add to queue schedules the post for the weekly time', () => evaluate<boolean>(cdp, `(async () => {
     const { data } = await (await fetch('/api/postline/queue')).json()
@@ -5563,7 +5569,7 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     const variants = `${editor}.querySelector('[data-variant-toggle]')`
     await evaluate(cdp, `${variants}.focus()`)
     await pressKey(cdp, 'Enter', 13)
-    const variant = `${editor}.querySelector('[data-variant-action=fork][data-variant-provider=blog]')`
+    const variant = `${editor}.querySelector('[data-variant-row=blog][data-variant-action=fork] button[data-variant-edit]')`
     await waitUntil('Spanish per-network text shows its controls and shared text status', () => evaluate<boolean>(cdp, `
       ${variants}.textContent.trim() === 'Ocultar texto por red'
         && ${variant}?.textContent.trim() === 'Personalizar'
@@ -5578,7 +5584,7 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     `), 5_000)
     await evaluate(cdp, `${variantField}.select()`)
     await cdp.send('Input.insertText', { text: 'Texto propio' })
-    const resetVariant = `${editor}.querySelector('[data-variant-action=reset][data-variant-provider=blog]')`
+    const resetVariant = `${editor}.querySelector('[data-variant-row=blog][data-variant-action=reset] button[data-variant-edit]')`
     await waitUntil('The localized variant has a character count and a reset action', () => evaluate<boolean>(cdp, `
       ${resetVariant}?.textContent.trim() === 'Usar el texto compartido'
         && ${resetVariant}.closest('[data-variant-row]').textContent.includes('12 / 10000 caracteres')
@@ -5591,11 +5597,11 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     await evaluate(cdp, `${thread}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     const reply = `${editor}.querySelector('[data-bluesky-text][aria-label="Texto de la publicación 2"]')`
-    const removeReply = `${editor}.querySelector('[data-remove-post][aria-label="Quitar la publicación 2"]')`
+    const removeReply = `${editor}.querySelector('button[aria-label="Quitar la publicación 2"]')`
     await waitUntil('Spanish thread shows the second post and names its controls', () => evaluate<boolean>(cdp, `
       ${thread}.getAttribute('aria-pressed') === 'true'
         && ${reply}?.getClientRects().length > 0 && ${removeReply}?.getClientRects().length > 0
-        && ${reply}.closest('[data-composer-post]').querySelector('[data-select-post]').innerText.trim() === 'Publicación 2'
+        && ${reply}.closest('[data-composer-post]').querySelector('button[data-select-post]').innerText.trim() === 'Publicación 2'
     `), 5_000)
     await evaluate(cdp, `${reply}.focus()`)
     await cdp.send('Input.insertText', { text: 'Respuesta de prueba' })

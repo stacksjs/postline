@@ -89,6 +89,19 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
     const readStylesheets = async () => JSON.parse(String(await evaluate(stylesheetTiming))) as { path: string, transferred: number, bytes: number }[]
     const composerStyles = await readStylesheets()
 
+    phase = 'open the deferred command search'
+    const commandTrigger = 'button[aria-controls="workspace-commands"]'
+    const commandDialog = "document.getElementById('workspace-commands')"
+    await waitFor('keep unopened command search deferred', `!${commandDialog}?.querySelector('[role=combobox]') &&
+      Boolean(${commandDialog}?.querySelector('[data-stx-fragment]'))`)
+    await activate(commandTrigger)
+    await waitFor('load and focus command search', `${commandDialog}?.open &&
+      document.activeElement?.matches('#workspace-commands [role=combobox]') &&
+      document.querySelector('${commandTrigger}')?.getAttribute('aria-expanded') === 'true'`)
+    await activate('#workspace-commands button[data-command-close]')
+    await waitFor('close the command dialog', `!${commandDialog}?.open &&
+      document.querySelector('${commandTrigger}')?.getAttribute('aria-expanded') === 'false'`)
+
     phase = 'fail the first schedule fragment request'
     await evaluate(`(() => {
       const path = ${actions}.querySelector('[data-stx-fragment]').getAttribute('data-stx-fragment')
@@ -102,11 +115,11 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
       return true
     })()`)
     await activate('[data-composer-actions] summary')
-    const retry = `${actions}.querySelector('[role=alert] + button')`
+    const retry = `${actions}.querySelector('button[data-deferred-retry]')`
     await waitFor('offer a retry', `Boolean(${retry}?.getClientRects().length) && window.scheduleFragmentRequests === 1`)
 
     phase = 'retry and open the Composer date picker'
-    await activate('[data-composer-actions] [role=alert] + button')
+    await activate('[data-composer-actions] button[data-deferred-retry]')
     await waitFor('load the date picker on retry', `${picker}?.getAttribute('aria-expanded') === 'false' && window.scheduleFragmentRequests === 2`)
     await activate('[data-composer-actions] [data-date-time-trigger]')
     await waitFor('open the loaded date picker', `${picker}?.getAttribute('aria-expanded') === 'true' &&

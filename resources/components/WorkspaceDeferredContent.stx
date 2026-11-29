@@ -58,6 +58,6 @@ onDestroy(() => request?.abort())
   <p class="m-0 p-2 text-muted text-xs" role="status" x-show="active() && loading()" x-cloak>{{ loadingLabel }}</p>
   <div class="p-2 text-xs" x-show="active() && failed()" x-cloak>
     <p class="m-0 text-danger" role="alert">{{ failedLabel }}</p>
-    <button class="text-info underline" type="button" @click="retry">{{ retryLabel }}</button>
+    <WorkspaceActionButton variant="link" data-deferred-retry @click="retry">{{ retryLabel }}</WorkspaceActionButton>
   </div>
 </div>

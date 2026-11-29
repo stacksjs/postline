@@ -226,7 +226,7 @@ onMount(() => {
 
 <template>
   <section class="grid gap-4" lang="{{ channelsLocale }}" ref="channels" data-workspace-channels>
-    <a class="w-fit text-info text-ui underline" href="/setup?step=channels" x-cloak x-show="returnToSetup()">{{ channelsText.setup }}</a>
+    <a class="w-fit text-info text-ui underline" href="/setup?step=channels" data-no-router x-cloak x-show="returnToSetup()">{{ channelsText.setup }}</a>
 
     <div x-cloak x-show="chooseInstagramPage">
       <InstagramPagePicker />

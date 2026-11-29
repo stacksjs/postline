@@ -72,7 +72,7 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
 
           <div class="overflow-y-auto max-h-80 lg:max-h-[32rem] divide-line divide-y" x-show="!loading() && conversations().length">
             <div x-for="conversation in conversations()" :key="conversation.id">
-              <WorkspaceListButton :aria-current="conversation.id === activeId() ? 'true' : 'false'" :data-unread="conversation.id !== activeId() && conversation.unreadCount > 0" @click="openConversation(conversation.id)">
+              <WorkspaceActionButton :aria-current="conversation.id === activeId() ? 'true' : 'false'" :data-unread="conversation.id !== activeId() && conversation.unreadCount > 0" @click="openConversation(conversation.id)">
                 <span class="flex gap-2 items-center">
                   <NetworkChip :provider="conversation.provider" size="small" />
                   <span class="flex-1 min-w-0">
@@ -84,7 +84,7 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
                   </span>
                   <span class="grid place-items-center shrink-0 px-1.5 h-5 min-w-5 font-semibold text-on-solid text-xs bg-net-bluesky rounded-full" x-show="conversation.unreadCount > 0" :text="String(conversation.unreadCount)"></span>
                 </span>
-              </WorkspaceListButton>
+              </WorkspaceActionButton>
             </div>
             <div :show="nextOffset() !== null">
               <Button variant="ghost" size="sm" fullWidth="true" :loading="loadingMore()" :label="loadingMore() ? copy.loading : copy.moreConversations" @click="loadMoreConversations">{{ inboxText.moreConversations }}</Button>

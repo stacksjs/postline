@@ -43,7 +43,11 @@ function showCommands(showSheet = false) {
   sheet.set(showSheet)
   dialog.showModal()
   open.set(true)
-  if (!showSheet) commandSearch.current?.focus()
+  focusCommandSearch()
+}
+
+function focusCommandSearch() {
+  if (commandDialog.current?.open && !sheet()) commandSearch.current?.focus()
 }
 
 function closeCommands() {
@@ -117,23 +121,16 @@ useEventListener('keydown', handleShortcut)
 
 <template>
   <div class="contents" lang="{{ language }}">
-    <button
-      class="inline-flex items-center justify-center font-medium text-muted text-ui hover:text-ink hover:bg-panel-2 {{ compact ? 'h-9 min-w-9 lg:h-8 lg:min-w-8 rounded-lg' : 'gap-2 px-3 h-11 min-w-11 sm:h-9 bg-panel border border-line rounded-xl' }}"
-      type="button"
-      aria-label="{{ commandText.open }}"
-      aria-controls="workspace-commands"
-      aria-haspopup="dialog"
-      aria-keyshortcuts="Meta+K Control+K"
-      data-command-ignore
-      title="{{ commandText.tooltip }}"
-      :aria-expanded="open()"
-      @click="showCommands()"
-    >
-      <span class="h-4 w-4 i-hugeicons-search-01" aria-hidden="true"></span>
-      @if(!compact)
-        <span class="hidden sm:inline">{{ commandText.label }}</span>
-      @endif
-    </button>
+    <Tooltip content="{{ commandText.tooltip }}" position="bottom">
+      <Button variant="{{ compact ? 'ghost' : 'secondary' }}" size="sm" className="{{ compact ? '!p-0 size-9 lg:size-8' : 'min-h-11 sm:min-h-9' }}"
+        aria-label="{{ commandText.open }}" ariaControls="workspace-commands" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K"
+        :ariaExpanded="open()" data-command-ignore @click="showCommands()">
+        <span class="size-4 i-hugeicons-search-01" aria-hidden="true"></span>
+        @if(!compact)
+          <span class="hidden sm:inline">{{ commandText.label }}</span>
+        @endif
+      </Button>
+    </Tooltip>
     <dialog
       id="workspace-commands"
       ref="commandDialog"
@@ -146,56 +143,55 @@ useEventListener('keydown', handleShortcut)
     >
       <div class="grid gap-3 p-4">
         <header class="flex gap-3 items-center justify-between">
-          <h2 class="m-0 font-semibold text-base" id="workspace-commands-title" :text="sheet() ? modeText.shortcutsTitle : modeText.title">{{ commandText.title }}</h2>
+          <h2 class="m-0 font-semibold text-base" id="workspace-commands-title" tabindex="-1" autofocus :text="sheet() ? modeText.shortcutsTitle : modeText.title">{{ commandText.title }}</h2>
           <div class="flex gap-2 items-center">
-            <button class="px-2 h-9 text-muted text-xs hover:bg-panel-2 rounded-lg" type="button" :text="sheet() ? modeText.label : modeText.shortcuts" @click="sheet.set(!sheet())">{{ commandText.shortcuts }}</button>
-            <button class="grid place-items-center h-9 w-9 text-muted bg-panel-2 hover:bg-raised rounded-xl" type="button" aria-label="{{ commandText.close }}" autofocus @click="closeCommands">
-              <span class="h-5 w-5 i-hugeicons-cancel-01" aria-hidden="true"></span>
-            </button>
+            <Button variant="ghost" size="xs" className="min-h-9" :label="sheet() ? modeText.label : modeText.shortcuts" @click="sheet.set(!sheet())">{{ commandText.shortcuts }}</Button>
+            <Tooltip content="{{ commandText.close }}" position="bottom">
+              <Button variant="secondary" size="sm" className="!p-0 size-9" aria-label="{{ commandText.close }}" data-command-close @click="closeCommands">
+                <span class="size-5 i-hugeicons-cancel-01" aria-hidden="true"></span>
+              </Button>
+            </Tooltip>
           </div>
         </header>
-        <div class="grid gap-2" x-cloak x-show="!sheet()">
-          <input
-            class="px-3 h-11 w-full text-sm bg-bg border border-field-line rounded-xl"
-            type="search"
-            ref="commandSearch"
-            role="combobox"
-            aria-label="{{ commandText.search }}"
-            aria-controls="workspace-command-results"
-            aria-autocomplete="list"
-            :aria-expanded="open() && results().length > 0"
-            :aria-activedescendant="results()[selected()]?.id ?? null"
-            placeholder="{{ commandText.placeholder }}"
-            autocomplete="off"
-            :value="query()"
-            @input="searchCommands($event)"
-            @keydown="moveSelection($event)"
-          >
-          <div class="overflow-y-auto max-h-[min(55dvh,24rem)]" id="workspace-command-results" ref="commandResults" role="listbox" aria-label="{{ commandText.label }}" x-show="results().length > 0">
-            <button
-              class="flex gap-2 items-center justify-between px-3 py-2 min-h-10 w-full text-left text-ui hover:bg-panel-2 rounded-lg"
-              type="button"
-              role="option"
-              tabindex="-1"
-              x-for="command in results()"
-              :id="command.id"
-              :lang="command.target.closest('[lang]')?.getAttribute('lang') || 'en'"
-              :aria-selected="command.index === selected()"
-              :class="command.index === selected() ? 'bg-nav-active text-ink' : 'text-body'"
-              @click="chooseCommand(command.index)"
-            >
-              <span class="min-w-0 truncate" :text="command.label"></span>
-              <span class="shrink-0 max-w-[40%] text-muted text-xs truncate" :text="command.context"></span>
-            </button>
+        <WorkspaceDeferredContent name="workspace-command-panel" :active="open()" @loaded="focusCommandSearch">
+          <div class="grid gap-3">
+            <div class="grid gap-2" x-cloak x-show="!sheet()">
+              <input
+                class="px-3 h-11 w-full text-sm bg-bg border border-field-line rounded-xl"
+                type="search"
+                ref="commandSearch"
+                role="combobox"
+                aria-label="{{ commandText.search }}"
+                aria-controls="workspace-command-results"
+                aria-autocomplete="list"
+                :aria-expanded="open() && results().length > 0"
+                :aria-activedescendant="results()[selected()]?.id ?? null"
+                placeholder="{{ commandText.placeholder }}"
+                autocomplete="off"
+                :value="query()"
+                @input="searchCommands($event)"
+                @keydown="moveSelection($event)"
+              >
+              <div class="overflow-y-auto max-h-[min(55dvh,24rem)]" id="workspace-command-results" ref="commandResults" role="listbox" aria-label="{{ commandText.label }}" x-show="results().length > 0">
+                <div x-for="command in results()" :key="command.id" role="presentation">
+                  <WorkspaceActionButton variant="command" role="option" tabindex="-1"
+                    :id="command.id" :lang="command.target.closest('[lang]')?.getAttribute('lang') || 'en'"
+                    :aria-selected="command.index === selected()" @click="chooseCommand(command.index)">
+                    <span class="min-w-0 truncate" :text="command.label"></span>
+                    <span class="shrink-0 max-w-[40%] text-muted text-xs truncate" :text="command.context"></span>
+                  </WorkspaceActionButton>
+                </div>
+              </div>
+              <p class="m-0 px-3 py-2 text-muted text-sm" role="status" x-show="results().length === 0">{{ commandText.noMatches }}</p>
+            </div>
+            <dl class="grid overflow-y-auto gap-2 m-0 max-h-[min(55dvh,24rem)] text-ui" x-cloak x-show="sheet()">
+              <div class="flex gap-3 items-center justify-between"><dt>{{ commandText.open }}</dt><dd class="m-0"><kbd>⌘ K</kbd> / <kbd>Ctrl K</kbd></dd></div>
+              <div class="flex gap-3 items-center justify-between"><dt>{{ commandText.showKeyboardShortcuts }}</dt><dd class="m-0"><kbd>?</kbd></dd></div>
+              <div class="flex gap-3 items-center justify-between" x-for="command in shortcuts()"><dt :text="command.label"></dt><dd class="m-0"><kbd :text="command.shortcut"></kbd></dd></div>
+              <div class="flex gap-3 items-center justify-between"><dt>{{ commandText.closeDialog }}</dt><dd class="m-0"><kbd>Esc</kbd></dd></div>
+            </dl>
           </div>
-          <p class="m-0 px-3 py-2 text-muted text-sm" role="status" x-show="results().length === 0">{{ commandText.noMatches }}</p>
-        </div>
-        <dl class="grid overflow-y-auto gap-2 m-0 max-h-[min(55dvh,24rem)] text-ui" x-cloak x-show="sheet()">
-          <div class="flex gap-3 items-center justify-between"><dt>{{ commandText.open }}</dt><dd class="m-0"><kbd>⌘ K</kbd> / <kbd>Ctrl K</kbd></dd></div>
-          <div class="flex gap-3 items-center justify-between"><dt>{{ commandText.showKeyboardShortcuts }}</dt><dd class="m-0"><kbd>?</kbd></dd></div>
-          <div class="flex gap-3 items-center justify-between" x-for="command in shortcuts()"><dt :text="command.label"></dt><dd class="m-0"><kbd :text="command.shortcut"></kbd></dd></div>
-          <div class="flex gap-3 items-center justify-between"><dt>{{ commandText.closeDialog }}</dt><dd class="m-0"><kbd>Esc</kbd></dd></div>
-        </dl>
+        </WorkspaceDeferredContent>
       </div>
     </dialog>
   </div>
