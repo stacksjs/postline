@@ -24,7 +24,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { spawnOwnedProcess } from '@stacksjs/cli/owned-process'
-import { auditPage, closeSharedBrowsers, launch } from '@stacksjs/testing/browser'
+import { auditPage, click as clickControl, closeSharedBrowsers, launch } from '@stacksjs/testing/browser'
 import { nextPostingSlot } from '../app/Support/Social/posting-slots'
 import { CHANNELS_PATH, CLEANUP_PATH } from '../app/Support/settings-paths'
 import { wallTimeInZone } from '../app/Support/time'
@@ -4741,11 +4741,37 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
   })()`)
   if (!profileSaved) throw new Error('Setup did not save the workspace name and time zone.')
 
-  await click(`${setup}.querySelector('a[href="${CHANNELS_PATH}&setup=1"]')`)
-  const resume = `document.querySelector('a[href="/setup?step=channels"]')`
+  await evaluate(cdp, "localStorage.setItem('stx:settings:postline', 'appearance')")
+  await clickControl(cdp, `[data-testid="setup-page"] a[href="${CHANNELS_PATH}&setup=1"]`)
+  const resumeSelector = 'a[href="/setup?step=channels"]'
+  const resume = `document.querySelector(${JSON.stringify(resumeSelector)})`
   const resumeLabel = spanishWorkspace ? 'Continuar la configuración' : 'Continue setup'
-  await waitUntil('Channels links back to setup', () => evaluate<boolean>(cdp, `location.pathname === '/settings' && ${resume}?.getClientRects().length && ${resume}.textContent.trim() === ${JSON.stringify(resumeLabel)}`), 15_000)
-  await click(resume)
+  let handoff: { path: string, activePane?: string, resumeVisible: boolean, resumeText?: string } | undefined
+  try {
+    await waitUntil('Setup opens Channels and offers a way back', async () => {
+      handoff = await evaluate<NonNullable<typeof handoff>>(cdp, `(() => {
+        const pane = document.querySelector('[data-settings-pane="channels"]')
+        const query = new URLSearchParams(location.search)
+        return {
+          path: location.pathname,
+          requestedPane: query.get('pane'),
+          setup: query.get('setup') === '1',
+          settingsReady: document.querySelector('[data-stx-settings]')?.hasAttribute('data-settings-ready'),
+          activePane: document.querySelector('[data-settings-item][aria-selected="true"]')?.dataset.settingsItem,
+          deferredChannels: pane?.getAttribute('data-stx-fragment'),
+          channelsStatus: pane?.querySelector(':scope > [role="status"]')?.textContent,
+          channelsMounted: Boolean(pane?.querySelector('[data-workspace-channels]')),
+          resumeVisible: Boolean(${resume}?.getClientRects().length),
+          resumeText: ${resume}?.textContent.trim(),
+        }
+      })()`)
+      return handoff.path === '/settings' && handoff.activePane === 'channels' && handoff.resumeVisible && handoff.resumeText === resumeLabel
+    }, 15_000)
+  }
+  catch (error) {
+    throw new Error(`${String(error)}. Last browser state: ${JSON.stringify(handoff ?? null)}`)
+  }
+  await clickControl(cdp, resumeSelector)
   await heading(copy.channels)
   await waitUntil('The built-in Blog is the first available channel', () => evaluate<boolean>(cdp, `${setup}.querySelector('[data-setup-channel]')?.value === 'blog'`), 5_000)
   const composerLink = `${setup}.querySelector('a[href="/composer?setup=1&target=blog"]')`
