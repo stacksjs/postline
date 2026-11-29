@@ -184,6 +184,8 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   const analytics = await call('GET', '/analytics')
   check('the desktop Analytics view survives its marketing namesake', analytics.status === 200 && analytics.text.includes('data-testid="analytics-page"'))
   const analyticsResults = await checkDeferredControls(analytics.text, 'Analytics results', '[data-stx-defer-fragment="analytics-results"]', 'data-analytics-chart')
+  const writing = await call('GET', '/writing')
+  await checkDeferredControls(writing.text, 'Writing posts', '[data-stx-defer-fragment="writing-posts"]', 'data-blog-row')
   const legacyChannels = await call('GET', '/accounts?linkedin=tested&setup=1')
   check('old Channels links redirect to Settings with their query intact', legacyChannels.status === 302
     && legacyChannels.headers.get('location') === '/settings?pane=channels&linkedin=tested&setup=1')

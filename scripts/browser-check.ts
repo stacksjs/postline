@@ -4457,6 +4457,7 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       route: 'analytics', path: '/api/postline/analytics', fragments: ['analytics-results'], title: 'No publishing activity in the last 30 days', loading: 'Loading analytics',
       data: { stats: { minSample: 3 }, totalPosts: 0, series: [], channelMix: [], windows: [], posts: [], page: 1, pageCount: 0 },
     },
+    { route: 'writing', page: 'blog', path: '/api/postline/blog', fragments: ['writing-posts'], title: 'No blog posts yet', loading: 'Loading blog posts', data: { items: [] } },
   ]
   for (const view of views) {
     const fragments = view.fragments ?? []
@@ -4485,7 +4486,7 @@ async function checkListStates(cdp: Cdp): Promise<void> {
           document.getElementById('queue-tab-scheduled').click()
         `)
       const channels = view.route === CHANNELS_PATH.slice(1)
-      const container = view.route === 'queue' ? '#queue-results' : channels ? '[data-workspace-channels]' : `[data-postline-page="${view.route}"]`
+      const container = view.route === 'queue' ? '#queue-results' : channels ? '[data-workspace-channels]' : `[data-postline-page="${view.page ?? view.route}"]`
       const loadingSelector = channels ? '[data-channels-loading] [role=status]' : '[data-workspace-list-skeleton]'
       const skeleton = `document.querySelector('${container} ${loadingSelector}')`
       const errorState = `document.querySelector('${container} [data-stx-error-state]')`
