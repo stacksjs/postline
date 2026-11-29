@@ -101,7 +101,6 @@ export const QUEUE_PAGE_SIZE = 50
 export const MAX_QUEUE_PAGE_SIZE = 500
 
 /** Network names as the owner reads them, for alerts. */
-const NETWORK_NAMES: Record<string, string> = { bluesky: 'Bluesky', twitter: 'X', mastodon: 'Mastodon', linkedin: 'LinkedIn', instagram: 'Instagram', threads: 'Threads', blog: 'the blog' }
 
 const ACTIONABLE = new Set(['draft', 'scheduled', 'failed'])
 const QUEUE_UNDO_SECONDS = 60
@@ -129,12 +128,6 @@ export const LATE_GRACE_MINUTES = Number(process.env.POSTLINE_LATE_GRACE_MINUTES
   : 30
 
 const mediaText = composerMediaText(workspaceLocale)
-
-export const MISSED_PREFIX = 'Missed:'
-
-function missedReason(scheduledAt: string): string {
-  return `${MISSED_PREFIX} Postline was not running when this was due (${scheduledAt} UTC). Publish it now, or give it a new time.`
-}
 
 /**
  * Refuse an image that one of the post's networks will not take, now and by
@@ -1411,10 +1404,15 @@ export class QueueService {
       }
       else {
         // Nothing will send this again: it is the owner's now, so tell them.
+        const name = result.provider === 'blog' ? workspaceText('workspace.alerts.blogTarget') : providerName(result.provider)
+        const target = result.handle ? `${name} (${result.handle})` : name
         await alerts.raise({
           kind: 'post-failed',
-          title: `A post failed on ${NETWORK_NAMES[result.provider] || result.provider}${result.handle ? ` (${result.handle})` : ''}`,
-          body: `${result.error || 'No reason was given.'} The post: "${String(post.body).replace(/\s+/g, ' ').trim().slice(0, 120)}"`,
+          title: workspaceText('workspace.alerts.postFailed', { target }),
+          body: workspaceText('workspace.alerts.postFailedBody', {
+            reason: result.error || workspaceText('workspace.alerts.noFailureReason'),
+            post: String(post.body).replace(/\s+/g, ' ').trim().slice(0, 120),
+          }),
           link: '/queue',
           key: `post-failed:${post.id}:${recordKey(result.provider, result.identityId)}:${attempts}`,
         })
@@ -1644,9 +1642,10 @@ export class QueueService {
           ? await database.selectFrom('posts').select(['id', 'scheduled_at']).where('thread_key', '=', post.thread_key).where('status', '=', 'scheduled').execute()
           : [post]
         if (!segments.some(segment => segment.id === post.id && segment.scheduled_at === scheduledAt)) continue
+        const reason = workspaceText('workspace.alerts.missedReason', { date: scheduledAt })
         for (const segment of segments) {
           if (segment.scheduled_at)
-            missed += await this.setAside(Number(segment.id), missedReason(scheduledAt), segment.scheduled_at)
+            missed += await this.setAside(Number(segment.id), { kind: 'missed', reason }, segment.scheduled_at)
         }
         continue
       }
@@ -1670,12 +1669,12 @@ export class QueueService {
             : [post]
           let held = 0
           for (const segment of scheduled) {
-            if (segment.scheduled_at) held += await this.setAside(Number(segment.id), error.message, segment.scheduled_at)
+            if (segment.scheduled_at) held += await this.setAside(Number(segment.id), { kind: 'unavailable', reason: error.message }, segment.scheduled_at)
           }
           if (held) failed += 1
           continue
         }
-        if ((error instanceof MissingMediaError || error instanceof InvalidStoredPostOptionsError) && !await this.setAside(Number(post.id), error.message, scheduledAt))
+        if ((error instanceof MissingMediaError || error instanceof InvalidStoredPostOptionsError) && !await this.setAside(Number(post.id), { kind: 'unavailable', reason: error.message }, scheduledAt))
           continue
         // Swallowed so one post cannot stop the rest, but never silently.
         log.error(`[postline] scheduled post ${post.id} could not be published: ${error instanceof Error ? error.message : String(error)}`)
@@ -1717,10 +1716,9 @@ export class QueueService {
    * which the owner can publish now, edit, or delete; its targets carry the
    * reason. Nothing is sent.
    */
-  private async setAside(postId: number, reason: string, scheduledAt: string): Promise<number> {
+  private async setAside(postId: number, { kind, reason }: { kind: 'missed' | 'unavailable', reason: string }, scheduledAt: string): Promise<number> {
     const at = now()
     // A publish or reschedule may have moved the post since the due list was read.
-    const missed = reason.startsWith(MISSED_PREFIX)
     const held = await database.transaction((tx: typeof database) => {
       const changed = affected(tx.updateTable('posts').set({
         status: 'failed',
@@ -1733,14 +1731,14 @@ export class QueueService {
         failure_reason: reason,
         updated_at: at,
       }).where('post_id', '=', postId).where('status', '=', 'scheduled').execute()
-      postWebhooks.enqueue(tx, 'post.failed', { postId, status: 'failed', scheduledAt, reason: missed ? 'missed' : 'unavailable' })
+      postWebhooks.enqueue(tx, 'post.failed', { postId, status: 'failed', scheduledAt, reason: kind })
       return true
     })
     if (!held) return 0
 
     await alerts.raise({
-      kind: missed ? 'post-missed' : 'post-failed',
-      title: missed ? 'A scheduled post was not sent' : 'A scheduled post could not be sent',
+      kind: kind === 'missed' ? 'post-missed' : 'post-failed',
+      title: workspaceText(`workspace.alerts.${kind}`),
       body: reason,
       link: '/queue',
       key: `post-set-aside:${postId}`,

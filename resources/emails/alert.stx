@@ -2,27 +2,30 @@
 // An alert for the workspace owner (#112): a post that failed or was missed,
 // a network sign-in that was refused, a new mention on a Listening rule. Sent
 // only when mail is set up; the same alert is in the app until it is read.
-const title = props.title || 'Something in Postline needs you'
+const title = props.title
 const body = props.body || ''
 const link = props.link || ''
 const appName = props.appName || 'Postline'
 const appUrl = props.appUrl || ''
 const year = props.year || new Date().getFullYear()
+const language = props.language
+const openLabel = props.openLabel
+const ownerNotice = props.ownerNotice
 const postalAddress = String(process.env.MAIL_POSTAL_ADDRESS || '').trim()
 </script>
 
-<EmailLayout title="{{ title }}" preheader="{{ body }}" brand="{{ appName }}" brandUrl="{{ appUrl }}" accent="#0a0a0b">
+<EmailLayout title="{{ title }}" preheader="{{ body }}" brand="{{ appName }}" brandUrl="{{ appUrl }}" lang="{{ language }}" accent="#0a0a0b">
   <EmailText size="heading">{{ title }}</EmailText>
   @if (body)
     <EmailText>{{ body }}</EmailText>
   @endif
 
   @if (link)
-    <EmailButton href="{{ link }}" bg="#0a0a0b">Open {{ appName }}</EmailButton>
+    <EmailButton href="{{ link }}" bg="#0a0a0b">{{ openLabel }}</EmailButton>
   @endif
 
   <EmailDivider />
-  <EmailText size="sm" spacing="0">{{ appName }} sends these to the account that owns this workspace. Set POSTLINE_ALERT_EMAIL=off to stop them.</EmailText>
+  <EmailText size="sm" spacing="0">{{ ownerNotice }}</EmailText>
 
   <template #footer>
     <tr>

@@ -15,6 +15,7 @@ import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { mail, template } from '@stacksjs/email'
 import { log } from '@stacksjs/logging'
+import { workspaceLocale, workspaceText } from '../Support/Localization/workspace'
 
 const database = db as any
 
@@ -67,6 +68,26 @@ function appUrl(): string {
   return !raw ? '' : /^https?:\/\//.test(raw) ? raw : `https://${raw}`
 }
 
+export async function renderAlertEmail(alert: Pick<AlertInput, 'title' | 'body' | 'link'>, appName: string) {
+  const baseUrl = appUrl()
+  const link = alert.link && baseUrl ? `${baseUrl}${alert.link}` : baseUrl
+  const title = alert.title || workspaceText('workspace.alerts.emailTitle')
+  return template('alert', {
+    variables: {
+      title,
+      body: alert.body || '',
+      link,
+      appName,
+      appUrl: baseUrl,
+      year: new Date().getFullYear(),
+      language: workspaceLocale,
+      openLabel: workspaceText('workspace.alerts.emailAction', { app: appName }),
+      ownerNotice: workspaceText('workspace.alerts.emailNotice', { app: appName }),
+    },
+    subject: title,
+  })
+}
+
 /**
  * Email the alert to the workspace owner. Silent when mail is not set up, so
  * an install without a mailer behaves as before; `POSTLINE_ALERT_EMAIL=off`
@@ -77,11 +98,7 @@ const emailOwner: Mailer = async (alert) => {
   const owner = await database.selectFrom('users').select(['email']).orderBy('id', 'asc').executeTakeFirst()
   if (!owner?.email) return
   const appName = String(config.app?.name || 'Postline')
-  const link = alert.link && appUrl() ? `${appUrl()}${alert.link}` : appUrl()
-  const { html, text } = await template('alert', {
-    variables: { title: alert.title, body: alert.body || '', link, appName, appUrl: appUrl(), year: new Date().getFullYear() },
-    subject: alert.title,
-  })
+  const { html, text } = await renderAlertEmail(alert, appName)
   await mail.sendOrFail({
     to: [String(owner.email)],
     from: { name: config.email?.from?.name || appName, address: String(config.email?.from?.address || '') },

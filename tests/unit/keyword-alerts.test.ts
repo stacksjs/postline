@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { keywordMonitoring } from '../../app/Services/KeywordMonitoringService'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
 
 const database = db as any
 const realFetch = globalThis.fetch
@@ -87,7 +88,10 @@ describe('keyword alerts', () => {
     await keywordMonitoring.scan(id)
     const raised = await alertsFor(id)
     expect(raised).toHaveLength(1)
-    expect(raised[0]).toMatchObject({ kind: 'keyword-match', title: '2 new mentions of Postline', link: '/listening' })
+    const titles = workspaceLocale === 'es'
+      ? ['2 nuevas menciones de Postline', 'Nueva mención de Postline']
+      : ['2 new mentions of Postline', 'New mention of Postline']
+    expect(raised[0]).toMatchObject({ kind: 'keyword-match', title: titles[0], link: '/listening' })
 
     // The same posts again: nothing new, nothing raised.
     await keywordMonitoring.scan(id)
@@ -95,6 +99,6 @@ describe('keyword alerts', () => {
 
     blueskyFinds([{ id: 'a3', text: 'another postline post' }])
     await keywordMonitoring.scan(id)
-    expect((await alertsFor(id)).map(alert => alert.title).sort()).toEqual(['2 new mentions of Postline', 'New mention of Postline'])
+    expect((await alertsFor(id)).map(alert => alert.title).sort()).toEqual(titles)
   })
 })

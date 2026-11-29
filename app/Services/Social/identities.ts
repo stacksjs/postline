@@ -18,7 +18,8 @@ import type { ArchivedTargetAccount, IdentityKey, IdentityLike } from '../../Sup
 import type { PublishTarget } from '../../Support/Social/targets'
 import { db } from '@stacksjs/database'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { workspaceAccountErrors } from '../../Support/Localization/workspace'
+import { providerLabel } from '../../../resources/functions/networks'
+import { workspaceAccountErrors, workspaceText } from '../../Support/Localization/workspace'
 import { CHANNELS_PATH } from '../../Support/settings-paths'
 import { alerts } from '../AlertService'
 import { matchArchivedTargetAccount, matchIdentity, normalizeIdentityHandle, pickDefaultIdentity, reconnectArchivedTargetMessage } from '../../Support/Social/accounts'
@@ -345,8 +346,8 @@ export async function markIdentityExpired(identity: IdentityLike): Promise<void>
   // Announce only a credential generation that the database actually expired.
   await alerts.raise({
     kind: 'account-expired',
-    title: `${String(expired.provider).replace(/^./, (letter: string) => letter.toUpperCase())} account ${expired.handle} needs reconnecting`,
-    body: 'The network turned its sign-in down. Posts to it will fail until you connect it again under Settings, Channels.',
+    title: workspaceText('workspace.alerts.accountExpired', { provider: providerLabel(expired.provider), handle: expired.handle }),
+    body: workspaceText('workspace.alerts.accountExpiredBody'),
     link: CHANNELS_PATH,
     key: `account-expired:${identity.id}:${now().slice(0, 10)}`,
   })

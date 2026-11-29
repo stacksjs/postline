@@ -2,9 +2,11 @@ import type { ProviderPublisher } from '../../app/Services/Social/CrosspostServi
 import type { CrosspostTargetResult } from '../../app/Support/Social/types'
 import { describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
-import { alerts, AlertService, mailIsSetUp } from '../../app/Services/AlertService'
+import { alerts, AlertService, mailIsSetUp, renderAlertEmail } from '../../app/Services/AlertService'
 import { CrosspostService } from '../../app/Services/Social/CrosspostService'
 import { QueueService } from '../../app/Services/Social/QueueService'
+import { markIdentityExpired, upsertIdentityRow } from '../../app/Services/Social/identities'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
 
 const database = db as any
 
@@ -13,6 +15,19 @@ async function titlesFor(key: string): Promise<string[]> {
 }
 
 describe('raising an alert', () => {
+  test('reads in the workspace language in HTML and plain-text email', async () => {
+    const label = workspaceLocale === 'es' ? 'Abrir Postline' : 'Open Postline'
+    const notice = workspaceLocale === 'es' ? 'envía estos avisos a la cuenta propietaria' : 'sends these to the account that owns'
+    const rendered = await renderAlertEmail({ title: 'Product <Beta>', body: 'Fixture body', link: '/listening' }, 'Postline')
+
+    expect(rendered.html).toContain(`<html lang="${workspaceLocale}">`)
+    expect(rendered.html).toContain('Product &lt;Beta&gt;')
+    expect(rendered.html).toContain(label)
+    expect(rendered.html).toContain(notice)
+    expect(rendered.text).toContain(label)
+    expect(rendered.text).toContain(notice)
+  })
+
   test('an alert is emailed once, and an email that fails does not lose it', async () => {
     const emailed: string[] = []
     const service = new AlertService(async () => {}, () => '', async (alert) => { emailed.push(alert.title) })
@@ -92,13 +107,22 @@ describe('what raises one', () => {
     const refused = queueWith(network({ kind: 'permanent' }))
     const first = (await refused.save({ text: 'refused for good', providers: ['blog'] })).postId
     await refused.publishNow(first)
-    expect(await titlesFor(`post-failed:${first}:`)).toEqual(['A post failed on the blog'])
+    expect(await titlesFor(`post-failed:${first}:`)).toEqual([workspaceLocale === 'es' ? 'Falló una publicación en el blog' : 'A post failed on the blog'])
 
     const flaky = queueWith(network({ kind: 'transient' }))
     const second = (await flaky.save({ text: 'will be retried', providers: ['blog'] })).postId
     await flaky.publishNow(second)
     expect(await titlesFor(`post-failed:${second}:`)).toEqual([])
     await database.updateTable('post_targets').set({ next_attempt_at: null }).where('post_id', '=', second).execute()
+  })
+
+  test('an expired X account raises a reconnect alert in the workspace language', async () => {
+    const handle = `alerts_${crypto.randomUUID().slice(0, 8)}`
+    const identity = await upsertIdentityRow('twitter', { handle }, { handle, auth_status: 'connected', access_token: 'fixture' })
+
+    await markIdentityExpired(identity)
+    const title = workspaceLocale === 'es' ? `Vuelve a conectar la cuenta ${handle} de X` : `X account ${handle} needs reconnecting`
+    expect(await titlesFor(`account-expired:${identity.id}:`)).toEqual([title])
   })
 
   test('a scheduled post held back as too late raises one', async () => {
@@ -109,6 +133,8 @@ describe('what raises one', () => {
 
     await queue.publishDue(30)
 
-    expect(await titlesFor(`post-set-aside:${postId}`)).toEqual(['A scheduled post was not sent'])
+    expect(await titlesFor(`post-set-aside:${postId}`)).toEqual([workspaceLocale === 'es' ? 'No se envió una publicación programada' : 'A scheduled post was not sent'])
+    const target = await database.selectFrom('post_targets').select(['failure_reason']).where('post_id', '=', postId).executeTakeFirst()
+    expect(target?.failure_reason).toContain(workspaceLocale === 'es' ? 'Postline no estaba en ejecución' : 'Postline was not running')
   })
 })

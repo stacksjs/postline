@@ -1,6 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { UserFacingError } from '../Support/Http/user-error'
-import { workspaceListeningErrors, workspaceXBrowserErrors } from '../Support/Localization/workspace'
+import { workspaceListeningErrors, workspacePlural, workspaceText, workspaceXBrowserErrors } from '../Support/Localization/workspace'
 import { alerts } from './AlertService'
 import { isUsableIdentity } from '../Support/Social/accounts'
 import { stripHtml } from '../Support/Social/text'
@@ -527,8 +527,8 @@ export class KeywordMonitoringService {
       const first = fresh[0]!
       await alerts.raise({
         kind: 'keyword-match',
-        title: fresh.length === 1 ? `New mention of ${name}` : `${fresh.length} new mentions of ${name}`,
-        body: browser ? 'Review the X results in Listening.' : `@${first.authorHandle}: ${first.body}`.slice(0, 280),
+        title: workspacePlural('workspace.alerts.keywordTitle', fresh.length, { name }),
+        body: browser ? workspaceText('workspace.alerts.keywordBrowserBody') : `@${first.authorHandle}: ${first.body}`.slice(0, 280),
         link: '/listening',
         key: `keyword:${monitor.id}:${first.provider}:${first.remoteUri}`,
       })

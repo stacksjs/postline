@@ -123,6 +123,22 @@
       "postCount": "{count} publicaciones | {count} publicación | {count} publicaciones",
       "loadedPosts": "Se cargaron {count} publicaciones. | Se cargó {count} publicación. | Se cargaron {count} publicaciones."
     },
+    "alerts": {
+      "keywordTitle": "Nueva mención de {name} | {count} nuevas menciones de {name}",
+      "keywordBrowserBody": "Revisa los resultados de X en Escucha.",
+      "postFailed": "Falló una publicación en {target}",
+      "blogTarget": "el blog",
+      "postFailedBody": "{reason} Publicación: «{post}»",
+      "noFailureReason": "No se indicó el motivo.",
+      "missed": "No se envió una publicación programada",
+      "unavailable": "No se pudo enviar una publicación programada",
+      "missedReason": "Postline no estaba en ejecución a la hora programada ({date} UTC). Publica ahora o elige otra hora.",
+      "accountExpired": "Vuelve a conectar la cuenta {handle} de {provider}",
+      "accountExpiredBody": "La red rechazó el inicio de sesión. Vuelve a conectar la cuenta en Configuración > Canales para publicar en ella.",
+      "emailTitle": "Postline necesita tu atención",
+      "emailAction": "Abrir {app}",
+      "emailNotice": "{app} envía estos avisos a la cuenta propietaria del espacio de trabajo. Para dejar de recibirlos, configura POSTLINE_ALERT_EMAIL=off."
+    },
     "activity": {
       "region": "Actividad",
       "sendStatus": "Estado del envío",

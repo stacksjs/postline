@@ -14,7 +14,7 @@ import process from 'node:process'
 import { describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { CrosspostService } from '../../app/Services/Social/CrosspostService'
-import { AlreadyPublishingError, MISSED_PREFIX, MissingMediaError, QueueService, STRANDED_REASON } from '../../app/Services/Social/QueueService'
+import { AlreadyPublishingError, MissingMediaError, QueueService, STRANDED_REASON } from '../../app/Services/Social/QueueService'
 import { publicMessage } from '../../app/Support/Http/action-error'
 import { moveScheduledTime } from '../../app/Support/Social/rescheduling'
 import { MEDIA_DIR } from '../../app/Support/Social/uploads'
@@ -426,7 +426,7 @@ describe('a scheduled post that is late', () => {
     expect(await status(postId)).toBe('failed')
     const [target] = await targets(postId)
     expect(target?.status).toBe('failed')
-    expect(target?.failure_reason?.startsWith(MISSED_PREFIX)).toBe(true)
+    expect(target?.failure_reason).toMatch(/^Missed: Postline was not running/)
   })
 
   test('a missed post can still be published by the owner', async () => {

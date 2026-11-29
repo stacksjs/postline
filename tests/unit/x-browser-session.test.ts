@@ -5,6 +5,7 @@ import { postQueue } from '../../app/Services/Social/QueueService'
 import { rememberTwitterBrowserHandle, saveTwitterBrowserMetrics, twitterBrowserSession } from '../../app/Services/Social/TwitterBrowserSession'
 import { browserThreadAccounts, upsertIdentityRow } from '../../app/Services/Social/identities'
 import { ensureAccount } from '../../app/Services/Social/support'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
 import { inspectXPage, removeXBrowserProfile } from '../../resources/functions/x-browser-session'
 import { inspectXComposer } from '../../resources/assets/scripts/x-composer-health'
 
@@ -282,7 +283,7 @@ describe('X session browser reads', () => {
       for (const id of [api.id, paused.id, unrelated.id])
         expect((await keywordMonitoring.list(id)).mentions).toHaveLength(0)
       const [alert] = await db.unsafe('SELECT body FROM alerts WHERE dedupe_key = ?', [`keyword:${browser.id}:twitter:${post.id}`])
-      expect(alert?.body).toBe('Review the X results in Listening.')
+      expect(alert?.body).toBe(workspaceLocale === 'es' ? 'Revisa los resultados de X en Escucha.' : 'Review the X results in Listening.')
     }
     finally {
       for (const id of ids) {

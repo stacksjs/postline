@@ -17,6 +17,7 @@ const workspaceI18n = createI18n({
 })
 
 export const workspaceText = workspaceI18n.t.bind(workspaceI18n)
+export const workspacePlural = workspaceI18n.tc.bind(workspaceI18n)
 
 export function workspaceDeletePhrase(locale: keyof typeof messages = workspaceLocale): string {
   return messages[locale].workspace.settings.client.deleteDataTypedPhrase

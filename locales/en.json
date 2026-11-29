@@ -123,6 +123,22 @@
       "postCount": "{count} posts | {count} post | {count} posts",
       "loadedPosts": "Loaded {count} posts. | Loaded {count} post. | Loaded {count} posts."
     },
+    "alerts": {
+      "keywordTitle": "New mention of {name} | {count} new mentions of {name}",
+      "keywordBrowserBody": "Review the X results in Listening.",
+      "postFailed": "A post failed on {target}",
+      "blogTarget": "the blog",
+      "postFailedBody": "{reason} The post: \"{post}\"",
+      "noFailureReason": "No reason was given.",
+      "missed": "A scheduled post was not sent",
+      "unavailable": "A scheduled post could not be sent",
+      "missedReason": "Missed: Postline was not running when this was due ({date} UTC). Publish it now, or give it a new time.",
+      "accountExpired": "{provider} account {handle} needs reconnecting",
+      "accountExpiredBody": "The network turned its sign-in down. Posts to it will fail until you connect it again under Settings, Channels.",
+      "emailTitle": "Something in Postline needs you",
+      "emailAction": "Open {app}",
+      "emailNotice": "{app} sends these to the account that owns this workspace. Set POSTLINE_ALERT_EMAIL=off to stop them."
+    },
     "activity": {
       "region": "Activity",
       "sendStatus": "Send status",
