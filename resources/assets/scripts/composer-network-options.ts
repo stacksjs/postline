@@ -1,42 +1,43 @@
 import type { PostOptions } from '../../../app/Support/Social/post-options'
 
+export interface ComposerNetworkFields {
+  pollChoices: string
+  pollMinutes: string
+  pollMultiple: boolean
+  pollHideTotals: boolean
+  mastodonQuote: string
+  blueskyQuote: string
+  blueskyLabels: string
+}
+
 /** Network-specific fields are read only when this post is saved or published. */
-export function readNetworkOptions(form: HTMLFormElement | null, networks: { mastodon: boolean, bluesky: boolean }) {
-  if (!form) throw new Error('The network options did not load. Reopen Composer and try again.')
-  const fields = new FormData(form)
-  const value = (name: string) => String(fields.get(name) ?? '').trim()
-  const choices = networks.mastodon ? value('pollChoices') : ''
-  const labels = networks.bluesky ? value('blueskyLabels') : ''
+export function readNetworkOptions(fields: ComposerNetworkFields, networks: { mastodon: boolean, bluesky: boolean }) {
+  const choices = networks.mastodon ? fields.pollChoices.trim() : ''
+  const labels = networks.bluesky ? fields.blueskyLabels.trim() : ''
   return {
     mastodon_poll: choices ? JSON.stringify({
       options: choices.split('\n').map(choice => choice.trim()).filter(Boolean),
-      expiresIn: Number(value('pollMinutes')) * 60,
-      multiple: fields.has('pollMultiple'),
-      hideTotals: fields.has('pollHideTotals'),
+      expiresIn: Number(fields.pollMinutes) * 60,
+      multiple: fields.pollMultiple,
+      hideTotals: fields.pollHideTotals,
     }) : '',
-    mastodon_quote: networks.mastodon ? value('mastodonQuote') : '',
-    bluesky_quote: networks.bluesky ? value('blueskyQuote') : '',
+    mastodon_quote: networks.mastodon ? fields.mastodonQuote.trim() : '',
+    bluesky_quote: networks.bluesky ? fields.blueskyQuote.trim() : '',
     bluesky_labels: labels ? JSON.stringify(labels.split(',').map(label => label.trim()).filter(Boolean)) : '',
   }
 }
 
-/** Restore a saved poll or quote without booting the module on a blank Composer. */
-export function restoreNetworkOptions(form: HTMLFormElement | null, options: PostOptions): void {
-  if (!form) throw new Error('The network options did not load. Reopen Composer and try again.')
-  form.reset()
+/** Restore a saved poll or quote before the Composer controls mount. */
+export function restoreNetworkOptions(options: PostOptions, defaults: ComposerNetworkFields): ComposerNetworkFields {
   const poll = options.mastodon?.poll
-  for (const [name, value] of Object.entries({
-    pollChoices: poll?.options.join('\n'),
-    pollMinutes: poll && String(poll.expiresIn / 60),
+  return {
+    ...defaults,
+    pollChoices: poll?.options.join('\n') ?? defaults.pollChoices,
+    pollMinutes: poll ? String(poll.expiresIn / 60) : defaults.pollMinutes,
     pollMultiple: Boolean(poll?.multiple),
     pollHideTotals: Boolean(poll?.hideTotals),
-    mastodonQuote: options.mastodon?.quote,
-    blueskyQuote: options.bluesky?.quote,
-    blueskyLabels: options.bluesky?.selfLabels?.join(', '),
-  })) {
-    const field = form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement | null
-    if (!field || value === undefined) continue
-    if (typeof value === 'boolean') (field as HTMLInputElement).checked = value
-    else field.value = value
+    mastodonQuote: options.mastodon?.quote ?? defaults.mastodonQuote,
+    blueskyQuote: options.bluesky?.quote ?? defaults.blueskyQuote,
+    blueskyLabels: options.bluesky?.selfLabels?.join(', ') ?? defaults.blueskyLabels,
   }
 }

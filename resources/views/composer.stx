@@ -161,73 +161,79 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
           own visibility and content warning. Shown only when a network that
           uses them is selected.
         --}}
-        <div class="flex hidden flex-wrap gap-2 items-center pb-3 px-3" :class="{ 'hidden': !showLanguage() }" data-post-options>
-          <label class="inline-flex gap-1.5 items-center text-muted text-xs" x-show="showLanguage()">
-            <span>{{ composerText.postLanguage }}</span>
-            <select class="px-2 h-8 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" x-model="postLanguage" data-post-language>
-              <option x-for="option in languageOptions()" :value="option.value" :selected="option.value === postLanguage()" :text="option.label"></option>
-            </select>
-          </label>
-          <label class="inline-flex gap-1.5 items-center text-muted text-xs" x-show="showMastodonOptions()">
-            <span>Mastodon</span>
-            <select class="px-2 h-8 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" x-model="mastodonVisibility" aria-label="{{ composerText.mastodonVisibility }}" data-mastodon-visibility>
-              <option value="public">{{ composerText.public }}</option>
-              <option value="unlisted">{{ composerText.quietPublic }}</option>
-              <option value="private">{{ composerText.followers }}</option>
-              <option value="direct">{{ composerText.mentioned }}</option>
-            </select>
-          </label>
-          <input class="flex-1 px-2.5 h-8 min-w-48 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" type="text" maxlength="500" placeholder="{{ composerText.mastodonWarning }}" aria-label="{{ composerText.mastodonWarningLabel }}" x-show="showMastodonOptions()" x-model="mastodonSpoiler" data-mastodon-spoiler>
-          <form class="contents" ref="networkOptionsForm" @submit.prevent="markEdited">
-            <details class="w-full text-body text-xs" x-show="showMastodonOptions()">
-              <summary class="font-medium cursor-pointer">{{ composerText.mastodonPollQuote }}</summary>
-              <div class="grid gap-2 pt-2">
-                <label class="grid gap-1">
-                  <span>{{ composerText.pollChoices }}</span>
-                  <textarea class="p-2 text-ink text-ui bg-panel border border-field-line rounded-lg" maxlength="5000" rows="3" name="pollChoices" data-mastodon-poll></textarea>
-                </label>
-                <div class="flex flex-wrap gap-2 items-end">
-                  <label class="grid gap-1"><span>{{ composerText.pollDuration }}</span><input class="px-2 h-8 max-w-32 bg-panel border border-field-line rounded-lg" type="number" min="1" max="525600" name="pollMinutes" value="1440"></label>
-                  <label class="inline-flex gap-1.5 items-center"><input type="checkbox" name="pollMultiple"> {{ composerText.multipleChoices }}</label>
-                  <label class="inline-flex gap-1.5 items-center"><input type="checkbox" name="pollHideTotals"> {{ composerText.hideTotals }}</label>
-                </div>
-                <label class="grid gap-1">
-                  <span>{{ composerText.mastodonQuote }}</span>
-                  <input class="px-2 h-8 text-ink text-ui bg-panel border border-field-line rounded-lg" type="url" maxlength="2048" name="mastodonQuote" data-mastodon-quote>
-                </label>
-                <p class="m-0 text-muted">{{ composerText.mastodonPollHelp }}</p>
-              </div>
-            </details>
-            <details class="w-full text-body text-xs" x-show="showBlueskyOptions()">
-              <summary class="font-medium cursor-pointer">{{ composerText.blueskyQuoteLabels }}</summary>
-              <div class="grid gap-2 pt-2">
-                <label class="grid gap-1">
-                  <span>{{ composerText.blueskyQuote }}</span>
-                  <input class="px-2 h-8 text-ink text-ui bg-panel border border-field-line rounded-lg" type="text" maxlength="2048" name="blueskyQuote" data-bluesky-quote>
-                </label>
-                <label class="grid gap-1">
-                  <span>{{ composerText.contentLabels }}</span>
-                  <input class="px-2 h-8 text-ink text-ui bg-panel border border-field-line rounded-lg" type="text" maxlength="1290" placeholder="nudity, graphic-media" name="blueskyLabels" data-bluesky-labels>
-                </label>
-                <p class="m-0 text-muted">{{ composerText.blueskyThreadHelp }}</p>
-              </div>
-            </details>
-          </form>
+        <div x-cloak x-show="showLanguage()">
+          <WorkspaceDeferredContent name="composer-network-options" revealAfterLoad :active="showLanguage()">
+            <div class="flex flex-wrap gap-2 items-center pb-3 px-3" data-post-options>
+              <label class="inline-flex gap-1.5 items-center text-muted text-xs" x-show="showLanguage()">
+                <span>{{ composerText.postLanguage }}</span>
+                <select class="px-2 h-8 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" x-model="postLanguage" data-post-language>
+                  <option x-for="option in languageOptions()" :value="option.value" :selected="option.value === postLanguage()" :text="option.label"></option>
+                </select>
+              </label>
+              <label class="inline-flex gap-1.5 items-center text-muted text-xs" x-show="showMastodonOptions()">
+                <span>Mastodon</span>
+                <select class="px-2 h-8 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" x-model="mastodonVisibility" aria-label="{{ composerText.mastodonVisibility }}" data-mastodon-visibility>
+                  <option value="public">{{ composerText.public }}</option>
+                  <option value="unlisted">{{ composerText.quietPublic }}</option>
+                  <option value="private">{{ composerText.followers }}</option>
+                  <option value="direct">{{ composerText.mentioned }}</option>
+                </select>
+              </label>
+              <input class="flex-1 px-2.5 h-8 min-w-48 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" type="text" maxlength="500" placeholder="{{ composerText.mastodonWarning }}" aria-label="{{ composerText.mastodonWarningLabel }}" x-show="showMastodonOptions()" x-model="mastodonSpoiler" data-mastodon-spoiler>
+              <form class="contents" @submit.prevent="markEdited">
+                <details class="w-full text-body text-xs" x-show="showMastodonOptions()">
+                  <summary class="font-medium cursor-pointer">{{ composerText.mastodonPollQuote }}</summary>
+                  <div class="grid gap-2 pt-2">
+                    <label class="grid gap-1">
+                      <span>{{ composerText.pollChoices }}</span>
+                      <textarea class="p-2 text-ink text-ui bg-panel border border-field-line rounded-lg" maxlength="5000" rows="3" name="pollChoices" :value="networkFields().pollChoices" @input="setNetworkField('pollChoices', $event.target.value)" data-mastodon-poll></textarea>
+                    </label>
+                    <div class="flex flex-wrap gap-2 items-end">
+                      <label class="grid gap-1"><span>{{ composerText.pollDuration }}</span><input class="px-2 h-8 max-w-32 bg-panel border border-field-line rounded-lg" type="number" min="1" max="525600" name="pollMinutes" :value="networkFields().pollMinutes" @input="setNetworkField('pollMinutes', $event.target.value)"></label>
+                      <label class="inline-flex gap-1.5 items-center"><input type="checkbox" name="pollMultiple" :checked="networkFields().pollMultiple" @change="setNetworkField('pollMultiple', $event.target.checked)"> {{ composerText.multipleChoices }}</label>
+                      <label class="inline-flex gap-1.5 items-center"><input type="checkbox" name="pollHideTotals" :checked="networkFields().pollHideTotals" @change="setNetworkField('pollHideTotals', $event.target.checked)"> {{ composerText.hideTotals }}</label>
+                    </div>
+                    <label class="grid gap-1">
+                      <span>{{ composerText.mastodonQuote }}</span>
+                      <input class="px-2 h-8 text-ink text-ui bg-panel border border-field-line rounded-lg" type="url" maxlength="2048" name="mastodonQuote" :value="networkFields().mastodonQuote" @input="setNetworkField('mastodonQuote', $event.target.value)" data-mastodon-quote>
+                    </label>
+                    <p class="m-0 text-muted">{{ composerText.mastodonPollHelp }}</p>
+                  </div>
+                </details>
+                <details class="w-full text-body text-xs" x-show="showBlueskyOptions()">
+                  <summary class="font-medium cursor-pointer">{{ composerText.blueskyQuoteLabels }}</summary>
+                  <div class="grid gap-2 pt-2">
+                    <label class="grid gap-1">
+                      <span>{{ composerText.blueskyQuote }}</span>
+                      <input class="px-2 h-8 text-ink text-ui bg-panel border border-field-line rounded-lg" type="text" maxlength="2048" name="blueskyQuote" :value="networkFields().blueskyQuote" @input="setNetworkField('blueskyQuote', $event.target.value)" data-bluesky-quote>
+                    </label>
+                    <label class="grid gap-1">
+                      <span>{{ composerText.contentLabels }}</span>
+                      <input class="px-2 h-8 text-ink text-ui bg-panel border border-field-line rounded-lg" type="text" maxlength="1290" placeholder="nudity, graphic-media" name="blueskyLabels" :value="networkFields().blueskyLabels" @input="setNetworkField('blueskyLabels', $event.target.value)" data-bluesky-labels>
+                    </label>
+                    <p class="m-0 text-muted">{{ composerText.blueskyThreadHelp }}</p>
+                  </div>
+                </details>
+              </form>
+            </div>
+          </WorkspaceDeferredContent>
         </div>
 
-        <details class="mb-3 mx-3 text-ui" x-show="showLinkedInComment() || showInstagramComment()" data-first-comments>
+        <details class="mb-3 mx-3 text-ui" x-show="showFirstComments()" @toggle="firstCommentsOpen.set($event.currentTarget.open)" data-first-comments>
           <summary class="w-fit text-muted cursor-pointer">{{ composerText.firstComments }}</summary>
-          <div class="grid gap-2 mt-2">
-            <label class="grid gap-1 text-muted text-xs" x-show="showLinkedInComment()">
-              <span>{{ composerText.linkedinComment }}</span>
-              <textarea class="p-2 w-full text-ink text-ui bg-panel border border-field-line rounded-lg focus:border-info-solid" rows="2" maxlength="1250" x-model="linkedinFirstComment" @input="queueDraftSave()"></textarea>
-            </label>
-            <label class="grid gap-1 text-muted text-xs" x-show="showInstagramComment()">
-              <span>{{ composerText.instagramComment }}</span>
-              <textarea class="p-2 w-full text-ink text-ui bg-panel border border-field-line rounded-lg focus:border-info-solid" rows="2" maxlength="1250" x-model="instagramFirstComment" @input="queueDraftSave()"></textarea>
-            </label>
-            <p class="m-0 text-muted text-xs">{{ composerText.firstCommentHelp }}</p>
-          </div>
+          <WorkspaceDeferredContent name="composer-first-comments" revealAfterLoad :active="firstCommentsOpen() && showFirstComments()">
+            <div class="grid gap-2 mt-2">
+              <label class="grid gap-1 text-muted text-xs" x-show="showLinkedInComment()">
+                <span>{{ composerText.linkedinComment }}</span>
+                <textarea class="p-2 w-full text-ink text-ui bg-panel border border-field-line rounded-lg focus:border-info-solid" rows="2" maxlength="1250" x-model="linkedinFirstComment" @input="queueDraftSave()"></textarea>
+              </label>
+              <label class="grid gap-1 text-muted text-xs" x-show="showInstagramComment()">
+                <span>{{ composerText.instagramComment }}</span>
+                <textarea class="p-2 w-full text-ink text-ui bg-panel border border-field-line rounded-lg focus:border-info-solid" rows="2" maxlength="1250" x-model="instagramFirstComment" @input="queueDraftSave()"></textarea>
+              </label>
+              <p class="m-0 text-muted text-xs">{{ composerText.firstCommentHelp }}</p>
+            </div>
+          </WorkspaceDeferredContent>
         </details>
 
         <footer class="flex flex-col gap-3 items-stretch justify-between sm:flex-row sm:items-center p-3 border-line border-t">
@@ -313,6 +319,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     import { CHANNELS_PATH } from '../../app/Support/settings-paths'
     import { countText } from '../../app/Support/Social/count-text'
     import { instantFromWallTime, systemTimeZone } from '../../app/Support/time'
+    import type { ComposerNetworkFields } from '../assets/scripts/composer-network-options'
     import type { ComposerAction, ComposerDraft, ComposerFormat } from '../functions/composer-draft'
     import { COMPOSER_AUTOSAVE_KEY, COMPOSER_DEFAULT_FORMAT_KEY, COMPOSER_DRAFT_KEY, readComposerDraft, writeComposerDraft } from '../functions/composer-draft'
     import type { ComposerImage } from '../functions/composer-media'
@@ -656,7 +663,17 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const mastodonSpoiler = state('')
     const linkedinFirstComment = state('')
     const instagramFirstComment = state('')
-    const networkOptionsForm = useRef('networkOptionsForm')
+    const firstCommentsOpen = state(false)
+    const emptyNetworkFields: ComposerNetworkFields = {
+      pollChoices: '',
+      pollMinutes: '1440',
+      pollMultiple: false,
+      pollHideTotals: false,
+      mastodonQuote: '',
+      blueskyQuote: '',
+      blueskyLabels: '',
+    }
+    const networkFields = state(emptyNetworkFields)
     const postTitle = state('')
     const postImageUrl = state('')
     const editHeading = state('')
@@ -666,6 +683,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const showLinkedInComment = derived(() => selectedNetworkIds().includes('linkedin'))
     const showInstagramComment = derived(() => selectedNetworkIds().includes('instagram')
       && (Boolean(instagramFirstComment()) || providers().some(provider => provider.provider === 'instagram' && provider.firstCommentsEnabled)))
+    const showFirstComments = derived(() => showLinkedInComment() || showInstagramComment())
     const showBlueskyOptions = derived(() => selectedNetworkIds().includes('bluesky'))
     const showLanguage = derived(() => showBlueskyOptions() || showMastodonOptions())
     const languageOptions = state<Array<{ value: string, label: string }>>([])
@@ -680,11 +698,16 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       return import(path)
     }
 
+    function setNetworkField<Key extends keyof ComposerNetworkFields>(key: Key, value: ComposerNetworkFields[Key]) {
+      networkFields.update(fields => ({ ...fields, [key]: value }))
+      markEdited()
+    }
+
     async function postOptions() {
       const mastodon = showMastodonOptions()
       const bluesky = showBlueskyOptions()
       const advanced = mastodon || bluesky
-        ? (await loadNetworkOptions()).readNetworkOptions(networkOptionsForm.current, { mastodon, bluesky })
+        ? (await loadNetworkOptions()).readNetworkOptions(networkFields(), { mastodon, bluesky })
         : {}
       return {
         language: showLanguage() ? postLanguage() : '',
@@ -701,7 +724,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       mastodonSpoiler.set('')
       linkedinFirstComment.set('')
       instagramFirstComment.set('')
-      networkOptionsForm.current?.reset()
+      networkFields.set(emptyNetworkFields)
     }
     const composedTitle = () => postTitle().trim() || undefined
 
@@ -1026,8 +1049,9 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       const { readQueuedAttachments, readQueuedVariants } = await loadSubmission()
       const { images, previews } = readQueuedAttachments(item, locale)
       if (images.length) await loadAttachmentRules()
-      if (item.options?.mastodon || item.options?.bluesky)
-        (await loadNetworkOptions()).restoreNetworkOptions(networkOptionsForm.current, item.options)
+      networkFields.set(item.options?.mastodon || item.options?.bluesky
+        ? (await loadNetworkOptions()).restoreNetworkOptions(item.options, emptyNetworkFields)
+        : emptyNetworkFields)
       editingId.set(item.id)
       editingDraft.set(item.status === 'draft')
       editHeading.set(item.thread ? copy.editingThread : numberedPost(copy.editingPost, item.id))

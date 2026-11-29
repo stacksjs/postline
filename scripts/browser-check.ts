@@ -1282,21 +1282,31 @@ async function checkFirstComments(cdp: Cdp): Promise<void> {
   const details = "document.querySelector('[data-first-comments]')"
   const field = `${details}.querySelector('textarea')`
   const draft = "JSON.parse(localStorage.getItem('postline:composer-draft:v1') || '{}')"
+  const openComments = async () => {
+    const summary = `${details}.querySelector('summary')`
+    await waitUntil('The first-comment disclosure is available', () => evaluate<boolean>(cdp, `Boolean(${summary}?.getClientRects().length)`), 5_000)
+    if (production && !await evaluate<boolean>(cdp, `!${field} && ${details}.querySelector('[data-stx-fragment="request:composer-first-comments"]')?.childNodes.length === 0`))
+      fail('composer', 'first comments', 'the closed disclosure loaded its fields')
+    await evaluate(cdp, `${summary}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('Opening First comments loads its fields and keeps focus on the disclosure', () => evaluate<boolean>(cdp, `
+      Boolean(${field}?.getClientRects().length) && document.activeElement === ${summary}
+    `), 5_000)
+  }
   let fixturePost = 0
   try {
     await auditPage(`${site}/composer`, { cdp })
     await waitUntil('Composer offers the connected LinkedIn Page', () => evaluate<boolean>(cdp, `Boolean(${provider})`), 5_000)
     if (!await evaluate<boolean>(cdp, `${provider}.getAttribute('aria-pressed') === 'true'`))
       await evaluate(cdp, `${provider}.click()`)
-    await evaluate(cdp, `${details}.querySelector('summary').focus()`)
-    await pressKey(cdp, 'Enter', 13)
-    await waitUntil('First comments can be opened with the keyboard', () => evaluate<boolean>(cdp, `${field}.getClientRects().length > 0`), 5_000)
+    await openComments()
     await checkAccessibleControls(cdp, 'composer (first comments)')
     await evaluate(cdp, `${field}.focus()`)
     await cdp.send('Input.insertText', { text: body })
     await waitUntil('The local draft preserves a comment', () => evaluate<boolean>(cdp, `${draft}.firstComments?.linkedin === ${JSON.stringify(body)}`), 5_000)
 
     await auditPage(`${site}/composer`, { cdp })
+    await openComments()
     await waitUntil('Composer reloads the first comment', () => evaluate<boolean>(cdp, `${field}?.value === ${JSON.stringify(body)}`), 5_000)
     const created = await evaluate<{ data?: { postId: number } }>(cdp, `fetch('/api/postline/queue', {
       method: 'POST', body: new URLSearchParams({
@@ -1306,6 +1316,7 @@ async function checkFirstComments(cdp: Cdp): Promise<void> {
     fixturePost = created.data?.postId || 0
     if (!fixturePost) throw new Error('Could not save the first-comment draft.')
     await auditPage(`${site}/composer?edit=${fixturePost}`, { cdp })
+    await openComments()
     await waitUntil('Editing a queued draft restores its comment', () => evaluate<boolean>(cdp, `${field}?.value === ${JSON.stringify(body)}`), 5_000)
 
     fixture.query("UPDATE posts SET status = 'published', published_at = CURRENT_TIMESTAMP WHERE id = ?").run(fixturePost)
@@ -1501,6 +1512,17 @@ async function checkComposerNetworkOptions(cdp: Cdp): Promise<void> {
   const choices = ['Sunrise', 'Sunset'].join('\n')
   const quote = 'https://bsky.app/profile/example.test/post/3j2'
   await evaluate(cdp, "localStorage.removeItem('postline:composer-draft:v1')")
+  if (production) {
+    await auditPage(`${site}/composer?setup=1&target=blog`, { cdp })
+    await waitUntil('The Blog-only Composer is ready', () => evaluate<boolean>(cdp, `
+      document.querySelector('[data-provider-toggle=blog]')?.getAttribute('aria-pressed') === 'true'
+    `), 5_000)
+    if (!await evaluate<boolean>(cdp, `
+      document.querySelector('[data-stx-fragment="request:composer-network-options"]')?.childNodes.length === 0
+        && !document.querySelector('[data-post-options]')
+    `)) fail('composer', 'provider options', 'the Blog-only composer loaded the Mastodon and Bluesky fields')
+    await evaluate(cdp, "localStorage.removeItem('postline:composer-draft:v1')")
+  }
   await auditPage(`${site}/composer`, { cdp })
   const field = (name: string) => `document.querySelector('form [name=${name}]')`
   const target = (provider: string) => `document.querySelector('[data-provider-toggle^="${provider}:"]')`
@@ -1524,10 +1546,11 @@ async function checkComposerNetworkOptions(cdp: Cdp): Promise<void> {
     const editor = document.querySelector('[data-bluesky-text]')
     editor.value = ${JSON.stringify(text)}
     editor.dispatchEvent(new Event('input', { bubbles: true }))
-    ${field('pollChoices')}.value = ${JSON.stringify(choices)}
-    ${field('pollMultiple')}.checked = true
-    ${field('blueskyQuote')}.value = ${JSON.stringify(quote)}
-    ${field('blueskyLabels')}.value = 'graphic-media'
+    for (const [input, value] of [[${field('pollChoices')}, ${JSON.stringify(choices)}], [${field('blueskyQuote')}, ${JSON.stringify(quote)}], [${field('blueskyLabels')}, 'graphic-media']]) {
+      input.value = value
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    ${field('pollMultiple')}.click()
     editor.focus()
   })()`)
   await pressKey(cdp, 's', 83, 4)
@@ -1540,12 +1563,32 @@ async function checkComposerNetworkOptions(cdp: Cdp): Promise<void> {
     return typeof id === 'number'
   }, 5_000)
 
-  await auditPage(`${site}/composer?edit=${id}`, { cdp })
-  await waitUntil('Opening a queued draft restores its poll, labels and quote', () => evaluate<boolean>(cdp, `
-    ${field('pollChoices')}?.value === ${JSON.stringify(choices)}
-      && ${field('pollMultiple')}?.checked
-      && ${field('blueskyQuote')}?.value === ${JSON.stringify(quote)}
-      && ${field('blueskyLabels')}?.value === 'graphic-media'`), 5_000)
+  const gate = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
+    const read = window.fetch.bind(window)
+    window.fetch = async (input, options) => {
+      if (new Headers(options?.headers).get('X-STX-Deferred-Fragment') === 'composer-network-options')
+        await new Promise(resolve => { window.releaseComposerOptions = resolve })
+      return read(input, options)
+    }
+  ` })
+  try {
+    await auditPage(`${site}/composer?edit=${id}`, { cdp })
+    if (production) {
+      await waitUntil('The queued draft is open while its provider controls are still loading', () => evaluate<boolean>(cdp, `
+        Boolean(window.releaseComposerOptions && document.querySelector('[data-edit-banner]')?.getClientRects().length)
+          && !${field('pollChoices')}
+      `), 5_000)
+      await evaluate(cdp, 'window.releaseComposerOptions()')
+    }
+    await waitUntil('Opening a queued draft restores its poll, labels and quote', () => evaluate<boolean>(cdp, `
+      ${field('pollChoices')}?.value === ${JSON.stringify(choices)}
+        && ${field('pollMultiple')}?.checked
+        && ${field('blueskyQuote')}?.value === ${JSON.stringify(quote)}
+        && ${field('blueskyLabels')}?.value === 'graphic-media'`), 5_000)
+  }
+  finally {
+    await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: gate.identifier })
+  }
 }
 
 async function checkComposerVideo(cdp: Cdp): Promise<void> {
