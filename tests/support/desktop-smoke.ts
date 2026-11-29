@@ -766,6 +766,12 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     check('an observed X post can settle its Queue receipt without another submission', linked.status === 200 && replayMatch.status === 422
       && linkedRow?.status === 'published' && linkedRow?.providers?.[0]?.remoteUrl === 'https://x.com/postline_test/status/246811'
       && !linkedRow?.providers?.[0]?.xBrowserReview && JSON.parse((await submit('claim')).text)?.data === null)
+    const browserAnalytics = await call('GET', '/api/postline/analytics?days=30&page=1')
+    const observedMetricsTarget = JSON.parse(browserAnalytics.text)?.data?.posts
+      .find((post: { id: number }) => post.id === linkedRow?.id)?.targets[0]?.browserPost
+    check('compiled Analytics offers a browser metrics target for the confirmed published X post',
+      browserAnalytics.status === 200 && observedMetricsTarget?.handle === 'postline_test' && observedMetricsTarget?.id === '246811')
+
     async function browserThread(texts: string[], ids: string[], schedule: boolean, mixed = false) {
       const input = { text: texts[0]!, thread: JSON.stringify(texts), providers: `twitter:${selected?.id}${mixed ? ',blog' : ''}` }
       const saved = schedule ? await call('POST', '/api/postline/queue', {

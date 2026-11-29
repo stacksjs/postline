@@ -85,6 +85,8 @@ choose **Read visible engagement** in Postline. Exact counts shown on your own p
 in Analytics. This reads the open page through WebKit and needs no developer
 app credentials.
 
+To refresh one published post, select **Read X engagement** on its row in **Analytics**. Postline opens that post in the same X browser session and saves the exact counts it can read.
+
 For Listening, create an active watch with **X** selected and choose **X
 browser session** under **X source**. Choose **Open X Mentions** in Channels, or
 open Search in the X window. Once the results load, choose **Import visible mentions**. Posts matching the

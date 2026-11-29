@@ -3989,6 +3989,74 @@ async function checkTrackedLinks(cdp: Cdp): Promise<void> {
   }
 }
 
+async function checkSelectedXPostMetrics(cdp: Cdp): Promise<void> {
+  const endpoint = '/api/postline/twitter/browser-session'
+  const buttonLabel = spanishWorkspace ? 'Leer interacción en X de Tracked example' : 'Read X engagement for Tracked example'
+  const statusLabel = spanishWorkspace ? 'Interacciones actualizadas.' : 'Engagement refreshed.'
+  const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
+    const send = window.fetch.bind(window)
+    const profile = 'postline-x-metrics-fixture'
+    window.xPostMeasures = []
+    window.craft = { app: { nativePlatformControls: false }, capabilities: { nativePlatformControls: false }, window: {
+      async openExternal(options) {
+        window.xPostWindow = options
+        return { name: profile }
+      },
+      async _call(action, input, name) {
+        if (name !== profile) throw new Error('Unexpected profile')
+        if (action === 'loadURL') window.xPostUrl = input.url
+        else if (action === 'executeJavaScript' && input.code.includes('"post-metrics", "246811"')) {
+          await new Promise(resolve => { window.releaseXPostMetrics = resolve })
+          return JSON.stringify({ state: 'connected', handle: 'postline_test', measurements: [
+            { id: 'other', counts: { likes: 99 } }, { id: '246811', counts: { likes: 3 } },
+          ] })
+        }
+        else throw new Error('Unexpected X browser operation')
+      },
+    } }
+    window.fetch = (input, options) => {
+      const url = new URL(input instanceof Request ? input.url : input, location.href)
+      if (url.pathname === '${endpoint}')
+        return Promise.resolve(Response.json({ ok: true, data: { profile, handle: 'postline_test', needsCheck: false } }))
+      if (url.pathname === '${endpoint}/metrics') {
+        window.xPostMeasures.push(JSON.parse(options.body))
+        return Promise.resolve(Response.json({ ok: true, data: { synced: 1 } }))
+      }
+      if (url.pathname !== '/api/postline/analytics' || !url.searchParams.has('page')) return send(input, options)
+      return Promise.resolve(Response.json({ ok: true, data: {
+        totalPosts: 1, stats: { minSample: 3 }, series: [], channelMix: [], windows: [], page: 1, pageCount: 1,
+        posts: [{ id: 1, title: 'Tracked example', publishedAt: '2026-11-25 10:00:00', targets: [{
+          id: 1, provider: 'twitter', handle: 'postline_test', counts: window.xPostMeasures.length ? { likes: 3 } : {},
+          browserPost: { id: '246811', handle: 'postline_test' },
+        }] }],
+      } }))
+    }
+  ` })
+  const button = `document.querySelector('button[aria-label="${buttonLabel}"]')`
+  const moduleLoaded = "performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname.startsWith('/assets/scripts/x-browser-review.'))"
+  try {
+    await auditPage(`${site}/analytics`, { cdp })
+    await waitUntil('Analytics offers the tracked X post’s browser action', () => evaluate<boolean>(cdp, `
+      Boolean(${button}?.getClientRects().length)`), 5_000)
+    if (production && await evaluate<boolean>(cdp, moduleLoaded))
+      throw new Error('Analytics loads the X review module before the owner selects a post.')
+    await evaluate(cdp, `${button}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('The selected post opens in the existing profile and the action stays focused while reading', () => evaluate<boolean>(cdp, `
+      window.releaseXPostMetrics && window.xPostWindow.name === window.xPostWindow.dataStore
+        && window.xPostUrl === 'https://x.com/postline_test/status/246811'
+        && ${button}?.getAttribute('aria-busy') === 'true' && document.activeElement === ${button}`), 5_000)
+    await evaluate(cdp, 'window.releaseXPostMetrics()')
+    await waitUntil('Analytics saves the selected counts and displays the completion feedback', () => evaluate<boolean>(cdp, `
+      ${button}?.getAttribute('aria-busy') === 'false'
+        && JSON.stringify(window.xPostMeasures) === JSON.stringify([{ handle: 'postline_test', measurements: [{ id: '246811', counts: { likes: 3 } }] }])
+        && [...document.querySelectorAll('[data-postline-page=analytics] [role=status]')].some(node => node.textContent === ${JSON.stringify(statusLabel)})`), 5_000)
+  }
+  finally {
+    await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier })
+  }
+}
+
 async function checkAnalytics(cdp: Cdp): Promise<void> {
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     const actualFetch = window.fetch.bind(window)
@@ -6324,6 +6392,7 @@ async function checkWorkspace(cdp: Cdp): Promise<void> {
   await checkCampaignScheduling(cdp)
   await checkCampaignLocalDates(cdp)
   await checkAnalytics(cdp)
+  await checkSelectedXPostMetrics(cdp)
   await checkTrackedLinks(cdp)
   await checkListStates(cdp)
   await checkComposerNetworkOptions(cdp)
@@ -6380,6 +6449,7 @@ ${migration.stderr.toString()}`)
     else if (spanishWorkspace) {
       await checkSpanishShell(cdp)
       await checkSpanishWorkspace(cdp)
+      await checkSelectedXPostMetrics(cdp)
       await checkUnreadableNetworkApp(cdp)
       await checkListStates(cdp)
       await checkXBrowserSession(cdp)

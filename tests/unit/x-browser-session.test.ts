@@ -171,6 +171,9 @@ describe('X session browser reads', () => {
             closest: (name: string) => name === 'article' ? inner ? {} : article : { getAttribute: () => `/${author}/status/${id}` },
             getAttribute: () => postedAt,
           }
+          if (selector.includes('"like"')) return {
+            textContent: id, getAttribute: () => '', getClientRects: () => [1], closest: () => article,
+          }
           if (selector.includes('tweetText')) return {
             innerText: 'Postline example.org/hi…',
             closest: () => article,
@@ -192,6 +195,15 @@ describe('X session browser reads', () => {
     expect(inspectXPage(page, 'https://x.com/other_user/status/42', 'post')).not.toHaveProperty('posts')
     expect(inspectXPage(page, 'https://x.com/postline_test', 'post')).not.toHaveProperty('posts')
     expect(inspectXPage(page, 'https://x.com/postline_test/status/44', 'post')).toMatchObject({ posts: [] })
+    expect(inspectXPage(page, 'https://x.com/postline_test/status/42', 'post-metrics', '42')).toMatchObject({
+      measurements: [{ id: '42', counts: { likes: 42 } }],
+    })
+    expect(inspectXPage(page, 'https://x.com/postline_test/status/43', 'post-metrics', '42')).toMatchObject({
+      measurements: [], readIssue: 'layout',
+    })
+    expect(inspectXPage(page, 'https://x.com/other_user/status/42', 'post-metrics', '42')).toMatchObject({
+      measurements: [], readIssue: 'layout',
+    })
   })
 
   test('distinguishes an empty X timeline from one that cannot be read', () => {

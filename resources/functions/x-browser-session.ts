@@ -9,7 +9,7 @@ interface XBrowserPost {
   postedAt: string
 }
 
-type XBrowserRead = 'sign-in' | 'listening' | 'metrics' | 'post'
+type XBrowserRead = 'sign-in' | 'listening' | 'metrics' | 'post' | 'post-metrics'
 
 type XBrowserStatus =
   | { state: 'connected', handle: string, measurements: Array<{ id: string, counts: EngagementCounts }>, posts?: XBrowserPost[], readIssue?: 'layout' | 'loading' }
@@ -79,7 +79,7 @@ export async function removeXBrowserProfile(host: unknown, profile: string): Pro
 }
 
 /** Read the account and the requested data from the open X page. */
-export function inspectXPage(page: Document, href: string, read: XBrowserRead = 'sign-in', query?: string): XBrowserStatus {
+export function inspectXPage(page: Document, href: string, read: XBrowserRead = 'sign-in', expected?: string): XBrowserStatus {
   const url = new URL(href)
   if (!['https://x.com', 'https://twitter.com'].includes(url.origin))
     return { state: 'unavailable' }
@@ -98,18 +98,20 @@ export function inspectXPage(page: Document, href: string, read: XBrowserRead = 
     const handle = /^\/([A-Za-z0-9_]{1,15})\/?$/.exec(profile.pathname)?.[1]
     if (profile.origin === url.origin && handle) {
       const measurements: Array<{ id: string, counts: EngagementCounts }> = []
-      if (query !== undefined && (url.pathname !== '/search' || url.searchParams.get('q') !== query || url.searchParams.get('f') !== 'live'))
+      if (read === 'listening' && expected !== undefined && (url.pathname !== '/search' || url.searchParams.get('q') !== expected || url.searchParams.get('f') !== 'live'))
         return { state: 'connected', handle, measurements, readIssue: 'layout' }
       const listening = read === 'listening' && ['/search', '/notifications/mentions'].includes(url.pathname)
       const column = listening ? page.querySelector('[data-testid="primaryColumn"]') : null
       if (listening && !column)
         return { state: 'connected', handle, measurements, readIssue: 'loading' }
 
-      const status = read === 'post' ? /^\/([A-Za-z0-9_]{1,15})\/status\/([1-9][0-9]{0,18})\/?$/.exec(url.pathname) : null
+      const status = read === 'post' || read === 'post-metrics' ? /^\/([A-Za-z0-9_]{1,15})\/status\/([1-9][0-9]{0,18})\/?$/.exec(url.pathname) : null
       const ownPost = status?.[1]?.toLowerCase() === handle.toLowerCase() ? status?.[2] : undefined
-      const posts: XBrowserPost[] | undefined = listening || ownPost ? [] : undefined
+      if (read === 'post-metrics' && (!ownPost || ownPost !== expected))
+        return { state: 'connected', handle, measurements, readIssue: 'layout' }
+      const posts: XBrowserPost[] | undefined = listening || (read === 'post' && ownPost) ? [] : undefined
       let recognizedPost = false
-      if (read === 'metrics' || posts) {
+      if (read === 'metrics' || read === 'post-metrics' || posts) {
         const timeline = column ?? page
         const articles = timeline.querySelectorAll('article[data-testid="tweet"], [data-navigation-stop] > article')
         for (const article of Array.from(articles).slice(0, 100)) {
@@ -142,6 +144,7 @@ export function inspectXPage(page: Document, href: string, read: XBrowserRead = 
             continue
           }
           if (authorHandle.toLowerCase() !== handle.toLowerCase()) continue
+          if (read === 'post-metrics' && (id !== ownPost || time?.closest('article') !== article)) continue
 
           const counts: EngagementCounts = {}
           const selectors = {
@@ -179,10 +182,10 @@ export function inspectXPage(page: Document, href: string, read: XBrowserRead = 
   return { state: 'unavailable' }
 }
 
-export async function readXBrowserSession(browser: XBrowserWindow, name: string, read: XBrowserRead = 'sign-in', query?: string): Promise<XBrowserStatus> {
+export async function readXBrowserSession(browser: XBrowserWindow, name: string, read: XBrowserRead = 'sign-in', expected?: string): Promise<XBrowserStatus> {
   try {
     const result = await browser._call('executeJavaScript', {
-      code: `JSON.stringify((${inspectXPage.toString()})(document, location.href, ${JSON.stringify(read)}, ${JSON.stringify(query)}))`,
+      code: `JSON.stringify((${inspectXPage.toString()})(document, location.href, ${JSON.stringify(read)}, ${JSON.stringify(expected)}))`,
     }, name)
     if (typeof result !== 'string') return { state: 'unavailable' }
     const status: XBrowserStatus = JSON.parse(result)

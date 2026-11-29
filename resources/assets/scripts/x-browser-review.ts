@@ -25,3 +25,41 @@ export function reviewXPost(browser: XBrowserWindow, handle: string, confirmPost
     return current.posts[0]
   })
 }
+
+
+export function readXPostMetrics(
+  browser: XBrowserWindow,
+  post: { handle: string, id: string },
+  copy: { signIn: string, unavailable: string },
+  signal: AbortSignal,
+): Promise<number> {
+  return withXBrowserProfile(async () => {
+    const endpoint = '/api/postline/twitter/browser-session'
+    const { data: session } = await requestJson(endpoint, { signal, cache: 'no-store' })
+    if (session.needsCheck || session.needsLayoutCheck || session.handle?.toLowerCase() !== post.handle.toLowerCase())
+      throw new Error(copy.signIn)
+
+    const url = `https://x.com/${encodeURIComponent(post.handle)}/status/${encodeURIComponent(post.id)}`
+    const profile = session.profile
+    await openXBrowser(browser, profile, url)
+    signal.throwIfAborted()
+    await browser._call('loadURL', { url }, profile)
+
+    for (let attempt = 0; attempt < 12; attempt++) {
+      if (attempt) await new Promise(resolve => setTimeout(resolve, 500))
+      signal.throwIfAborted()
+      const result = await readXBrowserSession(browser, profile, 'post-metrics', post.id)
+      if (result.state === 'signed-out' || result.state === 'needs-attention')
+        throw new Error(copy.signIn)
+      if (result.state !== 'connected') continue
+      if (result.handle.toLowerCase() !== post.handle.toLowerCase()) throw new Error(copy.signIn)
+      const measurement = result.readIssue ? undefined : result.measurements.find(report => report.id === post.id)
+      if (!measurement) continue
+      const { data } = await requestJson(`${endpoint}/metrics`, {
+        method: 'POST', signal, body: JSON.stringify({ handle: result.handle, measurements: [measurement] }),
+      }, copy.unavailable)
+      return Number(data.synced ?? 0)
+    }
+    throw new Error(copy.unavailable)
+  }, signal)
+}

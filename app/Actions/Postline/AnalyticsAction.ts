@@ -3,6 +3,7 @@ import { Action } from '@stacksjs/actions'
 import { db } from '@stacksjs/database'
 import { response } from '@stacksjs/router'
 import { networkApps } from '../../Services/NetworkAppService'
+import { supportsLocalTwitterBrowser, twitterBrowserSession } from '../../Services/Social/TwitterBrowserSession'
 import { workspace } from '../../Services/WorkspaceService'
 import { actionFailure } from '../../Support/Http/action-error'
 import { readEngagementMetrics, summarizeEngagement } from '../../Support/Social/engagement-analytics'
@@ -57,12 +58,12 @@ export default new Action({
         .selectFrom('post_targets')
         .innerJoin('posts', 'posts.id', '=', 'post_targets.post_id')
         .leftJoin('social_identities', 'social_identities.id', '=', 'post_targets.social_identity_id')
-        .select(['post_targets.id', 'post_targets.post_id', 'post_targets.provider', 'post_targets.created_at', 'post_targets.metrics', 'social_identities.handle'])
+        .select(['post_targets.id', 'post_targets.post_id', 'post_targets.provider', 'post_targets.created_at', 'post_targets.metrics', 'post_targets.remote_uri', 'social_identities.handle'])
         .where('post_targets.status', '=', 'published')
         .where('posts.status', '=', 'published')
         .where('posts.published_at', '>=', sinceKey)
         .where('posts.published_at', '<=', untilKey)
-        .execute() as Array<{ id: number, post_id: number, provider: string, created_at: string, metrics: string | null, handle: string | null }>
+        .execute() as Array<{ id: number, post_id: number, provider: string, created_at: string, metrics: string | null, remote_uri: string | null, handle: string | null }>
 
       // Fill each UTC calendar day, so a gap stays visible as zero.
       const byDay = new Map<string, number>()
@@ -118,9 +119,25 @@ export default new Action({
         ? await database.selectFrom('posts').select(['id', 'title', 'body']).where('id', 'in', pageIds).execute() as Array<{ id: number, title: string | null, body: string }>
         : []
       const titles = new Map(postContent.map(post => [post.id, (post.title?.trim() || post.body.trim()).slice(0, 160)]))
-      const postTargets = new Map(pageIds.map(id => [id, [] as Array<{ id: number, provider: string, handle: string | null, counts: ReturnType<typeof readEngagementMetrics> }>]))
-      for (const target of targets)
-        postTargets.get(target.post_id)?.push({ id: target.id, provider: target.provider, handle: target.handle, counts: readEngagementMetrics(target.metrics) })
+      const session = pageIds.length && byProvider.has('twitter') && supportsLocalTwitterBrowser() ? await twitterBrowserSession() : null
+      const browserHandle = session && !session.needsCheck && !session.needsLayoutCheck ? session.handle?.toLowerCase() : null
+      const postTargets = new Map(pageIds.map(id => [id, [] as Array<{
+        id: number
+        provider: string
+        handle: string | null
+        counts: ReturnType<typeof readEngagementMetrics>
+        browserPost?: { handle: string, id: string }
+      }>]))
+      for (const target of targets) {
+        const browserPost = target.provider === 'twitter' && target.handle && target.remote_uri
+          && target.handle.toLowerCase() === browserHandle && /^[1-9][0-9]{0,18}$/.test(target.remote_uri)
+          ? { handle: target.handle, id: target.remote_uri }
+          : undefined
+        postTargets.get(target.post_id)?.push({
+          id: target.id, provider: target.provider, handle: target.handle, counts: readEngagementMetrics(target.metrics),
+          ...(browserPost && { browserPost }),
+        })
+      }
 
       return response.json({
         ok: true,

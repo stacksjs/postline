@@ -99,7 +99,7 @@ export const errorStateText = workspaceErrorStateText
               </li>
             </ul>
             <div class="grid gap-2 justify-items-start pb-3.5 px-3.5" :show="data()?.xMetricsEnabled">
-              <Button variant="secondary" size="xs" :aria-disabled="refreshingMetrics()" @click="refreshMetrics" aria-describedby="analytics-refresh-cost">{{ analyticsText.refresh }}</Button>
+              <Button variant="secondary" size="xs" :aria-disabled="Boolean(refreshingMetrics() || readingXPost())" @click="refreshMetrics" aria-describedby="analytics-refresh-cost">{{ analyticsText.refresh }}</Button>
               <p class="m-0 text-muted text-xs" id="analytics-refresh-cost">{{ analyticsText.refreshCost }}</p>
             </div>
             <p class="m-0 pb-3.5 px-3.5 text-body text-xs" role="status" :show="metricsFeedback()" :text="metricsFeedback()"></p>
@@ -147,7 +147,14 @@ export const errorStateText = workspaceErrorStateText
                 <td class="p-3 text-muted whitespace-nowrap" :text="formatPostDate(post.publishedAt, locale, copy.dateUnavailable)"></td>
                 <td class="p-3">
                   <ul class="grid gap-1 m-0 p-0 list-none">
-                    <li x-for="target in post.targets" :key="target.id"><strong :text="providerLabel(target.provider) + (target.handle ? ' · ' + target.handle : '')"></strong> <span class="text-muted" :text="metricsText(target)"></span></li>
+                    <li x-for="target in post.targets" :key="target.id">
+                      <strong :text="providerLabel(target.provider) + (target.handle ? ' · ' + target.handle : '')"></strong>
+                      <span class="text-muted" :text="metricsText(target)"></span>
+                      <WorkspaceActionButton variant="link" className="text-xs" :show="target.browserPost && xBrowser()" :aria-label="words.t('xPostButtonLabel', { title: post.title })"
+                        :aria-disabled="readingXPost() || refreshingMetrics() ? 'true' : 'false'" :aria-busy="readingXPost() === target.id ? 'true' : 'false'" @click="refreshXPost(target)">
+                        {{ analyticsText.xPostButton }}
+                      </WorkspaceActionButton>
+                    </li>
                   </ul>
                   <span class="text-muted" :show="!post.targets.length">{{ analyticsText.noMetrics }}</span>
                 </td>
@@ -176,6 +183,7 @@ export const errorStateText = workspaceErrorStateText
     import { providerLabel } from '../functions/networks'
     import { requestJson } from '../functions/postline-client'
     import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
+    import { xBrowserWindow } from '../functions/x-browser-window'
 
     const { locale: language, messages: copy } = {{ analyticsClient }}
     const words = createI18n({ locale: language, messages: { [language]: copy } })
@@ -195,6 +203,11 @@ export const errorStateText = workspaceErrorStateText
     const chartUnavailable = state(false)
     const refreshingMetrics = state(false)
     const metricsFeedback = state('')
+    const desktop = useNativeDesktop()
+    const xBrowser = state<ReturnType<typeof xBrowserWindow>>(null)
+    desktop.onReady(host => xBrowser.set(xBrowserWindow(host)))
+    const readingXPost = state<number | null>(null)
+    let xRead: AbortController | undefined
     let request: AbortController | undefined
     let chartResult: { signal: AbortSignal, started: boolean } | undefined
     let resultsFragment: HTMLElement | undefined
@@ -257,8 +270,34 @@ export const errorStateText = workspaceErrorStateText
       void loadAnalytics(1)
     }
 
+    async function refreshXPost(target: AnalyticsPayload['posts'][number]['targets'][number]) {
+      const browser = xBrowser()
+      if (!browser || !target.browserPost || readingXPost() || refreshingMetrics()) return
+      const controller = new AbortController()
+      xRead = controller
+      readingXPost.set(target.id)
+      metricsFeedback.set(copy.refreshing)
+      try {
+        const viewCode = '/assets/scripts/view-code.ts'
+        const { loadXBrowserReview } = await import(viewCode) as typeof import('../assets/scripts/view-code')
+        const { readXPostMetrics } = await loadXBrowserReview()
+        const synced = await readXPostMetrics(browser, target.browserPost, { signIn: copy.xPostSignIn, unavailable: copy.xPostUnavailable }, controller.signal)
+        if (controller.signal.aborted) return
+        if (synced) await loadAnalytics(page(), { background: true })
+        if (!controller.signal.aborted) metricsFeedback.set(synced ? copy.refreshed : copy.noNewMetrics)
+      }
+      catch (problem) {
+        if (!controller.signal.aborted)
+          metricsFeedback.set(problem instanceof Error ? problem.message : copy.xPostUnavailable)
+      }
+      finally {
+        readingXPost.set(null)
+        xRead = undefined
+      }
+    }
+
     async function refreshMetrics() {
-      if (refreshingMetrics()) return
+      if (refreshingMetrics() || readingXPost()) return
       refreshingMetrics.set(true)
       metricsFeedback.set(copy.refreshing)
       try {
@@ -338,6 +377,7 @@ export const errorStateText = workspaceErrorStateText
 
     onMount(() => { void loadAnalytics(1) })
     onUnmounted(() => {
+      xRead?.abort()
       request?.abort()
       chart?.destroy()
     })

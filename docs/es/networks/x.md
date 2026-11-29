@@ -40,6 +40,8 @@ Si Postline encuentra resultados visibles que no puede leer, pausa las importaci
 
 Elige **Abrir el perfil de X**. Cuando cargue tu perfil en la ventana de X, selecciona **Leer interacciones visibles** en Postline. Los recuentos exactos que aparecen en tus publicaciones actualizan las publicaciones correspondientes en **Estadísticas**. Postline lee la página abierta mediante WebKit sin pedir credenciales de una aplicación de desarrollador.
 
+Para actualizar una sola publicación, selecciona **Leer interacción en X** en su fila de **Estadísticas**. Postline abre esa publicación en la misma sesión de X en el navegador y guarda los recuentos exactos que puede leer.
+
 En **Escucha social**, crea una regla activa y selecciona **X**. En **Fuente de X**, elige **Sesión de X en el navegador**. Elige **Abrir las menciones de X** en **Canales**, o abre la búsqueda en la ventana de X. Cuando carguen los resultados, selecciona **Importar menciones visibles**. Las publicaciones que coincidan aparecen en **Escucha social**. Las reglas que usan la sesión del navegador no hacen consultas programadas a la API de X. Si seleccionaste otras redes, el programador sigue consultándolas.
 
 Activa **Consultar X en segundo plano** en una regla para que consulte X mientras la aplicación para Mac está abierta, incluso cuando solo aparece en la barra de menús. Postline comprueba una regla activa cada 20 minutos y alterna entre las que tengan esa opción habilitada. Si pausas la regla o desactivas la opción, se detienen sus consultas en segundo plano.
