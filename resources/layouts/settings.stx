@@ -5,7 +5,7 @@
 <script server>
 import { workspaceLocale } from '../../app/Support/Localization/workspace'
 
-useHead({ htmlAttrs: { lang: workspaceLocale } })
+useHead({ htmlAttrs: { lang: workspaceLocale }, bodyAttrs: { 'data-postline-app': '' } })
 </script>
 
 @head

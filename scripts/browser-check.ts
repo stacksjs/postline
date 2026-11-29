@@ -24,7 +24,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { spawnOwnedProcess } from '@stacksjs/cli/owned-process'
-import { auditPage, closeSharedBrowsers, launch } from '@stacksjs/testing/browser'
+import { auditPage, click as clickControl, closeSharedBrowsers, launch } from '@stacksjs/testing/browser'
 import { nextPostingSlot } from '../app/Support/Social/posting-slots'
 import { CHANNELS_PATH, CLEANUP_PATH } from '../app/Support/settings-paths'
 import { wallTimeInZone } from '../app/Support/time'
@@ -270,6 +270,13 @@ async function checkWorkspaceCommands(cdp: Cdp): Promise<void> {
   await waitUntil('The existing Settings pane action', () => evaluate<boolean>(cdp, `!${dialog}.open && document.querySelector('[data-settings-item=appearance]')?.getAttribute('aria-selected') === 'true' && Boolean(document.querySelector('[data-settings-pane=appearance]')?.getClientRects().length)`), 5_000)
 }
 
+async function hasFocusOutline(cdp: Cdp, control: string): Promise<boolean> {
+  return await evaluate<boolean>(cdp, `(() => {
+    const style = getComputedStyle(${control})
+    return style.outlineStyle === 'solid' && style.outlineWidth === '2px' && style.outlineOffset === '2px'
+  })()`)
+}
+
 async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
   const shell = "document.querySelector('[data-postline-shell]')"
   const toggle = "document.querySelector('button[aria-controls=workspace-sidebar]')"
@@ -289,6 +296,7 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
       && getComputedStyle(document.getElementById('workspace-content')).overflowY === 'auto'
       && ${location}.innerText.includes('Queue')`))
     fail('queue', 'shell', 'the desktop toolbar or inset workspace was not rendered')
+  await pressKey(cdp, 'Tab', 9)
   await evaluate(cdp, `${toggle}.focus()`)
   const hint = `document.getElementById(${toggle}.getAttribute('aria-describedby'))`
   await waitUntil('The sidebar disclosure shows its tooltip on keyboard focus', () => evaluate<boolean>(cdp, `
@@ -296,6 +304,8 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
       && ${toggle}.getAttribute('aria-expanded') === 'true'
       && Boolean(${hint}?.getClientRects().length) && ${hint}.textContent.includes('Collapse sidebar')
   `), 5_000)
+  if (!await hasFocusOutline(cdp, toggle))
+    fail('queue', 'keyboard', 'the focused sidebar disclosure did not show its focus ring')
   await pressKey(cdp, 'Escape', 27)
   await waitUntil('Escape hides the sidebar tooltip and keeps focus', () => evaluate<boolean>(cdp, `
     !${hint}?.getClientRects().length && document.activeElement === ${toggle}
@@ -327,6 +337,11 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
     window.location.pathname === '/settings'
       && document.querySelector('[data-settings-item=channels]')?.getAttribute('aria-selected') === 'true'
       && Boolean(document.querySelector('[data-workspace-channels]')?.getClientRects().length)`), 5_000)
+  const settingsCommands = "document.querySelector('button[aria-controls=workspace-commands]')"
+  await pressKey(cdp, 'Tab', 9)
+  await evaluate(cdp, `${settingsCommands}.focus()`)
+  if (!await hasFocusOutline(cdp, settingsCommands))
+    fail('settings', 'keyboard', 'the focused command palette button did not show its focus ring')
   await auditPage(`${site}/queue`, { cdp })
   await evaluate(cdp, `${sidebar}.querySelector('a[href="/inbox"]').click()`)
   await waitUntil('The workspace toolbar tracks Inbox', () => evaluate<boolean>(cdp, `
@@ -1209,6 +1224,7 @@ async function checkSavedComposerText(cdp: Cdp): Promise<void> {
   `), 5_000)
   await click('new')
   await waitUntil('Creating saved text focuses its name', () => evaluate<boolean>(cdp, `document.activeElement === ${field('name')}`), 5_000)
+  await checkAccessibleControls(cdp, 'composer saved text editor')
   await evaluate(cdp, `${cancelEdit}.focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Canceling a new saved item returns focus to New', () => evaluate<boolean>(cdp, `document.activeElement === ${button('new')}`), 5_000)
@@ -1228,6 +1244,7 @@ async function checkSavedComposerText(cdp: Cdp): Promise<void> {
     ${select}.selectedOptions[0]?.textContent === ${JSON.stringify(label)}
       && ${library}.textContent.includes('#Postline #OpenSource') && !${button('insert')}.disabled
       && document.activeElement === ${select}`), 5_000)
+  await checkAccessibleControls(cdp, 'composer saved text library')
   await click('edit')
   await waitUntil('Editing the saved item focuses its current name', () => evaluate<boolean>(cdp, `
     document.activeElement === ${field('name')} && ${field('name')}.value === 'Build tags'`), 5_000)
@@ -2060,8 +2077,14 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
     const provider = `Array.from(${form}?.querySelectorAll('fieldset button') ?? []).find(button => button.textContent.trim() === 'X')`
     const source = `${form}?.querySelector('select:has(option[value=browser])')`
     const optIn = `Array.from(${form}?.querySelectorAll('label') ?? []).find(label => label.textContent.includes('Check X in the background'))`
-    await waitUntil('The Listening watch network buttons are available', () => evaluate<boolean>(cdp, `Boolean(${provider})`), 5_000)
-    await evaluate(cdp, `${provider}.click()`)
+    await waitUntil('Listening offers Bluesky by default', () => evaluate<boolean>(cdp, `
+      ${provider}?.getAttribute('aria-pressed') === 'false'
+        && ${form}?.querySelector('fieldset button[aria-pressed="true"]')?.textContent.trim() === 'Bluesky'`), 5_000)
+    if (production && !await evaluate<boolean>(cdp, `
+      ${form}?.querySelector('[data-stx-fragment="request:listening-x-read-options"]')?.childNodes.length === 0
+        && !${source}`)) fail('listening', 'X browser session', 'the X source controls loaded before X was selected')
+    await evaluate(cdp, `${provider}.focus()`)
+    await pressKey(cdp, ' ', 32)
     await waitUntil('Choosing X defaults to API and keeps browser checks hidden', () => evaluate<boolean>(cdp, `
       ${source}?.value === 'api' && Boolean(${source}?.getClientRects().length) && !${optIn}?.getClientRects().length`), 5_000)
     await evaluate(cdp, `(() => {
@@ -2179,11 +2202,21 @@ async function checkTwitterDmControls(cdp: Cdp): Promise<void> {
   const older = `Array.from(${group}?.querySelectorAll('button') || []).find(button => button.textContent.trim() === 'Load older from X')`
   try {
     await auditPage(`${site}/inbox`, { cdp })
+    if (production && !await evaluate<boolean>(cdp, `(async () => {
+      const response = await fetch('/inbox', { cache: 'no-store' })
+      if (!response.ok) return false
+      const html = new DOMParser().parseFromString(await response.text(), 'text/html')
+      const panel = html.querySelector('[aria-labelledby="x-inbox-title"]')
+      return Boolean(panel?.querySelector('[data-stx-fragment="request:inbox-x-accounts"]'))
+        && !panel.querySelector('[data-inbox-x-sync]')
+    })()`))
+      fail('inbox', 'X messages', 'the initial document shipped the X account actions')
     await waitUntil('Inbox shows the X refresh and projected cost without a paid request', () => evaluate<boolean>(cdp, `
       Boolean(${sync}?.getClientRects().length) && !${older}?.getClientRects().length
       && document.querySelector('[data-x-inbox-cost]')?.textContent.includes('$0.50')
       && window.xInboxRequests.length === 0`), 5_000)
-    await evaluate(cdp, `${sync}.click()`)
+    await evaluate(cdp, `${sync}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
     await waitUntil('Inbox offers the next X history page after syncing', () => evaluate<boolean>(cdp, `
       Boolean(${older}?.getClientRects().length) && !${older}.disabled
       && document.querySelector('[data-x-inbox-cost]')?.textContent.includes('$0.02')`), 5_000)
@@ -3838,6 +3871,7 @@ async function checkPostingSlots(cdp: Cdp): Promise<void> {
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Posting slots open from the keyboard', () => evaluate<boolean>(cdp, `
     ${panel}?.open && ${form}.querySelector('option[value=blog]') && ${form}.getClientRects().length > 0`), 5_000)
+  await checkAccessibleControls(cdp, 'queue posting slots')
   const timezone = await evaluate<string>(cdp, `(async () => {
     return (await (await fetch('/api/postline/posting-slots')).json()).data.timezone
   })()`)
@@ -3885,6 +3919,11 @@ async function checkPostingSlots(cdp: Cdp): Promise<void> {
 
 async function checkRecurringPosts(cdp: Cdp): Promise<void> {
   const title = 'Recurring post keyboard fixture'
+  const labels = spanishWorkspace
+    ? { drafts: 'Borradores', view: 'Vista de la cola', list: 'Lista', menu: 'Más acciones de la publicación', repeat: 'Repetir…', monthly: 'mensual', paused: 'En pausa', pause: 'Pausar', resume: 'Reanudar', edit: 'Editar programación' }
+    : { drafts: 'Drafts', view: 'Queue view', list: 'List', menu: 'More post actions', repeat: 'Repeat…', monthly: 'monthly', paused: 'Paused', pause: 'Pause', resume: 'Resume', edit: 'Edit schedule' }
+  const namedButton = (scope: string, name: string) => `[...${scope}.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(name)})`
+  const draftsTab = `[...document.querySelectorAll('[data-queue-tab]')].find(tab => tab.textContent.includes(${JSON.stringify(labels.drafts)}))`
   await evaluate(cdp, `(async () => {
     const response = await fetch('/api/postline/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: ${JSON.stringify(title)}, providers: 'blog' }) })
@@ -3897,19 +3936,21 @@ async function checkRecurringPosts(cdp: Cdp): Promise<void> {
     Boolean(${panel}.querySelector('[data-stx-fragment="request:queue-recurring-posts"]'))`))
     fail('queue', 'recurring posts', 'the request-rendered page shipped the closed recurring post controls')
   await waitUntil('Queue has a Drafts tab', () => evaluate<boolean>(cdp, `
-    [...document.querySelectorAll('[data-queue-tab]')].some(tab => tab.textContent.includes('Drafts'))`), 5_000)
+    Boolean(${draftsTab})`), 5_000)
+  const view = `document.querySelector(${JSON.stringify(`[aria-label="${labels.view}"]`)})`
   await evaluate(cdp, `
-    [...document.querySelectorAll('[aria-label="Queue view"] button')].find(button => button.textContent.includes('List'))?.click()
-    ;[...document.querySelectorAll('[data-queue-tab]')].find(tab => tab.textContent.includes('Drafts')).click()
+    ${namedButton(view, labels.list)}?.click()
+    ;(${draftsTab}).click()
   `)
   const row = `[...document.querySelectorAll('[data-postline-page=queue] article')].find(row => row.innerText.includes(${JSON.stringify(title)}))`
   await waitUntil('The draft is available to repeat', () => evaluate<boolean>(cdp, `Boolean(${row}?.getClientRects().length)`), 5_000)
-  await evaluate(cdp, `${row}.querySelector('[aria-label="More post actions"]').focus()`)
+  await evaluate(cdp, `${row}.querySelector(${JSON.stringify(`[aria-label="${labels.menu}"]`)}).focus()`)
   await pressKey(cdp, 'Enter', 13)
-  await evaluate(cdp, `[...${row}.querySelectorAll('button')].find(button => button.innerText === 'Repeat…').focus()`)
+  await evaluate(cdp, `${namedButton(row, labels.repeat)}.focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The repeat dialog opens for the selected draft', () => evaluate<boolean>(cdp, `
     ${dialog}.open && ${dialog}.textContent.includes(${JSON.stringify(title)})`), 5_000)
+  await checkAccessibleControls(cdp, 'queue repeat dialog')
   const timezone = await evaluate<string>(cdp, `document.querySelector('#recurring-zone').textContent`)
   const startAt = wallTimeInZone(new Date(Date.now() + 172_800_000), timezone).slice(0, 16).replace(' ', 'T')
   await evaluate(cdp, `
@@ -3921,10 +3962,42 @@ async function checkRecurringPosts(cdp: Cdp): Promise<void> {
   const rule = `${panel}.querySelector('[data-recurring-rule]')`
   await waitUntil('The next monthly repeat is listed', () => evaluate<boolean>(cdp, `
     !${dialog}.open && ${panel}.open && ${rule}?.textContent.includes(${JSON.stringify(title)})
-      && ${rule}.textContent.includes('monthly') && ${rule}.textContent.includes('Blog')`), 5_000)
-  await evaluate(cdp, `[...${rule}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Pause').click()`)
-  await waitUntil('The repeat can be paused', () => evaluate<boolean>(cdp, `${rule}?.innerText.includes('Paused')`), 5_000)
-  await evaluate(cdp, `[...${rule}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Edit schedule').click()`)
+      && ${rule}.textContent.includes(${JSON.stringify(labels.monthly)}) && ${rule}.textContent.includes('Blog')`), 5_000)
+  const pause = namedButton(rule, labels.pause)
+  const resume = namedButton(rule, labels.resume)
+  const paused = `${rule}?.innerText.includes(${JSON.stringify(labels.paused)})`
+  await evaluate(cdp, `(() => {
+    const send = window.fetch.bind(window)
+    window.recurringPauseRequests = 0
+    window.fetch = (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : input, location.href).pathname
+      if (path !== '/api/postline/recurring-posts' || typeof init?.body !== 'string' || JSON.parse(init.body).action !== 'pause')
+        return send(input, init)
+      window.recurringPauseRequests++
+      const response = send(input, init)
+      if (window.recurringPauseRequests > 1) return response
+      return new Promise(resolve => { window.finishRecurringPause = () => resolve(response) })
+    }
+    ${pause}.focus()
+  })()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Pause stays focused and announces the pending request', () => evaluate<boolean>(cdp, `
+    window.recurringPauseRequests === 1 && document.activeElement === ${pause} && ${pause}?.getAttribute('aria-disabled') === 'true'`), 5_000)
+  await pressKey(cdp, 'Enter', 13)
+  if (await evaluate<number>(cdp, 'window.recurringPauseRequests') !== 1)
+    fail('queue', 'recurring posts', 'activating Pause again while pending submitted another request')
+  await evaluate(cdp, 'window.finishRecurringPause()')
+  await waitUntil('The repeat can be paused', () => evaluate<boolean>(cdp, `
+    ${paused} && ${resume}?.getAttribute('aria-disabled') === 'false'`), 5_000)
+  if (!await evaluate<boolean>(cdp, `Boolean(${resume} && document.activeElement === ${resume})`))
+    fail('queue', 'recurring posts', 'pausing the repeat dropped focus from the Resume button')
+  await evaluate(cdp, `${resume}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('The repeat can be resumed', () => evaluate<boolean>(cdp, `
+    !(${paused}) && ${pause}?.getAttribute('aria-disabled') === 'false'`), 5_000)
+  if (!await evaluate<boolean>(cdp, `Boolean(${pause} && document.activeElement === ${pause})`))
+    fail('queue', 'recurring posts', 'resuming the repeat dropped focus from the Pause button')
+  await evaluate(cdp, `${namedButton(rule, labels.edit)}.click()`)
   await waitUntil('Editing shows the existing local time and cadence', () => evaluate<boolean>(cdp, `
     ${dialog}.open && ${dialog}.querySelector('[name=startAt]').value === ${JSON.stringify(startAt)}
       && ${dialog}.querySelector('[name=interval]').value === 'monthly'`), 5_000)
@@ -3941,6 +4014,7 @@ async function checkDraftFeeds(cdp: Cdp): Promise<void> {
   await waitUntil('Draft feeds open from the keyboard', () => evaluate<boolean>(cdp, `
     ${panel}?.open && [...${panel}.querySelectorAll('p')].some(p => p.innerText === 'No draft feeds yet.')
       && !${form}.querySelector('button[type=submit]').disabled`), 5_000)
+  await checkAccessibleControls(cdp, 'queue draft feeds')
   await evaluate(cdp, `
     ${form}.elements.name.value = 'Private fixture'
     ${form}.elements.url.value = 'http://localhost/feed.xml'
@@ -4700,11 +4774,37 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
   })()`)
   if (!profileSaved) throw new Error('Setup did not save the workspace name and time zone.')
 
-  await click(`${setup}.querySelector('a[href="${CHANNELS_PATH}&setup=1"]')`)
-  const resume = `document.querySelector('a[href="/setup?step=channels"]')`
+  await evaluate(cdp, "localStorage.setItem('stx:settings:postline', 'appearance')")
+  await clickControl(cdp, `[data-testid="setup-page"] a[href="${CHANNELS_PATH}&setup=1"]`)
+  const resumeSelector = 'a[href="/setup?step=channels"]'
+  const resume = `document.querySelector(${JSON.stringify(resumeSelector)})`
   const resumeLabel = spanishWorkspace ? 'Continuar la configuración' : 'Continue setup'
-  await waitUntil('Channels links back to setup', () => evaluate<boolean>(cdp, `location.pathname === '/settings' && ${resume}?.getClientRects().length && ${resume}.textContent.trim() === ${JSON.stringify(resumeLabel)}`), 15_000)
-  await click(resume)
+  let handoff: { path: string, activePane?: string, resumeVisible: boolean, resumeText?: string } | undefined
+  try {
+    await waitUntil('Setup opens Channels and offers a way back', async () => {
+      handoff = await evaluate<NonNullable<typeof handoff>>(cdp, `(() => {
+        const pane = document.querySelector('[data-settings-pane="channels"]')
+        const query = new URLSearchParams(location.search)
+        return {
+          path: location.pathname,
+          requestedPane: query.get('pane'),
+          setup: query.get('setup') === '1',
+          settingsReady: document.querySelector('[data-stx-settings]')?.hasAttribute('data-settings-ready'),
+          activePane: document.querySelector('[data-settings-item][aria-selected="true"]')?.dataset.settingsItem,
+          deferredChannels: pane?.getAttribute('data-stx-fragment'),
+          channelsStatus: pane?.querySelector(':scope > [role="status"]')?.textContent,
+          channelsMounted: Boolean(pane?.querySelector('[data-workspace-channels]')),
+          resumeVisible: Boolean(${resume}?.getClientRects().length),
+          resumeText: ${resume}?.textContent.trim(),
+        }
+      })()`)
+      return handoff.path === '/settings' && handoff.activePane === 'channels' && handoff.resumeVisible && handoff.resumeText === resumeLabel
+    }, 15_000)
+  }
+  catch (error) {
+    throw new Error(`${String(error)}. Last browser state: ${JSON.stringify(handoff ?? null)}`)
+  }
+  await clickControl(cdp, resumeSelector)
   await heading(copy.channels)
   await waitUntil('The built-in Blog is the first available channel', () => evaluate<boolean>(cdp, `${setup}.querySelector('[data-setup-channel]')?.value === 'blog'`), 5_000)
   const composerLink = `${setup}.querySelector('a[href="/composer?setup=1&target=blog"]')`
@@ -4756,7 +4856,10 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
   await evaluate(cdp, `${queueLink}.focus()`)
   await pressKey(cdp, 'Enter', 13)
   try {
-    await waitUntil('The Queue opens after setup', () => evaluate<boolean>(cdp, `location.pathname === '/queue' && !!document.getElementById('queue-tab-published')`), 15_000)
+    await waitUntil('The Queue opens after setup', () => evaluate<boolean>(cdp, `
+      location.pathname === '/queue'
+        && Boolean(document.getElementById('queue-tab-published')?.getClientRects().length)
+        && document.getElementById('queue-tab-scheduled')?.getAttribute('aria-selected') === 'true'`), 15_000)
   }
   catch (error) {
     const state = await evaluate(cdp, `({
@@ -4770,7 +4873,16 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
   await click("document.getElementById('queue-tab-published')")
   await waitUntil('The first Blog post is published in the queue', () => evaluate<boolean>(cdp, `
     [...document.querySelectorAll('#queue-results article')].some(row =>
-      row.innerText.includes(${JSON.stringify(body)}) && row.querySelector('[data-target-chip][data-state="sent"]')?.textContent.includes('Blog'))`), 5_000)
+      row.innerText.includes(${JSON.stringify(body)}) && row.querySelector('[data-target-chip][data-state="sent"]')?.textContent.includes('Blog'))
+      && document.querySelector('#queue-tab-published [data-queue-tab-count]')?.textContent === '1'`), 5_000)
+  const servedTabs = await evaluate<string[]>(cdp, `(async () => {
+    const response = await fetch('/queue', { cache: 'no-store' })
+    if (!response.ok) throw new Error('Queue document returned ' + response.status)
+    const page = new DOMParser().parseFromString(await response.text(), 'text/html')
+    return Array.from(page.querySelectorAll('[role="tablist"] [role="tab"][data-queue-tab]'), tab => tab.id)
+  })()`)
+  if (servedTabs.join(',') !== 'queue-tab-scheduled,queue-tab-drafts,queue-tab-published,queue-tab-attention')
+    throw new Error(`Queue should render all four tabs in the document. Tabs received: ${servedTabs.join(', ') || 'none'}`)
   await click("document.getElementById('queue-tab-scheduled')")
 }
 
@@ -6779,6 +6891,7 @@ ${migration.stderr.toString()}`)
       await checkBrowserShare(cdp)
       await checkComposerNetworkOptions(cdp)
       await checkBrowserPasskey(cdp)
+      await checkRecurringPosts(cdp)
       await auditPage(`${site}/postline-browser-check-not-found`, { cdp })
       await waitUntil('The missing-page fallback uses the workspace language', () => evaluate<boolean>(cdp, `
         document.documentElement.lang === 'es'
