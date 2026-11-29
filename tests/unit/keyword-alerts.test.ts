@@ -13,18 +13,22 @@ afterEach(() => {
   globalThis.fetch = realFetch
 })
 
-function blueskyFinds(posts: Array<{ id: string, text: string }>): void {
+function mockBluesky(respond: () => Response | Promise<Response>): void {
   globalThis.fetch = (async (input: string | URL | Request) => {
     const url = String(input instanceof Request ? input.url : input)
     if (!url.startsWith('https://api.bsky.app/')) throw new Error(`unexpected fetch ${url}`)
-    return Response.json({
-      posts: posts.map(post => ({
-        uri: `at://did:plc:writer/app.bsky.feed.post/${post.id}`,
-        author: { handle: 'writer.bsky.social', displayName: 'Writer' },
-        record: { text: post.text, createdAt: '2026-11-20T10:00:00.000Z' },
-      })),
-    })
+    return respond()
   }) as typeof fetch
+}
+
+function blueskyFinds(posts: Array<{ id: string, text: string }>): void {
+  mockBluesky(() => Response.json({
+    posts: posts.map(post => ({
+      uri: `at://did:plc:writer/app.bsky.feed.post/${post.id}`,
+      author: { handle: 'writer.bsky.social', displayName: 'Writer' },
+      record: { text: post.text, createdAt: '2026-11-20T10:00:00.000Z' },
+    })),
+  }))
 }
 
 async function alertsFor(monitorId: number): Promise<Array<{ title: string, kind: string, link: string }>> {
@@ -32,6 +36,49 @@ async function alertsFor(monitorId: number): Promise<Array<{ title: string, kind
 }
 
 describe('keyword alerts', () => {
+  test('an HTTP rate limit is saved as an actionable search failure and clears on recovery', async () => {
+    const monitor = await keywordMonitoring.save(0, { name: 'Search status', keywords: ['postline'], providers: ['bluesky'] })
+    mockBluesky(() => Response.json({ message: 'Try again' }, { status: 429 }))
+
+    const scan = await keywordMonitoring.scan(monitor.id)
+    expect(scan.errors).toEqual([{
+      monitorId: monitor.id,
+      provider: 'bluesky',
+      message: 'Bluesky is limiting searches right now. Try again later.',
+    }])
+    const saved = (await keywordMonitoring.list()).monitors.find((item: { id: number }) => item.id === monitor.id)
+    expect(saved?.lastError).toBe(scan.errors[0]!.message)
+
+    blueskyFinds([])
+    expect((await keywordMonitoring.scan(monitor.id)).errors).toEqual([])
+    const recovered = (await keywordMonitoring.list()).monitors.find((item: { id: number }) => item.id === monitor.id)
+    expect(recovered?.lastError).toBeNull()
+  })
+
+  test('a scan that finishes after the rule changes cannot set its error', async () => {
+    const original = { name: 'Search updated', keywords: ['postline'], providers: ['bluesky'] }
+    const { id } = await keywordMonitoring.save(0, original)
+    const started = Promise.withResolvers<void>()
+    const response = Promise.withResolvers<Response>()
+    mockBluesky(() => {
+      started.resolve()
+      return response.promise
+    })
+    const scan = keywordMonitoring.scan(id)
+
+    await started.promise
+    try {
+      await keywordMonitoring.save(id, { ...original, keywords: ['stacks'] })
+    }
+    finally {
+      response.resolve(Response.json({ message: 'Try again' }, { status: 429 }))
+      await scan
+    }
+
+    const watch = (await keywordMonitoring.list()).monitors.find((item: { id: number }) => item.id === id)
+    expect(watch?.lastError).toBeNull()
+  })
+
   test('new mentions raise one alert per scan, and a scan with nothing new raises none', async () => {
     const monitor = await keywordMonitoring.save(0, { name: 'Postline', keywords: ['postline'], providers: ['bluesky'] }) as { id: number }
     const id = Number(monitor.id)

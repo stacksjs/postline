@@ -76,11 +76,12 @@ export const errorStateText = workspaceErrorStateText
           <WorkspaceDeferredContent name="listening-watches" :active="monitors().length > 0">
             <div class="divide-line divide-y">
               <div x-for="monitor in monitors()" :key="monitor.id">
-                <WorkspaceActionButton :aria-current="monitor.id === draftId() ? 'true' : 'false'" @click="selectMonitor(monitor)">
+                <WorkspaceActionButton :aria-describedby="monitor.lastError ? `listening-watch-error-${monitor.id}` : null" :aria-current="monitor.id === draftId() ? 'true' : 'false'" @click="selectMonitor(monitor)">
                   <span class="flex gap-2 items-center justify-between"><strong class="text-ink text-ui" :text="monitor.name"></strong><span class="px-2 py-0.5 font-semibold text-xs rounded-full" :class="monitor.status === 'active' ? 'text-success bg-success-soft' : 'text-muted bg-panel-2'" :text="copy.statuses[monitor.status] || monitor.status"></span></span>
                   <span class="line-clamp-2 text-muted text-xs" :text="monitor.keywords.join(', ')"></span>
                   <span class="flex gap-2 items-center text-muted text-xs"><span :text="words.t('unreadCount', { count: monitor.unreadCount })"></span><span>·</span><span :text="monitor.providers.map(providerLabel).join(', ')"></span></span>
                 </WorkspaceActionButton>
+                <p class="m-0 pb-3 px-3 break-words text-danger text-xs whitespace-pre-line" x-show="monitor.lastError" :id="`listening-watch-error-${monitor.id}`" :text="monitor.lastError"></p>
               </div>
             </div>
           </WorkspaceDeferredContent>

@@ -5269,6 +5269,39 @@ async function checkSpanishListening(cdp: Cdp): Promise<void> {
     return name?.value === '' && document.activeElement === name && !${watch}
       && ${mentions}?.querySelector('select[aria-label="Regla"]')?.value === '0'
   })()`), 5_000)
+  await checkSpanishRejectedPosts(cdp, [
+    { path: '/listening', fields: { name: 'a' }, message: 'Dale un nombre a la regla de escucha.' },
+    { path: '/listening', fields: { name: 'Regla sin términos', keywords: 'a' }, message: 'Añade al menos una palabra clave de dos caracteres o más.' },
+    { path: '/listening', fields: { name: 'Regla sin redes', keywords: 'Postline' }, message: 'Elige al menos una red para la regla.' },
+    { path: '/listening/delete', fields: { id: '999999' }, message: 'No se encontró esa regla de escucha.' },
+  ])
+
+  {
+    using fixture = new Database(database)
+    const disconnected = fixture.query<{ id: number }, [string]>(`INSERT INTO keyword_monitors (uuid, name, keywords, providers)
+      VALUES (?, 'Regla sin conectar', '["Postline"]', '["mastodon"]') RETURNING id`).get(crypto.randomUUID())!
+    try {
+      await auditPage(`${site}/listening`, { cdp })
+      const scan = `[...${listening}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Buscar ahora' && button.getClientRects().length && !button.disabled)`
+      await waitUntil('Listening can scan a saved watch', () => evaluate<boolean>(cdp, `Boolean(${scan})`), 5_000)
+      await evaluate(cdp, `(${scan}).focus()`)
+      await pressKey(cdp, 'Enter', 13)
+      const savedError = `(() => {
+        const button = [...${listening}.querySelectorAll('aside button')].find(button => button.innerText.includes('Regla sin conectar'))
+        const error = document.getElementById(button?.getAttribute('aria-describedby'))
+        return Boolean(error?.getClientRects().length)
+          && error.textContent === 'Conecta Mastodon en Canales para buscar publicaciones públicas.'
+      })()`
+      await waitUntil('A failed search explains how to connect Mastodon', () => evaluate<boolean>(cdp, savedError), 5_000)
+      const reloaded = await auditPage(`${site}/listening`, { cdp })
+      for (const error of reloaded.errors) fail('listening', 'Spanish scan after reload', error)
+      for (const request of reloaded.failed) fail('listening', 'Spanish scan after reload', request)
+      await waitUntil('The watch keeps its last search failure after reload', () => evaluate<boolean>(cdp, savedError), 5_000)
+    }
+    finally {
+      fixture.query('DELETE FROM keyword_monitors WHERE id = ?').run(disconnected.id)
+    }
+  }
 }
 
 async function checkSpanishListeningPagination(cdp: Cdp): Promise<void> {

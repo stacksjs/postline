@@ -14,6 +14,8 @@
  */
 import type { SocialErrorKind } from '@stacksjs/socials'
 import { classifySocialError, networkReason } from '@stacksjs/socials'
+import { UserFacingError } from '../Http/user-error'
+import { workspaceText } from '../Localization/workspace'
 
 export { networkReason }
 
@@ -46,12 +48,11 @@ const NAMES: Record<string, string> = {
 /** What Postline was doing when the network said no, so the message names it. */
 export type NetworkAction = 'post' | 'delete' | 'read' | 'search' | 'metrics' | 'comment'
 
-const DOING: Record<NetworkAction, { thing: string, verb: string }> = {
+const DOING: Record<Exclude<NetworkAction, 'search'>, { thing: string, verb: string }> = {
   post: { thing: 'take this post', verb: 'post' },
   comment: { thing: 'add the first comment', verb: 'comment' },
   delete: { thing: 'delete this post', verb: 'delete posts' },
   read: { thing: 'load your messages', verb: 'read messages' },
-  search: { thing: 'run this search', verb: 'search' },
   metrics: { thing: 'load engagement metrics', verb: 'read engagement metrics' },
 }
 
@@ -63,10 +64,31 @@ function readable(message: string): boolean {
   return Boolean(message) && message.length <= 300 && !/[{}<>]|\n\s+at /.test(message)
 }
 
+function searchFailure(provider: string, name: string, error: unknown, kind: NetworkErrorKind, status?: number): string {
+  if (error instanceof UserFacingError) return error.message
+  const values = { provider: name, status }
+  switch (kind) {
+    case 'expired':
+      if (provider !== 'bluesky') return workspaceText('workspace.listeningErrors.searchExpired', values)
+      break
+    case 'permission':
+      if (provider !== 'bluesky') return workspaceText('workspace.listeningErrors.searchPermission', values)
+      break
+    case 'rate-limited':
+      return workspaceText('workspace.listeningErrors.searchRateLimited', values)
+    case 'temporary':
+      return workspaceText('workspace.listeningErrors.searchTemporary', values)
+  }
+  return workspaceText(status ? 'workspace.listeningErrors.searchStatus' : 'workspace.listeningErrors.searchFailed', values)
+}
+
 export function explainNetworkError(provider: string, error: unknown, action: NetworkAction = 'post'): NetworkErrorExplanation {
   const name = NAMES[provider] || provider
-  const doing = DOING[action]
   const { kind, status, reason } = classifySocialError(error)
+  if (action === 'search')
+    return { kind, message: searchFailure(provider, name, error, kind, status) }
+
+  const doing = DOING[action]
   const own = String((error as { message?: unknown } | null)?.message ?? error ?? '')
 
   if (!status && kind === 'unknown')

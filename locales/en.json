@@ -168,6 +168,20 @@
       "schedulerRunning": "The scheduler is running.",
       "schedulerNotRunning": "The scheduler is not running."
     },
+    "listeningErrors": {
+      "nameRequired": "Give this listening rule a name.",
+      "keywordRequired": "Add at least one keyword with two or more characters.",
+      "networkRequired": "Choose at least one network to watch.",
+      "ruleMissing": "Listening rule not found.",
+      "connectX": "Connect X in Channels to search recent posts.",
+      "connectMastodon": "Connect Mastodon in Channels to search public posts.",
+      "searchExpired": "{provider} no longer accepts this sign-in. Connect the account again in Channels.",
+      "searchPermission": "{provider} did not allow the search. Check the account or app permissions in Channels.",
+      "searchRateLimited": "{provider} is limiting searches right now. Try again later.",
+      "searchTemporary": "{provider} is unavailable right now. Try searching again later.",
+      "searchStatus": "{provider} could not run this search (HTTP {status}).",
+      "searchFailed": "{provider} could not run this search."
+    },
     "listening": {
       "title": "Listening",
       "description": "Watch brand and product keywords across social networks and collect new mentions.",

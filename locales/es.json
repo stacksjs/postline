@@ -168,6 +168,20 @@
       "schedulerRunning": "El programador está en funcionamiento.",
       "schedulerNotRunning": "El programador está detenido."
     },
+    "listeningErrors": {
+      "nameRequired": "Dale un nombre a la regla de escucha.",
+      "keywordRequired": "Añade al menos una palabra clave de dos caracteres o más.",
+      "networkRequired": "Elige al menos una red para la regla.",
+      "ruleMissing": "No se encontró esa regla de escucha.",
+      "connectX": "Conecta X en Canales para buscar publicaciones recientes.",
+      "connectMastodon": "Conecta Mastodon en Canales para buscar publicaciones públicas.",
+      "searchExpired": "{provider} ya no acepta este inicio de sesión. Vuelve a conectar la cuenta en Canales.",
+      "searchPermission": "{provider} rechazó la búsqueda. Revisa los permisos de la cuenta o de la aplicación en Canales.",
+      "searchRateLimited": "{provider} está limitando las búsquedas. Vuelve a intentarlo más tarde.",
+      "searchTemporary": "{provider} no está disponible ahora. Vuelve a buscar más tarde.",
+      "searchStatus": "{provider} no pudo realizar esta búsqueda (HTTP {status}).",
+      "searchFailed": "{provider} no pudo realizar esta búsqueda."
+    },
     "listening": {
       "title": "Escucha",
       "description": "Vigila palabras clave sobre tu marca o producto en redes sociales y recopila nuevas menciones.",

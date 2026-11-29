@@ -1,6 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { UserFacingError } from '../Support/Http/user-error'
-import { workspaceXBrowserErrors } from '../Support/Localization/workspace'
+import { workspaceListeningErrors, workspaceXBrowserErrors } from '../Support/Localization/workspace'
 import { alerts } from './AlertService'
 import { isUsableIdentity } from '../Support/Social/accounts'
 import { stripHtml } from '../Support/Social/text'
@@ -126,15 +126,14 @@ async function fetchJson(url: URL, init: RequestInit = {}): Promise<any> {
   if (!headers.has('user-agent')) headers.set('user-agent', 'Postline/0.1 (+https://github.com/stacksjs/postline)')
   const response = await fetch(url, { ...init, headers, signal: AbortSignal.timeout(12_000) })
   const text = await response.text()
+  if (!response.ok)
+    throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status, body: text })
+
   let payload: any = {}
   try {
     payload = text ? JSON.parse(text) : {}
   }
   catch {}
-  if (!response.ok) {
-    const plainText = response.headers.get('content-type')?.includes('application/json') ? text : ''
-    throw new Error(payload?.detail || payload?.title || payload?.error || plainText.slice(0, 500) || `The network returned HTTP ${response.status}.`)
-  }
   return payload
 }
 
@@ -192,7 +191,7 @@ async function searchTwitter(
   cursor: TwitterSearchCursor,
 ): Promise<{ candidates: MentionCandidate[], cursor: TwitterSearchCursor }> {
   const identity = await findIdentityRow<any>('twitter', undefined, isUsableIdentity)
-  if (!isUsableIdentity(identity)) throw new Error('Connect X on Accounts to search recent posts.')
+  if (!isUsableIdentity(identity)) throw new UserFacingError(workspaceListeningErrors.connectX)
 
   const terms = mode === 'phrase'
     ? `"${keywords.join(' ')}"`
@@ -248,7 +247,7 @@ async function searchTwitter(
 
 async function searchMastodon(keywords: string[], mode: MatchMode): Promise<MentionCandidate[]> {
   const identity = await findIdentityRow<any>('mastodon', undefined, isUsableIdentity)
-  if (!isUsableIdentity(identity) || !identity?.external_id) throw new Error('Connect Mastodon on Accounts to search public posts.')
+  if (!isUsableIdentity(identity) || !identity?.external_id) throw new UserFacingError(workspaceListeningErrors.connectMastodon)
 
   const url = new URL('/api/v2/search', String(identity.external_id))
   url.searchParams.set('q', mode === 'phrase' ? `"${keywords.join(' ')}"` : keywords.join(' '))
@@ -340,9 +339,9 @@ export class KeywordMonitoringService {
     const providers = normalizeListeningProviders(input.providers)
     const matchMode = LISTENING_MATCH_MODES.includes(input.matchMode as MatchMode) ? input.matchMode as MatchMode : 'any'
     const status = input.status === 'paused' ? 'paused' : 'active'
-    if (name.length < 2) throw new Error('Give this listening rule a name.')
-    if (!keywords.length) throw new Error('Add at least one keyword with two or more characters.')
-    if (!providers.length) throw new Error('Choose at least one network to watch.')
+    if (name.length < 2) throw new UserFacingError(workspaceListeningErrors.nameRequired)
+    if (!keywords.length) throw new UserFacingError(workspaceListeningErrors.keywordRequired)
+    if (!providers.length) throw new UserFacingError(workspaceListeningErrors.networkRequired)
 
     const twitterReadSource: XReadSource | undefined = input.twitterReadSource === 'api' || input.twitterReadSource === 'browser'
       ? input.twitterReadSource
@@ -358,7 +357,7 @@ export class KeywordMonitoringService {
 
     if (id) {
       const existing = await database.selectFrom('keyword_monitors').selectAll().where('id', '=', id).executeTakeFirst()
-      if (!existing) throw new Error('Listening rule not found.')
+      if (!existing) throw new UserFacingError(workspaceListeningErrors.ruleMissing)
       const sourceChanged = twitterReadSource !== undefined && existing.twitter_read_source !== twitterReadSource
       const resetCursor = sourceChanged || existing.keywords !== values.keywords || existing.match_mode !== values.match_mode
       const browserWatch = (twitterReadSource ?? existing.twitter_read_source) === 'browser' && providers.includes('twitter')
@@ -372,7 +371,7 @@ export class KeywordMonitoringService {
           twitter_browser_background: background,
           twitter_browser_claim: null,
           ...(resetCursor && { twitter_search_cursor: null }),
-          ...(sourceChanged && { last_error: null }),
+          ...((resetCursor || existing.providers !== values.providers) && { last_error: null }),
         })
         .where('id', '=', id).execute()
       return monitorRow(await database.selectFrom('keyword_monitors').selectAll().where('id', '=', id).executeTakeFirstOrThrow())
@@ -395,7 +394,7 @@ export class KeywordMonitoringService {
   async remove(id: number): Promise<void> {
     await database.transaction((tx: typeof database) => {
       const existing = tx.selectFrom('keyword_monitors').select(['id']).where('id', '=', id).executeTakeFirst()
-      if (!existing) throw new Error('Listening rule not found.')
+      if (!existing) throw new UserFacingError(workspaceListeningErrors.ruleMissing)
       tx.deleteFrom('keyword_mentions').where('keyword_monitor_id', '=', id).execute()
       tx.deleteFrom('keyword_monitors').where('id', '=', id).execute()
     }, sqliteWriteOptions())
@@ -591,9 +590,14 @@ export class KeywordMonitoringService {
       const monitorErrors = errors.filter(error => error.monitorId === Number(monitor.id))
       await database.updateTable('keyword_monitors').set({
         last_checked_at: now(),
-        last_error: monitorErrors.length ? monitorErrors.map(error => `${error.provider}: ${error.message}`).join('\n').slice(0, 2000) : null,
+        last_error: monitorErrors.length ? monitorErrors.map(error => error.message).join('\n').slice(0, 2000) : null,
         updated_at: now(),
-      }).where('id', '=', monitor.id).execute()
+      }).where('id', '=', monitor.id)
+        .where('keywords', '=', monitor.keywords)
+        .where('match_mode', '=', monitor.match_mode)
+        .where('providers', '=', monitor.providers)
+        .where('twitter_read_source', '=', monitor.twitter_read_source)
+        .execute()
     }
 
     return { scanned, found, created, errors }
