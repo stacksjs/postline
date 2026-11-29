@@ -20,11 +20,12 @@ export default new Action({
         const value = request.get(name)
         return value == null ? undefined : ['1', 'true', 'on'].includes(String(value))
       }
+      const redirectUrl = request.get<string | null | undefined>('redirect_url')
       const data = await networkApps.save(provider, {
         clientId: String(request.get('client_id') || ''),
         clientSecret: String(request.get('client_secret') || ''),
         publicClient: flag('public_client'),
-        redirectUrl: String(request.get('redirect_url') || ''),
+        redirectUrl: redirectUrl === undefined ? undefined : String(redirectUrl ?? ''),
         organizationPages: flag('organization_pages'),
         engagementMetrics: flag('engagement_metrics'),
         directMessages: flag('direct_messages'),

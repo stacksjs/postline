@@ -44,7 +44,8 @@ describe('the owner\'s own app on each network', () => {
     await networkApps.clear('twitter')
     await networkApps.clear('threads')
     try {
-      await networkApps.save('twitter', { clientId: 'confidential-id', clientSecret: 'original-secret' })
+      const redirectUrl = 'https://callback.example.test/api/postline/twitter/callback'
+      await networkApps.save('twitter', { clientId: 'confidential-id', clientSecret: 'original-secret', redirectUrl })
       await networkApps.save('threads', { clientId: 'threads-id', clientSecret: 'threads-secret' })
       const unreadable = 'enc:v1:unreadable-test-ciphertext'
       await database.updateTable('network_apps').set({ client_secret: unreadable }).where('provider', '=', 'twitter').execute()
@@ -62,7 +63,7 @@ describe('the owner\'s own app on each network', () => {
       await networkApps.save('twitter', { clientId: 'confidential-id', clientSecret: 'replacement-secret' })
       const after = await workspaceBootstrap()
       expect(after.networkApps.find(app => app.provider === 'twitter')).toMatchObject({
-        configured: true, hasSecret: true, publicClient: false, secretUnreadable: false,
+        configured: true, hasSecret: true, publicClient: false, secretUnreadable: false, redirectUrl,
       })
       expect(after.providers.find(provider => provider.provider === 'twitter')).toMatchObject({ oauthConfigured: true })
       expect(await networkApps.credentials('twitter')).toMatchObject({ clientSecret: 'replacement-secret', publicClient: false })

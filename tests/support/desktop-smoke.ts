@@ -263,14 +263,27 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     check('the agent deletes saved Composer text', removed.status === 200)
   }
 
+  const hostedCallback = 'https://previous-workspace.example/api/postline/twitter/callback'
   const app = await call('POST', '/api/postline/network-apps', {
     provider: 'twitter',
     client_id: 'postline-desktop-test',
     client_secret: 'test-only',
-    redirect_url: 'https://previous-workspace.example/api/postline/twitter/callback',
+    redirect_url: hostedCallback,
   })
   check('the desktop reports its actual callback even when the saved app came from a hosted workspace', app.status === 200
     && JSON.parse(app.text).data?.redirectUrl === `${origin}/api/postline/twitter/callback`)
+  const updatedApp = await call('POST', '/api/postline/network-apps', {
+    provider: 'twitter',
+    client_id: 'postline-desktop-test',
+    client_secret: 'replacement-test-secret',
+  })
+  {
+    using appDatabase = new Database(join(dataDir, 'postline.sqlite'), { readonly: true })
+    const storedApp = appDatabase.query<{ redirect_url: string }, []>("SELECT redirect_url FROM network_apps WHERE provider = 'twitter'").get()
+    check('editing the app on Mac keeps the saved hosted callback and still reports the actual local address', updatedApp.status === 200
+      && JSON.parse(updatedApp.text).data?.redirectUrl === `${origin}/api/postline/twitter/callback`
+      && storedApp?.redirect_url === hostedCallback)
+  }
   const consentPath = '/api/postline/desktop-network-consent'
   const messages = spanish
     ? {

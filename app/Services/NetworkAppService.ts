@@ -151,7 +151,7 @@ export class NetworkAppService {
     const allowsPublic = allowsPublicClient(network)
     if (input.publicClient && !allowsPublic) throw new UserFacingError(workspaceNetworkAppErrors.publicClientUnsupported)
     if (input.publicClient && secret) throw new UserFacingError(workspaceNetworkAppErrors.publicClientSecret)
-    const redirectUrl = String(input.redirectUrl ?? '').trim()
+    const redirectUrl = input.redirectUrl?.trim()
     if (redirectUrl && !/^https?:\/\/[^\s]+$/i.test(redirectUrl)) throw new UserFacingError(workspaceNetworkAppErrors.invalidRedirect)
 
     const existing = await database.selectFrom('network_apps').selectAll().where('provider', '=', network).executeTakeFirst()
@@ -166,8 +166,8 @@ export class NetworkAppService {
     const values = {
       client_id: clientId,
       ...(publicClient ? { client_secret: null } : secret ? { client_secret: await sealToken(secret) } : {}),
-      redirect_url: redirectUrl || null,
-      // Left as it is when not given, so a form without the switch keeps it.
+      // Channels shows the callback but does not submit it. Keep omitted settings.
+      ...(redirectUrl === undefined ? {} : { redirect_url: redirectUrl || null }),
       ...(input.organizationPages === undefined ? {} : { organization_pages: network === 'linkedin' && input.organizationPages }),
       ...(input.engagementMetrics === undefined ? {} : { engagement_metrics: input.engagementMetrics }),
       ...(network === 'twitter' && input.directMessages !== undefined ? { direct_messages: input.directMessages } : {}),

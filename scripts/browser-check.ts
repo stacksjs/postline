@@ -2938,7 +2938,9 @@ async function checkUnreadableNetworkApp(cdp: Cdp): Promise<void> {
     ? { status: 'Reemplaza el secreto de cliente', problem: 'Postline no pudo leer el secreto de cliente guardado.', test: 'Probar conexión', saved: 'Se guardó la aplicación de X.' }
     : { status: 'Secret needs replacement', problem: 'Postline could not read the saved client secret.', test: 'Test connection', saved: 'X app saved.' }
   const clientId = 'fixture-unreadable-app'
+  const callback = 'https://callback.example.test/api/postline/twitter/callback'
   const app = "document.querySelector('[data-network-app=twitter]')"
+  const redirect = `${app}.querySelector('code')`
   const client = `${app}.querySelector('[data-app-client-id]')`
   const secret = `${app}.querySelector('[data-app-client-secret]')`
   const publicClient = `${app}.querySelector('[data-app-public-client]')`
@@ -2949,7 +2951,10 @@ async function checkUnreadableNetworkApp(cdp: Cdp): Promise<void> {
   try {
     await evaluate(cdp, `(async () => {
       const response = await fetch('/api/postline/network-apps', {
-        method: 'POST', body: new URLSearchParams({ provider: 'twitter', client_id: ${JSON.stringify(clientId)}, client_secret: 'fixture-original-secret' }),
+        method: 'POST',
+        body: new URLSearchParams({
+          provider: 'twitter', client_id: ${JSON.stringify(clientId)}, client_secret: 'fixture-original-secret', redirect_url: ${JSON.stringify(callback)},
+        }),
       })
       if (!response.ok) throw new Error('Could not save the confidential fixture app.')
     })()`)
@@ -2963,7 +2968,8 @@ async function checkUnreadableNetworkApp(cdp: Cdp): Promise<void> {
     await waitUntil('The damaged app can be edited without enabling consent', () => evaluate<boolean>(cdp, `
       ${client}.value === ${JSON.stringify(clientId)} && ${secret}.getClientRects().length > 0
         && ${secret}.value === '' && !${publicClient}.checked && (${retry})?.disabled
-        && ${app}.innerText.includes(${JSON.stringify(copy.problem)})`), 5_000)
+        && ${app}.innerText.includes(${JSON.stringify(copy.problem)})
+        && ${redirect}.textContent === ${JSON.stringify(callback)}`), 5_000)
     await evaluate(cdp, `${save}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Saving without a replacement reports the error', () => evaluate<boolean>(cdp, `
@@ -2973,9 +2979,17 @@ async function checkUnreadableNetworkApp(cdp: Cdp): Promise<void> {
     await cdp.send('Input.insertText', { text: 'fixture-replacement-secret' })
     await evaluate(cdp, `${save}.focus()`)
     await pressKey(cdp, 'Enter', 13)
-    await waitUntil('Saving a replacement restores the connection test and clears the password field', () => evaluate<boolean>(cdp, `
-      (${retry})?.disabled === false && ${secret}.value === ''
+    await waitUntil('Saving a replacement preserves the callback and restores the connection test', () => evaluate<boolean>(cdp, `
+      (${retry})?.disabled === false && ${secret}.value === '' && ${redirect}.textContent === ${JSON.stringify(callback)}
         && ${app}.querySelector('[data-network-app-feedback][role=status]')?.innerText.includes(${JSON.stringify(copy.saved)})`), 5_000)
+    const cleared = await evaluate<boolean>(cdp, `(async () => {
+      const response = await fetch('/api/postline/network-apps', {
+        method: 'POST', body: new URLSearchParams({ provider: 'twitter', client_id: ${JSON.stringify(clientId)}, redirect_url: '' }),
+      })
+      return response.ok && (await response.json()).data.redirectUrl !== ${JSON.stringify(callback)}
+    })()`)
+    if (!cleared)
+      throw new Error('An explicit blank redirect address did not clear the custom callback.')
   }
   finally {
     fixture.query("DELETE FROM network_apps WHERE provider = 'twitter' AND client_id = ?").run(clientId)
