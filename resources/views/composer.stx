@@ -295,8 +295,8 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
             <p :if="post.spoiler" class="m-0 px-2 py-1 text-muted text-ui bg-panel-2 rounded-md" :text="post.spoiler"></p>
             <h4 :if="post.title" class="m-0 break-words font-semibold text-ink text-lg" :text="post.title"></h4>
             <div :if="post.html" class="max-w-none break-words text-ui prose" x-html="post.html" data-preview-copy></div>
-            <p :if="!post.html" class="m-0 leading-normal text-ui whitespace-pre-wrap [overflow-wrap:anywhere]" :class="post.text ? 'text-ink' : 'text-muted'" :text="post.text ? post.text + (post.overflow ? '…' : '') : 'Your post will appear here.'" data-preview-copy></p>
-            <p :if="post.overflow" class="m-0 text-danger text-xs" :text="'Over the limit by ' + post.overflow + (post.overflow === 1 ? ' character' : ' characters')" data-preview-overflow></p>
+            <p :if="!post.html" class="m-0 leading-normal text-ui whitespace-pre-wrap [overflow-wrap:anywhere]" :class="post.text ? 'text-ink' : 'text-muted'" :text="post.text ? post.text + (post.overflow ? '…' : '') : copy.previewEmpty" data-preview-copy></p>
+            <p :if="post.overflow" class="m-0 text-danger text-xs" :text="previewOverflow(post.overflow)" data-preview-overflow></p>
             <div :if="post.images.length" class="grid overflow-hidden gap-1 rounded-lg" :class="post.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'" data-preview-images>
               <img x-for="image in post.images" :key="image.id" class="block aspect-[4/3] object-cover w-full bg-panel-2" :src="image.src" :alt="image.alt" referrerpolicy="no-referrer">
             </div>
@@ -341,9 +341,13 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const locale = {{ composerLocale }}
     const settingsDesktop = useNativeDesktop()
     const listFormatter = new Intl.ListFormat(locale)
+    const numberFormatter = new Intl.NumberFormat(locale)
     const composerMessage = (text: string, fields: Record<string, string | number>) =>
       text.replace(/\{(\w+)\}/g, (token, name) => String(fields[name] ?? token))
     const numberedPost = (label: string, number: number) => composerMessage(label, { number })
+    const previewOverflow = (count: number) => composerMessage(
+      count === 1 ? copy.previewOverflowOne : copy.previewOverflowOther, { count: numberFormatter.format(count) },
+    )
     const providersFailed = state(false)
     const query = useRoute().query
     const editParam = query.edit || null

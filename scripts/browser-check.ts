@@ -1562,6 +1562,22 @@ async function checkComposerNetworkOptions(cdp: Cdp): Promise<void> {
   const unspecified = spanishWorkspace ? 'Sin especificar' : 'Not set'
   await waitUntil('The post language menu names its empty option in the workspace language', () => evaluate<boolean>(cdp, `
     document.querySelector('[data-post-language] option[value=""]')?.textContent === ${JSON.stringify(unspecified)}`), 5_000)
+  const blueskyPreview = "document.querySelector('[data-network-preview=bluesky]')"
+  const previewText = spanishWorkspace
+    ? ['Tu publicación aparecerá aquí.', 'Supera el límite por 1 carácter', 'Supera el límite por 2 caracteres']
+    : ['Your post will appear here.', 'Over the limit by 1 character', 'Over the limit by 2 characters']
+  await waitUntil('The empty Bluesky preview uses the workspace language', () => evaluate<boolean>(cdp, `
+    ${blueskyPreview}?.querySelector('[data-preview-copy]')?.textContent === ${JSON.stringify(previewText[0])}`), 5_000)
+  for (const overflow of [1, 2]) {
+    await evaluate(cdp, `(() => {
+      const editor = document.querySelector('[data-bluesky-text]')
+      editor.value = 'a'.repeat(${300 + overflow})
+      editor.dispatchEvent(new Event('input', { bubbles: true }))
+    })()`)
+    await waitUntil('The Bluesky preview names the exact character excess in the workspace language', () => evaluate<boolean>(cdp, `
+      ${blueskyPreview}?.querySelector('[data-preview-overflow]')?.textContent === ${JSON.stringify(previewText[overflow])}
+        && ${blueskyPreview}.querySelector('[data-preview-copy]')?.textContent === 'a'.repeat(300) + '…'`), 5_000)
+  }
   if (spanishWorkspace) return
   await evaluate(cdp, `(() => {
     ${field('pollChoices')}.closest('details').open = true
