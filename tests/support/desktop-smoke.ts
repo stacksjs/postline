@@ -149,6 +149,8 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   await checkDeferredControls(page.text, 'Composer scheduling controls', '[data-composer-actions] [data-stx-fragment]', 'data-postline-schedule-picker')
   const queue = await call('GET', '/queue')
   await checkDeferredControls(queue.text, 'Queue posting slots', '[data-posting-slots] [data-stx-fragment]', 'data-posting-slot-form')
+  const inbox = await call('GET', '/inbox')
+  await checkDeferredControls(inbox.text, 'Inbox public activity', '#inbox-public-activity [data-stx-fragment]', 'data-testid="public-inbox"')
   const hasCsrfBootstrap = (source: string): boolean => source.includes('/api/csrf') && source.includes('X-CSRF-Token')
   async function pageIncludes(html: string, matches: (source: string) => boolean): Promise<boolean> {
     if (matches(html)) return true

@@ -1988,6 +1988,17 @@ async function checkTwitterDmControls(cdp: Cdp): Promise<void> {
   }
 }
 
+async function checkDeferredPublicInbox(cdp: Cdp): Promise<void> {
+  await waitUntil('The Public activity control', () => evaluate<boolean>(cdp, `
+    document.querySelector('button[aria-controls="inbox-public-activity"]')?.getAttribute('aria-pressed') === 'false'
+  `), 5_000)
+  if (production && !await evaluate<boolean>(cdp, `
+    Boolean(document.querySelector('[data-stx-fragment="request:inbox-public-activity"]'))
+      && !document.querySelector('[data-testid="public-inbox"]')
+  `))
+    throw new Error('The initial Inbox document did not defer Public activity.')
+}
+
 async function checkPublicInbox(cdp: Cdp): Promise<void> {
   const fixture = new Database(database)
   try {
@@ -2002,6 +2013,7 @@ async function checkPublicInbox(cdp: Cdp): Promise<void> {
   }
 
   await auditPage(`${site}/inbox`, { cdp })
+  await checkDeferredPublicInbox(cdp)
   const sections = `document.querySelectorAll('[aria-label="Inbox sections"] button')`
   const inbox = `document.querySelector('[data-testid="public-inbox"]')`
   await evaluate(cdp, `${sections}[1].focus()`)
@@ -2105,6 +2117,12 @@ async function checkPublicInbox(cdp: Cdp): Promise<void> {
     ${sections}[0].getAttribute('aria-pressed') === 'true'
       && Boolean(document.querySelector('[aria-label="Conversations"]').getClientRects().length)
       && !${inbox}?.getClientRects().length`), 5000)
+  await evaluate(cdp, `${sections}[1].focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Public activity reopens with the saved read state', () => evaluate<boolean>(cdp, `
+    ${sections}[1].getAttribute('aria-pressed') === 'true'
+      && ${inbox}?.querySelector('article p')?.textContent === 'A public reply fixture'
+      && !${mark}?.getClientRects().length`), 5000)
 }
 
 async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
@@ -4484,6 +4502,7 @@ async function checkSpanishInbox(cdp: Cdp): Promise<void> {
 
   const sections = `${inbox}.querySelector('[role=group][aria-label="Secciones de la bandeja de entrada"]')`
   const publicInbox = "document.querySelector('[data-testid=public-inbox]')"
+  await checkDeferredPublicInbox(cdp)
   await evaluate(cdp, `${sections}.querySelectorAll('button')[1].focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Spanish Inbox loads the public mention', () => evaluate<boolean>(cdp, `

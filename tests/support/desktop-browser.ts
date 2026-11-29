@@ -123,6 +123,16 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
     await waitFor('load the draft feeds form', `Boolean(document.querySelector('[data-draft-feed-form]') &&
       document.querySelector('[data-draft-feeds]').open && !document.querySelector('[data-draft-feeds] [data-stx-fragment]'))`)
 
+    phase = 'open Inbox Public activity'
+    await craft.window._call('loadURL', { url: `${origin}/inbox` }, name)
+    const activityTab = 'button[aria-controls="inbox-public-activity"]'
+    const activityRegion = "document.querySelector('#inbox-public-activity')"
+    await waitFor('hydrate Inbox with Public activity deferred', `document.readyState === 'complete' &&
+      document.querySelector(${JSON.stringify(activityTab)})?.getAttribute('aria-pressed') === 'false' &&
+      Boolean(${activityRegion}?.querySelector('[data-stx-fragment]'))`)
+    await activate(activityTab)
+    await waitFor('load the Public activity panel', `Boolean(${activityRegion}?.querySelector('[data-testid="public-inbox"]')?.getClientRects().length)`)
+
     phase = 'open Channels cleanup'
     await craft.window._call('loadURL', { url: `${origin}/accounts` }, name)
     await waitFor('hydrate Channels', `document.readyState === 'complete' &&

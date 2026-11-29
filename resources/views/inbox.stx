@@ -24,10 +24,14 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
 
     <div class="flex flex-wrap gap-2" role="group" aria-label="{{ inboxText.sections }}">
       <button class="px-3 py-2 font-semibold text-ui border border-line rounded-xl" type="button" :class="inboxSection() === 'messages' ? 'bg-accent text-on-accent' : 'bg-panel text-ink hover:bg-raised'" :aria-pressed="inboxSection() === 'messages'" @click="inboxSection.set('messages')">{{ inboxText.direct }}</button>
-      <button class="px-3 py-2 font-semibold text-ui border border-line rounded-xl" type="button" :class="inboxSection() === 'public' ? 'bg-accent text-on-accent' : 'bg-panel text-ink hover:bg-raised'" :aria-pressed="inboxSection() === 'public'" @click="inboxSection.set('public')">{{ inboxText.publicActivity }}</button>
+      <button class="px-3 py-2 font-semibold text-ui border border-line rounded-xl" type="button" aria-controls="inbox-public-activity" :class="inboxSection() === 'public' ? 'bg-accent text-on-accent' : 'bg-panel text-ink hover:bg-raised'" :aria-pressed="inboxSection() === 'public'" @click="inboxSection.set('public')">{{ inboxText.publicActivity }}</button>
     </div>
 
-    <div :if="inboxSection() === 'public'"><InboxPublicActivity /></div>
+    <div id="inbox-public-activity" x-cloak x-show="inboxSection() === 'public'">
+      <WorkspaceDeferredContent name="inbox-public-activity" :active="inboxSection() === 'public'">
+        <div :if="inboxSection() === 'public'"><InboxPublicActivity /></div>
+      </WorkspaceDeferredContent>
+    </div>
 
     <div :show="inboxSection() === 'messages'" class="grid gap-4 lg:grid-cols-[minmax(13rem,18rem)_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
       <aside class="grid content-start gap-4" aria-label="{{ inboxText.conversations }}">
