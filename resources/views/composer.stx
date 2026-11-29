@@ -55,10 +55,10 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
                 sees them, and the static class is the pre-hydration state. --}}
             <span class="flex items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 border border-line rounded-xl" :class="{ 'hidden': !providersPending() }">{{ composerText.loadingAccounts }}</span>
             <a class="flex hidden items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 hover:bg-raised border border-line rounded-xl transition-colors" :class="{ 'hidden': !providersEmpty() }" href="/settings?pane=channels" data-stx-link data-no-router>{{ composerText.connectAccount }}</a>
-            <Button variant="secondary" size="xs" :show="providersFailed()" @click="retryProviders">
+            <WorkspaceActionButton variant="toolbar-secondary" className="gap-1 px-2.5 py-1.5 text-xs" x-cloak x-show="providersFailed()" @click="retryProviders">
               <span class="size-3.5 text-danger i-hugeicons-refresh" aria-hidden="true"></span>
               <span class="text-danger">{{ composerText.retryAccounts }}</span>
-            </Button>
+            </WorkspaceActionButton>
             <span class="contents" x-for="row in providerRows()" :key="row.key">
               <WorkspaceActionButton variant="channel"
                 :data-provider-toggle="row.key"
@@ -76,16 +76,18 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
             </span>
           </div>
           <div class="hidden mb-3" :class="{ 'hidden': !variantsAvailable() }" data-variant-section>
-            <Button variant="secondary" size="xs" data-variant-toggle :ariaExpanded="variantsOpen()" @click="toggleVariantPanel">
+            <WorkspaceActionButton variant="toolbar-secondary" className="gap-1 px-2.5 py-1.5 text-xs" data-variant-toggle aria-expanded="false" :aria-expanded="variantsOpen()" @click="toggleVariantPanel">
               <span class="h-3.5 w-3.5 i-hugeicons-edit-02" aria-hidden="true"></span>
               <span :text="variantToggleLabel()">{{ composerMessages.showVariants }}</span>
-            </Button>
+            </WorkspaceActionButton>
             <WorkspaceDeferredContent name="composer-variants" :active="variantsOpen() && variantsAvailable()">
               <div :if="variantsOpen() && variantsAvailable()" class="grid gap-2 mt-2" data-variant-panel>
                 <div class="grid gap-2 p-3 bg-panel-2 border border-line rounded-xl" x-for="row in variantRows()" :key="row.provider" :data-variant-row="row.provider" :data-variant-action="row.custom ? 'reset' : 'fork'">
                   <div class="flex gap-2 items-center justify-between">
                     <span class="font-semibold text-ink text-xs" :text="row.name"></span>
-                    <Button variant="secondary" size="xs" data-variant-edit :label="row.custom ? copy.resetVariant : copy.customizeVariant" @click="toggleVariant(row.provider)" />
+                    <WorkspaceActionButton variant="toolbar-secondary" className="gap-1 px-2.5 py-1.5 text-xs" data-variant-edit @click="toggleVariant(row.provider)">
+                      <span :text="row.custom ? copy.resetVariant : copy.customizeVariant">{{ composerMessages.customizeVariant }}</span>
+                    </WorkspaceActionButton>
                   </div>
                   <template :if="row.custom">
                     <ComposerVariantField :provider="row.provider" :label="copy.variantBody.replace('{network}', row.name)" :value="row.text" :autoFocus="newVariant() === row.provider" @edit="editVariant(row.provider, $event)" />
@@ -104,10 +106,10 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
           <div class="grid overflow-y-auto content-start gap-4 pr-1 max-h-72" data-composer-posts>
             <article class="gap-2 pb-3 last:pb-0 border-b border-line last:border-b-0" x-for="row in postRows()" :key="row.id" :class="composerFormat() === 'thread' || row.number === 1 ? 'grid' : 'hidden'" data-composer-post :data-active="row.id === activeSegmentId()">
               <header class="flex gap-3 items-center justify-between" x-show="composerFormat() === 'thread'">
-                <Button variant="secondary" size="xs" className="aria-pressed:text-on-accent aria-pressed:bg-accent" data-select-post :ariaPressed="row.id === activeSegmentId()" @click="activateSegment(row.id)">
+                <WorkspaceActionButton variant="toolbar-secondary" className="gap-1 px-2.5 py-1.5 text-xs aria-pressed:text-on-accent aria-pressed:bg-accent" data-select-post :aria-pressed="row.id === activeSegmentId()" @click="activateSegment(row.id)">
                   <span class="h-3.5 w-3.5 i-hugeicons-edit-02" aria-hidden="true"></span>
                   <span :text="numberedPost(copy.postNumber, row.number)"></span>
-                </Button>
+                </WorkspaceActionButton>
                 <WorkspaceIconButton :if="row.canRemove" label="{{ composerMessages.removePost.replace(' {number}', '') }}" :label="numberedPost(copy.removePost, row.number)" icon="i-hugeicons-cancel-01"
                   variant="secondary" className="!p-0 size-7" :disabled="submitting()" @activate="removeSegment(row.id)" />
               </header>
@@ -241,7 +243,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
             <span class="min-w-0 text-xs truncate" data-bluesky-count :class="countSummary().tone === 'danger' ? 'text-danger' : countSummary().tone === 'warning' ? 'text-warning' : 'text-muted'" :title="countSummary().text" :text="countSummary().text">{{ composerText.initialCount }}</span>
           </div>
           <div class="flex flex-wrap gap-2 items-center justify-end w-full sm:w-auto">
-            <Button variant="secondary" size="sm" aria-haspopup="dialog" :disabled="submitting()" @click="savedTextOpen.set(true)" data-composer-saved-text>{{ savedTextTitle }}</Button>
+            <WorkspaceActionButton variant="toolbar-secondary" className="gap-1.5 px-3 py-1.5 text-sm" aria-haspopup="dialog" :disabled="submitting()" @click="savedTextOpen.set(true)" data-composer-saved-text>{{ savedTextTitle }}</WorkspaceActionButton>
             <input class="hidden" type="file" :accept="composerAttachmentTypes" multiple aria-label="{{ composerText.attach }}" ref="attachInput" @change="chooseImages" data-attach-input>
             <WorkspaceIconButton label="{{ composerText.attach }}" hint="{{ composerText.attachHelp }}" icon="i-hugeicons-image-01" variant="secondary" size="sm" :disabled="submitting()" @activate="openImageChooser" data-attach-button />
             <WorkspaceIconButton label="{{ composerText.addPost }}" icon="i-hugeicons-plus-sign" variant="secondary" size="sm" :disabled="submitting()" x-show="!editingQueued() || composerFormat() === 'thread'" @activate="appendSegment" data-add-post />
@@ -258,10 +260,10 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
                 <div class="grid absolute bottom-full right-0 z-30 gap-1 mb-1 p-1.5 min-w-40 text-ink text-ui bg-panel border border-line rounded-xl shadow-lg">
                   <WorkspaceDeferredContent name="composer-publish-actions" :active="publishMenuOpen()">
                     <div class="grid gap-1">
-                      <Button variant="ghost" size="sm" fullWidth :show="!editingQueued()" @click="choosePostAction('publish')"><span class="w-full text-left">{{ composerText.publishNow }}</span></Button>
+                      <WorkspaceActionButton variant="toolbar" className="gap-1.5 px-3 py-1.5 w-full text-sm" x-cloak x-show="!editingQueued()" @click="choosePostAction('publish')"><span class="w-full text-left">{{ composerText.publishNow }}</span></WorkspaceActionButton>
                       <PostlineSchedulePicker :value="scheduledIso" :timeZone="scheduleZone" label="{{ composerText.schedule }}" @change="selectSchedule" />
-                      <Button variant="ghost" size="sm" fullWidth :show="!editingQueued() || editingDraft()" :disabled="!canPublish() || submitting() || attaching() || mediaWarnings().length > 0" @click="addToQueue"><span class="w-full text-left">{{ composerText.queuePost }}</span></Button>
-                      <Button variant="ghost" size="sm" fullWidth aria-keyshortcuts="Meta+S Control+S" @click="choosePostAction('draft')"><span class="w-full text-left">{{ composerText.saveDraft }}</span></Button>
+                      <WorkspaceActionButton variant="toolbar" className="gap-1.5 px-3 py-1.5 w-full text-sm" x-cloak x-show="!editingQueued() || editingDraft()" :disabled="!canPublish() || submitting() || attaching() || mediaWarnings().length > 0" @click="addToQueue"><span class="w-full text-left">{{ composerText.queuePost }}</span></WorkspaceActionButton>
+                      <WorkspaceActionButton variant="toolbar" className="gap-1.5 px-3 py-1.5 w-full text-sm" aria-keyshortcuts="Meta+S Control+S" @click="choosePostAction('draft')"><span class="w-full text-left">{{ composerText.saveDraft }}</span></WorkspaceActionButton>
                     </div>
                   </WorkspaceDeferredContent>
                 </div>

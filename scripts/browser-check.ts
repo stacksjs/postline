@@ -6496,11 +6496,15 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
         && ${rich}.getAttribute('data-placeholder') === 'Escribe el artículo…'
     `), 10_000)
     const variants = `${editor}.querySelector('[data-variant-toggle]')`
+    await waitUntil('The Spanish per-network text button starts collapsed', () => evaluate<boolean>(cdp, `
+      Boolean(${variants}?.getClientRects().length) && ${variants}.getAttribute('aria-expanded') === 'false'
+    `), 5_000)
     await evaluate(cdp, `${variants}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     const variant = `${editor}.querySelector('[data-variant-row=blog][data-variant-action=fork] button[data-variant-edit]')`
     await waitUntil('Spanish per-network text shows its controls and shared text status', () => evaluate<boolean>(cdp, `
       ${variants}.textContent.trim() === 'Ocultar texto por red'
+        && ${variants}.getAttribute('aria-expanded') === 'true'
         && ${variant}?.textContent.trim() === 'Personalizar'
         && ${variant}.closest('[data-variant-row]').textContent.includes('Usa el texto compartido')
     `), 5_000)
@@ -6531,6 +6535,18 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
       ${thread}.getAttribute('aria-pressed') === 'true'
         && ${reply}?.getClientRects().length > 0 && ${removeReply}?.getClientRects().length > 0
         && ${reply}.closest('[data-composer-post]').querySelector('button[data-select-post]').innerText.trim() === 'Publicación 2'
+    `), 5_000)
+    const selectFirst = `${editor}.querySelector('button[data-select-post]')`
+    const selectReply = `${reply}.closest('[data-composer-post]').querySelector('button[data-select-post]')`
+    await evaluate(cdp, `${selectFirst}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('The first thread post is pressed after keyboard selection', () => evaluate<boolean>(cdp, `
+      ${selectFirst}.getAttribute('aria-pressed') === 'true' && ${selectReply}.getAttribute('aria-pressed') === 'false'
+    `), 5_000)
+    await evaluate(cdp, `${selectReply}.focus()`)
+    await pressKey(cdp, ' ', 32)
+    await waitUntil('The second thread post is pressed after keyboard selection', () => evaluate<boolean>(cdp, `
+      ${selectFirst}.getAttribute('aria-pressed') === 'false' && ${selectReply}.getAttribute('aria-pressed') === 'true'
     `), 5_000)
     await evaluate(cdp, `${reply}.focus()`)
     await cdp.send('Input.insertText', { text: 'Respuesta de prueba' })
@@ -6570,7 +6586,10 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     await waitUntil('The scheduling trigger is exposed by the publishing menu', () => evaluate<boolean>(cdp, `Boolean(${schedule}?.getClientRects().length)`), 5_000)
     await evaluate(cdp, `${schedule}.focus()`)
     await pressKey(cdp, 'Enter', 13)
-    await waitUntil('The Spanish scheduling choices reopen', () => evaluate<boolean>(cdp, `Boolean(${hour}?.getClientRects().length)`), 5_000)
+    await waitUntil('The reopened scheduling picker focuses the time field and enables the preset', () => evaluate<boolean>(cdp, `
+      Boolean(${hour}?.getClientRects().length) && !${hour}.disabled
+        && document.activeElement === ${editor}.querySelector('[data-date-time-clock]')
+    `), 5_000)
     await evaluate(cdp, `${hour}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('The scheduled action is ready', () => evaluate<boolean>(cdp, `
