@@ -70,7 +70,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
 
     {{-- x-cloak on both views: neither paints before the stored choice is
         read, so a queue left on Calendar no longer flashes the list first. --}}
-    <section class="bg-panel border border-line rounded-2xl shadow-sm" x-cloak x-show="activeSearch() || view() === 'list'">
+    <section class="bg-panel border border-line rounded-2xl shadow-sm" x-cloak x-show="listVisible()">
       <header class="flex flex-wrap gap-3 items-center justify-between p-2.5 border-b border-line">
         <TabList label="{{ queueText.tablist }}" variant="none" className="flex flex-wrap gap-1" :show="!activeSearch()" :value="tab()" @change="setTab">
           <span class="contents" x-for="entry in tabs()" :key="entry.id">
@@ -119,70 +119,76 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
           <StxLink class="text-info text-ui underline" to="/composer" :show="!activeSearch() && tab() !== 'attention'">{{ queueText.writePost }}</StxLink>
           <Button variant="ghost" size="sm" :show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</Button>
         </EmptyState>
-        <article class="grid gap-2.5 p-3.5 bg-panel border border-line rounded-2xl group" x-for="row in visible()" :data-command-context="row.body">
-          <header class="flex gap-3 items-start justify-between">
-            <div class="grid gap-1.5 min-w-0">
-              <div class="flex gap-2 items-center">
-                <input class="shrink-0 h-4 w-4 accent-accent disabled:opacity-50 cursor-pointer" type="checkbox" x-show="selectionOpen() && row.actionable" :checked="isSelected(row.id)" :disabled="queueChanging() || (selectedPosts().length >= MAX_QUEUE_SELECTION && !isSelected(row.id))" :aria-label="queueWords.t('selectPost', { post: (row.title || row.body).slice(0, 80), when: row.when })" @change="selectPost(row)">
-                <span class="font-semibold text-xs">{{ row.when }}</span>
-              </div>
-              {{-- One chip per network: sent, failed (the reason on hover and
-                  below), or still to go. --}}
-              <div class="flex flex-wrap gap-1.5 items-center">
-                <span class="inline-flex gap-1 items-center px-2 py-0.5 text-xs border rounded-full" x-for="target in row.targets" data-target-chip :data-state="target.state" :title="target.title">
-                  <span class="h-1.5 w-1.5 rounded-full" data-target-dot aria-hidden="true"></span>
-                  <span :text="target.label"></span>
-                </span>
-                <span class="text-muted text-xs" x-show="row.meta" :text="row.meta"></span>
+        <div x-show="hasListResults()">
+          <WorkspaceDeferredContent name="queue-list-results" revealAfterLoad :active="listVisible() && hasListResults()">
+            <div class="grid gap-2.5">
+              <article class="grid gap-2.5 p-3.5 bg-panel border border-line rounded-2xl group" x-for="row in visible()" :data-command-context="row.body">
+                <header class="flex gap-3 items-start justify-between">
+                  <div class="grid gap-1.5 min-w-0">
+                    <div class="flex gap-2 items-center">
+                      <input class="shrink-0 h-4 w-4 accent-accent disabled:opacity-50 cursor-pointer" type="checkbox" x-show="selectionOpen() && row.actionable" :checked="isSelected(row.id)" :disabled="queueChanging() || (selectedPosts().length >= MAX_QUEUE_SELECTION && !isSelected(row.id))" :aria-label="queueWords.t('selectPost', { post: (row.title || row.body).slice(0, 80), when: row.when })" @change="selectPost(row)">
+                      <span class="font-semibold text-xs">{{ row.when }}</span>
+                    </div>
+                    {{-- One chip per network: sent, failed (the reason on hover and
+                        below), or still to go. --}}
+                    <div class="flex flex-wrap gap-1.5 items-center">
+                      <span class="inline-flex gap-1 items-center px-2 py-0.5 text-xs border rounded-full" x-for="target in row.targets" data-target-chip :data-state="target.state" :title="target.title">
+                        <span class="h-1.5 w-1.5 rounded-full" data-target-dot aria-hidden="true"></span>
+                        <span :text="target.label"></span>
+                      </span>
+                      <span class="text-muted text-xs" x-show="row.meta" :text="row.meta"></span>
+                    </div>
+                  </div>
+                  <Badge size="sm" className="whitespace-nowrap" :variant="postStatusVariant(row.statusLabel)">{{ row.statusName }}</Badge>
+                </header>
+                <p class="m-0 leading-normal text-body text-ui">{{ row.body }}</p>
+                <p class="m-0 text-danger text-xs" x-show="row.failure" :text="row.failure"></p>
+                <div class="flex flex-wrap gap-2 items-center justify-between text-xs" x-for="comment in row.comments" :key="comment.targetId" :class="comment.needsAttention ? 'text-danger' : 'text-muted'">
+                  <span :text="comment.message"></span>
+                  <a class="text-info underline" x-show="comment.url" :href="comment.url" target="_blank" rel="noopener noreferrer">{{ queueText.checkComments }}</a>
+                  <span x-show="comment.canRetry">
+                    <Button variant="secondary" size="xs" :disabled="Boolean(commentBusy())" :loading="commentBusy() === comment.targetId" @click="retryFirstComment(comment.targetId)">{{ queueText.retryComment }}</Button>
+                  </span>
+                </div>
+                <footer class="flex flex-wrap gap-1.5 items-center justify-end" x-show="row.liveUrl || row.actionable || row.partial || row.resumeLabel || row.canRepeat">
+                  <div class="group-focus-within:opacity-100 group-hover:opacity-100 transition-opacity" :class="row.attention ? '' : 'pointer-fine:opacity-0'">
+                    <a class="inline-flex items-center justify-center px-2.5 h-7 font-semibold text-ink text-xs bg-panel hover:bg-hover border border-line rounded-lg shadow-sm transition-colors" x-show="row.liveUrl && !row.actionable && !row.partial && !row.resumeLabel" :href="row.liveUrl" target="_blank" rel="noopener noreferrer">{{ queueText.viewPost }}</a>
+                    <span x-show="row.resumeLabel && row.retryable">
+                      <Button variant="secondary" size="xs" :loading="busyId() === row.id" :label="row.resumeLabel" @click="resumeItem(row.id)" />
+                    </span>
+                    <span x-show="row.xBrowserReview">
+                      <Button variant="secondary" size="xs" :loading="busyId() === row.id" @click="reviewXBrowser(row, false)">{{ queueText.findOnX }}</Button>
+                      <Button variant="secondary" size="xs" :disabled="busyId() === row.id" @click="reviewXBrowser(row, true)">{{ queueText.linkOpenX }}</Button>
+                    </span>
+                    <span x-show="row.partial && !row.resumeLabel && row.retryable">
+                      <Button variant="secondary" size="xs" :loading="busyId() === row.id" @click="retryItem(row.id)">{{ queueText.retryNetworks }}</Button>
+                    </span>
+                    <span x-show="row.actionable && row.targets.length && !row.partial && !row.resumeLabel && row.retryable">
+                      <Button variant="ghost" size="xs" :loading="busyId() === row.id" :label="row.status === 'failed' ? queueCopy.tryAgain : queueCopy.publishNow" @click="publishItem(row.id)" />
+                    </span>
+                    <a class="inline-flex items-center justify-center px-2.5 h-7 font-semibold text-info text-xs" x-show="row.actionable && !row.targets.length" :href="row.editUrl" data-stx-link>{{ queueText.chooseChannels }}</a>
+                  </div>
+                  <details class="relative" x-show="row.actionable || row.canRepeat || (row.liveUrl && (row.partial || row.resumeLabel))" @keydown="closeActionsOnEscape($event)">
+                    <summary class="grid place-items-center h-7 w-8 list-none text-muted bg-panel hover:bg-hover border border-line rounded-lg cursor-pointer" aria-label="{{ queueText.moreActions }}" title="{{ queueText.moreActions }}">
+                      <span class="h-4 w-4 i-hugeicons-more-horizontal" aria-hidden="true"></span>
+                    </summary>
+                    <div class="grid absolute right-0 top-full z-10 gap-0.5 mt-1 p-1 min-w-28 text-ui bg-panel border border-line rounded-lg shadow-sm">
+                      <a class="block px-2 py-1 text-ink hover:bg-hover rounded-md" x-show="row.liveUrl" :href="row.liveUrl" target="_blank" rel="noopener noreferrer">{{ queueText.viewPost }}</a>
+                      <a class="block px-2 py-1 text-ink hover:bg-hover rounded-md" x-show="row.actionable" :href="row.editUrl" data-stx-link>{{ queueText.edit }}</a>
+                      <Button variant="ghost" size="xs" fullWidth :show="row.canRepeat" @click="chooseRepeat(row, $event)"><span class="w-full text-left">{{ queueText.repeat }}</span></Button>
+                      <Button variant="ghost" size="xs" fullWidth :show="row.xBrowserDelete" :disabled="Boolean(busyId())" @click="deleteFromX(row, $event)"><span class="w-full text-danger text-left">{{ queueText.deleteFromX }}</span></Button>
+                      <Button variant="ghost" size="xs" fullWidth :show="row.actionable" :disabled="queueChanging() || busyId() === row.id" @click="deleteItem(row.id)"><span class="w-full text-danger text-left">{{ queueText.deleteAction }}</span></Button>
+                    </div>
+                  </details>
+                </footer>
+              </article>
+              {{-- The list is paged; this fetches the page of older posts. --}}
+              <div class="flex justify-center p-3" x-show="showMorePosts()">
+                <Button variant="secondary" size="sm" :loading="loadingMore()" :label="loadingMore() ? queueCopy.loading : (activeSearch() ? queueCopy.moreResults : queueCopy.olderPosts)" @click="loadMore">{{ queueText.olderPosts }}</Button>
               </div>
             </div>
-            <Badge size="sm" className="whitespace-nowrap" :variant="postStatusVariant(row.statusLabel)">{{ row.statusName }}</Badge>
-          </header>
-          <p class="m-0 leading-normal text-body text-ui">{{ row.body }}</p>
-          <p class="m-0 text-danger text-xs" x-show="row.failure" :text="row.failure"></p>
-          <div class="flex flex-wrap gap-2 items-center justify-between text-xs" x-for="comment in row.comments" :key="comment.targetId" :class="comment.needsAttention ? 'text-danger' : 'text-muted'">
-            <span :text="comment.message"></span>
-            <a class="text-info underline" x-show="comment.url" :href="comment.url" target="_blank" rel="noopener noreferrer">{{ queueText.checkComments }}</a>
-            <span x-show="comment.canRetry">
-              <Button variant="secondary" size="xs" :disabled="Boolean(commentBusy())" :loading="commentBusy() === comment.targetId" @click="retryFirstComment(comment.targetId)">{{ queueText.retryComment }}</Button>
-            </span>
-          </div>
-          <footer class="flex flex-wrap gap-1.5 items-center justify-end" x-show="row.liveUrl || row.actionable || row.partial || row.resumeLabel || row.canRepeat">
-            <div class="group-focus-within:opacity-100 group-hover:opacity-100 transition-opacity" :class="row.attention ? '' : 'pointer-fine:opacity-0'">
-              <a class="inline-flex items-center justify-center px-2.5 h-7 font-semibold text-ink text-xs bg-panel hover:bg-hover border border-line rounded-lg shadow-sm transition-colors" x-show="row.liveUrl && !row.actionable && !row.partial && !row.resumeLabel" :href="row.liveUrl" target="_blank" rel="noopener noreferrer">{{ queueText.viewPost }}</a>
-              <span x-show="row.resumeLabel && row.retryable">
-                <Button variant="secondary" size="xs" :loading="busyId() === row.id" :label="row.resumeLabel" @click="resumeItem(row.id)" />
-              </span>
-              <span x-show="row.xBrowserReview">
-                <Button variant="secondary" size="xs" :loading="busyId() === row.id" @click="reviewXBrowser(row, false)">{{ queueText.findOnX }}</Button>
-                <Button variant="secondary" size="xs" :disabled="busyId() === row.id" @click="reviewXBrowser(row, true)">{{ queueText.linkOpenX }}</Button>
-              </span>
-              <span x-show="row.partial && !row.resumeLabel && row.retryable">
-                <Button variant="secondary" size="xs" :loading="busyId() === row.id" @click="retryItem(row.id)">{{ queueText.retryNetworks }}</Button>
-              </span>
-              <span x-show="row.actionable && row.targets.length && !row.partial && !row.resumeLabel && row.retryable">
-                <Button variant="ghost" size="xs" :loading="busyId() === row.id" :label="row.status === 'failed' ? queueCopy.tryAgain : queueCopy.publishNow" @click="publishItem(row.id)" />
-              </span>
-              <a class="inline-flex items-center justify-center px-2.5 h-7 font-semibold text-info text-xs" x-show="row.actionable && !row.targets.length" :href="row.editUrl" data-stx-link>{{ queueText.chooseChannels }}</a>
-            </div>
-            <details class="relative" x-show="row.actionable || row.canRepeat || (row.liveUrl && (row.partial || row.resumeLabel))" @keydown="closeActionsOnEscape($event)">
-              <summary class="grid place-items-center h-7 w-8 list-none text-muted bg-panel hover:bg-hover border border-line rounded-lg cursor-pointer" aria-label="{{ queueText.moreActions }}" title="{{ queueText.moreActions }}">
-                <span class="h-4 w-4 i-hugeicons-more-horizontal" aria-hidden="true"></span>
-              </summary>
-              <div class="grid absolute right-0 top-full z-10 gap-0.5 mt-1 p-1 min-w-28 text-ui bg-panel border border-line rounded-lg shadow-sm">
-                <a class="block px-2 py-1 text-ink hover:bg-hover rounded-md" x-show="row.liveUrl" :href="row.liveUrl" target="_blank" rel="noopener noreferrer">{{ queueText.viewPost }}</a>
-                <a class="block px-2 py-1 text-ink hover:bg-hover rounded-md" x-show="row.actionable" :href="row.editUrl" data-stx-link>{{ queueText.edit }}</a>
-                <Button variant="ghost" size="xs" fullWidth :show="row.canRepeat" @click="chooseRepeat(row, $event)"><span class="w-full text-left">{{ queueText.repeat }}</span></Button>
-                <Button variant="ghost" size="xs" fullWidth :show="row.xBrowserDelete" :disabled="Boolean(busyId())" @click="deleteFromX(row, $event)"><span class="w-full text-danger text-left">{{ queueText.deleteFromX }}</span></Button>
-                <Button variant="ghost" size="xs" fullWidth :show="row.actionable" :disabled="queueChanging() || busyId() === row.id" @click="deleteItem(row.id)"><span class="w-full text-danger text-left">{{ queueText.deleteAction }}</span></Button>
-              </div>
-            </details>
-          </footer>
-        </article>
-      </div>
-      {{-- The list is paged; this fetches the page of older posts. --}}
-      <div class="flex justify-center p-3" x-show="(activeSearch() || tab() === 'published') && nextCursor()">
-        <Button variant="secondary" size="sm" :loading="loadingMore()" :label="loadingMore() ? queueCopy.loading : (activeSearch() ? queueCopy.moreResults : queueCopy.olderPosts)" @click="loadMore">{{ queueText.olderPosts }}</Button>
+          </WorkspaceDeferredContent>
+        </div>
       </div>
     </section>
 
@@ -578,6 +584,9 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
       ]
     })
     const visible = derived(() => activeSearch() ? rows() : rows().filter(row => inTab(row, tab())))
+    const listVisible = derived(() => Boolean(activeSearch()) || view() === 'list')
+    const showMorePosts = derived(() => Boolean((activeSearch() || tab() === 'published') && nextCursor()))
+    const hasListResults = derived(() => visible().length > 0 || showMorePosts())
     const showEmpty = derived(() => loaded() && !loadError() && visible().length === 0)
     const emptyQueue = derived(() => activeSearch()
       ? { title: queueCopy.noMatches, description: queueCopy.noMatchesDescription }

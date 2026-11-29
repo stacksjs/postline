@@ -3326,8 +3326,10 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
     localStorage.setItem('postline.queue.view.v2', JSON.stringify('list'))
     localStorage.setItem('postline.queue.tab', JSON.stringify('scheduled'))
     window.queueShift = 0
+    window.queueListRequests = 0
     let measuring = false
     const gate = new Promise(resolve => { window.releaseQueue = () => { measuring = true; resolve() } })
+    const listGate = new Promise(resolve => { window.releaseQueueList = resolve })
     new PerformanceObserver(list => {
       if (!measuring) return
       for (const entry of list.getEntries()) {
@@ -3336,6 +3338,10 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
     }).observe({ type: 'layout-shift' })
     const read = window.fetch.bind(window)
     window.fetch = async (input, options) => {
+      if (new Headers(options?.headers).get('X-STX-Deferred-Fragment') === 'queue-list-results') {
+        window.queueListRequests++
+        await listGate
+      }
       const request = new Request(input, options)
       const pathname = new URL(request.url).pathname
       if (request.method !== 'GET' || !['/api/postline/queue', '/api/postline/system', '/api/postline/alerts'].includes(pathname))
@@ -3352,11 +3358,21 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
   ` })
   try {
     await auditPage(`${site}/queue`, { cdp })
+    const fragment = `document.querySelector('#queue-results [data-stx-fragment="request:queue-list-results"]')`
     await waitUntil('The Queue lists a loading state', () => evaluate<boolean>(cdp, `
       Boolean(document.querySelector('#queue-results [data-workspace-list-skeleton]')?.getClientRects().length)`), 5_000)
+    if (production && !await evaluate<boolean>(cdp, `window.queueListRequests === 0 && ${fragment}?.childNodes.length === 0`))
+      fail('queue', 'startup', 'the list requested row markup before any posts were available')
     const queueTop = "document.getElementById('queue-results').getBoundingClientRect().top"
     const before = await evaluate<number>(cdp, `document.fonts.ready.then(() => ${queueTop})`)
     await evaluate(cdp, 'window.releaseQueue()')
+    if (production) {
+      await waitUntil('Queue loads the result markup after posts arrive', () => evaluate<boolean>(cdp, `
+        window.queueListRequests === 1 && ${fragment}?.childNodes.length === 0 && ${fragment}.getAttribute('aria-busy') === 'true'
+          && [...document.querySelectorAll('#queue-results [role=status]')].some(status => status.getClientRects().length > 0)
+      `), 5_000)
+      await evaluate(cdp, 'window.releaseQueueList()')
+    }
     await waitUntil('The scheduled Blog post has a quiet Publish now button', () => evaluate<boolean>(cdp, `
       ${publishBlog}?.textContent.trim() === 'Publish now' && !(${publishBlog}).disabled`), 5_000)
     await waitUntil('The scheduler warning and unread alerts appear', () => evaluate<boolean>(cdp, `
@@ -3488,8 +3504,38 @@ async function checkQueueCalendar(cdp: Cdp): Promise<void> {
     if (!response.ok) throw new Error('Could not schedule the calendar fixture.')
     return { id: (await response.json()).data.postId, from, to }
   })()`)
-  await auditPage(`${site}/queue`, { cdp })
-  await evaluate(cdp, `[...document.querySelectorAll('[aria-label="Queue view"] button')].find(button => button.innerText.includes('Calendar')).click()`)
+  const savedView = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
+    localStorage.setItem('postline.queue.view.v2', JSON.stringify('calendar'))
+    localStorage.setItem('postline.queue.tab', JSON.stringify('scheduled'))
+    window.queueListRequests = 0
+    const read = window.fetch.bind(window)
+    window.fetch = async (input, options) => {
+      if (new Headers(options?.headers).get('X-STX-Deferred-Fragment') === 'queue-list-results') window.queueListRequests++
+      const result = await read(input, options)
+      const url = new URL(input instanceof Request ? input.url : input, location.href)
+      if (url.pathname === '/api/postline/queue' && !url.searchParams.has('calendar_from') && result.ok) {
+        const json = result.json.bind(result)
+        result.json = async () => {
+          const payload = await json()
+          window.calendarListDataRead = true
+          return payload
+        }
+      }
+      return result
+    }
+  ` })
+  try {
+    await auditPage(`${site}/queue`, { cdp })
+    if (production) {
+      await waitUntil('Restoring Calendar reads Queue data', () => evaluate<boolean>(cdp, 'window.calendarListDataRead === true'), 5_000)
+      if (!await evaluate<boolean>(cdp, `window.queueListRequests === 0
+        && document.querySelector('[data-stx-fragment="request:queue-list-results"]')?.childNodes.length === 0`))
+        fail('queue', 'calendar', 'restoring Calendar requested the hidden list results')
+    }
+  }
+  finally {
+    await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: savedView.identifier })
+  }
   const week = `[...document.querySelectorAll('[aria-label="Calendar period"] button')].find(button => button.textContent === 'Week')`
   await waitUntil('The Calendar period controls', () => evaluate<boolean>(cdp, `Boolean(${week}?.getClientRects().length)`), 5_000)
   await evaluate(cdp, `${week}.click()`)
@@ -4447,7 +4493,7 @@ async function checkSetupProviderRetry(cdp: Cdp): Promise<void> {
 
 async function checkListStates(cdp: Cdp): Promise<void> {
   const views = [
-    { route: 'queue', path: '/api/postline/queue', title: 'No scheduled posts', loading: 'Loading posts', data: { items: [], nextCursor: null } },
+    { route: 'queue', path: '/api/postline/queue', fragments: ['queue-list-results'], title: 'No scheduled posts', loading: 'Loading posts', data: { items: [], nextCursor: null } },
     {
       route: CHANNELS_PATH.slice(1), path: '/api/postline/bootstrap', title: 'No publishing channels available', loading: 'Loading publishing channels',
       data: { providers: [], accounts: [], networkApps: [], unread: { inbox: 0, listening: 0 } },
