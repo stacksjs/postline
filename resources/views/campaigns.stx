@@ -54,6 +54,7 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
 
     <div class="grid gap-3.5 items-start lg:grid-cols-[minmax(0,1fr)_minmax(18rem,21rem)]" x-show="!loading() && (campaign() || panelMode() === 'campaign')">
       <section class="overflow-hidden min-w-0 bg-panel border border-line rounded-2xl shadow-sm" aria-label="{{ campaignText.plan }}" x-show="campaign()">
+        <WorkspaceDeferredContent name="campaign-plan" :active="Boolean(campaign())">
         <header class="flex flex-wrap gap-3 items-center justify-between px-3 py-2.5 min-h-14 border-b border-line">
           <div class="flex gap-2 items-center">
             <WorkspaceIconButton label="{{ campaignText.previous }}" icon="i-hugeicons-arrow-left-02" @activate="shiftCalendar(-42)" />
@@ -134,10 +135,12 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
             <Badge size="sm" className="capitalize" :variant="postStatusVariant(item.status)">{{ campaignStatus(item.status) }}</Badge>
           </article>
         </div>
+        </WorkspaceDeferredContent>
       </section>
 
       <aside class="overflow-y-auto lg:order-none lg:sticky lg:top-3.5 min-w-0 lg:max-h-[calc(100dvh-1.75rem)] bg-panel border border-line rounded-2xl shadow-sm -order-1" aria-label="{{ campaignText.tools }}">
-        <section class="grid gap-3 p-4" x-show="panelMode() === 'planner' && campaign()">
+        <WorkspaceDeferredContent name="campaign-assistant" :active="panelMode() === 'planner' && Boolean(campaign())">
+        <section class="grid gap-3 p-4" x-show="panelMode() === 'planner' && campaign()" data-campaign-assistant-panel>
           <div class="flex flex-wrap gap-2.5 items-start justify-between">
             <header class="flex flex-1 gap-2.5 items-start min-w-40">
               <span class="grid place-items-center shrink-0 size-9 text-info bg-info-soft rounded-xl" aria-hidden="true"><span class="size-5 i-hugeicons-ai-beautify"></span></span>
@@ -226,6 +229,7 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
             <Button variant="primary" size="sm" :loading="busyAction() === 'activate'" :disabled="busy()" :label="busyAction() === 'activate' ? copy.scheduling : withCount(unqueuedCount(), copy.scheduleOne, copy.scheduleMany)" @click="activateCampaign">{{ campaignText.schedulePosts }}</Button>
           </div>
         </section>
+        </WorkspaceDeferredContent>
 
         <WorkspaceDeferredContent name="campaign-brief-form" :active="panelMode() === 'campaign'">
         <template :if="panelMode() === 'campaign'">

@@ -3938,7 +3938,9 @@ async function checkCampaignScheduling(cdp: Cdp): Promise<void> {
       await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode.scheme }] })
       const report = await auditPage(`${site}/campaigns`, { cdp })
       for (const error of report.errors) fail('campaigns', mode.name, `console: ${error}`)
-      await waitUntil('The planned campaign post', () => evaluate<boolean>(cdp, `Boolean(${post})`), 5_000)
+      await waitUntil('The selected campaign shows its plan and assistant', () => evaluate<boolean>(cdp, `
+        Boolean(${post} && document.querySelector('[data-campaign-assistant-panel]')?.getClientRects().length)
+      `), 5_000)
       if (production && !await evaluate<boolean>(cdp, `['campaign-brief-form', 'campaign-post-form'].every(name =>
         document.querySelector('[data-stx-fragment="request:' + name + '"]')?.childNodes.length === 0)`))
         fail('campaigns', mode.name, 'the document included markup for an unopened editor')
@@ -3961,7 +3963,7 @@ async function checkCampaignScheduling(cdp: Cdp): Promise<void> {
       writeFileSync(join(out, `campaigns-planned-${mode.name}.png`), Buffer.from(shot.data, 'base64'))
     }
     const previous = `document.querySelector('button[aria-label="Previous six weeks"]')`
-    const calendarTitle = `document.querySelector('[aria-label="Campaign plan"] > header strong').textContent`
+    const calendarTitle = `document.querySelector('[aria-label="Campaign plan"] header strong').textContent`
     const startWindow = await evaluate<string>(cdp, calendarTitle)
     const firstDate = "document.querySelector('[data-campaign-day]')"
     const firstDateKey = await evaluate<string>(cdp, `${firstDate}.dataset.campaignDay`)
@@ -4444,7 +4446,10 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       const actualFetch = window.fetch.bind(window)
       const failedRead = new Promise(resolve => { window.failListLoad = resolve })
       let reads = 0
+      window.campaignPanelReads = 0
       window.fetch = async (input, options) => {
+        const fragment = new Headers(options?.headers).get('X-STX-Deferred-Fragment')
+        if (fragment === 'campaign-plan' || fragment === 'campaign-assistant') window.campaignPanelReads++
         const url = new URL(input instanceof Request ? input.url : input, location.href)
         if (url.pathname !== ${JSON.stringify(view.path)} || url.searchParams.has('calendar_from')) return actualFetch(input, options)
         if (++reads === 1) {
@@ -4478,6 +4483,10 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       await waitUntil(`${view.route} displays the empty result after retry`, () => evaluate<boolean>(cdp, `
         ${empty}?.getClientRects().length > 0 && ${empty}.textContent.includes(${JSON.stringify(view.title)})
           && !${errorState}.getClientRects().length && !${skeleton}.getClientRects().length`), 5_000)
+      if (production && view.route === 'campaigns' && !await evaluate<boolean>(cdp, `
+        window.campaignPanelReads === 0 && ['campaign-plan', 'campaign-assistant'].every(name =>
+          document.querySelector('[data-stx-fragment="request:' + name + '"]')?.childNodes.length === 0)
+      `)) fail('campaigns', 'empty', 'the empty Campaigns view requested the calendar or assistant')
     }
     finally {
       await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier })
