@@ -4,6 +4,7 @@ import { workspaceLocale, workspaceSavedText } from '../../app/Support/Localizat
 export const savedText = workspaceSavedText
 export const savedTextMessages = savedText.client
 export const savedTextLocale = workspaceLocale
+export const deleteDescriptionId = `saved-text-delete-${$uid}`
 </script>
 
 <script client>
@@ -14,10 +15,10 @@ const openRequested = useReactiveProp('open', false)
 const dialog = useRef<HTMLDialogElement>('library')
 const nameInput = useRef<HTMLInputElement>('nameInput')
 const selection = useRef<HTMLSelectElement>('selection')
-const newButton = useRef<HTMLButtonElement>('newButton')
-const editButton = useRef<HTMLButtonElement>('editButton')
-const deleteButton = useRef<HTMLButtonElement>('deleteButton')
-const cancelDelete = useRef<HTMLButtonElement>('cancelDelete')
+const newButton = 'button[data-saved-text-new]'
+const editButton = 'button[data-saved-text-edit]'
+const deleteButton = 'button[data-saved-text-delete]'
+const cancelDelete = 'button[data-saved-text-cancel-delete]'
 const title = useId('saved-text')
 const emit = defineEmits(['insert', 'close'])
 const items = state<ComposerPreset[]>([])
@@ -50,13 +51,16 @@ async function run(work: (api: SavedText) => Promise<void>) {
   finally { busy.set(false) }
 }
 
-function focusControl(control: HTMLElement | null | undefined) {
+function focusControl(control: HTMLElement | string | null | undefined) {
   void nextTick(() => {
-    if (dialog.current?.open) control?.focus()
+    const host = dialog.current
+    if (!host?.open) return
+    const target = typeof control === 'string' ? host.querySelector<HTMLElement>(control) : control
+    target?.focus()
   })
 }
 
-function browse(control: HTMLElement | null | undefined) {
+function browse(control: HTMLElement | string | null | undefined) {
   message.set('')
   mode.set('browse')
   focusControl(control)
@@ -101,7 +105,7 @@ async function save(submitter: HTMLElement | null) {
 function confirmDelete() {
   message.set('')
   mode.set('delete')
-  focusControl(cancelDelete.current)
+  focusControl(cancelDelete)
 }
 
 async function remove() {
@@ -112,8 +116,8 @@ async function remove() {
     selectedId.set(items()[0]?.uuid || '')
   })
   if (mode() !== 'delete') return
-  if (removed) browse(selected() ? selection.current : newButton.current)
-  else focusControl(cancelDelete.current)
+  if (removed) browse(selected() ? selection.current : newButton)
+  else focusControl(cancelDelete)
 }
 
 function insert() {
@@ -129,7 +133,7 @@ function insert() {
     <dialog class="m-auto p-5 max-h-[85vh] max-w-md w-11/12 text-ink bg-panel backdrop:bg-black/40 border border-line rounded-2xl shadow-xl" role="dialog" :aria-labelledby="title" ref="library" @close="emit('close')" data-saved-text-library>
       <header class="flex gap-3 items-center justify-between mb-3">
         <h2 class="m-0 font-semibold text-base text-ink" :id="title">{{ savedText.title }}</h2>
-        <form method="dialog"><button class="text-info text-ui" type="submit">{{ savedText.close }}</button></form>
+        <form method="dialog"><Button variant="ghost" size="sm" type="submit">{{ savedText.close }}</Button></form>
       </header>
 
       <p class="mb-2 text-danger text-ui" role="alert" x-show="message()" :text="message()"></p>
@@ -145,10 +149,10 @@ function insert() {
         <p class="m-0 text-muted text-ui" x-show="!busy() && !message() && !items().length">{{ savedText.empty }}</p>
         <p class="overflow-auto m-0 p-2 max-h-32 break-words text-ui whitespace-pre-wrap bg-panel-2 rounded-lg" x-show="selected()" :text="selected()?.body || ''"></p>
         <div class="flex flex-wrap gap-3 items-center text-ui">
-          <button class="px-3 h-8 font-semibold text-on-accent bg-accent rounded-lg" type="button" :disabled="busy() || !selected()" x-show="selected()" @click="insert" data-saved-text-insert>{{ savedText.insert }}</button>
-          <button class="text-info" type="button" :disabled="busy()" ref="newButton" @click="edit()" data-saved-text-new>{{ savedText.newItem }}</button>
-          <button class="text-info" type="button" :disabled="busy() || !selected()" x-show="selected()" ref="editButton" @click="edit(selected())" data-saved-text-edit>{{ savedText.edit }}</button>
-          <button class="text-danger" type="button" :disabled="busy() || !selected()" x-show="selected()" ref="deleteButton" @click="confirmDelete" data-saved-text-delete>{{ savedText.deleteLabel }}</button>
+          <Button size="sm" :disabled="busy() || !selected()" :show="selected()" @click="insert" data-saved-text-insert>{{ savedText.insert }}</Button>
+          <Button variant="ghost" size="sm" :disabled="busy()" @click="edit()" data-saved-text-new>{{ savedText.newItem }}</Button>
+          <Button variant="ghost" size="sm" :disabled="busy() || !selected()" :show="selected()" @click="edit(selected())" data-saved-text-edit>{{ savedText.edit }}</Button>
+          <Button variant="ghost" size="sm" :disabled="busy() || !selected()" :show="selected()" @click="confirmDelete" data-saved-text-delete><span class="text-danger">{{ savedText.deleteLabel }}</span></Button>
         </div>
       </div>
 
@@ -165,16 +169,16 @@ function insert() {
         <label class="grid gap-1">{{ savedText.text }} <textarea class="p-2 min-h-24 text-ink bg-panel-2 border border-line rounded-lg" x-model="body" name="body" maxlength="10000" required></textarea></label>
         <p class="m-0 text-muted text-xs" x-show="kind() === 'hashtags'">{{ savedText.hashtagHelp }}</p>
         <div class="flex gap-3 items-center">
-          <button class="px-3 h-8 font-semibold text-on-accent bg-accent rounded-lg" type="submit" :disabled="busy()">{{ savedText.save }}</button>
-          <button class="text-info" type="button" :disabled="busy()" @click="browse(id() ? editButton.current : newButton.current)">{{ savedText.cancel }}</button>
+          <Button size="sm" type="submit" :loading="busy()">{{ savedText.save }}</Button>
+          <Button variant="secondary" size="sm" :disabled="busy()" @click="browse(id() ? editButton : newButton)">{{ savedText.cancel }}</Button>
         </div>
       </form>
 
       <div class="grid gap-3 text-ui" x-show="mode() === 'delete'">
-        <p class="m-0" :id="title + '-delete'" :text="copy.confirmDelete.replace('{name}', () => selected()?.name || '')"></p>
+        <p class="m-0" id="{{ deleteDescriptionId }}" :text="copy.confirmDelete.replace('{name}', () => selected()?.name || '')"></p>
         <div class="flex gap-3 items-center">
-          <button class="text-danger" type="button" :disabled="busy()" @click="remove" data-saved-text-confirm-delete>{{ savedText.deleteItem }}</button>
-          <button class="text-info" type="button" :disabled="busy()" :aria-describedby="title + '-delete'" ref="cancelDelete" @click="browse(deleteButton.current)">{{ savedText.cancel }}</button>
+          <Button variant="danger" size="sm" :loading="busy()" @click="remove" data-saved-text-confirm-delete>{{ savedText.deleteItem }}</Button>
+          <Button variant="secondary" size="sm" :disabled="busy()" aria-describedby="{{ deleteDescriptionId }}" data-saved-text-cancel-delete @click="browse(deleteButton)">{{ savedText.cancel }}</Button>
         </div>
       </div>
     </dialog>

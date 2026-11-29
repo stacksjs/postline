@@ -1109,10 +1109,10 @@ async function checkSavedComposerText(cdp: Cdp): Promise<void> {
   const field = (name: string) => `${library}.querySelector('[name=${name}]')`
   const select = `${library}.querySelector('[data-saved-text-select]')`
   const editor = "document.querySelector('[data-bluesky-text]')"
-  const button = (name: string) => `${library}.querySelector('[data-saved-text-${name}]')`
+  const button = (name: string) => `${library}.querySelector('button[data-saved-text-${name}]')`
   const cancelEdit = `${library}.querySelector('[data-saved-text-form] button[type=button]')`
   const save = `${library}.querySelector('[data-saved-text-form] button[type=submit]')`
-  const cancelDelete = `${button('confirm-delete')}.nextElementSibling`
+  const cancelDelete = button('cancel-delete')
   const click = async (name: string) => {
     await evaluate(cdp, `${button(name)}.focus()`)
     await pressKey(cdp, 'Enter', 13)
