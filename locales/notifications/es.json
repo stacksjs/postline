@@ -1,0 +1,13 @@
+{
+  "neutral": "Postline",
+  "success": "Publicado",
+  "error": "Error",
+  "info": "En curso",
+  "openPost": "Abrir publicación",
+  "openNetwork": "Abrir en {network}",
+  "copyLink": "Copiar enlace",
+  "copiedTitle": "Enlace copiado",
+  "copiedMessage": "Enlace copiado al portapapeles.",
+  "copyFailedTitle": "Error al copiar",
+  "copyFailedMessage": "No se pudo copiar el enlace."
+}

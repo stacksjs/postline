@@ -1,4 +1,8 @@
+import en from '../../locales/notifications/en.json'
+import es from '../../locales/notifications/es.json'
 import { openLabel } from '../assets/scripts/lib/open-label'
+
+const notificationCopy = { en, es: es satisfies typeof en }
 
 type NotificationTone = 'neutral' | 'success' | 'error' | 'info'
 
@@ -56,24 +60,25 @@ export function showNotification(options: NotificationOptions): void {
   const notifier = window.stx?.toast
   if (!notifier) return
   const tone = options.tone ?? 'neutral'
-  const title = options.title ?? (tone === 'success' ? 'Published' : tone === 'error' ? 'Error' : tone === 'info' ? 'Working' : 'Postline')
+  const copy = document.documentElement.lang === 'es' ? notificationCopy.es : notificationCopy.en
+  const title = options.title ?? copy[tone]
   const dedupeMs = options.dedupeMs ?? (tone === 'success' ? 6000 : 2000)
   if (wasRecentlyShown(toastFingerprint(options, tone, title), dedupeMs)) return
 
   const actions: StxToastAction[] = []
   const url = publishedLink(options.url)
   if (url) {
-    actions.push({ label: openLabel(url), href: url, target: '_blank' })
+    actions.push({ label: openLabel(url, copy), href: url, target: '_blank' })
     actions.push({
-      label: 'Copy link',
+      label: copy.copyLink,
       dismiss: false,
       async onClick() {
         try {
           await navigator.clipboard.writeText(url)
-          notifier.success('Link copied to clipboard.', { title: 'Copied', duration: 2800 })
+          notifier.success(copy.copiedMessage, { title: copy.copiedTitle, duration: 2800 })
         }
         catch {
-          notifier.error('Could not copy the link.', { title: 'Copy failed', duration: 5000 })
+          notifier.error(copy.copyFailedMessage, { title: copy.copyFailedTitle, duration: 5000 })
         }
       },
     })

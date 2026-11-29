@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import es from '../../locales/notifications/es.json'
 import { openLabel } from '../../resources/assets/scripts/lib/open-label'
 
 // The toast after publishing named Bluesky whatever the network was (#166).
@@ -15,6 +16,11 @@ describe('the link on a published-post toast', () => {
   it('says "Open post" for a server it cannot name, and for a link it cannot read', () => {
     expect(openLabel('https://mastodon.social/@someone/1')).toBe('Open post')
     expect(openLabel('not a url')).toBe('Open post')
+  })
+
+  it('uses the workspace translation for network and generic links', () => {
+    expect(openLabel('https://x.com/someone/status/1', es)).toBe('Abrir en X')
+    expect(openLabel('https://mastodon.social/@someone/1', es)).toBe('Abrir publicación')
   })
 
   it('is not fooled by a host that only ends in a network name', () => {

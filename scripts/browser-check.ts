@@ -5755,9 +5755,24 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
 
     await writePost('Publicación inmediata de verificación.')
     await pressKey(cdp, 'Enter', 13, 4)
-    await waitUntil('Publishing to Blog shows the Spanish confirmation', () => evaluate<boolean>(cdp, `
-      document.querySelector('#stx-toast-container')?.textContent.includes('Tu publicación está disponible en Blog.')
+    const publishedToast = `[...document.querySelectorAll('#stx-toast-container [data-stx-toast]:not([data-stx-toast-exiting])')]
+      .find(toast => toast.textContent.includes('Tu publicación está disponible en Blog.'))`
+    const openPost = `(${publishedToast})?.querySelector('a[data-stx-toast-action]')`
+    const copyLink = `(${publishedToast})?.querySelector('button[data-stx-toast-action]')`
+    await waitUntil('Publishing to Blog shows its Spanish confirmation and link actions', () => evaluate<boolean>(cdp, `
+      ${openPost}?.textContent === 'Abrir publicación' && ${copyLink}?.textContent === 'Copiar enlace'
     `), 5_000)
+    const url = await evaluate<string>(cdp, `${openPost}.href`)
+    const { targetInfo } = await cdp.send<{ targetInfo: { browserContextId?: string } }>('Target.getTargetInfo')
+    await cdp.send('Browser.grantPermissions', {
+      origin: site, browserContextId: targetInfo.browserContextId, permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'],
+    })
+    await cdp.send('Page.bringToFront')
+    await evaluate(cdp, `${copyLink}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('Copying the Blog link writes its URL and shows Spanish feedback', () => evaluate<boolean>(cdp, `(async () =>
+      (await navigator.clipboard.readText()) === ${JSON.stringify(url)}
+        && document.querySelector('#stx-toast-container').textContent.includes('Enlace copiado al portapapeles.'))()`), 5_000)
   }
   finally {
     await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier })
