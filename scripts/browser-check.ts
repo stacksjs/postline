@@ -5343,6 +5343,18 @@ async function checkSpanishAnalytics(cdp: Cdp): Promise<void> {
   const report = await auditPage(`${site}/analytics`, { cdp })
   for (const error of report.errors) fail('analytics', 'Spanish', error)
   for (const request of report.failed) fail('analytics', 'Spanish', request)
+  const localizedResponse = await evaluate<boolean>(cdp, `(async () => {
+    const [invalid, valid] = await Promise.all([
+      fetch('/api/postline/analytics?days=8&page=1'),
+      fetch('/api/postline/analytics?days=7&page=1'),
+    ])
+    const rejection = await invalid.json()
+    const { data } = await valid.json()
+    const day = data?.series[0]
+    return invalid.status === 422 && rejection.error === 'Elige un intervalo de 7, 30 o 90 días y una página válida.'
+      && valid.ok && day?.label === new Intl.DateTimeFormat('es', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(day.date))
+  })()`)
+  if (!localizedResponse) throw new Error('The Analytics endpoint did not localize its date label and range validation.')
   const analytics = "document.querySelector('[data-testid=analytics-page][lang=es]')"
   const range = `${analytics}?.querySelector('select')`
   const dates = `${analytics}?.querySelector('details tbody')`
@@ -5624,7 +5636,16 @@ async function checkSpanishSettings(cdp: Cdp): Promise<void> {
     { path: '/settings/ai', fields: { model: 'a'.repeat(121) }, message: 'El nombre del modelo es demasiado largo.' },
     { path: '/settings/retention', fields: { days: '0' }, message: 'Conserva las publicaciones entre 1 y 3650 días.' },
     { path: '/purge', fields: { scope: 'tracked' }, message: 'Genera una vista previa primero. No se eliminó ninguna publicación.' },
+    { path: '/accounts/default', fields: {}, message: 'Se necesita el identificador de la cuenta.' },
+    { path: '/accounts/disconnect', fields: {}, message: 'Se necesita el identificador de la cuenta.' },
+    { path: '/accounts/default', fields: { id: '9007199254740991' }, message: 'Esa cuenta no está conectada.' },
+    { path: '/accounts/disconnect', fields: { id: '9007199254740991' }, message: 'Esa cuenta no está conectada.' },
   ])
+  const serverLog = await evaluate<boolean>(cdp, `(async () => {
+    const response = await fetch('/api/postline/desktop/reveal-log', { method: 'POST' })
+    return response.status === 404 && (await response.json()).error === 'Solo la app para Mac tiene un registro que mostrar.'
+  })()`)
+  if (!serverLog) throw new Error('The hosted workspace did not return the localized Mac log message.')
   const persistedName = await evaluate<string>(cdp, `fetch('/api/postline/settings/workspace').then(response => response.json()).then(payload => payload.data?.workspaceName)`)
   if (persistedName !== 'Taller de publicaciones')
     throw new Error('A rejected workspace update changed the persisted name.')

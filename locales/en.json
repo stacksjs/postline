@@ -475,6 +475,12 @@
     "actionErrors": {
       "internal": "Something went wrong on our side. Try again."
     },
+    "accountErrors": {
+      "idRequired": "Account id is required.",
+      "notConnected": "That account is not connected.",
+      "cannotDisconnect": "{provider} accounts cannot be disconnected here.",
+      "browserDefault": "Select the X browser account explicitly when you want to publish through it."
+    },
     "setupErrors": {
       "owned": "This workspace already has an account. Sign in instead.",
       "registrationUnavailable": "Registration is available on your own Postline install.",
@@ -829,6 +835,8 @@
       "xPostUnavailable": "Postline could not read engagement from the selected X post.",
       "noNewMetrics": "No new metrics were reported.",
       "loadError": "Could not load analytics.",
+      "invalidRange": "Choose a 7-, 30- or 90-day range and a valid page.",
+      "untitledPost": "Untitled post",
       "incomplete": "Analytics data was incomplete.",
       "metrics": {
         "likes": "{amount} like | {amount} likes",
@@ -1351,6 +1359,7 @@
         "logHelp": "The log is private to your Mac account, holds no passwords or sign-in links, and is kept to a few megabytes.",
         "logLabel": "Log",
         "finder": "Show in Finder",
+        "logOnlyOnMac": "Only the Mac app has a log to show.",
         "updateKeywords": "version update",
         "logKeywords": "log logs debug bug report finder",
         "accountKeywords": "sign out log out passkey two-factor 2fa authenticator recovery codes security",

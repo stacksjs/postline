@@ -6,12 +6,14 @@ import { networkApps } from '../../Services/NetworkAppService'
 import { supportsLocalTwitterBrowser, twitterBrowserSession } from '../../Services/Social/TwitterBrowserSession'
 import { workspace } from '../../Services/WorkspaceService'
 import { actionFailure } from '../../Support/Http/action-error'
+import { workspaceAnalyticsText, workspaceLocale } from '../../Support/Localization/workspace'
 import { readEngagementMetrics, summarizeEngagement } from '../../Support/Social/engagement-analytics'
 
 const database = db as any
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const PAGE_SIZE = 25
+const dayLabel = new Intl.DateTimeFormat(workspaceLocale, { month: 'short', day: 'numeric', timeZone: 'UTC' })
 
 interface PublishedPost { id: number, published_at: string }
 
@@ -34,7 +36,7 @@ export default new Action({
     const pageParameter = request.get('page')
     const requestedPage = Number(pageParameter ?? 1)
     if (![7, 30, 90].includes(days) || !Number.isSafeInteger(requestedPage) || requestedPage < 1)
-      return response.json({ ok: false, error: 'Choose a 7-, 30- or 90-day range and a valid page.' }, { status: 422 })
+      return response.json({ ok: false, error: workspaceAnalyticsText.invalidRange }, { status: 422 })
 
     try {
       const now = Date.now()
@@ -77,7 +79,7 @@ export default new Action({
         const key = dayKey(date)
         series.push({
           date: key,
-          label: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
+          label: dayLabel.format(date),
           value: byDay.get(key) || 0,
         })
       }
@@ -156,7 +158,7 @@ export default new Action({
             posts: pagePosts.map(post => ({
               id: post.id,
               publishedAt: post.published_at,
-              title: titles.get(post.id) || 'Untitled post',
+              title: titles.get(post.id) || workspaceAnalyticsText.untitledPost,
               targets: postTargets.get(post.id) ?? [],
             })),
             page,

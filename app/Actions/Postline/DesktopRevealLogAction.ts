@@ -2,6 +2,7 @@ import { Action } from '@stacksjs/actions'
 import { desktopAppPaths } from '@stacksjs/desktop-build/webview-agent'
 import { response } from '@stacksjs/router'
 import { isDesktopAgent } from '../../Support/Auth/native'
+import { workspaceSettingsText } from '../../Support/Localization/workspace'
 
 /**
  * Show the Mac app's log in Finder (#202), for a bug report. Only the desktop
@@ -15,7 +16,7 @@ export default new Action({
 
   async handle() {
     if (!isDesktopAgent() || process.platform !== 'darwin')
-      return response.json({ ok: false, error: 'Only the Mac app has a log to show.' }, { status: 404 })
+      return response.json({ ok: false, error: workspaceSettingsText.labels.logOnlyOnMac }, { status: 404 })
     const { logFile } = desktopAppPaths('Postline')
     Bun.spawn(['/usr/bin/open', '-R', logFile], { stdout: 'ignore', stderr: 'ignore' })
     return response.json({ ok: true, data: { path: logFile } })

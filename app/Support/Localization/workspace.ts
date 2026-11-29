@@ -61,6 +61,7 @@ export const workspaceActivityText = workspaceI18n.tm('workspace.activity') as t
 export const workspaceTimelineText = workspaceI18n.tm('workspace.timeline') as typeof en.workspace.timeline
 export const workspaceListeningText = workspaceI18n.tm('workspace.listening') as typeof en.workspace.listening
 export const workspaceAnalyticsText = workspaceI18n.tm('workspace.analytics') as typeof en.workspace.analytics
+export const workspaceAccountErrors = workspaceI18n.tm('workspace.accountErrors') as typeof en.workspace.accountErrors
 export const workspaceTrackedLinkErrors = workspaceI18n.tm('workspace.trackedLinkErrors') as typeof en.workspace.trackedLinkErrors
 export const workspaceAnalyticsLinksText = workspaceI18n.tm('workspace.analyticsLinks') as typeof en.workspace.analyticsLinks
 export const workspaceWritingText = workspaceI18n.tm('workspace.writing') as typeof en.workspace.writing

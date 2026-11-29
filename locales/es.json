@@ -475,6 +475,12 @@
     "actionErrors": {
       "internal": "Se produjo un error en Postline. Vuelve a intentarlo."
     },
+    "accountErrors": {
+      "idRequired": "Se necesita el identificador de la cuenta.",
+      "notConnected": "Esa cuenta no está conectada.",
+      "cannotDisconnect": "Las cuentas de {provider} no se pueden desconectar aquí.",
+      "browserDefault": "Selecciona la cuenta del navegador de X cuando quieras publicar desde ella."
+    },
     "setupErrors": {
       "owned": "Este espacio de trabajo ya tiene una cuenta. Inicia sesión.",
       "registrationUnavailable": "Puedes crear una cuenta en tu propia instalación de Postline.",
@@ -829,6 +835,8 @@
       "xPostUnavailable": "Postline no pudo leer la interacción de la publicación seleccionada en X.",
       "noNewMetrics": "No se informaron métricas nuevas.",
       "loadError": "No se pudieron cargar las estadísticas.",
+      "invalidRange": "Elige un intervalo de 7, 30 o 90 días y una página válida.",
+      "untitledPost": "Publicación sin título",
       "incomplete": "Los datos de las estadísticas estaban incompletos.",
       "metrics": {
         "likes": "{amount} Me gusta | {amount} Me gusta",
@@ -1351,6 +1359,7 @@
         "logHelp": "El registro pertenece a tu cuenta de macOS, ocupa unos pocos megabytes y no guarda contraseñas ni enlaces de inicio de sesión.",
         "logLabel": "Registro",
         "finder": "Mostrar en Finder",
+        "logOnlyOnMac": "Solo la app para Mac tiene un registro que mostrar.",
         "updateKeywords": "versión actualización",
         "logKeywords": "registro registros error informe finder",
         "accountKeywords": "cerrar sesión acceso 2fa autenticador códigos recuperación seguridad",

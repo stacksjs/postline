@@ -18,6 +18,7 @@ import type { ArchivedTargetAccount, IdentityKey, IdentityLike } from '../../Sup
 import type { PublishTarget } from '../../Support/Social/targets'
 import { db } from '@stacksjs/database'
 import { UserFacingError } from '../../Support/Http/user-error'
+import { workspaceAccountErrors } from '../../Support/Localization/workspace'
 import { CHANNELS_PATH } from '../../Support/settings-paths'
 import { alerts } from '../AlertService'
 import { matchArchivedTargetAccount, matchIdentity, normalizeIdentityHandle, pickDefaultIdentity, reconnectArchivedTargetMessage } from '../../Support/Social/accounts'
@@ -292,7 +293,7 @@ export async function upsertIdentityRow<T extends IdentityLike>(
  */
 export async function revokeIdentityRow(provider: string, identityId: number): Promise<IdentityLike> {
   const row = await findIdentityRow(provider, identityId)
-  if (!row) throw new Error('That account is not connected.')
+  if (!row) throw new Error(workspaceAccountErrors.notConnected)
 
   // `updated_at` is left alone on purpose. Code outside these services still
   // picks "the newest row for a provider" (DM conversation attribution), and
@@ -322,8 +323,8 @@ export async function setDefaultIdentityRow(identityId: number): Promise<Identit
     .selectAll()
     .where('id', '=', identityId)
     .executeTakeFirst() as IdentityLike | undefined
-  if (!row || row.auth_status === 'revoked') throw new UserFacingError('That account is not connected.')
-  if (row.auth_transport === 'browser') throw new UserFacingError('Select the X browser account explicitly when you want to publish through it.')
+  if (!row || row.auth_status === 'revoked') throw new UserFacingError(workspaceAccountErrors.notConnected)
+  if (row.auth_transport === 'browser') throw new UserFacingError(workspaceAccountErrors.browserDefault)
 
   await database.updateTable('social_identities').set({ is_default: false }).where('provider', '=', row.provider).execute()
   await database.updateTable('social_identities').set({ is_default: true }).where('id', '=', row.id).execute()

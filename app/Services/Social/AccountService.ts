@@ -10,6 +10,7 @@
 import type { PublicAccount } from '../../Support/Social/accounts'
 import type { SocialProvider } from '../../Support/Social/types'
 import { db } from '@stacksjs/database'
+import { workspaceAccountErrors, workspaceText } from '../../Support/Localization/workspace'
 import { toPublicAccount } from '../../Support/Social/accounts'
 import { ACCOUNT_PROVIDERS } from '../../Support/Social/targets'
 import { bluesky } from './BlueskyService'
@@ -55,10 +56,10 @@ export class AccountService {
       .where('id', '=', identityId)
       .executeTakeFirst()
 
-    if (!row || row.auth_status === 'revoked') throw new Error('That account is not connected.')
+    if (!row || row.auth_status === 'revoked') throw new Error(workspaceAccountErrors.notConnected)
 
     const owner = owners[row.provider as SocialProvider]
-    if (!owner) throw new Error(`${row.provider} accounts cannot be disconnected here.`)
+    if (!owner) throw new Error(workspaceText('workspace.accountErrors.cannotDisconnect', { provider: row.provider }))
 
     return await owner.disconnect(Number(row.id))
   }

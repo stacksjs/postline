@@ -3,6 +3,7 @@ import { Action } from '@stacksjs/actions'
 import { response } from '@stacksjs/router'
 import { actionFailure } from '../../Support/Http/action-error'
 import { accounts } from '../../Services/Social/AccountService'
+import { workspaceAccountErrors } from '../../Support/Localization/workspace'
 
 export default new Action({
   name: 'Postline Account Disconnect',
@@ -12,7 +13,7 @@ export default new Action({
   async handle(request: RequestInstance) {
     const id = Number(request.get('id') || 0)
     if (!id)
-      return response.json({ ok: false, error: 'Account id is required.' }, { status: 422 })
+      return response.json({ ok: false, error: workspaceAccountErrors.idRequired }, { status: 422 })
 
     try {
       const data = await accounts.disconnect(id)
