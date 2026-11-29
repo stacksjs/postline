@@ -3787,6 +3787,9 @@ async function checkAnalytics(cdp: Cdp): Promise<void> {
     window.xMetricsEnabled = false
     window.xMetricsRefreshes = 0
     window.fetch = (input, options) => {
+      const fragment = new Headers(options?.headers).get('X-STX-Deferred-Fragment')
+      if (fragment === 'analytics-results' && window.analyticsReads === 5)
+        return new Promise(resolve => { window.finishAnalyticsResults = () => resolve(actualFetch(input, options)) })
       const url = new URL(input instanceof Request ? input.url : input, location.href)
       if (url.pathname === '/api/postline/metrics/sync') {
         if (options?.method !== 'POST' || JSON.parse(options.body).include_x !== true)
@@ -3833,7 +3836,7 @@ async function checkAnalytics(cdp: Cdp): Promise<void> {
       range.value = '90'
       range.dispatchEvent(new Event('change', { bubbles: true }))
     })()`)
-    await waitUntil('The chart is drawn with the dark theme series colour', () => evaluate<boolean>(cdp, `(() => {
+    const chartDrawn = `(() => {
       const canvas = document.querySelector('[data-analytics-chart]')
       if (!(${chartRequested}) || !document.documentElement.classList.contains('dark') || !canvas?.clientWidth || !canvas?.clientHeight) return false
       const [r, g, b] = getComputedStyle(canvas).getPropertyValue('--info').trim().slice(1).match(/../g).map(part => parseInt(part, 16))
@@ -3842,8 +3845,10 @@ async function checkAnalytics(cdp: Cdp): Promise<void> {
         if (pixels[i] === r && pixels[i + 1] === g && pixels[i + 2] === b && pixels[i + 3] === 255) return true
       }
       return false
-    })()`), 5_000)
-    await evaluate(cdp, "[...document.querySelectorAll('[aria-label=\"Published posts pages\"] button')].find(button => button.innerText.trim() === 'Next').focus()")
+    })()`
+    await waitUntil('The chart is drawn with the dark theme series colour', () => evaluate<boolean>(cdp, chartDrawn), 5_000)
+    const nextPage = `[...document.querySelectorAll('[aria-label="Published posts pages"] button')].find(button => button.innerText.trim() === 'Next')`
+    await evaluate(cdp, `${nextPage}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('The next page shows its posts and restores keyboard focus', () => evaluate<boolean>(cdp, `
       document.querySelector('[aria-labelledby=published-posts-title] tbody').textContent.includes('Next example')
@@ -3858,9 +3863,21 @@ async function checkAnalytics(cdp: Cdp): Promise<void> {
     await evaluate(cdp, `document.querySelector('aside a[href="/queue"]').click()`)
     await waitUntil('Leaving Analytics for Queue', () => evaluate<boolean>(cdp, "location.pathname === '/queue'"), 5_000)
     await evaluate(cdp, `document.querySelector('aside a[href="/analytics"]').click()`)
-    await waitUntil('Analytics reloads its data on revisit', () => evaluate<boolean>(cdp, `
+    if (production) {
+      await waitUntil('Analytics results can load after the data on revisit', () => evaluate<boolean>(cdp, `
+        location.pathname === '/analytics' && window.analyticsReads === 5
+          && typeof window.finishAnalyticsResults === 'function' && !document.querySelector('[data-analytics-chart]')
+      `), 5_000)
+      await evaluate(cdp, 'window.finishAnalyticsResults()')
+    }
+    await waitUntil('Analytics reloads and draws its chart on revisit', () => evaluate<boolean>(cdp, `
       location.pathname === '/analytics' && window.analyticsReads === 5
-        && document.querySelector('[data-analytics-total]')?.textContent === '26'`), 5_000)
+        && document.querySelector('[data-analytics-total]')?.textContent === '26' && (${chartDrawn})`), 5_000)
+    await evaluate(cdp, `${nextPage}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('Pagination after a revisit still focuses the published posts heading', () => evaluate<boolean>(cdp, `
+      document.querySelector('[aria-labelledby=published-posts-title] tbody')?.textContent.includes('Next example')
+        && document.activeElement.id === 'published-posts-title'`), 5_000)
     const refresh = `document.querySelector('button[aria-describedby="analytics-refresh-cost"]')`
     if (await evaluate<boolean>(cdp, `Boolean(${refresh}?.getClientRects().length)`))
       fail('analytics', 'X engagement', 'the paid refresh was visible before opt-in')
@@ -4435,21 +4452,22 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       route: CHANNELS_PATH.slice(1), path: '/api/postline/bootstrap', title: 'No publishing channels available', loading: 'Loading publishing channels',
       data: { providers: [], accounts: [], networkApps: [], unread: { inbox: 0, listening: 0 } },
     },
-    { route: 'campaigns', path: '/api/postline/campaigns', title: 'Plan your first campaign', loading: 'Loading campaigns', data: { campaigns: [], selected: null } },
+    { route: 'campaigns', path: '/api/postline/campaigns', fragments: ['campaign-plan', 'campaign-assistant'], title: 'Plan your first campaign', loading: 'Loading campaigns', data: { campaigns: [], selected: null } },
     {
-      route: 'analytics', path: '/api/postline/analytics', title: 'No publishing activity in the last 30 days', loading: 'Loading analytics',
+      route: 'analytics', path: '/api/postline/analytics', fragments: ['analytics-results'], title: 'No publishing activity in the last 30 days', loading: 'Loading analytics',
       data: { stats: { minSample: 3 }, totalPosts: 0, series: [], channelMix: [], windows: [], posts: [], page: 1, pageCount: 0 },
     },
   ]
   for (const view of views) {
+    const fragments = view.fragments ?? []
     const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
       const actualFetch = window.fetch.bind(window)
       const failedRead = new Promise(resolve => { window.failListLoad = resolve })
       let reads = 0
-      window.campaignPanelReads = 0
+      window.resultFragmentReads = 0
       window.fetch = async (input, options) => {
         const fragment = new Headers(options?.headers).get('X-STX-Deferred-Fragment')
-        if (fragment === 'campaign-plan' || fragment === 'campaign-assistant') window.campaignPanelReads++
+        if (${JSON.stringify(fragments)}.includes(fragment)) window.resultFragmentReads++
         const url = new URL(input instanceof Request ? input.url : input, location.href)
         if (url.pathname !== ${JSON.stringify(view.path)} || url.searchParams.has('calendar_from')) return actualFetch(input, options)
         if (++reads === 1) {
@@ -4483,10 +4501,10 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       await waitUntil(`${view.route} displays the empty result after retry`, () => evaluate<boolean>(cdp, `
         ${empty}?.getClientRects().length > 0 && ${empty}.textContent.includes(${JSON.stringify(view.title)})
           && !${errorState}.getClientRects().length && !${skeleton}.getClientRects().length`), 5_000)
-      if (production && view.route === 'campaigns' && !await evaluate<boolean>(cdp, `
-        window.campaignPanelReads === 0 && ['campaign-plan', 'campaign-assistant'].every(name =>
+      if (production && fragments.length && !await evaluate<boolean>(cdp, `
+        window.resultFragmentReads === 0 && ${JSON.stringify(fragments)}.every(name =>
           document.querySelector('[data-stx-fragment="request:' + name + '"]')?.childNodes.length === 0)
-      `)) fail('campaigns', 'empty', 'the empty Campaigns view requested the calendar or assistant')
+      `)) fail(view.route, 'empty', 'the empty view requested its result panels')
     }
     finally {
       await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier })

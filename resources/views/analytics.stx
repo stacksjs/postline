@@ -30,7 +30,10 @@ export const analyticsClient = { locale: workspaceLocale, messages: workspaceAna
       <StxLink class="text-info text-ui underline" to="/composer">{{ analyticsText.write }}</StxLink>
     </EmptyState>
 
-    <div class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4" x-cloak :show="showResults()">
+    <div class="min-w-0" ref="resultsRegion" x-cloak x-show="showResults()">
+      <WorkspaceDeferredContent name="analytics-results" :active="showResults()" @loaded="onResultsLoaded($event)">
+        <div class="grid gap-5">
+    <div class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
       <Card padding="sm" className="shadow-sm">
         <div class="grid gap-2">
           <span class="text-muted text-xs">{{ analyticsText.postsPublished }}</span>
@@ -60,7 +63,7 @@ export const analyticsClient = { locale: workspaceLocale, messages: workspaceAna
       </Card>
     </div>
 
-    <div class="grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_320px]" x-cloak :show="showResults()">
+    <div class="grid gap-3.5 lg:grid-cols-[minmax(0,1fr)_320px]">
       <section class="min-w-0" aria-labelledby="analytics-chart-title">
         <Card padding="none" className="shadow-sm">
           <header class="flex gap-3 items-center justify-between p-3.5 border-b border-line">
@@ -70,7 +73,7 @@ export const analyticsClient = { locale: workspaceLocale, messages: workspaceAna
           <p class="m-0 p-3.5 text-muted text-ui" :show="!enoughDays()">{{ analyticsText.trendEmpty }}</p>
           <p class="m-0 p-3.5 text-muted text-ui" role="status" :show="enoughDays() && chartUnavailable()">{{ analyticsText.chartUnavailable }}</p>
           <div class="relative mx-3.5 my-3.5 h-56 sm:h-64" :show="enoughDays() && !chartUnavailable()">
-            <canvas class="block h-full w-full" ref="chartCanvas" data-analytics-chart data-view-code="/assets/scripts/view-code.ts" role="img" aria-label="{{ analyticsText.chartName }}"></canvas>
+            <canvas class="block h-full w-full" data-analytics-chart data-view-code="/assets/scripts/view-code.ts" role="img" aria-label="{{ analyticsText.chartName }}"></canvas>
           </div>
           <details class="p-3.5 text-ui border-line border-t">
             <summary class="font-medium text-info cursor-pointer">{{ analyticsText.dailyTotals }}</summary>
@@ -127,10 +130,10 @@ export const analyticsClient = { locale: workspaceLocale, messages: workspaceAna
       </aside>
     </div>
 
-    <section class="min-w-0" aria-labelledby="published-posts-title" x-cloak x-show="showResults() && posts().length">
+    <section class="min-w-0" aria-labelledby="published-posts-title" x-cloak x-show="posts().length">
       <Card padding="none" className="shadow-sm">
         <header class="p-3.5 border-b border-line">
-          <h2 class="m-0 font-semibold text-ui" id="published-posts-title" tabindex="-1" ref="postsHeading">{{ analyticsText.publishedPosts }}</h2>
+          <h2 class="m-0 font-semibold text-ui" id="published-posts-title" tabindex="-1">{{ analyticsText.publishedPosts }}</h2>
         </header>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-ui">
@@ -158,6 +161,9 @@ export const analyticsClient = { locale: workspaceLocale, messages: workspaceAna
         </nav>
       </Card>
     </section>
+        </div>
+      </WorkspaceDeferredContent>
+    </div>
     <TrackedLinks />
   </section>
 
@@ -177,8 +183,7 @@ export const analyticsClient = { locale: workspaceLocale, messages: workspaceAna
     const averages = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
     const metricNames = ['likes', 'reposts', 'replies', 'quotes', 'views', 'shares', 'reach', 'saves'] as const
 
-    const chartCanvas = useRef<HTMLCanvasElement>('chartCanvas')
-    const postsHeading = useRef('postsHeading')
+    const resultsRegion = useRef<HTMLElement>('resultsRegion')
     const data = state<AnalyticsPayload | null>(null)
     const days = state(30)
     const page = state(1)
@@ -188,6 +193,8 @@ export const analyticsClient = { locale: workspaceLocale, messages: workspaceAna
     const refreshingMetrics = state(false)
     const metricsFeedback = state('')
     let request: AbortController | undefined
+    let chartResult: { signal: AbortSignal, started: boolean } | undefined
+    let resultsFragment: HTMLElement | undefined
     let chart: ReturnType<typeof import('../assets/scripts/analytics-chart').drawPublishingChart> | undefined
 
     const total = derived(() => data()?.totalPosts ?? 0)
@@ -273,12 +280,25 @@ export const analyticsClient = { locale: workspaceLocale, messages: workspaceAna
         const path = canvas.dataset.viewCode!
         const { loadAnalyticsChart } = await import(path) as typeof import('../assets/scripts/view-code')
         const { drawPublishingChart } = await loadAnalyticsChart()
-        if (!signal.aborted && chartCanvas.current === canvas)
+        if (!signal.aborted && canvas.isConnected)
           chart = drawPublishingChart(canvas, series(), copy.postsPublished)
       }
       catch {
         if (!signal.aborted) chartUnavailable.set(true)
       }
+    }
+
+    function onResultsLoaded(fragment: HTMLElement) {
+      resultsFragment = fragment
+      renderResultsChart()
+    }
+
+    function renderResultsChart() {
+      const canvas = (resultsFragment ?? resultsRegion.current)?.querySelector<HTMLCanvasElement>('[data-analytics-chart]')
+      const result = chartResult
+      if (!canvas || !result || result.started || result.signal.aborted || !enoughDays()) return
+      result.started = true
+      void renderChart(canvas, result.signal)
     }
 
     async function loadAnalytics(nextPage: number, { focusPosts = false, background = false } = {}) {
@@ -296,14 +316,15 @@ export const analyticsClient = { locale: workspaceLocale, messages: workspaceAna
         chart?.destroy()
         chart = undefined
         chartUnavailable.set(false)
+        chartResult = { signal: controller.signal, started: false }
         data.set(payload.data)
         page.set(payload.data.page)
         loading.set(false)
         await nextTick()
         if (controller.signal.aborted) return
-        if (focusPosts) postsHeading.current?.focus()
-        if (enoughDays() && chartCanvas.current)
-          void renderChart(chartCanvas.current, controller.signal)
+        if (focusPosts)
+          (resultsFragment ?? resultsRegion.current)?.querySelector<HTMLElement>('#published-posts-title')?.focus()
+        renderResultsChart()
       }
       catch (problem) {
         if (controller.signal.aborted) return

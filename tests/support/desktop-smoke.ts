@@ -183,6 +183,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   check('Settings bootstraps CSRF protection', await pageIncludes(settings.text, hasCsrfBootstrap))
   const analytics = await call('GET', '/analytics')
   check('the desktop Analytics view survives its marketing namesake', analytics.status === 200 && analytics.text.includes('data-testid="analytics-page"'))
+  const analyticsResults = await checkDeferredControls(analytics.text, 'Analytics results', '[data-stx-defer-fragment="analytics-results"]', 'data-analytics-chart')
   const legacyChannels = await call('GET', '/accounts?linkedin=tested&setup=1')
   check('old Channels links redirect to Settings with their query intact', legacyChannels.status === 302
     && legacyChannels.headers.get('location') === '/settings?pane=channels&linkedin=tested&setup=1')
@@ -217,7 +218,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   check('the compiled workspace can load native alerts on demand', alertsScript.status === 200
     && alertsScript.type === 'text/javascript' && alertsScript.text.includes('bindDesktopAlerts'))
   const chartScript = await call('GET', '/assets/scripts/analytics-chart.ts')
-  check('the compiled Analytics view can load its chart on demand', analytics.text.includes('data-view-code="/assets/scripts/view-code.ts"')
+  check('the compiled Analytics view can load its chart on demand', analyticsResults.includes('data-view-code="/assets/scripts/view-code.ts"')
     && chartScript.status === 200 && chartScript.type === 'text/javascript' && chartScript.text.includes('drawPublishingChart'))
   const queueView = await call('GET', '/queue')
   const xReview = await call('GET', '/assets/scripts/x-browser-review.ts')
