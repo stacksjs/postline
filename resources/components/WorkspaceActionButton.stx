@@ -6,7 +6,10 @@ const styles = {
   link: 'text-info underline focus-visible:ring-2 focus-visible:ring-info',
   channel: 'inline-flex gap-1.5 items-center px-2.5 min-h-8 font-semibold text-xs border rounded-xl transition-colors',
   toolbar: `${toolbarClasses} hover:bg-surface-hover text-fg-strong`,
+  'toolbar-primary': `${toolbarClasses} bg-accent-solid hover:bg-accent-solid-hover text-accent-ink shadow-md hover:shadow-lg`,
   'toolbar-secondary': `${toolbarClasses} bg-surface-sunken hover:bg-surface-sunken-hover text-fg`,
+  'toolbar-outline': `${toolbarClasses} border-2 border-accent text-accent hover:bg-accent-soft`,
+  'toolbar-danger': `${toolbarClasses} bg-danger-solid hover:bg-danger-solid-hover text-danger-ink shadow-md hover:shadow-lg`,
 }
 export const optionClasses = [styles[$props.variant] || styles.list, $props.className].filter(Boolean).join(' ')
 export const initiallyDisabled = $bool($props.disabled)
