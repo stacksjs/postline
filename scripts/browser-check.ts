@@ -1209,6 +1209,7 @@ async function checkSavedComposerText(cdp: Cdp): Promise<void> {
   `), 5_000)
   await click('new')
   await waitUntil('Creating saved text focuses its name', () => evaluate<boolean>(cdp, `document.activeElement === ${field('name')}`), 5_000)
+  await checkAccessibleControls(cdp, 'composer saved text editor')
   await evaluate(cdp, `${cancelEdit}.focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Canceling a new saved item returns focus to New', () => evaluate<boolean>(cdp, `document.activeElement === ${button('new')}`), 5_000)
@@ -1228,6 +1229,7 @@ async function checkSavedComposerText(cdp: Cdp): Promise<void> {
     ${select}.selectedOptions[0]?.textContent === ${JSON.stringify(label)}
       && ${library}.textContent.includes('#Postline #OpenSource') && !${button('insert')}.disabled
       && document.activeElement === ${select}`), 5_000)
+  await checkAccessibleControls(cdp, 'composer saved text library')
   await click('edit')
   await waitUntil('Editing the saved item focuses its current name', () => evaluate<boolean>(cdp, `
     document.activeElement === ${field('name')} && ${field('name')}.value === 'Build tags'`), 5_000)
@@ -3836,6 +3838,7 @@ async function checkPostingSlots(cdp: Cdp): Promise<void> {
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Posting slots open from the keyboard', () => evaluate<boolean>(cdp, `
     ${panel}?.open && ${form}.querySelector('option[value=blog]') && ${form}.getClientRects().length > 0`), 5_000)
+  await checkAccessibleControls(cdp, 'queue posting slots')
   const timezone = await evaluate<string>(cdp, `(async () => {
     return (await (await fetch('/api/postline/posting-slots')).json()).data.timezone
   })()`)
@@ -3883,6 +3886,11 @@ async function checkPostingSlots(cdp: Cdp): Promise<void> {
 
 async function checkRecurringPosts(cdp: Cdp): Promise<void> {
   const title = 'Recurring post keyboard fixture'
+  const labels = spanishWorkspace
+    ? { drafts: 'Borradores', view: 'Vista de la cola', list: 'Lista', menu: 'Más acciones de la publicación', repeat: 'Repetir…', monthly: 'mensual', paused: 'En pausa', pause: 'Pausar', resume: 'Reanudar', edit: 'Editar programación' }
+    : { drafts: 'Drafts', view: 'Queue view', list: 'List', menu: 'More post actions', repeat: 'Repeat…', monthly: 'monthly', paused: 'Paused', pause: 'Pause', resume: 'Resume', edit: 'Edit schedule' }
+  const namedButton = (scope: string, name: string) => `[...${scope}.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(name)})`
+  const draftsTab = `[...document.querySelectorAll('[data-queue-tab]')].find(tab => tab.textContent.includes(${JSON.stringify(labels.drafts)}))`
   await evaluate(cdp, `(async () => {
     const response = await fetch('/api/postline/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: ${JSON.stringify(title)}, providers: 'blog' }) })
@@ -3895,19 +3903,21 @@ async function checkRecurringPosts(cdp: Cdp): Promise<void> {
     Boolean(${panel}.querySelector('[data-stx-fragment="request:queue-recurring-posts"]'))`))
     fail('queue', 'recurring posts', 'the request-rendered page shipped the closed recurring post controls')
   await waitUntil('Queue has a Drafts tab', () => evaluate<boolean>(cdp, `
-    [...document.querySelectorAll('[data-queue-tab]')].some(tab => tab.textContent.includes('Drafts'))`), 5_000)
+    Boolean(${draftsTab})`), 5_000)
+  const view = `document.querySelector(${JSON.stringify(`[aria-label="${labels.view}"]`)})`
   await evaluate(cdp, `
-    [...document.querySelectorAll('[aria-label="Queue view"] button')].find(button => button.textContent.includes('List'))?.click()
-    ;[...document.querySelectorAll('[data-queue-tab]')].find(tab => tab.textContent.includes('Drafts')).click()
+    ${namedButton(view, labels.list)}?.click()
+    ;(${draftsTab}).click()
   `)
   const row = `[...document.querySelectorAll('[data-postline-page=queue] article')].find(row => row.innerText.includes(${JSON.stringify(title)}))`
   await waitUntil('The draft is available to repeat', () => evaluate<boolean>(cdp, `Boolean(${row}?.getClientRects().length)`), 5_000)
-  await evaluate(cdp, `${row}.querySelector('[aria-label="More post actions"]').focus()`)
+  await evaluate(cdp, `${row}.querySelector(${JSON.stringify(`[aria-label="${labels.menu}"]`)}).focus()`)
   await pressKey(cdp, 'Enter', 13)
-  await evaluate(cdp, `[...${row}.querySelectorAll('button')].find(button => button.innerText === 'Repeat…').focus()`)
+  await evaluate(cdp, `${namedButton(row, labels.repeat)}.focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The repeat dialog opens for the selected draft', () => evaluate<boolean>(cdp, `
     ${dialog}.open && ${dialog}.textContent.includes(${JSON.stringify(title)})`), 5_000)
+  await checkAccessibleControls(cdp, 'queue repeat dialog')
   const timezone = await evaluate<string>(cdp, `document.querySelector('#recurring-zone').textContent`)
   const startAt = wallTimeInZone(new Date(Date.now() + 172_800_000), timezone).slice(0, 16).replace(' ', 'T')
   await evaluate(cdp, `
@@ -3919,10 +3929,42 @@ async function checkRecurringPosts(cdp: Cdp): Promise<void> {
   const rule = `${panel}.querySelector('[data-recurring-rule]')`
   await waitUntil('The next monthly repeat is listed', () => evaluate<boolean>(cdp, `
     !${dialog}.open && ${panel}.open && ${rule}?.textContent.includes(${JSON.stringify(title)})
-      && ${rule}.textContent.includes('monthly') && ${rule}.textContent.includes('Blog')`), 5_000)
-  await evaluate(cdp, `[...${rule}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Pause').click()`)
-  await waitUntil('The repeat can be paused', () => evaluate<boolean>(cdp, `${rule}?.innerText.includes('Paused')`), 5_000)
-  await evaluate(cdp, `[...${rule}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Edit schedule').click()`)
+      && ${rule}.textContent.includes(${JSON.stringify(labels.monthly)}) && ${rule}.textContent.includes('Blog')`), 5_000)
+  const pause = namedButton(rule, labels.pause)
+  const resume = namedButton(rule, labels.resume)
+  const paused = `${rule}?.innerText.includes(${JSON.stringify(labels.paused)})`
+  await evaluate(cdp, `(() => {
+    const send = window.fetch.bind(window)
+    window.recurringPauseRequests = 0
+    window.fetch = (input, init) => {
+      const path = new URL(input instanceof Request ? input.url : input, location.href).pathname
+      if (path !== '/api/postline/recurring-posts' || typeof init?.body !== 'string' || JSON.parse(init.body).action !== 'pause')
+        return send(input, init)
+      window.recurringPauseRequests++
+      const response = send(input, init)
+      if (window.recurringPauseRequests > 1) return response
+      return new Promise(resolve => { window.finishRecurringPause = () => resolve(response) })
+    }
+    ${pause}.focus()
+  })()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Pause stays focused and announces the pending request', () => evaluate<boolean>(cdp, `
+    window.recurringPauseRequests === 1 && document.activeElement === ${pause} && ${pause}?.getAttribute('aria-disabled') === 'true'`), 5_000)
+  await pressKey(cdp, 'Enter', 13)
+  if (await evaluate<number>(cdp, 'window.recurringPauseRequests') !== 1)
+    fail('queue', 'recurring posts', 'activating Pause again while pending submitted another request')
+  await evaluate(cdp, 'window.finishRecurringPause()')
+  await waitUntil('The repeat can be paused', () => evaluate<boolean>(cdp, `
+    ${paused} && ${resume}?.getAttribute('aria-disabled') === 'false'`), 5_000)
+  if (!await evaluate<boolean>(cdp, `Boolean(${resume} && document.activeElement === ${resume})`))
+    fail('queue', 'recurring posts', 'pausing the repeat dropped focus from the Resume button')
+  await evaluate(cdp, `${resume}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('The repeat can be resumed', () => evaluate<boolean>(cdp, `
+    !(${paused}) && ${pause}?.getAttribute('aria-disabled') === 'false'`), 5_000)
+  if (!await evaluate<boolean>(cdp, `Boolean(${pause} && document.activeElement === ${pause})`))
+    fail('queue', 'recurring posts', 'resuming the repeat dropped focus from the Pause button')
+  await evaluate(cdp, `${namedButton(rule, labels.edit)}.click()`)
   await waitUntil('Editing shows the existing local time and cadence', () => evaluate<boolean>(cdp, `
     ${dialog}.open && ${dialog}.querySelector('[name=startAt]').value === ${JSON.stringify(startAt)}
       && ${dialog}.querySelector('[name=interval]').value === 'monthly'`), 5_000)
@@ -3939,6 +3981,7 @@ async function checkDraftFeeds(cdp: Cdp): Promise<void> {
   await waitUntil('Draft feeds open from the keyboard', () => evaluate<boolean>(cdp, `
     ${panel}?.open && [...${panel}.querySelectorAll('p')].some(p => p.innerText === 'No draft feeds yet.')
       && !${form}.querySelector('button[type=submit]').disabled`), 5_000)
+  await checkAccessibleControls(cdp, 'queue draft feeds')
   await evaluate(cdp, `
     ${form}.elements.name.value = 'Private fixture'
     ${form}.elements.url.value = 'http://localhost/feed.xml'
@@ -6777,6 +6820,7 @@ ${migration.stderr.toString()}`)
       await checkBrowserShare(cdp)
       await checkComposerNetworkOptions(cdp)
       await checkBrowserPasskey(cdp)
+      await checkRecurringPosts(cdp)
       await auditPage(`${site}/postline-browser-check-not-found`, { cdp })
       await waitUntil('The missing-page fallback uses the workspace language', () => evaluate<boolean>(cdp, `
         document.documentElement.lang === 'es'
