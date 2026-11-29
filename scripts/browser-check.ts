@@ -1339,10 +1339,33 @@ async function checkFirstComments(cdp: Cdp): Promise<void> {
         && ${retry}?.getClientRects().length > 0
         && ${retry}.textContent.trim() === 'Retry first comment'
         && !(${row})?.innerText.includes('Retry failed networks')`), 5_000)
+    await evaluate(cdp, `(() => {
+      const send = window.fetch.bind(window)
+      window.heldCommentRequests = 0
+      window.fetch = async (input, options) => {
+        const url = new URL(input instanceof Request ? input.url : input, location.href)
+        if (url.pathname === '/api/postline/queue/first-comment/retry') {
+          window.heldCommentRequests++
+          await new Promise(resolve => { window.releaseCommentRetry = resolve })
+          window.fetch = send
+        }
+        return send(input, options)
+      }
+    })()`)
     await evaluate(cdp, `${retry}.focus()`)
     await pressKey(cdp, 'Enter', 13)
+    await waitUntil('The Queue retry exposes its pending state and keeps its name', () => evaluate<boolean>(cdp, `
+      Boolean(window.releaseCommentRetry) && ${retry}?.disabled && ${retry}.getAttribute('aria-busy') === 'true'
+        && ${retry}.textContent.trim() === 'Retry first comment'
+        && ${retry}.querySelector('[aria-hidden=true]')?.getClientRects().length > 0
+    `), 5_000)
+    await evaluate(cdp, `${retry}.click()`)
+    if (await evaluate<number>(cdp, 'window.heldCommentRequests') !== 1)
+      throw new Error('Pressing the pending retry started a second request.')
+    await evaluate(cdp, 'window.releaseCommentRetry()')
     await waitUntil('First comment retry requests the original publishing account', () => evaluate<boolean>(cdp, `
-      (${row})?.textContent.includes('The published post or its account could not be found.')`), 5_000)
+      (${row})?.textContent.includes('The published post or its account could not be found.')
+        && ${retry}?.disabled === false && ${retry}.getAttribute('aria-busy') === 'false'`), 5_000)
   }
   finally {
     if (fixturePost) {

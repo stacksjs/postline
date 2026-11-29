@@ -9,6 +9,7 @@ export const queuePanels = workspaceQueuePanelsText
 export const queueDescription = workspaceText('workspace.pages.queue.description')
 export const queueActivity = workspaceText('workspace.navigation.activity')
 export const queueAlertSize = workspaceText('workspace.queue.alertCount', { count: 999999 })
+export const queueRowActionClass = 'gap-1 px-2.5 py-1.5 text-xs'
 export const queueClient = { locale: workspaceLocale, messages: workspaceQueueText, activity: queueActivity }
 </script>
 
@@ -147,24 +148,39 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
                   <span :text="comment.message"></span>
                   <a class="text-info underline" x-show="comment.url" :href="comment.url" target="_blank" rel="noopener noreferrer">{{ queueText.checkComments }}</a>
                   <span x-show="comment.canRetry">
-                    <Button variant="secondary" size="xs" :disabled="Boolean(commentBusy())" :loading="commentBusy() === comment.targetId" @click="retryFirstComment(comment.targetId)">{{ queueText.retryComment }}</Button>
+                    <WorkspaceActionButton variant="toolbar-secondary" className="{{ queueRowActionClass }}" :disabled="Boolean(commentBusy())" aria-busy="false" :aria-busy="commentBusy() === comment.targetId ? 'true' : 'false'" @click="retryFirstComment(comment.targetId)">
+                      <span class="size-3 animate-spin i-hugeicons-refresh" aria-hidden="true" x-cloak x-show="commentBusy() === comment.targetId"></span>
+                      {{ queueText.retryComment }}
+                    </WorkspaceActionButton>
                   </span>
                 </div>
                 <footer class="flex flex-wrap gap-1.5 items-center justify-end" x-show="row.liveUrl || row.actionable || row.partial || row.resumeLabel || row.canRepeat">
                   <div class="group-focus-within:opacity-100 group-hover:opacity-100 transition-opacity" :class="row.attention ? '' : 'pointer-fine:opacity-0'">
                     <a class="inline-flex items-center justify-center px-2.5 h-7 font-semibold text-ink text-xs bg-panel hover:bg-hover border border-line rounded-lg shadow-sm transition-colors" x-show="row.liveUrl && !row.actionable && !row.partial && !row.resumeLabel" :href="row.liveUrl" target="_blank" rel="noopener noreferrer">{{ queueText.viewPost }}</a>
                     <span x-show="row.resumeLabel && row.retryable">
-                      <Button variant="secondary" size="xs" :loading="busyId() === row.id" :label="row.resumeLabel" @click="resumeItem(row.id)" />
+                      <WorkspaceActionButton variant="toolbar-secondary" className="{{ queueRowActionClass }}" :disabled="busyId() === row.id" aria-busy="false" :aria-busy="busyId() === row.id ? 'true' : 'false'" @click="resumeItem(row.id)">
+                        <span class="size-3 animate-spin i-hugeicons-refresh" aria-hidden="true" x-cloak x-show="busyId() === row.id"></span>
+                        <span :text="row.resumeLabel"></span>
+                      </WorkspaceActionButton>
                     </span>
                     <span x-show="row.xBrowserReview">
-                      <Button variant="secondary" size="xs" :loading="busyId() === row.id" @click="reviewXBrowser(row, false)">{{ queueText.findOnX }}</Button>
-                      <Button variant="secondary" size="xs" :disabled="busyId() === row.id" @click="reviewXBrowser(row, true)">{{ queueText.linkOpenX }}</Button>
+                      <WorkspaceActionButton variant="toolbar-secondary" className="{{ queueRowActionClass }}" :disabled="busyId() === row.id" aria-busy="false" :aria-busy="busyId() === row.id ? 'true' : 'false'" @click="reviewXBrowser(row, false)">
+                        <span class="size-3 animate-spin i-hugeicons-refresh" aria-hidden="true" x-cloak x-show="busyId() === row.id"></span>
+                        {{ queueText.findOnX }}
+                      </WorkspaceActionButton>
+                      <WorkspaceActionButton variant="toolbar-secondary" className="{{ queueRowActionClass }}" :disabled="busyId() === row.id" @click="reviewXBrowser(row, true)">{{ queueText.linkOpenX }}</WorkspaceActionButton>
                     </span>
                     <span x-show="row.partial && !row.resumeLabel && row.retryable">
-                      <Button variant="secondary" size="xs" :loading="busyId() === row.id" @click="retryItem(row.id)">{{ queueText.retryNetworks }}</Button>
+                      <WorkspaceActionButton variant="toolbar-secondary" className="{{ queueRowActionClass }}" :disabled="busyId() === row.id" aria-busy="false" :aria-busy="busyId() === row.id ? 'true' : 'false'" @click="retryItem(row.id)">
+                        <span class="size-3 animate-spin i-hugeicons-refresh" aria-hidden="true" x-cloak x-show="busyId() === row.id"></span>
+                        {{ queueText.retryNetworks }}
+                      </WorkspaceActionButton>
                     </span>
                     <span x-show="row.actionable && row.targets.length && !row.partial && !row.resumeLabel && row.retryable">
-                      <Button variant="ghost" size="xs" :loading="busyId() === row.id" :label="row.status === 'failed' ? queueCopy.tryAgain : queueCopy.publishNow" @click="publishItem(row.id)" />
+                      <WorkspaceActionButton variant="toolbar" className="{{ queueRowActionClass }}" :disabled="busyId() === row.id" aria-busy="false" :aria-busy="busyId() === row.id ? 'true' : 'false'" @click="publishItem(row.id)">
+                        <span class="size-3 animate-spin i-hugeicons-refresh" aria-hidden="true" x-cloak x-show="busyId() === row.id"></span>
+                        <span :text="row.status === 'failed' ? queueCopy.tryAgain : queueCopy.publishNow"></span>
+                      </WorkspaceActionButton>
                     </span>
                     <a class="inline-flex items-center justify-center px-2.5 h-7 font-semibold text-info text-xs" x-show="row.actionable && !row.targets.length" :href="row.editUrl" data-stx-link>{{ queueText.chooseChannels }}</a>
                   </div>
@@ -175,16 +191,19 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
                     <div class="grid absolute right-0 top-full z-10 gap-0.5 mt-1 p-1 min-w-28 text-ui bg-panel border border-line rounded-lg shadow-sm">
                       <a class="block px-2 py-1 text-ink hover:bg-hover rounded-md" x-show="row.liveUrl" :href="row.liveUrl" target="_blank" rel="noopener noreferrer">{{ queueText.viewPost }}</a>
                       <a class="block px-2 py-1 text-ink hover:bg-hover rounded-md" x-show="row.actionable" :href="row.editUrl" data-stx-link>{{ queueText.edit }}</a>
-                      <Button variant="ghost" size="xs" fullWidth :show="row.canRepeat" @click="chooseRepeat(row, $event)"><span class="w-full text-left">{{ queueText.repeat }}</span></Button>
-                      <Button variant="ghost" size="xs" fullWidth :show="row.xBrowserDelete" :disabled="Boolean(busyId())" @click="deleteFromX(row, $event)"><span class="w-full text-danger text-left">{{ queueText.deleteFromX }}</span></Button>
-                      <Button variant="ghost" size="xs" fullWidth :show="row.actionable" :disabled="queueChanging() || busyId() === row.id" @click="deleteItem(row.id)"><span class="w-full text-danger text-left">{{ queueText.deleteAction }}</span></Button>
+                      <WorkspaceActionButton variant="toolbar" className="{{ queueRowActionClass }} w-full" x-show="row.canRepeat" @click="chooseRepeat(row, $event)"><span class="w-full text-left">{{ queueText.repeat }}</span></WorkspaceActionButton>
+                      <WorkspaceActionButton variant="toolbar" className="{{ queueRowActionClass }} w-full" x-show="row.xBrowserDelete" :disabled="Boolean(busyId())" @click="deleteFromX(row, $event)"><span class="w-full text-danger text-left">{{ queueText.deleteFromX }}</span></WorkspaceActionButton>
+                      <WorkspaceActionButton variant="toolbar" className="{{ queueRowActionClass }} w-full" x-show="row.actionable" :disabled="queueChanging() || busyId() === row.id" @click="deleteItem(row.id)"><span class="w-full text-danger text-left">{{ queueText.deleteAction }}</span></WorkspaceActionButton>
                     </div>
                   </details>
                 </footer>
               </article>
               {{-- The list is paged; this fetches the page of older posts. --}}
               <div class="flex justify-center p-3" x-show="showMorePosts()">
-                <Button variant="secondary" size="sm" :loading="loadingMore()" :label="loadingMore() ? queueCopy.loading : (activeSearch() ? queueCopy.moreResults : queueCopy.olderPosts)" @click="loadMore">{{ queueText.olderPosts }}</Button>
+                <WorkspaceActionButton variant="toolbar-secondary" className="gap-1.5 px-3 py-1.5 text-sm" :disabled="loadingMore()" aria-busy="false" :aria-busy="loadingMore() ? 'true' : 'false'" @click="loadMore">
+                  <span class="size-4 animate-spin i-hugeicons-refresh" aria-hidden="true" x-cloak x-show="loadingMore()"></span>
+                  <span :text="loadingMore() ? queueCopy.loading : (activeSearch() ? queueCopy.moreResults : queueCopy.olderPosts)">{{ queueText.olderPosts }}</span>
+                </WorkspaceActionButton>
               </div>
             </div>
           </WorkspaceDeferredContent>
