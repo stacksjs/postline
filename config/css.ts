@@ -1,5 +1,5 @@
-import type { CrosswindOptions } from '@cwcss/crosswind'
 import { defaultConfig } from '@cwcss/crosswind'
+import type { CssOptions } from '@stacksjs/ts-css/engine'
 
 /**
  * Crosswind config — the single source of truth for Postline's design tokens
@@ -533,6 +533,11 @@ export default {
     './resources/assets/scripts/**/*.{ts,js}',
   ],
 
+  shortcuts: {
+    'workspace-sidebar-link': 'flex gap-2.5 items-center px-2 font-medium text-ui rounded-xl transition-colors',
+    'workspace-sidebar-key': 'px-1.5 min-w-5 font-mono text-center text-xs rounded-md',
+  },
+
   theme: {
     extend: {
       // `font-sans` and `font-mono` have to mean the same faces as the tokens.
@@ -659,4 +664,4 @@ export default {
     { getCSS: (): string => SETTINGS_STATUS },
     { getCSS: (): string => COMPOSER_CHIPS },
   ],
-} satisfies CrosswindOptions
+} satisfies CssOptions
