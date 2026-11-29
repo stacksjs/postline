@@ -1484,6 +1484,27 @@
         "deleteDataAndProfileCompleted": "Se borraron los datos del espacio de trabajo y el perfil de X de este Mac."
       }
     },
+    "archiveErrors": {
+      "notArchive": "Ese archivo no es una exportación de Postline.",
+      "invalidVersion": "La versión de esa exportación del espacio de trabajo no es válida.",
+      "newerVersion": "Esa exportación se creó con una versión más reciente de Postline. Actualiza esta instalación antes de importarla.",
+      "missingPresets": "Faltan los textos guardados de Redacción en esa exportación.",
+      "missingLinks": "Faltan los enlaces con seguimiento en esa exportación.",
+      "missingFeeds": "Faltan las fuentes de borradores en esa exportación.",
+      "missingSlots": "Faltan los horarios de publicación en esa exportación.",
+      "missingRepeats": "Faltan las publicaciones recurrentes en esa exportación.",
+      "missingXReceipts": "Faltan los registros de publicación desde el navegador de X en esa exportación.",
+      "invalidTargetAccount": "Uno de los destinos de publicación de esta exportación hace referencia a una cuenta no válida.",
+      "invalidXPublishReceipt": "Esa exportación contiene un registro de publicación desde el navegador de X que no es válido.",
+      "invalidXDeletionReceipt": "Esa exportación contiene un registro de eliminación desde el navegador de X que no es válido.",
+      "invalidXReadSource": "Una regla de Escucha social de esta exportación tiene una fuente de X no válida.",
+      "invalidXBackgroundSetting": "Una regla de Escucha social de esta exportación tiene una configuración no válida para consultar X en segundo plano.",
+      "invalidAttachmentReference": "Esa exportación contiene una referencia no válida a un archivo adjunto guardado.",
+      "invalidQueuedImage": "Esa exportación contiene una imagen de la cola que no es válida.",
+      "invalidQueuedVideo": "Esa exportación contiene un video de la cola que no es válido.",
+      "invalidBlogAttachments": "Esa exportación contiene archivos adjuntos del Blog que no son válidos.",
+      "invalidBlogImage": "Esa exportación contiene una imagen del Blog que no es válida."
+    },
     "errorState": {
       "retry": "Volver a intentar",
       "retrying": "Reintentando…"

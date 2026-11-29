@@ -5633,6 +5633,22 @@ async function checkSpanishSettings(cdp: Cdp): Promise<void> {
       && ${phrase}?.placeholder === 'BORRAR TODO'
       && (${deleteButton})?.disabled === true
   `), 5_000)
+  const archiveMessage = `${data}.querySelector('[data-workspace-data-message]')`
+  for (const [content, message] of [
+    ['{', 'Ese archivo no es una exportación de Postline.'],
+    [JSON.stringify({ format: 'postline-workspace', version: 1000 }), 'Esa exportación se creó con una versión más reciente de Postline. Actualiza esta instalación antes de importarla.'],
+  ]) {
+    await evaluate(cdp, `(() => {
+      const transfer = new DataTransfer()
+      transfer.items.add(new File([${JSON.stringify(content)}], 'invalid-postline-fixture.json', { type: 'application/json' }))
+      const input = ${data}.querySelector('input[type=file]')
+      input.files = transfer.files
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    await waitUntil('Invalid workspace archives explain the issue in Spanish', () => evaluate<boolean>(cdp, `
+      ${archiveMessage}?.getAttribute('data-tone') === 'error'
+        && ${archiveMessage}?.textContent.trim() === ${JSON.stringify(message)}`), 5_000)
+  }
   await evaluate(cdp, `(async () => {
     const archive = await fetch(${data}.querySelector('a[download]').href)
     if (!archive.ok) throw new Error('Could not export the browser fixture')
@@ -5642,8 +5658,8 @@ async function checkSpanishSettings(cdp: Cdp): Promise<void> {
     input.files = transfer.files
     input.dispatchEvent(new Event('change', { bubbles: true }))
   })()`)
-  const archiveMessage = `${data}.querySelector('[data-workspace-data-message]')`
-  await waitUntil('The real archive reimport displays a result', () => evaluate<boolean>(cdp, `Boolean(${archiveMessage}?.textContent.trim())`), 10_000)
+  await waitUntil('The real archive reimport displays a result', () => evaluate<boolean>(cdp, `
+    ${archiveMessage}?.getAttribute('data-tone') === 'success' && Boolean(${archiveMessage}?.textContent.trim())`), 10_000)
   const importSummary = await evaluate<string>(cdp, `${archiveMessage}.textContent.trim()`)
   if (!importSummary.includes('Se importaron 0 publicaciones') || !/Se conserv(?:ó|aron) [1-9][0-9]* elementos? existentes?/.test(importSummary))
     throw new Error(`Expected the Spanish archive summary for existing records. Received: ${importSummary}`)

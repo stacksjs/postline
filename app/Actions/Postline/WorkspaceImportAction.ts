@@ -4,6 +4,7 @@ import { response } from '@stacksjs/router'
 import { workspaceArchive } from '../../Services/WorkspaceArchiveService'
 import { actionFailure } from '../../Support/Http/action-error'
 import { UserFacingError } from '../../Support/Http/user-error'
+import { workspaceArchiveErrors } from '../../Support/Localization/workspace'
 
 export default new Action({
   name: 'Postline Workspace Import',
@@ -18,7 +19,7 @@ export default new Action({
         archive = typeof raw === 'string' ? JSON.parse(raw) : raw
       }
       catch {
-        throw new UserFacingError('That file is not a Postline workspace export.')
+        throw new UserFacingError(workspaceArchiveErrors.notArchive)
       }
       return response.json({ ok: true, data: { report: await workspaceArchive.import(archive) } })
     }

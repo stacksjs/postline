@@ -18,7 +18,7 @@ import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { UserFacingError } from '../Support/Http/user-error'
-import { workspaceBlogErrors, workspaceDeletePhrase, workspaceText } from '../Support/Localization/workspace'
+import { workspaceArchiveErrors, workspaceBlogErrors, workspaceDeletePhrase, workspaceText } from '../Support/Localization/workspace'
 import { isRealTimestamp } from '../Support/time'
 import type { ArchivedTargetAccount, IdentityLike } from '../Support/Social/accounts'
 import { archivedTargetAccount, matchArchivedTargetAccount } from '../Support/Social/accounts'
@@ -130,7 +130,7 @@ function readTargetAccount(provider: unknown, value: unknown): ArchivedTargetAcc
     || typeof account.handle !== 'string' || !account.handle.trim()
     || (account.transport !== undefined && (provider !== 'twitter' || account.transport !== 'browser'))
     || (account.externalId !== undefined && (typeof account.externalId !== 'string' || !account.externalId.trim() || provider === 'mastodon')))
-    throw new UserFacingError('A publishing target in this export has an invalid account reference.')
+    throw new UserFacingError(workspaceArchiveErrors.invalidTargetAccount)
 
   return { provider, handle: account.handle.trim(), ...(account.externalId && { externalId: account.externalId.trim() }), ...(account.transport && { transport: account.transport }) }
 }
@@ -141,12 +141,12 @@ function readBrowserDispatch(value: unknown): ArchivedBrowserDispatch {
     || typeof receipt.handle !== 'string' || !/^[A-Za-z0-9_]{1,15}$/.test(receipt.handle)
     || !((receipt.state === 'submitting' && receipt.remoteId === null)
       || (receipt.state === 'published' && xBrowserPostId(receipt.remoteId))))
-    throw new UserFacingError('That export contains an invalid X browser publish receipt.')
+    throw new UserFacingError(workspaceArchiveErrors.invalidXPublishReceipt)
   const { deletedAt, deletionPending } = receipt
   if ((deletedAt !== undefined && (typeof deletedAt !== 'string' || deletedAt.length !== 19 || !isRealTimestamp(deletedAt)))
     || (deletionPending !== undefined && deletionPending !== true)
     || ((deletedAt || deletionPending) && receipt.state !== 'published') || (deletedAt && deletionPending))
-    throw new UserFacingError('That export contains an invalid X browser deletion receipt.')
+    throw new UserFacingError(workspaceArchiveErrors.invalidXDeletionReceipt)
   return {
     post: receipt.post, handle: receipt.handle.toLowerCase(), state: receipt.state, remoteId: receipt.remoteId,
     ...(deletedAt && { deletedAt }), ...(deletionPending && { deletionPending }),
@@ -163,9 +163,9 @@ function readArchivedImage(data: unknown, message: string) {
 
 function readArchivedMedia(name: string, data: unknown): Uint8Array {
   if (!name.toLowerCase().endsWith('.mp4'))
-    return readArchivedImage(data, 'That export contains an invalid queued image.').bytes
+    return readArchivedImage(data, workspaceArchiveErrors.invalidQueuedImage).bytes
 
-  const message = 'That export contains an invalid queued video.'
+  const message = workspaceArchiveErrors.invalidQueuedVideo
   if (typeof data !== 'string' || data.length > Math.ceil(MAX_VIDEO_BYTES / 3) * 4)
     throw new UserFacingError(message)
   const checked = checkVideoBytes(Buffer.from(data, 'base64'))
@@ -287,30 +287,30 @@ export class WorkspaceArchiveService {
   async import(input: unknown): Promise<ImportReport> {
     const archive = input as WorkspaceArchive
     if (!archive || archive.format !== ARCHIVE_FORMAT)
-      throw new UserFacingError('That is not a Postline workspace export.')
+      throw new UserFacingError(workspaceArchiveErrors.notArchive)
     const version = Number(archive.version)
     if (!Number.isSafeInteger(version) || version < 1)
-      throw new UserFacingError('That workspace export has an invalid version.')
+      throw new UserFacingError(workspaceArchiveErrors.invalidVersion)
     if (version > ARCHIVE_VERSION)
-      throw new UserFacingError('That export is from a newer Postline. Update this one, then import it.')
+      throw new UserFacingError(workspaceArchiveErrors.newerVersion)
 
     if (version >= 4 && !Array.isArray(archive.composerPresets))
-      throw new UserFacingError('That export is missing its saved Composer text.')
+      throw new UserFacingError(workspaceArchiveErrors.missingPresets)
     const presets = version >= 4 ? archive.composerPresets.map(readComposerPreset) : []
     if (version >= 5 && !Array.isArray(archive.trackedLinks))
-      throw new UserFacingError('That export is missing its tracked links.')
+      throw new UserFacingError(workspaceArchiveErrors.missingLinks)
     const links = version >= 5 ? archive.trackedLinks.map(readArchivedTrackedLink) : []
     if (version >= 6 && !Array.isArray(archive.draftFeeds))
-      throw new UserFacingError('That export is missing its draft feeds.')
+      throw new UserFacingError(workspaceArchiveErrors.missingFeeds)
     const feeds = version >= 6 ? archive.draftFeeds.map(readArchivedDraftFeed) : []
     if (version >= 7 && !Array.isArray(archive.postingSlots))
-      throw new UserFacingError('That export is missing its posting slots.')
+      throw new UserFacingError(workspaceArchiveErrors.missingSlots)
     const slots = version >= 7 ? archive.postingSlots.map(readPostingSlot) : []
     if (version >= 8 && !Array.isArray(archive.recurringPosts))
-      throw new UserFacingError('That export is missing its recurring posts.')
+      throw new UserFacingError(workspaceArchiveErrors.missingRepeats)
     const repeats = version >= 8 ? archive.recurringPosts.map(readArchivedRecurringPost) : []
     if (version >= 10 && !Array.isArray(archive.twitterBrowserDispatches))
-      throw new UserFacingError('That export is missing its X browser publish receipts.')
+      throw new UserFacingError(workspaceArchiveErrors.missingXReceipts)
     const dispatches = version >= 10 ? archive.twitterBrowserDispatches.map(readBrowserDispatch) : []
 
     const targets: WorkspaceArchive['targets'] = (archive.targets || []).map(target => ({
@@ -323,10 +323,10 @@ export class WorkspaceArchiveService {
       // in these exports so losing the field cannot turn a watch into API spend.
       const source = version < 3 ? monitor.twitter_read_source ?? 'api' : monitor.twitter_read_source
       if (source !== 'api' && source !== 'browser')
-        throw new UserFacingError('A Listening watch in this export has an invalid X read source.')
+        throw new UserFacingError(workspaceArchiveErrors.invalidXReadSource)
       const background = version < 11 ? false : monitor.twitter_browser_background
       if (typeof background !== 'boolean' || (background && source !== 'browser'))
-        throw new UserFacingError('A Listening watch in this export has an invalid X background check setting.')
+        throw new UserFacingError(workspaceArchiveErrors.invalidXBackgroundSetting)
       return {
         ...pick(monitor, MONITOR_COLUMNS), uuid: monitor.uuid ?? null, twitter_read_source: source, twitter_browser_background: background,
       }
@@ -337,7 +337,7 @@ export class WorkspaceArchiveService {
       if (mediaEntries.some(([name]) => !isSafeMediaFilename(name))) throw new Error('Invalid media filename')
     }
     catch {
-      throw new UserFacingError('That export contains an invalid stored attachment reference.')
+      throw new UserFacingError(workspaceArchiveErrors.invalidAttachmentReference)
     }
 
     const media = mediaEntries.map(([name, data]) => [name, readArchivedMedia(name, data)] as const)
@@ -346,9 +346,9 @@ export class WorkspaceArchiveService {
       .map((post) => {
         const attachments = post.attachments
         if (attachments !== undefined && (!Array.isArray(attachments) || attachments.length > MAX_POST_IMAGES))
-          throw new UserFacingError('That export contains invalid Blog attachments.')
+          throw new UserFacingError(workspaceArchiveErrors.invalidBlogAttachments)
         const images = attachments?.map((image) => {
-          const message = 'That export contains an invalid Blog image.'
+          const message = workspaceArchiveErrors.invalidBlogImage
           if (typeof image?.alt !== 'string') throw new UserFacingError(message)
           const checked = readArchivedImage(image.data, message)
           return { bytes: checked.bytes, mimeType: checked.mimeType, altText: image.alt }

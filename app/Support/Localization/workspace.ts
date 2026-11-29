@@ -72,6 +72,7 @@ export const workspaceXBrowserSessionText = workspaceI18n.tm('workspace.xBrowser
 export const workspaceXBrowserErrors = workspaceI18n.tm('workspace.xBrowserErrors') as typeof en.workspace.xBrowserErrors
 export const workspacePostOptionsErrors = workspaceI18n.tm('workspace.postOptionsErrors') as typeof en.workspace.postOptionsErrors
 export const workspaceCampaignText = workspaceI18n.tm('workspace.campaigns') as typeof en.workspace.campaigns
+export const workspaceArchiveErrors = workspaceI18n.tm('workspace.archiveErrors') as typeof en.workspace.archiveErrors
 export const workspaceSettingsText = workspaceI18n.tm('workspace.settings') as typeof en.workspace.settings
 export const workspaceProfileErrors = workspaceI18n.tm('workspace.profileErrors') as typeof en.workspace.profileErrors
 export const workspaceAISettingsErrors = workspaceI18n.tm('workspace.aiSettingsErrors') as typeof en.workspace.aiSettingsErrors

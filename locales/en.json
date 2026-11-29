@@ -1484,6 +1484,27 @@
         "deleteDataAndProfileCompleted": "Workspace data and the X browser profile on this Mac were deleted."
       }
     },
+    "archiveErrors": {
+      "notArchive": "That is not a Postline workspace export.",
+      "invalidVersion": "That workspace export has an invalid version.",
+      "newerVersion": "That export is from a newer Postline. Update this one, then import it.",
+      "missingPresets": "That export is missing its saved Composer text.",
+      "missingLinks": "That export is missing its tracked links.",
+      "missingFeeds": "That export is missing its draft feeds.",
+      "missingSlots": "That export is missing its posting slots.",
+      "missingRepeats": "That export is missing its recurring posts.",
+      "missingXReceipts": "That export is missing its X browser publish receipts.",
+      "invalidTargetAccount": "A publishing target in this export has an invalid account reference.",
+      "invalidXPublishReceipt": "That export contains an invalid X browser publish receipt.",
+      "invalidXDeletionReceipt": "That export contains an invalid X browser deletion receipt.",
+      "invalidXReadSource": "A Listening watch in this export has an invalid X read source.",
+      "invalidXBackgroundSetting": "A Listening watch in this export has an invalid X background check setting.",
+      "invalidAttachmentReference": "That export contains an invalid stored attachment reference.",
+      "invalidQueuedImage": "That export contains an invalid queued image.",
+      "invalidQueuedVideo": "That export contains an invalid queued video.",
+      "invalidBlogAttachments": "That export contains invalid Blog attachments.",
+      "invalidBlogImage": "That export contains an invalid Blog image."
+    },
     "errorState": {
       "retry": "Try again",
       "retrying": "Trying again…"
