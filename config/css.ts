@@ -447,7 +447,7 @@ const QUEUE_STATUS: string = `
 /* Queue tabs and per-network chips (#168). */
 [data-queue-tab] { color: var(--muted); }
 [data-queue-tab]:hover { color: var(--ink); background: var(--panel-2); }
-[data-queue-tab][data-active]:not([data-active="false"]) { color: var(--ink); background: var(--panel-3); }
+[data-queue-tab][aria-selected="true"] { color: var(--ink); background: var(--panel-3); }
 [data-queue-tab] [data-queue-tab-count] { background: var(--panel-3); color: var(--muted); }
 [data-queue-tab][data-tone="danger"] [data-queue-tab-count] { background: var(--danger-soft); color: var(--danger); }
 [data-target-chip] { color: var(--body); border-color: var(--line); background: var(--panel-2); }

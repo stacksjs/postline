@@ -54,7 +54,12 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
         <DraftFeedsPanel :expanded="draftFeedsOpen()" @drafts-created="refresh()" />
       </WorkspaceDeferredContent>
     </details>
-    <RecurringPostsPanel :source="repeatSelection()" :timeZone="zone()" @closed="repeatSelection.set(null)" />
+    <details class="min-w-0 bg-panel border border-line rounded-xl" :open="recurringPostsOpen()" @toggle="toggleRecurringPosts" data-recurring-posts>
+      <summary class="px-3 py-2 font-semibold text-ink text-ui cursor-pointer">{{ queuePanels.repeats.title }}</summary>
+      <WorkspaceDeferredContent name="queue-recurring-posts" :active="recurringPostsOpen()">
+        <RecurringPostsPanel :expanded="recurringPostsOpen()" :source="repeatSelection()" :timeZone="zone()" @closed="repeatSelection.set(null)" />
+      </WorkspaceDeferredContent>
+    </details>
 
     <form class="flex flex-wrap gap-2 items-center" role="search" aria-label="{{ queueText.posts }}" @submit.prevent="searchPosts">
       <label class="sr-only" for="queue-search">{{ queueText.searchField }}</label>
@@ -67,18 +72,20 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
         read, so a queue left on Calendar no longer flashes the list first. --}}
     <section class="bg-panel border border-line rounded-2xl shadow-sm" x-cloak x-show="activeSearch() || view() === 'list'">
       <header class="flex flex-wrap gap-3 items-center justify-between p-2.5 border-b border-line">
-        <div class="flex flex-wrap gap-1" role="tablist" aria-label="{{ queueText.tablist }}" x-show="!activeSearch()">
-          <button class="inline-flex gap-1.5 items-center px-3 h-8 font-semibold text-xs rounded-lg transition-colors" type="button" role="tab" x-for="entry in tabs()" :id="'queue-tab-' + entry.id" aria-controls="queue-results" :aria-selected="tab() === entry.id" :tabindex="tab() === entry.id ? 0 : -1" :data-active="tab() === entry.id" :data-tone="entry.tone" data-queue-tab @click="setTab(entry.id)" @keydown="moveTab($event, entry.id)">
-            <span :text="entry.label"></span>
-            <span class="px-1.5 min-w-8 tabular-nums text-center text-xs rounded-full" data-queue-tab-count :text="entry.count"></span>
-          </button>
-        </div>
+        <TabList label="{{ queueText.tablist }}" variant="none" className="flex flex-wrap gap-1" :show="!activeSearch()" :value="tab()" @change="setTab">
+          <span class="contents" x-for="entry in tabs()" :key="entry.id">
+            <Tab variant="pills" className="inline-flex gap-1.5 items-center min-h-8" controls="queue-results" :id="'queue-tab-' + entry.id" :data-value="entry.id" :data-tone="entry.tone" data-queue-tab>
+              <span :text="entry.label"></span>
+              <span class="px-1.5 min-w-8 tabular-nums text-center text-xs rounded-full" data-queue-tab-count :text="entry.count"></span>
+            </Tab>
+          </span>
+        </TabList>
         <h2 class="m-0 px-1 font-semibold text-ui" x-show="activeSearch()">{{ queueText.searchResults }}</h2>
         <div class="flex gap-2 items-center">
           <span class="pr-1 min-w-24 text-muted text-xs" aria-live="polite" :text="metaText()">{{ queueText.loading }}</span>
-          <button class="px-2.5 h-8 font-semibold text-ink text-xs bg-panel hover:bg-hover border border-line rounded-lg disabled:opacity-50" type="button" :class="{ 'invisible': !hasSelectableRows() && !selectionOpen() }" :aria-pressed="selectionOpen()" :disabled="queueChanging() || (!hasSelectableRows() && !selectionOpen())" @click="toggleSelection">
-            {{ queueText.selectPosts }}
-          </button>
+          <span :class="{ 'invisible': !hasSelectableRows() && !selectionOpen() }">
+            <Button variant="secondary" size="xs" className="min-h-8" :ariaPressed="selectionOpen()" :disabled="queueChanging() || (!hasSelectableRows() && !selectionOpen())" @click="toggleSelection">{{ queueText.selectPosts }}</Button>
+          </span>
         </div>
       </header>
       <div class="flex flex-wrap gap-2 items-end p-3 border-b border-line" x-show="selectionOpen()">
@@ -161,9 +168,9 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
               <div class="grid absolute right-0 top-full z-10 gap-0.5 mt-1 p-1 min-w-28 text-ui bg-panel border border-line rounded-lg shadow-sm">
                 <a class="block px-2 py-1 text-ink hover:bg-hover rounded-md" x-show="row.liveUrl" :href="row.liveUrl" target="_blank" rel="noopener noreferrer">{{ queueText.viewPost }}</a>
                 <a class="block px-2 py-1 text-ink hover:bg-hover rounded-md" x-show="row.actionable" :href="row.editUrl" data-stx-link>{{ queueText.edit }}</a>
-                <button class="px-2 py-1 text-left hover:bg-hover rounded-md" type="button" x-show="row.canRepeat" @click="chooseRepeat(row, $event)">{{ queueText.repeat }}</button>
-                <button class="px-2 py-1 text-danger text-left hover:bg-danger-soft rounded-md disabled:opacity-50" type="button" x-show="row.xBrowserDelete" :disabled="Boolean(busyId())" @click="deleteFromX(row, $event)">{{ queueText.deleteFromX }}</button>
-                <button class="px-2 py-1 text-danger text-left hover:bg-danger-soft rounded-md disabled:opacity-50" type="button" x-show="row.actionable" :disabled="queueChanging() || busyId() === row.id" @click="deleteItem(row.id)">{{ queueText.deleteAction }}</button>
+                <Button variant="ghost" size="xs" fullWidth :show="row.canRepeat" @click="chooseRepeat(row, $event)"><span class="w-full text-left">{{ queueText.repeat }}</span></Button>
+                <Button variant="ghost" size="xs" fullWidth :show="row.xBrowserDelete" :disabled="Boolean(busyId())" @click="deleteFromX(row, $event)"><span class="w-full text-danger text-left">{{ queueText.deleteFromX }}</span></Button>
+                <Button variant="ghost" size="xs" fullWidth :show="row.actionable" :disabled="queueChanging() || busyId() === row.id" @click="deleteItem(row.id)"><span class="w-full text-danger text-left">{{ queueText.deleteAction }}</span></Button>
               </div>
             </details>
           </footer>
@@ -220,7 +227,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
                     <span class="shrink-0 h-1.5 w-1.5 rounded-full" data-cal-dot :data-status="chip.status" aria-hidden="true"></span>
                     <span class="truncate">{{ chip.time }} {{ chip.label }}</span>
                   </a>
-                  <button class="px-1 text-left text-muted text-xs hover:text-ink" type="button" x-show="cell.more" :text="queueWords.t('moreOnDay', { count: cell.more })" :aria-label="queueWords.t('showAllOn', { day: cell.label })" @click="showCalendarWeek(cell.key)"></button>
+                  <Button variant="ghost" size="xs" :show="cell.more" :label="queueWords.t('moreOnDay', { count: cell.more })" :ariaLabel="queueWords.t('showAllOn', { day: cell.label })" @click="showCalendarWeek(cell.key)" />
                 </div>
               </div>
             </div>
@@ -333,7 +340,14 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
     }
 
     const ACTIONABLE = new Set(['draft', 'scheduled', 'failed'])
+    const recurringPostsOpen = state(false)
     const repeatSelection = state<{ id: number, title?: string | null, hasImages: boolean } | null>(null)
+
+    function toggleRecurringPosts(event: Event) {
+      const open = (event.currentTarget as HTMLDetailsElement).open
+      recurringPostsOpen.set(open)
+      if (!open) repeatSelection.set(null)
+    }
 
     function chooseRepeat(row: QueueRow, event: Event) {
       const menu = (event.currentTarget as HTMLElement).closest('details')
@@ -342,6 +356,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
         menu.querySelector('summary')?.focus()
       }
       repeatSelection.set({ id: row.id, title: row.title, hasImages: row.hasImages })
+      recurringPostsOpen.set(true)
     }
 
     const items = state([])
@@ -542,17 +557,6 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
       tab.set(next)
     }
 
-    function moveTab(event, id: QueueTab) {
-      const entries = tabs()
-      const index = entries.findIndex(entry => entry.id === id)
-      const positions = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: entries.length - 1 }
-      if (!Object.hasOwn(positions, event.key)) return
-      event.preventDefault()
-      const next = (positions[event.key] + entries.length) % entries.length
-      const button = event.currentTarget.parentElement.children[next]
-      setTab(entries[next].id)
-      button.focus()
-    }
     const inTab = (row: QueueRow, which: string): boolean => {
       if (which === 'attention') return row.attention
       if (row.attention) return false

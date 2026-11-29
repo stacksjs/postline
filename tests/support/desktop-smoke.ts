@@ -153,6 +153,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   await checkDeferredControls(page.text, 'Composer attachment rows', '[data-attached-images] [data-stx-fragment]', 'data-image-alt')
   const queue = await call('GET', '/queue')
   await checkDeferredControls(queue.text, 'Queue posting slots', '[data-posting-slots] [data-stx-fragment]', 'data-posting-slot-form')
+  await checkDeferredControls(queue.text, 'Queue recurring posts', '[data-recurring-posts] [data-stx-fragment]', 'data-recurring-dialog')
   const inbox = await call('GET', '/inbox')
   await checkDeferredControls(inbox.text, 'Inbox public activity', '#inbox-public-activity [data-stx-fragment]', 'data-testid="public-inbox"')
   const hasCsrfBootstrap = (source: string): boolean => source.includes('/api/csrf') && source.includes('X-CSRF-Token')

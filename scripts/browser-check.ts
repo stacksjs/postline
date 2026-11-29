@@ -3496,6 +3496,11 @@ async function checkRecurringPosts(cdp: Cdp): Promise<void> {
     if (!response.ok) throw new Error('Could not create the recurring post fixture.')
   })()`)
   await auditPage(`${site}/queue`, { cdp })
+  const panel = "document.querySelector('[data-recurring-posts]')"
+  const dialog = "document.querySelector('[data-recurring-dialog]')"
+  if (production && !await evaluate<boolean>(cdp, `!${dialog} &&
+    Boolean(${panel}.querySelector('[data-stx-fragment="request:queue-recurring-posts"]'))`))
+    fail('queue', 'recurring posts', 'the request-rendered page shipped the closed recurring post controls')
   await waitUntil('Queue has a Drafts tab', () => evaluate<boolean>(cdp, `
     [...document.querySelectorAll('[data-queue-tab]')].some(tab => tab.textContent.includes('Drafts'))`), 5_000)
   await evaluate(cdp, `
@@ -3508,7 +3513,6 @@ async function checkRecurringPosts(cdp: Cdp): Promise<void> {
   await pressKey(cdp, 'Enter', 13)
   await evaluate(cdp, `[...${row}.querySelectorAll('button')].find(button => button.innerText === 'Repeat…').focus()`)
   await pressKey(cdp, 'Enter', 13)
-  const dialog = "document.querySelector('[data-recurring-dialog]')"
   await waitUntil('The repeat dialog opens for the selected draft', () => evaluate<boolean>(cdp, `
     ${dialog}.open && ${dialog}.textContent.includes(${JSON.stringify(title)})`), 5_000)
   const timezone = await evaluate<string>(cdp, `document.querySelector('#recurring-zone').textContent`)
@@ -3519,14 +3523,13 @@ async function checkRecurringPosts(cdp: Cdp): Promise<void> {
     ${dialog}.querySelector('button[type=submit]').focus()
   `)
   await pressKey(cdp, 'Enter', 13)
-  const panel = "document.querySelector('[data-recurring-posts]')"
   const rule = `${panel}.querySelector('[data-recurring-rule]')`
   await waitUntil('The next monthly repeat is listed', () => evaluate<boolean>(cdp, `
     !${dialog}.open && ${panel}.open && ${rule}?.textContent.includes(${JSON.stringify(title)})
       && ${rule}.textContent.includes('monthly') && ${rule}.textContent.includes('Blog')`), 5_000)
-  await evaluate(cdp, `[...${rule}.querySelectorAll('button')].find(button => button.textContent === 'Pause').click()`)
+  await evaluate(cdp, `[...${rule}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Pause').click()`)
   await waitUntil('The repeat can be paused', () => evaluate<boolean>(cdp, `${rule}?.innerText.includes('Paused')`), 5_000)
-  await evaluate(cdp, `[...${rule}.querySelectorAll('button')].find(button => button.textContent === 'Edit schedule').click()`)
+  await evaluate(cdp, `[...${rule}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Edit schedule').click()`)
   await waitUntil('Editing shows the existing local time and cadence', () => evaluate<boolean>(cdp, `
     ${dialog}.open && ${dialog}.querySelector('[name=startAt]').value === ${JSON.stringify(startAt)}
       && ${dialog}.querySelector('[name=interval]').value === 'monthly'`), 5_000)
@@ -5262,7 +5265,7 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     `), 5_000)
     await evaluate(cdp, "document.querySelector('[data-draft-feeds] summary').click()")
     await waitUntil('Spanish draft-feed form and empty state', () => evaluate<boolean>(cdp, `
-      Boolean(document.querySelector('[data-draft-feed-form] button')?.textContent === 'Añadir fuente'
+      Boolean(document.querySelector('[data-draft-feed-form] button[type=submit]')?.textContent.trim() === 'Añadir fuente'
         && [...document.querySelectorAll('[data-draft-feeds] p')].some(node =>
           node.textContent === 'Aún no hay fuentes de borradores.' && node.getClientRects().length))
     `), 5_000)

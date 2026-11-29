@@ -85,16 +85,16 @@ function label(slot: PostingSlot) {
     <label class="grid gap-1">{{ panelText.time }}
       <input type="time" name="time" class="px-2 h-9 bg-panel-2 border border-line rounded-lg" required>
     </label>
-    <button class="px-3 h-9 font-semibold text-on-accent bg-accent rounded-lg disabled:opacity-50" type="submit" :disabled="busy()">{{ panelText.add }}</button>
+    <Button size="sm" className="min-h-9" type="submit" :disabled="busy()">{{ panelText.add }}</Button>
   </form>
   <p class="m-0 text-muted text-ui" role="status" x-show="busy() || status()" :text="busy() ? copy.working : status()"></p>
   <p class="m-0 text-danger text-ui" role="alert" x-show="error()" :text="error()"></p>
-  <button class="w-fit text-info text-ui" type="button" x-show="error() && !providers().length" @click="load">{{ panelText.retry }}</button>
+  <Button variant="ghost" size="sm" className="w-fit" :show="error() && !providers().length" @click="load">{{ panelText.retry }}</Button>
   <p class="m-0 text-muted text-ui" x-show="providers().length && !slots().length">{{ panelText.empty }}</p>
   <ul class="grid gap-2 m-0 p-0 list-none text-ui">
     <li class="flex flex-wrap gap-3 items-center justify-between p-2 bg-panel-2 rounded-lg" x-for="slot in slots()" :key="label(slot)">
       <span :text="label(slot)"></span>
-      <button class="text-danger disabled:opacity-50" type="button" :aria-label="words.t('removeSlot', { slot: label(slot) })" :disabled="busy()" @click="change(slot, true)">{{ panelText.remove }}</button>
+      <Button variant="ghost" size="xs" :ariaLabel="words.t('removeSlot', { slot: label(slot) })" :disabled="busy()" @click="change(slot, true)"><span class="text-danger">{{ panelText.remove }}</span></Button>
     </li>
   </ul>
 </div>

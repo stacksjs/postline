@@ -23,7 +23,6 @@ const endpoint = '/api/postline/recurring-posts'
 const source = useReactiveProp<RepeatSource | null>('source', null, { parse: value => value })
 const timeZone = useReactiveProp('timeZone', 'UTC')
 const emit = defineEmits(['closed'])
-const panel = useRef<HTMLDetailsElement>('recurringPanel')
 const dialog = useRef<HTMLDialogElement>('recurringDialog')
 const form = useRef<HTMLFormElement>('recurringForm')
 const editing = state<RecurringPost | null>(null)
@@ -52,9 +51,10 @@ function load() {
   return run(refreshList)
 }
 
-function showPanel(event: Event) {
-  if ((event.currentTarget as HTMLDetailsElement).open) void load()
-}
+const expanded = useReactiveProp('expanded', false)
+effect(() => {
+  if (expanded()) peek(() => void load())
+})
 
 function open(rule: RecurringPost | null) {
   editing.set(rule)
@@ -64,7 +64,9 @@ function open(rule: RecurringPost | null) {
 }
 
 effect(() => {
-  if (source()) open(null)
+  if (source()) void nextTick(() => {
+    if (source()) open(null)
+  })
 })
 
 function close() {
@@ -92,7 +94,6 @@ function submit(event: SubmitEvent) {
     rules.update(items => [...items.filter(item => item.uuid !== data.uuid), data])
     status.set(copy.saved)
     close()
-    if (panel.current) panel.current.open = true
     try { await refreshList() }
     catch (problem) { error.set(problem instanceof Error ? problem.message : String(problem)) }
   }, true)
@@ -126,30 +127,27 @@ function nextTime(rule: RecurringPost): string {
 
 <template>
   <div>
-    <details class="min-w-0 bg-panel border border-line rounded-xl" ref="recurringPanel" @toggle="showPanel" data-recurring-posts>
-      <summary class="px-3 py-2 font-semibold text-ink text-ui cursor-pointer">{{ panelText.title }}</summary>
-      <div class="grid gap-3 p-3 border-line border-t">
-        <p class="m-0 text-muted text-ui">{{ panelText.description }}</p>
-        <p class="m-0 text-muted text-ui" role="status" x-show="busy() || status()" :text="busy() ? copy.working : status()"></p>
-        <p class="m-0 text-danger text-ui" role="alert" x-show="error()" :text="error()"></p>
-        <button class="w-fit text-info text-ui" type="button" x-show="error() && !loaded()" @click="load">{{ panelText.retry }}</button>
-        <p class="m-0 text-muted text-ui" x-show="loaded() && !rules().length">{{ panelText.empty }}</p>
-        <ul class="grid gap-2 m-0 p-0 list-none text-ui">
-          <li class="grid gap-1 p-3 min-w-0 bg-panel-2 rounded-lg" x-for="rule in rules()" :key="rule.uuid" data-recurring-rule>
-            <strong class="break-words" :text="rule.title"></strong>
-            <span class="capitalize text-muted text-xs" :text="copy[rule.interval]"></span>
-            <span class="break-words text-muted text-xs" :text="destinations(rule)"></span>
-            <span class="text-muted text-xs" :text="nextTime(rule)"></span>
-            <span class="text-danger text-xs" x-show="rule.lastError" :text="rule.lastError"></span>
-            <div class="flex flex-wrap gap-3">
-              <button class="text-info disabled:opacity-50" type="button" :disabled="busy()" @click="open(rule)">{{ panelText.edit }}</button>
-              <button class="text-info disabled:opacity-50" type="button" :disabled="busy()" @click="change(rule, rule.active ? 'pause' : 'resume')" :text="rule.active ? copy.pause : copy.resume"></button>
-              <button class="text-danger disabled:opacity-50" type="button" :disabled="busy()" @click="change(rule, 'remove')">{{ panelText.remove }}</button>
-            </div>
-          </li>
-        </ul>
-      </div>
-    </details>
+    <div class="grid gap-3 p-3 border-line border-t">
+      <p class="m-0 text-muted text-ui">{{ panelText.description }}</p>
+      <p class="m-0 text-muted text-ui" role="status" x-show="busy() || status()" :text="busy() ? copy.working : status()"></p>
+      <p class="m-0 text-danger text-ui" role="alert" x-show="error()" :text="error()"></p>
+      <Button variant="ghost" size="sm" className="w-fit" :show="error() && !loaded()" @click="load">{{ panelText.retry }}</Button>
+      <p class="m-0 text-muted text-ui" x-show="loaded() && !rules().length">{{ panelText.empty }}</p>
+      <ul class="grid gap-2 m-0 p-0 list-none text-ui">
+        <li class="grid gap-1 p-3 min-w-0 bg-panel-2 rounded-lg" x-for="rule in rules()" :key="rule.uuid" data-recurring-rule>
+          <strong class="break-words" :text="rule.title"></strong>
+          <span class="capitalize text-muted text-xs" :text="copy[rule.interval]"></span>
+          <span class="break-words text-muted text-xs" :text="destinations(rule)"></span>
+          <span class="text-muted text-xs" :text="nextTime(rule)"></span>
+          <span class="text-danger text-xs" x-show="rule.lastError" :text="rule.lastError"></span>
+          <div class="flex flex-wrap gap-3">
+            <Button variant="ghost" size="xs" :disabled="busy()" @click="open(rule)">{{ panelText.edit }}</Button>
+            <Button variant="ghost" size="xs" :disabled="busy()" :label="rule.active ? copy.pause : copy.resume" @click="change(rule, rule.active ? 'pause' : 'resume')" />
+            <Button variant="ghost" size="xs" :disabled="busy()" @click="change(rule, 'remove')"><span class="text-danger">{{ panelText.remove }}</span></Button>
+          </div>
+        </li>
+      </ul>
+    </div>
 
     <dialog class="p-4 max-w-[min(92vw,28rem)] w-full text-ink bg-panel backdrop:bg-black/35 border border-line rounded-2xl shadow-xl" ref="recurringDialog" aria-labelledby="recurring-dialog-title" @close="closed" data-recurring-dialog>
       <form class="grid gap-3 text-ui" ref="recurringForm" @submit.prevent="submit">
@@ -171,8 +169,8 @@ function nextTime(rule: RecurringPost): string {
         </label>
         <p class="m-0 text-danger text-xs" role="alert" x-show="formError()" :text="formError()"></p>
         <div class="flex gap-2 justify-end">
-          <button class="px-3 h-9 border border-line rounded-lg" type="button" @click="close">{{ panelText.cancel }}</button>
-          <button class="px-3 h-9 font-semibold text-on-accent bg-accent rounded-lg disabled:opacity-50" type="submit" :disabled="busy()">{{ panelText.save }}</button>
+          <Button variant="secondary" size="sm" @click="close">{{ panelText.cancel }}</Button>
+          <Button size="sm" type="submit" :loading="busy()">{{ panelText.save }}</Button>
         </div>
       </form>
     </dialog>

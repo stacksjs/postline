@@ -111,12 +111,12 @@ function lastChecked(feed: DraftFeed): string {
       <label class="grid gap-1">{{ panelText.url }} <input class="px-2 h-9 min-w-0 bg-panel-2 border border-line rounded-lg" type="url" name="url" maxlength="2048" required></label>
     </div>
     <label class="flex gap-2 items-center"><input type="checkbox" name="include-existing"> {{ panelText.existing }}</label>
-    <button class="px-3 h-9 w-fit font-semibold text-on-accent bg-accent rounded-lg disabled:opacity-50" type="submit" :disabled="busy()">{{ panelText.add }}</button>
+    <Button size="sm" className="min-h-9 w-fit" type="submit" :disabled="busy()">{{ panelText.add }}</Button>
   </form>
 
   <p class="m-0 text-muted text-ui" role="status" x-show="busy() || status()" :text="busy() ? copy.checking : status()"></p>
   <p class="m-0 text-danger text-ui" role="alert" x-show="error()" :text="error()"></p>
-  <button class="w-fit text-info text-ui" type="button" x-show="error() && !loaded()" @click="load">{{ panelText.retry }}</button>
+  <Button variant="ghost" size="sm" className="w-fit" :show="error() && !loaded()" @click="load">{{ panelText.retry }}</Button>
   <p class="m-0 text-muted text-ui" x-show="loaded() && !feeds().length">{{ panelText.empty }}</p>
 
   <ul class="grid gap-2 m-0 p-0 list-none text-ui">
@@ -126,9 +126,9 @@ function lastChecked(feed: DraftFeed): string {
       <span class="text-muted text-xs" :text="lastChecked(feed)"></span>
       <span class="text-danger text-xs" x-show="feed.lastError" :text="feed.lastError"></span>
       <div class="flex flex-wrap gap-3">
-        <button class="text-info disabled:opacity-50" type="button" :disabled="busy() || !feed.active" @click="check(feed)">{{ panelText.check }}</button>
-        <button class="text-info disabled:opacity-50" type="button" :disabled="busy()" @click="changeState(feed)" :text="feed.active ? copy.pause : copy.resume"></button>
-        <button class="text-danger disabled:opacity-50" type="button" :disabled="busy()" @click="remove(feed)">{{ panelText.remove }}</button>
+        <Button variant="ghost" size="xs" :disabled="busy() || !feed.active" @click="check(feed)">{{ panelText.check }}</Button>
+        <Button variant="ghost" size="xs" :disabled="busy()" :label="feed.active ? copy.pause : copy.resume" @click="changeState(feed)" />
+        <Button variant="ghost" size="xs" :disabled="busy()" @click="remove(feed)"><span class="text-danger">{{ panelText.remove }}</span></Button>
       </div>
     </li>
   </ul>
