@@ -3,6 +3,7 @@ import { Action } from '@stacksjs/actions'
 import { response } from '@stacksjs/router'
 import { postQueue } from '../../Services/Social/QueueService'
 import { actionFailure } from '../../Support/Http/action-error'
+import { workspaceQueueErrors } from '../../Support/Localization/workspace'
 
 export default new Action({
   name: 'Postline Queue Preview Image',
@@ -13,11 +14,11 @@ export default new Action({
     const id = Number(request.get('id'))
     const index = Number(request.get('index'))
     if (!Number.isSafeInteger(id) || id < 1 || !Number.isSafeInteger(index) || index < 0)
-      return response.json({ ok: false, error: 'A valid post id and image index are required.' }, { status: 422 })
+      return response.json({ ok: false, error: workspaceQueueErrors.previewImageId }, { status: 422 })
 
     try {
       const image = await postQueue.previewImage(id, index)
-      return image ?? response.json({ ok: false, error: 'Image not found.' }, { status: 404 })
+      return image ?? response.json({ ok: false, error: workspaceQueueErrors.previewImageMissing }, { status: 404 })
     }
     catch (error) {
       return actionFailure(error, 404)

@@ -3,7 +3,7 @@ import { Action } from '@stacksjs/actions'
 import { response } from '@stacksjs/router'
 import { actionFailure } from '../../Support/Http/action-error'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { workspaceXBrowserErrors } from '../../Support/Localization/workspace'
+import { workspaceQueueErrors, workspaceXBrowserErrors } from '../../Support/Localization/workspace'
 import { twitterBrowserDelete } from '../../Services/Social/TwitterBrowserDeleteService'
 import { supportsLocalTwitterBrowser } from '../../Services/Social/TwitterBrowserSession'
 
@@ -24,14 +24,14 @@ export default new Action({
         data = await twitterBrowserDelete.result(request.get('token'), request.get('state'))
       }
       else if (!Number.isSafeInteger(targetId) || targetId < 1) {
-        throw new UserFacingError('Select a published X browser post.')
+        throw new UserFacingError(workspaceQueueErrors.xPublishedTarget)
       }
       else {
         switch (operation) {
           case 'prepare': data = await twitterBrowserDelete.prepare(targetId); break
           case 'authorize': data = await twitterBrowserDelete.authorize(targetId, receipt); break
           case 'attention': data = await twitterBrowserDelete.attention(targetId, receipt); break
-          default: throw new UserFacingError('Postline could not read the X deletion operation.')
+          default: throw new UserFacingError(workspaceQueueErrors.xDeleteOperation)
         }
       }
       return response.json({ ok: true, data }, { headers: { 'Cache-Control': 'private, no-store' } })

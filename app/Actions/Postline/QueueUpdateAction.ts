@@ -3,7 +3,7 @@ import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions'
 import { response } from '@stacksjs/router'
 import { actionFailure } from '../../Support/Http/action-error'
-import { workspaceComposerErrors } from '../../Support/Localization/workspace'
+import { workspaceComposerErrors, workspaceQueueErrors } from '../../Support/Localization/workspace'
 import { crosspostProviders } from '../../Services/Social/CrosspostService'
 import { postQueue } from '../../Services/Social/QueueService'
 import { parseTargets, targetKey } from '../../Support/Social/targets'
@@ -21,7 +21,7 @@ export default new Action({
   async handle(request: RequestInstance) {
     const id = Number(request.get('id') || 0)
     if (!id)
-      return response.json({ ok: false, error: 'Post id is required.' }, { status: 422 })
+      return response.json({ ok: false, error: workspaceQueueErrors.postIdRequired }, { status: 422 })
 
     const text = String(request.get('text') || request.get('body') || '').trim()
     // Network names (`bluesky`) and/or account targets (`bluesky:12`).

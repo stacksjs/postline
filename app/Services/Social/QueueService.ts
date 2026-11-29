@@ -1,4 +1,4 @@
-import { workspaceComposerErrors, workspaceLocale, workspaceQueueValidation } from '../../Support/Localization/workspace'
+import { workspaceComposerErrors, workspaceLocale, workspaceQueueErrors, workspaceQueueValidation, workspaceText } from '../../Support/Localization/workspace'
 import { composerMediaText } from '../../Support/Social/media-messages'
 import { log } from '@stacksjs/logging'
 import { MAX_POST_IMAGES, mediaObjections } from '../../Support/Social/media-rules'
@@ -296,7 +296,7 @@ interface PostSubmission {
 
 function assertReplyTarget(target: string | undefined, targets: readonly PublishTarget[]): void {
   if (target && (targets.length !== 1 || targetKey(targets[0]!) !== target))
-    throw new UserFacingError('This reply must use the account that received the original conversation.')
+    throw new UserFacingError(workspaceQueueErrors.replyAccount)
 }
 
 export function findPostSubmission(submission: PostSubmission, tx = database): QueueReceipt | null {
@@ -304,7 +304,7 @@ export function findPostSubmission(submission: PostSubmission, tx = database): Q
     .where('request_key', '=', submission.requestKey).executeTakeFirst()
   if (!previous) return null
   if (previous.fingerprint !== submission.fingerprint)
-    throw new UserFacingError('This Idempotency-Key already belongs to a different post submission.', 'submission_key_conflict')
+    throw new UserFacingError(workspaceQueueErrors.submissionConflict, 'submission_key_conflict')
   return JSON.parse(previous.receipt) as QueueReceipt
 }
 
@@ -348,7 +348,7 @@ function imagesOf(input: { image?: QueueImage | null, images?: QueueImage[] | nu
 function attachmentsOf(input: Pick<SaveQueueInput, 'image' | 'images' | 'video'>): QueueImage[] | undefined {
   const images = imagesOf(input)
   if (!input.video) return images
-  if (images?.length) throw new UserFacingError('Attach images or one video per post.')
+  if (images?.length) throw new UserFacingError(workspaceQueueErrors.mixedAttachments)
   const checked = checkVideoBytes(input.video.bytes, input.video.altText)
   if (!checked.ok) throw new UserFacingError(checked.error)
   return [checked.video]
@@ -403,7 +403,7 @@ export class QueueService {
 
     const body = input.text.trim()
     if (!body)
-      throw new Error('Post text is required.')
+      throw new Error(workspaceQueueErrors.missingText)
 
     const targets = await this.validTargets(input.providers)
     assertReplyTarget(input.reply?.target, targets)
@@ -413,11 +413,11 @@ export class QueueService {
     const scheduledAt = input.scheduledAt?.trim() || null
     if (scheduledAt) {
       if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(scheduledAt))
-        throw new Error('Scheduled time must be a UTC YYYY-MM-DD HH:MM:SS timestamp.')
+        throw new Error(workspaceQueueErrors.utcTimestamp)
       if (!isRealTimestamp(scheduledAt))
-        throw new UserFacingError('That date or time does not exist. Check the day and the hour.')
+        throw new UserFacingError(workspaceQueueErrors.invalidTime)
       if (scheduledAt <= now())
-        throw new Error('Scheduled time must be in the future.')
+        throw new Error(workspaceQueueErrors.scheduledFuture)
     }
 
     const status = scheduledAt ? 'scheduled' as const : 'draft' as const
@@ -485,16 +485,16 @@ export class QueueService {
    * (or thread) so they never take more than one slot.
    */
   async enqueueAtNextSlot(input: SaveQueueInput & { texts?: readonly string[] }, draftId?: number) {
-    if (input.scheduledAt) throw new UserFacingError('Choose a posting slot or a specific time.')
+    if (input.scheduledAt) throw new UserFacingError(workspaceQueueErrors.slotOrTime)
     const bodies = (input.texts ?? [input.text]).map(body => body.trim()).filter(Boolean)
-    if (!bodies.length) throw new UserFacingError('Post text is required.')
-    if (input.texts && bodies.length < 2) throw new UserFacingError('A thread needs at least two posts.')
+    if (!bodies.length) throw new UserFacingError(workspaceQueueErrors.missingText)
+    if (input.texts && bodies.length < 2) throw new UserFacingError(workspaceQueueErrors.threadLength)
 
     const column = await contentColumn()
     const draft = draftId ? await this.findActionable(draftId) : null
-    if (draft && draft.status !== 'draft') throw new UserFacingError('Only drafts can use a posting slot.')
+    if (draft && draft.status !== 'draft') throw new UserFacingError(workspaceQueueErrors.slotDraftOnly)
     if (draft && Boolean(draft.thread_key) !== Boolean(input.texts))
-      throw new UserFacingError('Keep the draft’s post format to add it to the queue.')
+      throw new UserFacingError(workspaceQueueErrors.keepDraftFormat)
     const accountId = draft ? Number(draft.account_id) : await ensureAccount()
     const targets = input.texts ? await this.threadTargets(input.providers) : await this.validTargets(input.providers)
     assertReplyTarget(parseStoredContent(draft?.[column])?.reply?.target, targets)
@@ -531,7 +531,7 @@ export class QueueService {
               || after.updated_at !== before.updated_at || after.body !== before.body || after[column] !== before[column]
           })
           || (draft?.thread_key && this.pendingThreadRemoval(draft.thread_key, tx)))
-          throw new UserFacingError('This draft changed while you were editing. Reopen it from the queue.', 'queue_post_changed')
+          throw new UserFacingError(workspaceQueueErrors.draftChanged, 'queue_post_changed')
 
         const queued = networks.map((provider, groupIndex) => {
           const times = tx.selectFrom('posts').select('scheduled_at').where('account_id', '=', accountId)
@@ -542,7 +542,7 @@ export class QueueService {
           const occupied = new Set(times.map(item => item.scheduled_at.slice(0, 16)))
           const scheduledAt = nextPostingSlot(slots.filter(slot => slot.provider === provider), timezone, clock, occupied)
           if (!scheduledAt)
-            throw new UserFacingError(`Add a weekly posting slot for ${providerName(provider)} under Queue → Posting slots.`)
+            throw new UserFacingError(workspaceText('workspace.queueErrors.weeklySlot', { provider: providerName(provider) }))
 
           const threadKey = input.texts ? (groupIndex === 0 ? draft?.thread_key : null) ?? uuid() : null
           const networkTargets = targets.filter(target => target.provider === provider)
@@ -610,7 +610,7 @@ export class QueueService {
 
   async updateThread(id: number, input: QueueThreadInput): Promise<SavedQueueThread> {
     const post = await this.findActionable(id)
-    if (!post.thread_key) throw new UserFacingError('This post is not a thread.')
+    if (!post.thread_key) throw new UserFacingError(workspaceQueueErrors.notThread)
     return this.writeThread(input, post)
   }
 
@@ -621,7 +621,7 @@ export class QueueService {
 
   private async writeThread(input: QueueThreadInput, original?: any): Promise<SavedQueueThread> {
     const segments = input.texts.map(text => String(text).trim()).filter(Boolean)
-    if (segments.length < 2) throw new UserFacingError('A thread needs at least two posts.')
+    if (segments.length < 2) throw new UserFacingError(workspaceQueueErrors.threadLength)
     const targets = await this.threadTargets(input.providers)
     const attachments = attachmentsOf(input)
     const providers = targetProviders(targets)
@@ -629,8 +629,8 @@ export class QueueService {
     const scheduledAt = input.scheduledAt?.trim() || null
     if (scheduledAt) {
       if (scheduledAt.length !== 19 || !isRealTimestamp(scheduledAt))
-        throw new UserFacingError('That date or time does not exist. Check the day and the hour.')
-      if (scheduledAt <= now()) throw new UserFacingError('Pick a time in the future.')
+        throw new UserFacingError(workspaceQueueErrors.invalidTime)
+      if (scheduledAt <= now()) throw new UserFacingError(workspaceQueueErrors.chooseFuture)
     }
     const status = scheduledAt ? 'scheduled' : 'draft'
     const accountId = original?.account_id ?? await ensureAccount()
@@ -649,7 +649,7 @@ export class QueueService {
         const current = existing.find(row => row.id === original.id)
         if (!current || current.updated_at !== original.updated_at || current.scheduled_at !== original.scheduled_at
           || existing.some(row => row.status !== 'draft' && row.status !== 'scheduled') || this.pendingThreadRemoval(threadKey, tx))
-          throw new UserFacingError('This thread changed. Reopen it from the queue before saving.', 'queue_post_changed')
+          throw new UserFacingError(workspaceQueueErrors.threadChanged, 'queue_post_changed')
       }
 
       const at = now()
@@ -910,7 +910,7 @@ export class QueueService {
     const post = await this.findActionable(id)
     await database.transaction((tx: typeof database) => {
       const unchanged = tx.selectFrom('posts').select('id').where('id', '=', post.id).where('status', '=', post.status).executeTakeFirst()
-      if (!unchanged) throw new UserFacingError('This post changed before it could be removed.', 'queue_removal_changed')
+      if (!unchanged) throw new UserFacingError(workspaceQueueErrors.removalChanged, 'queue_removal_changed')
       if (post.thread_key && tx.selectFrom('thread_publish_claims').select('id').where('thread_key', '=', post.thread_key).executeTakeFirst())
         throw new AlreadyPublishingError()
       this.deletePostRows(tx, Number(post.id))
@@ -923,11 +923,11 @@ export class QueueService {
     return database.transaction((tx: typeof database) => {
       const posts = tx.selectFrom('posts').select(['id', 'status', 'thread_key']).where('id', 'in', ids).execute() as Pick<ScheduledRow, 'id' | 'status' | 'thread_key'>[]
       if (posts.length !== ids.length || posts.some(post => !ACTIONABLE.has(post.status)))
-        throw new UserFacingError('Only draft, scheduled, or failed posts can be removed from the queue.', 'queue_removal_changed')
+        throw new UserFacingError(workspaceQueueErrors.removalStatus, 'queue_removal_changed')
       const threads = [...new Set(posts.map(post => post.thread_key).filter(Boolean))]
       if (threads.length && (tx.selectFrom('thread_publish_claims').select('id').where('thread_key', 'in', threads).executeTakeFirst()
         || tx.selectFrom('posts').select('id').where('thread_key', 'in', threads).where('status', '=', 'publishing').executeTakeFirst()))
-        throw new UserFacingError('Wait until the thread finishes publishing before removing a post.', 'queue_removal_changed')
+        throw new UserFacingError(workspaceQueueErrors.removalPublishing, 'queue_removal_changed')
       const token = uuid()
       const until = expiresAt(QUEUE_UNDO_SECONDS)!
       const at = now()
@@ -965,10 +965,10 @@ export class QueueService {
       const posts: { id: number, queue_undo_status: string | null }[] = tx.selectFrom('posts').select(['id', 'queue_undo_status'])
         .where('status', '=', 'archived').where('queue_undo_token', '=', token).where('queue_undo_until', '>', at).execute()
       if (!posts.length)
-        throw new UserFacingError('This removal can no longer be undone.', 'queue_undo_unavailable')
+        throw new UserFacingError(workspaceQueueErrors.undoUnavailable, 'queue_undo_unavailable')
       for (const post of posts) {
         if (!post.queue_undo_status || !ACTIONABLE.has(post.queue_undo_status))
-          throw new UserFacingError('Could not restore these posts.', 'queue_undo_unavailable')
+          throw new UserFacingError(workspaceQueueErrors.undoFailed, 'queue_undo_unavailable')
         tx.updateTable('posts').set({
           status: post.queue_undo_status,
           queue_undo_token: null,
@@ -1086,7 +1086,7 @@ export class QueueService {
 
     const body = input.text.trim()
     if (!body)
-      throw new Error('Post text is required.')
+      throw new Error(workspaceQueueErrors.missingText)
 
     const targets = await this.validTargets(input.providers)
     const attachments = attachmentsOf(input)
@@ -1095,11 +1095,11 @@ export class QueueService {
     const scheduledAt = input.scheduledAt?.trim() || null
     if (scheduledAt) {
       if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(scheduledAt))
-        throw new Error('Scheduled time must be a UTC YYYY-MM-DD HH:MM:SS timestamp.')
+        throw new Error(workspaceQueueErrors.utcTimestamp)
       if (!isRealTimestamp(scheduledAt))
-        throw new UserFacingError('That date or time does not exist. Check the day and the hour.')
+        throw new UserFacingError(workspaceQueueErrors.invalidTime)
       if (scheduledAt <= now())
-        throw new Error('Scheduled time must be in the future.')
+        throw new Error(workspaceQueueErrors.scheduledFuture)
     }
 
     const status = scheduledAt ? 'scheduled' as const : 'draft' as const
@@ -1131,7 +1131,7 @@ export class QueueService {
       await database.transaction((tx: typeof database) => {
         const latest = tx.selectFrom('posts').select(['status', 'updated_at', 'scheduled_at']).where('id', '=', post.id).executeTakeFirst()
         if (!latest || latest.status !== post.status || latest.updated_at !== post.updated_at || latest.scheduled_at !== post.scheduled_at)
-          throw new UserFacingError('This post changed while you were editing. Reopen it from the queue.', 'queue_post_changed')
+          throw new UserFacingError(workspaceQueueErrors.postChanged, 'queue_post_changed')
         const updatedAt = now()
         tx.updateTable('posts').set({
           title: input.title?.trim() || body.slice(0, 80),
@@ -1165,13 +1165,13 @@ export class QueueService {
       const byId = new Map(selected.map(post => [Number(post.id), post]))
       const moves = new Map<number, string>()
       const threads = new Map<string, string>()
-      const scheduleChanged = () => new UserFacingError('The queue changed. Refresh the list and select the scheduled posts again.', 'queue_schedule_changed')
+      const scheduleChanged = () => new UserFacingError(workspaceQueueErrors.scheduleChanged, 'queue_schedule_changed')
 
       for (const { id, scheduledAt } of selection) {
         const post = byId.get(id)
         if (!post || post.status !== 'scheduled' || !post.scheduled_at) throw scheduleChanged()
         const next = moveScheduledTime(scheduledAt, destination, timeZone)
-        if (next <= at) throw new UserFacingError('All the new scheduled times must be in the future.')
+        if (next <= at) throw new UserFacingError(workspaceQueueErrors.allTimesFuture)
         if (post.scheduled_at !== scheduledAt && post.scheduled_at !== next) throw scheduleChanged()
 
         if (!post.thread_key) {
@@ -1180,7 +1180,7 @@ export class QueueService {
         }
         const threadTime = threads.get(post.thread_key)
         if (threadTime && threadTime !== next)
-          throw new UserFacingError('Select one segment to move a thread with different scheduled times.')
+          throw new UserFacingError(workspaceQueueErrors.mixedThreadSchedule)
         if (threadTime) continue
         threads.set(post.thread_key, next)
         const segments = tx.selectFrom('posts').select(['id', 'status', 'scheduled_at'])
@@ -1223,7 +1223,7 @@ export class QueueService {
   private async validTargets(raw: readonly string[]): Promise<PublishTarget[]> {
     const targets = parseTargets([...raw], crosspostProviders())
     if (targets.length === 0)
-      throw new Error('Select at least one connected provider.')
+      throw new Error(workspaceQueueErrors.connectedNetwork)
 
     for (const target of targets) {
       if (!target.identityId) continue
@@ -1322,7 +1322,7 @@ export class QueueService {
       const placeholders = bindRestoredTargets(tx, selected)
       const targets = targetsOf(placeholders)
       if (content?.replyTarget) assertReplyTarget(content.replyTarget, targets)
-      if (!targets.length) throw new UserFacingError('This post has no pending targets to publish.')
+      if (!targets.length) throw new UserFacingError(workspaceQueueErrors.noPendingTargets)
       if (content?.video) assertVideoAllowed(targetProviders(targets), Boolean(content.media?.length), content.options)
 
       // Send attempts belong to a specific account, even on the same network.
@@ -1453,11 +1453,11 @@ export class QueueService {
     if (!Number.isSafeInteger(targetId) || targetId < 1 || !observed || !xBrowserPostId(observed.id)
       || typeof observed.authorHandle !== 'string' || !/^[A-Za-z0-9_]{1,15}$/.test(observed.authorHandle)
       || typeof observed.body !== 'string' || observed.body.length > 10000 || typeof observed.postedAt !== 'string')
-      throw new UserFacingError('Open the original post in the X window before linking it.')
+      throw new UserFacingError(workspaceQueueErrors.xOpenOriginal)
     const { id, authorHandle, body, postedAt } = observed
     const time = Date.parse(postedAt)
     if (!Number.isFinite(time) || time > Date.now() + 60_000)
-      throw new UserFacingError('Postline could not verify the date on the open X post.')
+      throw new UserFacingError(workspaceQueueErrors.xUnverifiedDate)
     const handle = authorHandle.toLowerCase()
     const url = `https://x.com/${handle}/status/${id}`
     const accountId = await ensureAccount()
@@ -1467,7 +1467,7 @@ export class QueueService {
       const account = tx.selectFrom('accounts').select(['twitter_browser_handle', 'twitter_browser_needs_check', 'twitter_browser_needs_layout_check'])
         .where('id', '=', accountId).executeTakeFirst()
       if (account?.twitter_browser_handle?.toLowerCase() !== handle || account.twitter_browser_needs_check || account.twitter_browser_needs_layout_check)
-        throw new UserFacingError('Check sign-in with the original X account in Channels.')
+        throw new UserFacingError(workspaceQueueErrors.xOriginalAccount)
       const row = tx.selectFrom('post_targets').selectAll().where('id', '=', targetId)
         .where('provider', '=', 'twitter').where('status', '=', 'failed').executeTakeFirst()
       const [target] = row ? bindRestoredTargets(tx, [row]) : []
@@ -1480,7 +1480,7 @@ export class QueueService {
         throw new AlreadyPublishingError()
       const receipt = post && tx.selectFrom('twitter_browser_dispatches').select(['uuid'])
         .where('post_id', '=', post.id).where('handle', '=', handle).where('state', '=', 'submitting').executeTakeFirst()
-      if (!receipt) throw new UserFacingError('This X target changed. Refresh Queue and check the post again.')
+      if (!receipt) throw new UserFacingError(workspaceQueueErrors.xTargetChanged)
 
       const variants = parseStoredContent(post.content)?.variants
       const original = resolveVariantBody(String(post.body), 'twitter', { variants })
@@ -1488,12 +1488,12 @@ export class QueueService {
       const earliest = Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/.test(created) ? created : `${created}Z`)
       if (body.normalize('NFC').replace(/\s+/g, ' ').trim() !== original.normalize('NFC').replace(/\s+/g, ' ').trim()
         || !Number.isFinite(earliest) || time + 1000 < earliest)
-        throw new UserFacingError('The open X post does not match this Queue entry.')
+        throw new UserFacingError(workspaceQueueErrors.xWrongPost)
       const linked = tx.selectFrom('post_targets').select('id').where('provider', '=', 'twitter')
         .where('remote_uri', '=', id).where('post_id', '!=', post.id).executeTakeFirst()
       const recorded = tx.selectFrom('twitter_browser_dispatches').select('id')
         .where('remote_id', '=', id).where('post_id', '!=', post.id).executeTakeFirst()
-      if (linked || recorded) throw new UserFacingError('This X post is already linked to another Queue entry.')
+      if (linked || recorded) throw new UserFacingError(workspaceQueueErrors.xAlreadyLinked)
 
       const at = now()
       tx.updateTable('twitter_browser_dispatches').set({ state: 'published', remote_id: id, updated_at: at })
@@ -1756,7 +1756,7 @@ export class QueueService {
     if (expectedScheduledAt && (post?.status !== 'scheduled' || post.scheduled_at !== expectedScheduledAt))
       throw new AlreadyPublishingError()
     if (!post)
-      throw new Error('Post not found.')
+      throw new Error(workspaceComposerErrors.postNotFound)
     if (post.thread_key && await database.selectFrom('thread_publish_claims').select('id').where('thread_key', '=', post.thread_key).executeTakeFirst())
       throw new AlreadyPublishingError()
     if (ACTIONABLE.has(String(post.status)))
@@ -1775,7 +1775,7 @@ export class QueueService {
 
     if (String(post.status) === 'publishing')
       throw new AlreadyPublishingError()
-    throw new Error('This post has nothing left to publish.')
+    throw new Error(workspaceQueueErrors.noTargetsLeft)
   }
 
   private async findActionable(id: number): Promise<any> {

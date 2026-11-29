@@ -3,6 +3,7 @@ import { Action } from '@stacksjs/actions'
 import { response } from '@stacksjs/router'
 import { postQueue } from '../../Services/Social/QueueService'
 import { actionFailure } from '../../Support/Http/action-error'
+import { workspaceQueueErrors } from '../../Support/Localization/workspace'
 import { isRealTimestamp } from '../../Support/time'
 
 export default new Action({
@@ -17,7 +18,7 @@ export default new Action({
       const range = Date.parse(to) - Date.parse(from)
       if (from.length !== 10 || to.length !== 10 || !isRealTimestamp(`${from} 00:00:00`)
         || !isRealTimestamp(`${to} 00:00:00`) || !(range > 0 && range <= 31 * 86_400_000))
-        return response.json({ ok: false, error: 'Choose a calendar range of up to 31 days.' }, { status: 422 })
+        return response.json({ ok: false, error: workspaceQueueErrors.calendarRange }, { status: 422 })
     }
     try {
       // `before` is the cursor the previous page returned. `limit` lets a

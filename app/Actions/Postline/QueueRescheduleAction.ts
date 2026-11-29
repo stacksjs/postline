@@ -4,6 +4,7 @@ import { Action } from '@stacksjs/actions'
 import { response } from '@stacksjs/router'
 import { postQueue } from '../../Services/Social/QueueService'
 import { actionFailure } from '../../Support/Http/action-error'
+import { workspaceQueueErrors, workspaceText } from '../../Support/Localization/workspace'
 import { UserFacingError } from '../../Support/Http/user-error'
 import { MAX_QUEUE_SELECTION } from '../../Support/Social/rescheduling'
 import { isRealTimestamp } from '../../Support/time'
@@ -25,9 +26,9 @@ export default new Action({
     const days = request.get('days') ?? undefined
     const date = request.get('date') ?? undefined
     if (!Array.isArray(posts) || posts.length === 0 || posts.length > MAX_QUEUE_SELECTION || !posts.every(isSelection))
-      return response.json({ ok: false, error: `Select between 1 and ${MAX_QUEUE_SELECTION} scheduled posts.` }, { status: 422 })
+      return response.json({ ok: false, error: workspaceText('workspace.queueErrors.scheduledCount', { max: MAX_QUEUE_SELECTION }) }, { status: 422 })
     if (new Set(posts.map(post => post.id)).size !== posts.length)
-      return response.json({ ok: false, error: 'Select each post once.' }, { status: 422 })
+      return response.json({ ok: false, error: workspaceQueueErrors.uniqueScheduleSelection }, { status: 422 })
 
     let destination: ScheduleDestination | undefined
     if (date === undefined && typeof days === 'number' && Number.isInteger(days) && days !== 0 && Math.abs(days) <= 365)
@@ -35,7 +36,7 @@ export default new Action({
     else if (days === undefined && typeof date === 'string' && isRealTimestamp(`${date} 00:00:00`))
       destination = { date }
     if (!destination)
-      return response.json({ ok: false, error: 'Pick a date or move the posts by up to 365 days.' }, { status: 422 })
+      return response.json({ ok: false, error: workspaceQueueErrors.scheduleRange }, { status: 422 })
 
     try {
       const data = await postQueue.reschedule(posts, destination)

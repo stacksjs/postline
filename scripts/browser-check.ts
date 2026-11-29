@@ -5920,6 +5920,12 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     const report = await auditPage(`${site}/queue`, { cdp })
     for (const error of report.errors) fail('queue', 'Spanish', error)
     for (const request of report.failed) fail('queue', 'Spanish', request)
+    await checkSpanishRejectedPosts(cdp, [
+      { path: '/queue', fields: { providers: 'blog' }, message: 'Escribe el texto de la publicación.' },
+      { path: '/queue', fields: { text: 'Publicación de prueba', providers: 'blog', next_slot: '1', scheduled_at: '2099-02-01 16:00:00' }, message: 'Elige un horario de publicación o una hora específica.' },
+      { path: '/queue/undo-delete', fields: {}, message: 'Selecciona una retirada reciente para deshacerla.' },
+      { path: '/queue/publish-now', fields: {}, message: 'Indica el identificador de la publicación.' },
+    ])
     await waitUntil('Spanish navigation, headings, and unread labels', () => evaluate<boolean>(cdp, `
       document.querySelector('h1[lang="es"]')?.textContent === 'Publicaciones programadas'
         && document.querySelector('[data-testid=postline-nav] a[href="/queue"]')?.closest('[lang]')?.lang === 'es'
