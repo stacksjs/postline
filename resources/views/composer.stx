@@ -125,25 +125,31 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
           row: attaching new ones replaces them.
         --}}
         <div class="grid hidden gap-2 pb-3 px-3" :class="{ 'hidden': imageRows().length === 0 && imageWarnings().length === 0 }" data-attached-images>
-          <div class="grid gap-2 grid-cols-[minmax(0,1fr)_auto] items-center px-2.5 py-2 bg-panel-2 border border-line rounded-xl" x-for="image in imageRows()" :key="image.id" data-attached-image>
-            <div class="flex gap-2 items-center min-w-0">
-              <img :if="image.preview && !image.video" class="object-cover shrink-0 h-8 w-8 rounded-md" :src="image.preview" alt="">
-              <span :if="!image.preview || image.video" class="shrink-0 h-4 w-4 text-muted i-hugeicons-image-01" aria-hidden="true"></span>
-              <span class="text-ink text-xs truncate" :text="image.name" :title="image.name" data-image-name></span>
-            </div>
-            <div class="flex gap-0.5">
-              <template :if="image.editable && imageRows().length > 1">
-                <WorkspaceIconButton label="{{ composerText.attachmentUp }}" :label="image.earlierLabel" icon="i-hugeicons-arrow-up-01" size="sm"
-                  :disabled="!image.canMoveEarlier || submitting()" @activate="moveImage(image.id, -1)" />
-                <WorkspaceIconButton label="{{ composerText.attachmentDown }}" :label="image.laterLabel" icon="i-hugeicons-arrow-down-01" size="sm"
-                  :disabled="!image.canMoveLater || submitting()" @activate="moveImage(image.id, 1)" />
-              </template>
-              <WorkspaceIconButton label="{{ composerText.attachmentRemove }}" :label="image.removeLabel" icon="i-hugeicons-cancel-01" size="sm"
-                :disabled="submitting()" @activate="removeImage(image.id)" />
-            </div>
-            <video :if="image.video" class="block col-span-2 max-h-72 w-full bg-panel rounded-lg" :src="image.preview" :aria-label="image.videoLabel" controls preload="metadata" playsinline data-attached-video></video>
-            <input class="col-span-2 px-2.5 h-8 min-w-0 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" type="text" maxlength="1000" placeholder="{{ composerText.attachmentDescription }}" x-show="image.editable" :disabled="submitting()" :value="image.alt" :aria-label="image.altLabel" @input="setImageAlt(image.id, $event)" data-image-alt>
-            <span class="col-span-2 text-muted text-xs" x-show="!image.editable">{{ composerText.replaceMedia }}</span>
+          <div x-show="imageRows().length">
+            <WorkspaceDeferredContent name="composer-attachments" :active="imageRows().length > 0">
+              <div class="grid gap-2">
+                <div class="grid gap-2 grid-cols-[minmax(0,1fr)_auto] items-center px-2.5 py-2 bg-panel-2 border border-line rounded-xl" x-for="image in imageRows()" :key="image.id" data-attached-image>
+                  <div class="flex gap-2 items-center min-w-0">
+                    <img :if="image.preview && !image.video" class="object-cover shrink-0 h-8 w-8 rounded-md" :src="image.preview" alt="">
+                    <span :if="!image.preview || image.video" class="shrink-0 h-4 w-4 text-muted i-hugeicons-image-01" aria-hidden="true"></span>
+                    <span class="text-ink text-xs truncate" :text="image.name" :title="image.name" data-image-name></span>
+                  </div>
+                  <div class="flex gap-0.5">
+                    <template :if="image.editable && imageRows().length > 1">
+                      <WorkspaceIconButton label="{{ composerText.attachmentUp }}" :label="image.earlierLabel" icon="i-hugeicons-arrow-up-01" size="sm"
+                        :disabled="!image.canMoveEarlier || submitting()" @activate="moveImage(image.id, -1)" />
+                      <WorkspaceIconButton label="{{ composerText.attachmentDown }}" :label="image.laterLabel" icon="i-hugeicons-arrow-down-01" size="sm"
+                        :disabled="!image.canMoveLater || submitting()" @activate="moveImage(image.id, 1)" />
+                    </template>
+                    <WorkspaceIconButton label="{{ composerText.attachmentRemove }}" :label="image.removeLabel" icon="i-hugeicons-cancel-01" size="sm"
+                      :disabled="submitting()" @activate="removeImage(image.id)" />
+                  </div>
+                  <video :if="image.video" class="block col-span-2 max-h-72 w-full bg-panel rounded-lg" :src="image.preview" :aria-label="image.videoLabel" controls preload="metadata" playsinline data-attached-video></video>
+                  <input class="col-span-2 px-2.5 h-8 min-w-0 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" type="text" maxlength="1000" placeholder="{{ composerText.attachmentDescription }}" x-show="image.editable" :disabled="submitting()" :value="image.alt" :aria-label="image.altLabel" @input="setImageAlt(image.id, $event)" data-image-alt>
+                  <span class="col-span-2 text-muted text-xs" x-show="!image.editable">{{ composerText.replaceMedia }}</span>
+                </div>
+              </div>
+            </WorkspaceDeferredContent>
           </div>
           <ul class="grid gap-1 m-0 p-0 list-none text-danger text-xs" role="status" data-image-warnings>
             <li x-for="warning in imageWarnings()" :text="warning"></li>

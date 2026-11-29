@@ -150,6 +150,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   const channels = await checkDeferredControls(settings.text, 'Settings Channels pane', '[data-settings-pane="channels"]', 'data-workspace-channels')
   await checkDeferredControls(settings.text, 'Settings Cleanup pane', '[data-settings-pane="deletion"]', 'data-purge-preview-actions')
   await checkDeferredControls(page.text, 'Composer scheduling controls', '[data-composer-actions] [data-stx-fragment]', 'data-postline-schedule-picker')
+  await checkDeferredControls(page.text, 'Composer attachment rows', '[data-attached-images] [data-stx-fragment]', 'data-image-alt')
   const queue = await call('GET', '/queue')
   await checkDeferredControls(queue.text, 'Queue posting slots', '[data-posting-slots] [data-stx-fragment]', 'data-posting-slot-form')
   const inbox = await call('GET', '/inbox')

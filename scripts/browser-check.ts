@@ -5046,6 +5046,9 @@ async function checkSpanishComposerAttachments(cdp: Cdp): Promise<void> {
   await evaluate(cdp, "localStorage.removeItem('postline:composer-draft:v1')")
   const warnings = "document.querySelector('[data-image-warnings]')"
   const rows = "document.querySelectorAll('[data-attached-image]')"
+  const deferred = `document.querySelector('[data-attached-images] [data-stx-fragment="request:composer-attachments"]')`
+  if (production && !await evaluate<boolean>(cdp, `Boolean(${deferred}) && ${rows}.length === 0`))
+    throw new Error('The empty Composer shipped its attachment rows.')
   const blog = "document.querySelector('[data-provider-toggle=blog]')"
   const video = "document.querySelector('[data-attached-video]')"
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/dL8AAAAASUVORK5CYII='
@@ -5064,11 +5067,12 @@ async function checkSpanishComposerAttachments(cdp: Cdp): Promise<void> {
   await files(['nota.txt'], 'YQ==', 'text/plain')
   await waitUntil('The file picker reports a Spanish validation error', () => evaluate<boolean>(cdp, `
     ${warnings}.innerText.trim() === 'No se pudo adjuntar nota.txt. Elige una imagen JPEG, PNG, WebP o GIF.'
+      && ${rows}.length === 0 && (${!production} || Boolean(${deferred}))
   `), 5_000)
   await files(['primera.png', 'segunda.png'], png, 'image/png')
   const move = "document.querySelector('button[aria-label=\"Subir segunda.png\"]')"
   await waitUntil('Spanish image controls are named by file and position', () => evaluate<boolean>(cdp, `
-    !${warnings}.innerText.trim() && ${rows}.length === 2
+    !${warnings}.innerText.trim() && ${rows}.length === 2 && !${deferred}
       && Boolean(${move}?.getClientRects().length)
       && Boolean(${rows}[1].querySelector('[aria-label="Texto alternativo de la imagen 2"]'))
   `), 5_000)
