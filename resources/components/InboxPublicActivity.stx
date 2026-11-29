@@ -174,7 +174,7 @@ onMount(() => { void load() })
       <WorkspaceListSkeleton :show="loading() && !entries().length" label="{{ publicInboxText.loadingPublic }}" />
       <EmptyState :show="!loading() && !loadError() && !entries().length" variant="bare" title="{{ publicInboxText.emptyPublic }}"
         description="{{ publicInboxText.emptyPublicDescription }}">
-        <StxLink class="text-info text-ui underline" to="/accounts">{{ publicInboxText.openChannels }}</StxLink>
+        <a class="text-info text-ui underline" href="/settings?pane=channels" data-stx-link data-no-router>{{ publicInboxText.openChannels }}</a>
       </EmptyState>
       <div class="divide-line divide-y" :show="entries().length">
         <article x-for="item in entries()" :key="item.id" :data-public-entry="item.id" class="grid gap-2 px-4 py-3" :class="item.read ? '' : 'bg-info-soft'">

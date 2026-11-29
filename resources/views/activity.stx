@@ -103,6 +103,7 @@ export const activityClient = {
   </section>
 
   <script client>
+    import { CHANNELS_PATH } from '../../app/Support/settings-paths'
     import { createI18n } from '@stacksjs/i18n/client'
 
     const { locale: language, messages: copy } = {{ activityClient }}
@@ -232,8 +233,8 @@ export const activityClient = {
       id: alert.id,
       title: alert.title,
       body: alert.body || '',
-      link: alert.link || '',
-      action: alert.link === '/accounts' ? copy.openChannels : alert.link === '/listening' ? copy.openListening : copy.openQueue,
+      link: alert.link === '/accounts' ? CHANNELS_PATH : alert.link || '',
+      action: alert.link === '/accounts' || alert.link === CHANNELS_PATH ? copy.openChannels : alert.link === '/listening' ? copy.openListening : copy.openQueue,
       when: ago(alert.at),
     })))
 

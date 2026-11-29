@@ -1,12 +1,13 @@
 @extends('layouts/app')
 
 <script server cache>
-import { workspaceComposerText, workspaceLocale, workspaceSavedText } from '../../app/Support/Localization/workspace'
+import { workspaceComposerText, workspaceLocale, workspaceSavedText, workspaceText } from '../../app/Support/Localization/workspace'
 
 export const composerLocale = workspaceLocale
 export const composerText = workspaceComposerText.labels
 export const composerMessages = { ...workspaceComposerText.client, checkingAccounts: composerText.checkingAccounts }
 export const savedTextTitle = workspaceSavedText.title
+export const composerSettingsTitle = workspaceText('workspace.navigation.settings')
 </script>
 
 @section('title'){{ composerText.documentTitle }}@endsection
@@ -30,7 +31,7 @@ export const savedTextTitle = workspaceSavedText.title
         <header class="flex flex-wrap gap-3 items-center justify-between p-3 border-b border-line">
           <div class="flex gap-2 items-center">
             <strong class="text-ui" :text="editHeading() || copy.newPost" data-composer-heading>{{ composerText.newPost }}</strong>
-            <a class="inline-flex gap-1.5 items-center px-2.5 min-h-7 font-semibold text-xs hover:bg-raised border rounded-xl transition-colors" :class="accountsConnected() ? 'text-success bg-success-soft border-success-line' : 'text-muted bg-panel-2 border-line'" href="/accounts" data-stx-link data-bluesky-connection data-craft-no-drag>
+            <a class="inline-flex gap-1.5 items-center px-2.5 min-h-7 font-semibold text-xs hover:bg-raised border rounded-xl transition-colors" :class="accountsConnected() ? 'text-success bg-success-soft border-success-line' : 'text-muted bg-panel-2 border-line'" href="/settings?pane=channels" data-stx-link data-no-router data-bluesky-connection data-craft-no-drag>
               <span class="h-2 w-2 rounded-full" :class="accountsConnected() ? 'bg-success-solid' : 'bg-line-strong'" aria-hidden="true"></span>
               <span :text="connectionLabel()">{{ composerText.checkingAccounts }}</span>
             </a>
@@ -53,7 +54,7 @@ export const savedTextTitle = workspaceSavedText.title
                 are single-quoted literals, so the Crosswind extractor still
                 sees them, and the static class is the pre-hydration state. --}}
             <span class="flex items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 border border-line rounded-xl" :class="{ 'hidden': !providersPending() }">{{ composerText.loadingAccounts }}</span>
-            <a class="flex hidden items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 hover:bg-raised border border-line rounded-xl transition-colors" :class="{ 'hidden': !providersEmpty() }" href="/accounts" data-stx-link>{{ composerText.connectAccount }}</a>
+            <a class="flex hidden items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 hover:bg-raised border border-line rounded-xl transition-colors" :class="{ 'hidden': !providersEmpty() }" href="/settings?pane=channels" data-stx-link data-no-router>{{ composerText.connectAccount }}</a>
             <button class="flex hidden gap-1.5 items-center px-2.5 min-h-8 text-danger text-xs bg-danger-soft hover:bg-raised border border-line rounded-xl transition-colors" :class="{ 'hidden': !providersFailed() }" type="button" @click="retryProviders()">
               <span class="h-3.5 w-3.5 i-hugeicons-refresh" aria-hidden="true"></span>
               {{ composerText.retryAccounts }}
@@ -301,6 +302,7 @@ export const savedTextTitle = workspaceSavedText.title
 
   <script client>
     import { showNotification } from '../functions/notification'
+    import { CHANNELS_PATH } from '../../app/Support/settings-paths'
     import { countText } from '../../app/Support/Social/count-text'
     import { instantFromWallTime, systemTimeZone } from '../../app/Support/time'
     import type { ComposerAction, ComposerDraft, ComposerFormat } from '../functions/composer-draft'
@@ -318,9 +320,11 @@ export const savedTextTitle = workspaceSavedText.title
     import { providerLabel } from '../functions/networks'
     import type { ProviderStatus } from '../functions/social-client'
     import { fetchProviders, fetchWorkspace, targetLabel } from '../functions/social-client'
+    import { openWorkspaceSettings } from '../functions/workspace-settings'
 
     const copy = {{ composerMessages }}
     const locale = {{ composerLocale }}
+    const settingsDesktop = useNativeDesktop()
     const listFormatter = new Intl.ListFormat(locale)
     const composerMessage = (text: string, fields: Record<string, string | number>) =>
       text.replace(/\{(\w+)\}/g, (token, name) => String(fields[name] ?? token))
@@ -752,7 +756,9 @@ export const savedTextTitle = workspaceSavedText.title
     function toggleProvider(key: string) {
       // A network with no account is a way to connect one, not a dead chip.
       if (!publishTargets().find(target => target.key === key)?.canPublish) {
-        navigate('/accounts')
+        void openWorkspaceSettings(settingsDesktop(), location.origin + CHANNELS_PATH, {{ composerSettingsTitle }}).then((opened) => {
+          if (!opened) navigate(CHANNELS_PATH, { reload: true })
+        })
         return
       }
       if (selectedHas(key)) selectedDelete(key)

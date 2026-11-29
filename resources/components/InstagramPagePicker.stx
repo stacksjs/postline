@@ -7,6 +7,7 @@ export const instagramPagePickerClient = { locale: workspaceLocale, messages: wo
 
 <script client>
 import { createI18n } from '@stacksjs/i18n/client'
+import { CHANNELS_PATH, channelsPath } from '../../app/Support/settings-paths'
 import { requestJson } from '../functions/postline-client'
 
 const { locale: language, messages: copy } = {{ instagramPagePickerClient }}
@@ -50,7 +51,7 @@ async function completePageSelection(cancel = false) {
       method: 'POST',
       body: JSON.stringify({ state: instagramState, ...(cancel ? { cancel: true } : { page_id: selectedPage() }) }),
     }, copy.connectFailed)
-    navigate(cancel ? '/accounts' : '/accounts?instagram=connected', { reload: true, replace: true })
+    navigate(cancel ? CHANNELS_PATH : channelsPath(new URLSearchParams({ instagram: 'connected' })), { reload: true, replace: true })
   }
   catch (error) {
     pickerError.set(error instanceof Error ? error.message : copy.connectFailed)

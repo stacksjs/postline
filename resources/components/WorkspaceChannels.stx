@@ -5,7 +5,6 @@ import { loadNetworkSetupGuides } from '../../app/Support/Social/network-setup-g
 const networkSetupGuides = await loadNetworkSetupGuides(workspaceLocale)
 const channelPlaceholders = [1, 2, 3]
 export const channelsLocale = workspaceLocale
-export const standalone = $bool($props.standalone)
 export const channelsText = workspaceChannelsText
 export const channelsClient = { locale: workspaceLocale, messages: workspaceChannelsText }
 </script>
@@ -13,24 +12,16 @@ export const channelsClient = { locale: workspaceLocale, messages: workspaceChan
 <script client>
 import { createI18n } from '@stacksjs/i18n/client'
 import { openNativeNetworkConsent } from '../functions/native-network-consent'
-import { showNotification } from '../functions/notification'
 import { xBrowserWindow } from '../functions/x-browser-window'
 
 const { locale: language, messages: copy } = {{ channelsClient }}
 const words = createI18n({ locale: language, messages: { [language]: copy } })
-const numbers = new Intl.NumberFormat(language)
-const plural = new Intl.PluralRules(language)
 const channels = useRef<HTMLElement>('channels')
 const route = useRoute()
 const chooseInstagramPage = route.query.instagram === 'choose' && typeof route.query.instagram_state === 'string' && route.query.instagram_state.length > 0
 const bootstrap = workspaceBootstrapQuery()
 const channelsReady = derived(() => Boolean(bootstrap.data()))
 const channelProviders = derived(() => bootstrap.data()?.providers.map(status => status.provider) ?? [])
-const channelSummary = derived(() => {
-  if (!channelsReady()) return ''
-  const count = channelProviders().length
-  return words.t(plural.select(count) === 'one' ? 'channelCountOne' : 'channelCountMany', { count: numbers.format(count) })
-})
 const networkApps = derived(() => bootstrap.data()?.networkApps ?? [])
 const oauthFeedback = state('')
 const oauthFailed = state(false)
@@ -66,7 +57,7 @@ async function startConsent(provider: string, test: boolean) {
   try {
     const destination = await openNativeNetworkConsent(host, provider, test, signal, copy, () => oauthFeedback.set(copy.completeInBrowser))
     signal.throwIfAborted()
-    const params = new URLSearchParams(destination.slice('/accounts?'.length))
+    const params = new URL(destination, location.origin).searchParams
     const result = params.get(provider)
     if (!showConsentResult(provider, result, params.get('message'))) {
       navigate(destination, { reload: true })
@@ -102,6 +93,10 @@ onMount(() => void bootstrap.load())
 const appDrafts = state({})
 type AppAction = 'save' | 'clear'
 const appBusy = state<Partial<Record<string, AppAction>>>({})
+const appFeedback = state<Partial<Record<string, { text: string, error: boolean }>>>({})
+function reportAppFeedback(provider: string, text: string, error = false) {
+  appFeedback.update(feedback => ({ ...feedback, [provider]: { text, error } }))
+}
 const guides = {{ networkSetupGuides }}
 const usd = new Intl.NumberFormat(language, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 3 })
 const appRows = derived(() => networkApps().map((app) => {
@@ -164,6 +159,7 @@ async function changeApp(provider: string, action: AppAction) {
     if (!row.removable || !await stxConfirm(words.t('removeWarning', { network: row.label }), { title: words.t('removeTitle', { network: row.label }), type: 'error', confirmText: copy.removeApp })) return
     if (appBusy()[provider]) return
   }
+  reportAppFeedback(provider, '')
   appBusy.update(actions => ({ ...actions, [provider]: action }))
   try {
     const body = new FormData()
@@ -185,10 +181,10 @@ async function changeApp(provider: string, action: AppAction) {
       await requestJson('/api/postline/network-apps/clear', { method: 'POST', body }, copy.removeFailed)
     }
     await bootstrap.load()
-    if (action === 'save') showNotification({ message: words.t('appSaved', { network: row.label }), tone: 'success', title: row.label })
+    if (action === 'save') reportAppFeedback(provider, words.t('appSaved', { network: row.label }))
   }
   catch (error) {
-    showNotification({ message: error instanceof Error ? error.message : String(error), tone: 'error', title: row.label })
+    reportAppFeedback(provider, error instanceof Error ? error.message : String(error), true)
   }
   finally {
     const pending = { ...appBusy() }
@@ -202,10 +198,10 @@ async function copyRedirect(provider: string) {
   if (!row) return
   try {
     await navigator.clipboard.writeText(row.redirectUrl)
-    showNotification({ message: copy.copied, tone: 'success', title: row.label })
+    reportAppFeedback(provider, copy.copied)
   }
   catch {
-    showNotification({ message: row.redirectUrl, tone: 'info', title: copy.copyManually })
+    reportAppFeedback(provider, [copy.copyManually, row.redirectUrl].join(' '))
   }
 }
 
@@ -229,27 +225,11 @@ onMount(() => {
 </script>
 
 <template>
-  <section class="grid gap-4" lang="{{ channelsLocale }}" ref="channels" data-workspace-channels @if(standalone)data-postline-page="accounts" data-testid="accounts-page"@endif>
-    @if(standalone)
-    <WorkspacePageHeader titleKey="workspace.pages.accounts.title">
-      <template #description><span class="block min-h-5" :text="channelSummary()"></span></template>
-      <a class="inline-flex gap-2 items-center justify-center px-4 h-9 w-fit font-semibold text-ink text-sm bg-panel hover:bg-raised border border-line rounded-xl shadow-sm transition-colors" :href="returnToSetup() ? '/setup?step=channels' : '/composer'" data-stx-link>
-        <span class="h-4 w-4 i-hugeicons-edit-02" aria-hidden="true"></span>
-        <span :text="returnToSetup() ? copy.setup : copy.composer">{{ channelsText.composer }}</span>
-      </a>
-      <StxLink class="text-info text-ui underline" to="/listening">{{ channelsText.listen }}</StxLink>
-    </WorkspacePageHeader>
-
-    <nav class="flex gap-1 p-1 w-fit bg-panel-3 border border-line rounded-xl" aria-label="{{ channelsText.sections }}">
-      <a class="inline-flex items-center justify-center px-3 h-8 font-semibold text-muted text-xs hover:text-ink rounded-lg transition-colors" href="/settings" data-stx-link data-no-router>{{ channelsText.general }}</a>
-      <a class="inline-flex items-center justify-center px-3 h-8 font-semibold text-ink text-xs bg-panel border border-line rounded-lg shadow-sm" href="/accounts" data-stx-link aria-current="page">{{ channelsText.channels }}</a>
-    </nav>
-    @endif
+  <section class="grid gap-4" lang="{{ channelsLocale }}" ref="channels" data-workspace-channels>
+    <a class="w-fit text-info text-ui underline" href="/setup?step=channels" x-cloak x-show="returnToSetup()">{{ channelsText.setup }}</a>
 
     <div x-cloak x-show="chooseInstagramPage">
-      <WorkspaceDeferredContent name="channels-instagram-page-picker" :active="chooseInstagramPage">
-        <InstagramPagePicker />
-      </WorkspaceDeferredContent>
+      <InstagramPagePicker />
     </div>
 
     <section aria-labelledby="publishing-channels-title" :aria-busy="!channelsReady() && !bootstrap.error()">
@@ -284,9 +264,7 @@ onMount(() => {
     </section>
 
     <div x-cloak x-show="xBrowserAvailable()">
-      <WorkspaceDeferredContent name="channels-x-browser-session" :active="xBrowserAvailable()">
-        <XBrowserSession />
-      </WorkspaceDeferredContent>
+      <XBrowserSession />
     </div>
 
     {{--
@@ -362,6 +340,8 @@ onMount(() => {
                     <Button size="xs" type="submit" :disabled="Boolean(appBusy()[app.provider])" :loading="appBusy()[app.provider] === 'save'" :label="appBusy()[app.provider] === 'save' ? copy.saving : copy.save">{{ channelsText.save }}</Button>
                   </div>
                 </fieldset>
+                <p class="m-0 break-all text-success text-xs" role="status" data-network-app-feedback :show="appFeedback()[app.provider]?.text && !appFeedback()[app.provider]?.error" :text="appFeedback()[app.provider]?.error ? '' : (appFeedback()[app.provider]?.text ?? '')"></p>
+                <p class="m-0 text-danger text-xs" role="alert" data-network-app-feedback :show="appFeedback()[app.provider]?.error" :text="appFeedback()[app.provider]?.error ? appFeedback()[app.provider]?.text : ''"></p>
               </form>
             </div>
           </details>
@@ -369,8 +349,5 @@ onMount(() => {
       </Card>
     </section>
 
-    @if(standalone)
-    <WorkspaceCleanup :show="channelsReady() || bootstrap.error()" />
-    @endif
   </section>
 </template>

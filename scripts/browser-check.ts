@@ -26,6 +26,7 @@ import process from 'node:process'
 import { spawnOwnedProcess } from '@stacksjs/cli/owned-process'
 import { auditPage, closeSharedBrowsers, launch } from '@stacksjs/testing/browser'
 import { nextPostingSlot } from '../app/Support/Social/posting-slots'
+import { CHANNELS_PATH, CLEANUP_PATH } from '../app/Support/settings-paths'
 import { wallTimeInZone } from '../app/Support/time'
 import { shareComposerPath } from '../resources/functions/composer-share'
 
@@ -42,7 +43,7 @@ for (const port of ports) port.stop(true)
 const site = `http://localhost:${SITE_PORT}`
 
 /** The workspace views a signed-in owner opens. */
-const VIEWS = ['composer', 'queue', 'timeline', 'analytics', 'campaigns', 'listening', 'inbox', 'accounts', 'activity', 'writing', 'settings']
+const VIEWS = ['composer', 'queue', 'timeline', 'analytics', 'campaigns', 'listening', 'inbox', 'activity', 'writing', 'settings']
 
 const MODES = [
   { name: 'light', width: 1280, height: 800, mobile: false, scheme: 'light' },
@@ -267,19 +268,25 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
   await evaluate(cdp, `${profile}.querySelector('summary').focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The workspace account menu opens from the keyboard', () => evaluate<boolean>(cdp, `${profile}.open`), 5_000)
-  await evaluate(cdp, `${profile}.querySelector('a[href="/accounts"]').click()`)
-  await waitUntil('The account menu opens Channels and updates the toolbar', () => evaluate<boolean>(cdp, `
-    window.location.pathname === '/accounts' && !${profile}.open && !${back}.disabled
-      && ${forward}.disabled && ${location}.innerText.includes('Channels')
-      && ${sidebar}.querySelector('[href="/accounts"]').getAttribute('aria-current') === 'page'`), 5_000)
+  await evaluate(cdp, `${profile}.querySelector('a[href="${CHANNELS_PATH}"]').click()`)
+  await waitUntil('The account menu opens Channels in Settings', () => evaluate<boolean>(cdp, `
+    window.location.pathname === '/settings'
+      && document.querySelector('[data-settings-item=channels]')?.getAttribute('aria-selected') === 'true'
+      && Boolean(document.querySelector('[data-workspace-channels]')?.getClientRects().length)`), 5_000)
+  await auditPage(`${site}/queue`, { cdp })
+  await evaluate(cdp, `${sidebar}.querySelector('a[href="/inbox"]').click()`)
+  await waitUntil('The workspace toolbar tracks Inbox', () => evaluate<boolean>(cdp, `
+    window.location.pathname === '/inbox' && !${back}.disabled && ${forward}.disabled
+      && ${location}.innerText.includes('Inbox')
+      && ${sidebar}.querySelector('[href="/inbox"]').getAttribute('aria-current') === 'page'`), 5_000)
   await evaluate(cdp, `${back}.click()`)
   await waitUntil('Toolbar Back returns to the queue', () => evaluate<boolean>(cdp, `
     window.location.pathname === '/queue' && ${back}.disabled && !${forward}.disabled
       && ${location}.innerText.includes('Queue')`), 5_000)
   await evaluate(cdp, `${forward}.click()`)
-  await waitUntil('Toolbar Forward returns to Channels', () => evaluate<boolean>(cdp, `
-    window.location.pathname === '/accounts' && !${back}.disabled && ${forward}.disabled
-      && ${location}.innerText.includes('Channels')`), 5_000)
+  await waitUntil('Toolbar Forward returns to Inbox', () => evaluate<boolean>(cdp, `
+    window.location.pathname === '/inbox' && !${back}.disabled && ${forward}.disabled
+      && ${location}.innerText.includes('Inbox')`), 5_000)
   await evaluate(cdp, `${back}.click()`)
   await waitUntil('The queue is ready for the desktop checks', () => evaluate<boolean>(cdp, `
     window.location.pathname === '/queue' && ${location}.innerText.includes('Queue')`), 5_000)
@@ -297,7 +304,7 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
 
   await evaluate(cdp, `(() => {
     const calls = window.postlineShellCalls = {
-      collapsed: [], settings: [], focus: 0, appearance: '',
+      collapsed: [], settings: [], settingsNavigation: [], focus: 0, appearance: '',
       notifications: [], badge: 0, menu: [], login: false, loginChanges: 0,
       deadlines: [], alertQueued: false,
     }
@@ -317,6 +324,11 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
       window: {
         setWebSidebarCollapsed: async value => calls.collapsed.push(value),
         open: async options => calls.settings.push(options),
+        _call: async (action, data, name) => {
+          if (name !== 'settings') throw new Error('Unexpected Settings window name')
+          if (action === 'getState') return calls.settings.length ? { isVisible: true } : null
+          if (action === 'loadURL') calls.settingsNavigation.push(data.url)
+        },
         focus: async () => { calls.focus++ },
         setAppearance: async mode => { calls.appearance = mode },
       },
@@ -403,11 +415,14 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
     document.querySelector('a[data-command-destination="Settings"]').click()
     window.postlineShellCalls.openSettingsFromMenu()
   })()`)
-  if (!await evaluate<boolean>(cdp, `
+  await evaluate(cdp, `document.querySelector('a[data-command-destination="Channels"]').click()`)
+  await waitUntil('The existing Mac Settings window opens the Channels pane', () => evaluate<boolean>(cdp, `
     location.pathname === '/queue'
-      && window.postlineShellCalls.settings.length === 2
-      && window.postlineShellCalls.settings.every(options => options.name === 'settings' && options.url === location.origin + '/settings')`))
-    fail('queue', 'shell', 'opening native Settings through the link and menu failed')
+      && window.postlineShellCalls.settings.length === 3
+      && window.postlineShellCalls.settings.every(options => options.name === 'settings')
+      && window.postlineShellCalls.settings.slice(0, 2).every(options => options.url === location.origin + '/settings')
+      && window.postlineShellCalls.settings[2].url === location.origin + '${CHANNELS_PATH}'
+      && window.postlineShellCalls.settingsNavigation.join(',') === location.origin + '${CHANNELS_PATH}'`), 5_000)
 
   await evaluate(cdp, `(() => {
     const settings = new BroadcastChannel('postline:settings')
@@ -857,7 +872,7 @@ async function checkWorkspaceBootstrap(cdp: Cdp): Promise<void> {
     .map(entry => new URL(entry.name).pathname)
     .filter(path => /^\\/api\\/postline\\/(bootstrap|providers|accounts|unread|settings\\/workspace|(bluesky|twitter|mastodon|linkedin|instagram|threads)\\/status)$/.test(path))`
   await waitUntil('The shared workspace bootstrap', () => evaluate<boolean>(cdp, `${reads}.includes('/api/postline/bootstrap')`), 5_000)
-  for (const view of ['queue', 'campaigns', 'accounts', 'listening', 'composer']) {
+  for (const view of ['queue', 'campaigns', 'timeline', 'listening', 'composer']) {
     await evaluate(cdp, `window.stx.navigate('/${view}')`)
     await waitUntil(`Client navigation to ${view}`, () => evaluate<boolean>(cdp, `location.pathname === '/${view}' && !!document.querySelector('[data-postline-page="${view}"]')`), 5_000)
   }
@@ -1608,12 +1623,15 @@ async function checkWorkspaceErasure(cdp: Cdp): Promise<void> {
 
 async function checkXBrowserSession(cdp: Cdp): Promise<void> {
   const endpoint = '/api/postline/twitter/browser-session'
-  await auditPage(`${site}/accounts`, { cdp })
-  if (production && !await evaluate<boolean>(cdp, `
-    Boolean(document.querySelector('[data-stx-fragment="request:channels-x-browser-session"]'))
-      && !document.getElementById('x-browser-session-title')
+  await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
+  await waitUntil('The hosted Channels pane is ready', () => evaluate<boolean>(cdp, `
+    Boolean(document.querySelector('[data-workspace-channels]')?.getClientRects().length)
+  `), 5_000)
+  if (!await evaluate<boolean>(cdp, `
+    !document.getElementById('x-browser-session-title')?.checkVisibility()
+      && !performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname === '${endpoint}')
   `))
-    fail('accounts', 'X browser session', 'the hosted Channels document shipped Mac browser controls')
+    fail('settings', 'X browser session', 'the hosted Channels pane activated Mac browser controls')
   const hostedStatus = await evaluate<number>(cdp, `fetch('${endpoint}').then(response => response.status)`)
   if (hostedStatus !== 404) fail('accounts', 'X browser session', 'the hosted process exposed the desktop session')
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
@@ -1738,7 +1756,7 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
   const queuePrefs = await evaluate<Array<[string, string | null]>>(cdp, `
     ['postline.queue.view.v2', 'postline.queue.tab'].map(key => [key, localStorage.getItem(key)])`)
   try {
-    await auditPage(`${site}/accounts`, { cdp })
+    await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
     await waitUntil('The isolated X browser controls are ready', () => evaluate<boolean>(cdp, `Boolean(${open}?.getClientRects().length && !${open}.disabled)`), 5_000)
     await evaluate(cdp, `${check}.focus()`)
     await pressKey(cdp, 'Enter', 13)
@@ -1786,7 +1804,7 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
       ${section}.textContent.includes('Postline could not read this X timeline')
         && ${section}.querySelectorAll('button')[2].disabled && ${section}.querySelectorAll('button')[3].disabled
         && window.xSessionWrites === 2 && window.xSessionImports === 1`), 5_000)
-    await auditPage(`${site}/accounts`, { cdp })
+    await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
     await waitUntil('The layout hold survives reloading the document', () => evaluate<boolean>(cdp, `
       ${section}?.textContent.includes('Postline could not read this X timeline')
         && ${section}.querySelectorAll('button')[3].disabled && !${check}.disabled`), 5_000)
@@ -1816,7 +1834,7 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('The visible X posts are imported into Listening', () => evaluate<boolean>(cdp, `
       ${section}.textContent.includes('Saved 1 new X mention in Listening.')`), 5_000)
-    await auditPage(`${site}/accounts`, { cdp })
+    await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
     await waitUntil('The confirmed handle survives a reload', () => evaluate<boolean>(cdp, `
       ${section}?.textContent.includes('Last confirmed as @postline_test')`), 5_000)
 
@@ -1829,7 +1847,7 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
         && window.xSessionNavigations.length === 0 && window.xSessionOpens.length === 2
         && window.xSessionOpens.every(opened => opened.name === opened.dataStore)`), 5_000)
 
-    await auditPage(`${site}/accounts`, { cdp })
+    await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
     await waitUntil('The requested sign-in check survives a document reload', () => evaluate<boolean>(cdp, `
       ${section}?.textContent.includes('Check sign-in to resume browser reads')
         && ${section}.querySelectorAll('button')[2].disabled && ${section}.querySelectorAll('button')[3].disabled
@@ -2330,7 +2348,7 @@ async function checkInstagramPagePicker(cdp: Cdp): Promise<void> {
         if (body.operation === 'begin' && body.provider === 'instagram' && !body.test)
           return Response.json({ ok: true, data: { id: 'instagram-consent', launchUrl: location.origin + url.pathname + '/launch?ticket=instagram-consent' } })
         if (body.operation === 'result' && body.id === 'instagram-consent')
-          return Response.json({ ok: true, data: { state: 'complete', location: '/accounts?instagram=choose&instagram_state=${state}' } })
+          return Response.json({ ok: true, data: { state: 'complete', location: '${CHANNELS_PATH}&instagram=choose&instagram_state=${state}' } })
         return Response.json({ ok: false, error: 'Unexpected Instagram consent request' }, { status: 422 })
       }
       if (url.pathname === '/api/postline/bootstrap') {
@@ -2358,14 +2376,14 @@ async function checkInstagramPagePicker(cdp: Cdp): Promise<void> {
     }
   ` })
   try {
-    await auditPage(`${site}/accounts`, { cdp })
-    if (production && !await evaluate<boolean>(cdp, `
-      Boolean(document.querySelector('[data-stx-fragment="request:channels-instagram-page-picker"]'))
-        && !${picker}
-    `))
-      throw new Error('Channels shipped the Instagram Page picker before consent needed it.')
+    await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
     const connect = "[...document.querySelectorAll('[data-channel=instagram] button')].find(button => button.textContent.trim() === 'Connect Instagram')"
     await waitUntil('The Mac can request Instagram consent', () => evaluate<boolean>(cdp, `Boolean((${connect})?.getClientRects().length)`), 5_000)
+    if (!await evaluate<boolean>(cdp, `
+      !${picker}?.checkVisibility()
+        && !performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname === '/api/postline/instagram/pages')
+    `))
+      throw new Error('Channels opened the Instagram Page picker before consent needed it.')
     await evaluate(cdp, `(${connect}).focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('The Instagram Page picker shows both authorized Pages', () => evaluate<boolean>(cdp, `
@@ -2384,7 +2402,7 @@ async function checkInstagramPagePicker(cdp: Cdp): Promise<void> {
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Instagram connects the selected Page and clears the picker', () => evaluate<boolean>(cdp, `
       sessionStorage.getItem('test-instagram-page') === '701'
-        && [...document.querySelectorAll('[data-testid="accounts-page"] [role="status"]')]
+        && [...document.querySelectorAll('[data-workspace-channels] [role="status"]')]
           .some(status => status.getClientRects().length && status.textContent.includes('Instagram connected.'))
         && !document.querySelector('#instagram-page-choice-title')?.getClientRects().length`), 5_000)
   }
@@ -2425,9 +2443,9 @@ async function checkSettingsChannels(cdp: Cdp): Promise<void> {
   await waitUntil('Settings remembers General before opening the consent link', () => evaluate<boolean>(cdp, `
     document.querySelector('[data-settings-item=general]')?.getAttribute('aria-selected') === 'true'
   `), 5_000)
-  await auditPage(`${site}/settings?pane=channels&linkedin=tested`, { cdp })
+  await auditPage(`${site}/accounts?linkedin=tested`, { cdp })
   await waitUntil('A channel consent result opens its Settings pane', () => evaluate<boolean>(cdp, `
-    ${tab}?.getAttribute('aria-selected') === 'true'
+    location.pathname === '/settings' && ${tab}?.getAttribute('aria-selected') === 'true'
       && [...(${channels}?.querySelectorAll('[role=status]') || [])].some(node => node.innerText.includes('LinkedIn sign-in passed.'))
       && !new URLSearchParams(location.search).has('linkedin')
   `), 5_000)
@@ -2487,7 +2505,7 @@ async function checkChannels(cdp: Cdp): Promise<void> {
     }
   ` })
   try {
-    await auditPage(`${site}/accounts?linkedin=tested`, { cdp })
+    await auditPage(`${site}${CHANNELS_PATH}&linkedin=tested`, { cdp })
     await waitUntil('Channels reports a completed sign-in test', () => evaluate<boolean>(cdp, `
       [...document.querySelectorAll('[role=status]')].some(node => node.textContent.includes('LinkedIn sign-in passed.'))`), 5_000)
     await waitUntil('Channels loading without a disconnected flash', () => evaluate<boolean>(cdp, `
@@ -2652,7 +2670,7 @@ async function checkCleanupPreview(cdp: Cdp): Promise<void> {
   const confirmation = `${card}.querySelector('[data-purge-confirmation]')`
   const summary = `${card}.querySelector('[data-purge-summary]')`
   try {
-    await auditPage(`${site}/accounts`, { cdp })
+    await auditPage(`${site}${CLEANUP_PATH}`, { cdp })
     await waitUntil('Cleanup becomes available', () => evaluate<boolean>(cdp, `Boolean(${card}?.getClientRects().length)`), 5_000)
     await evaluate(cdp, `${card}.querySelector('summary').focus()`)
     await pressKey(cdp, 'Enter', 13)
@@ -2717,7 +2735,7 @@ async function checkCleanupPreview(cdp: Cdp): Promise<void> {
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('A refused stop request can be retried while cleanup is running', () => evaluate<boolean>(cdp, `
       window.cleanupTest.cancels === 1 && ${cancel}?.disabled === false
-        && document.querySelector('#stx-toast-container')?.textContent.includes('The stop request was not accepted.')
+        && ${card}.querySelector('[data-purge-feedback][role=alert]')?.innerText.includes('The stop request was not accepted.')
     `), 5_000)
     await evaluate(cdp, `${cancel}.focus()`)
     await pressKey(cdp, 'Enter', 13)
@@ -2732,7 +2750,7 @@ async function checkCleanupPreview(cdp: Cdp): Promise<void> {
 }
 
 async function checkXPublicAppSettings(cdp: Cdp): Promise<void> {
-  await auditPage(`${site}/accounts`, { cdp })
+  await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
   const app = "document.querySelector('[data-network-app=twitter]')"
   const secret = `${app}.querySelector('[data-app-client-secret]')`
   const publicClient = `${app}.querySelector('[data-app-public-client]')`
@@ -2750,7 +2768,7 @@ async function checkXPublicAppSettings(cdp: Cdp): Promise<void> {
       })
       if (!response.ok) throw new Error('Could not save the confidential X fixture app.')
     })()`)
-    await auditPage(`${site}/accounts`, { cdp })
+    await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
     await waitUntil('Channels loads the saved X developer app', () => evaluate<boolean>(cdp, `Boolean(${app})`), 5_000)
     await evaluate(cdp, `${app}.querySelector('summary').click(); ${publicClient}.focus()`)
     await pressKey(cdp, ' ', 32)
@@ -2796,7 +2814,7 @@ async function checkXPublicAppSettings(cdp: Cdp): Promise<void> {
     await cdp.send('Input.insertText', { text: 'another-provider-draft' })
     await evaluate(cdp, 'window.releaseAppSave()')
     await waitUntil('A refused app save preserves both forms and can be retried', () => evaluate<boolean>(cdp, `
-      document.querySelector('#stx-toast-container')?.textContent.includes('The app could not be saved. Try again.')
+      ${app}.querySelector('[data-network-app-feedback][role=alert]')?.innerText.includes('The app could not be saved. Try again.')
         && ${publicClient}.checked && !${publicClient}.matches(':disabled')
         && !${save}.disabled && ${save}.getAttribute('aria-busy') === 'false'
         && ${linkedInId}.value === 'another-provider-draft'
@@ -2878,7 +2896,7 @@ async function checkDesktopNetworkConsent(cdp: Cdp): Promise<void> {
         const params = new URLSearchParams({ twitter: window.consentFinished })
         if (window.consentFinished === 'error') params.set('message', ${JSON.stringify(copy.denied)})
         return Response.json({ ok: true, data: !window.consentFinished ? { state: 'pending' }
-          : { state: 'complete', location: '/accounts?' + params } })
+          : { state: 'complete', location: '${CHANNELS_PATH}&' + params } })
       }
       if (path === '/api/postline/network-apps' && request.method === 'POST') {
         const form = await request.clone().formData()
@@ -2905,7 +2923,7 @@ async function checkDesktopNetworkConsent(cdp: Cdp): Promise<void> {
     }
   ` })
   try {
-    const report = await auditPage(`${site}/accounts`, { cdp })
+    const report = await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
     for (const error of [...report.errors, ...report.failed]) fail('accounts', 'desktop consent', error)
     const linkedIn = "document.querySelector('[data-network-app=linkedin]')"
     const publicLinkedIn = `${linkedIn}.querySelector('[data-app-public-client]')`
@@ -2942,12 +2960,12 @@ async function checkDesktopNetworkConsent(cdp: Cdp): Promise<void> {
         window.consentBrowser?.includes('/desktop-network-consent/launch?ticket=fixture-consent')
           && window.consentStart?.provider === 'twitter' && window.consentStart?.test === ${testOnly}
           && (${trigger}).disabled
-          && document.querySelector('[data-testid=accounts-page]').textContent.includes(${JSON.stringify(copy.browser)})
+          && document.querySelector('[data-workspace-channels]').textContent.includes(${JSON.stringify(copy.browser)})
       `), 5_000)
       const reads = await evaluate<number>(cdp, 'window.consentWorkspaceReads')
       await evaluate(cdp, `window.consentFinished = ${JSON.stringify(result)}`)
       await waitUntil('The Postline window displays the consent result', () => evaluate<boolean>(cdp, `
-        location.pathname === '/accounts' && !location.search && performance.timeOrigin === ${timeOrigin}
+        location.pathname === '/settings' && location.search === '?pane=channels' && performance.timeOrigin === ${timeOrigin}
           && (${trigger})?.disabled === false
           && [...document.querySelectorAll('[role=status]')].some(node => node.textContent.includes(${JSON.stringify(message)}))
       `), 8_000)
@@ -4150,10 +4168,10 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
   })()`)
   if (!profileSaved) throw new Error('Setup did not save the workspace name and time zone.')
 
-  await click(`${setup}.querySelector('a[href="/accounts?setup=1"]')`)
+  await click(`${setup}.querySelector('a[href="${CHANNELS_PATH}&setup=1"]')`)
   const resume = `document.querySelector('a[href="/setup?step=channels"]')`
   const resumeLabel = spanishWorkspace ? 'Continuar la configuración' : 'Continue setup'
-  await waitUntil('Channels links back to setup', () => evaluate<boolean>(cdp, `location.pathname === '/accounts' && ${resume}?.textContent.trim() === ${JSON.stringify(resumeLabel)}`), 15_000)
+  await waitUntil('Channels links back to setup', () => evaluate<boolean>(cdp, `location.pathname === '/settings' && ${resume}?.getClientRects().length && ${resume}.textContent.trim() === ${JSON.stringify(resumeLabel)}`), 15_000)
   await click(resume)
   await heading(copy.channels)
   await waitUntil('The built-in Blog is the first available channel', () => evaluate<boolean>(cdp, `${setup}.querySelector('[data-setup-channel]')?.value === 'blog'`), 5_000)
@@ -4292,7 +4310,7 @@ async function checkListStates(cdp: Cdp): Promise<void> {
   const views = [
     { route: 'queue', path: '/api/postline/queue', title: 'No scheduled posts', loading: 'Loading posts', data: { items: [], nextCursor: null } },
     {
-      route: 'accounts', path: '/api/postline/bootstrap', title: 'No publishing channels available', loading: 'Loading publishing channels',
+      route: CHANNELS_PATH.slice(1), path: '/api/postline/bootstrap', title: 'No publishing channels available', loading: 'Loading publishing channels',
       data: { providers: [], accounts: [], networkApps: [], unread: { inbox: 0, listening: 0 } },
     },
     { route: 'campaigns', path: '/api/postline/campaigns', title: 'Plan your first campaign', loading: 'Loading campaigns', data: { campaigns: [], selected: null } },
@@ -4323,8 +4341,9 @@ async function checkListStates(cdp: Cdp): Promise<void> {
           [...document.querySelectorAll('[aria-label="Queue view"] button')].find(button => button.textContent.trim() === 'List').click()
           document.getElementById('queue-tab-scheduled').click()
         `)
-      const container = view.route === 'queue' ? '#queue-results' : `[data-postline-page="${view.route}"]`
-      const loadingSelector = view.route === 'accounts' ? '[data-channels-loading] [role=status]' : '[data-workspace-list-skeleton]'
+      const channels = view.route === CHANNELS_PATH.slice(1)
+      const container = view.route === 'queue' ? '#queue-results' : channels ? '[data-workspace-channels]' : `[data-postline-page="${view.route}"]`
+      const loadingSelector = channels ? '[data-channels-loading] [role=status]' : '[data-workspace-list-skeleton]'
       const skeleton = `document.querySelector('${container} ${loadingSelector}')`
       const errorState = `document.querySelector('${container} [data-stx-error-state]')`
       const empty = `document.querySelector('${container} [data-stx-empty-state]')`
@@ -4697,15 +4716,15 @@ async function checkSpanishAnalytics(cdp: Cdp): Promise<void> {
 }
 
 async function checkSpanishChannels(cdp: Cdp): Promise<void> {
-  const report = await auditPage(`${site}/accounts?twitter=tested`, { cdp })
+  const report = await auditPage(`${site}${CHANNELS_PATH}&twitter=tested`, { cdp })
   for (const error of report.errors) fail('accounts', 'Spanish', error)
   for (const request of report.failed) fail('accounts', 'Spanish', request)
   await waitUntil('Spanish publishing channels, connection feedback, and Blog card', () => evaluate<boolean>(cdp, `
-    document.title === 'Postline - Configuración - Canales'
-      && document.querySelector('[data-testid="accounts-page"][lang="es"] h1')?.textContent === 'Conecta tus canales'
-      && document.querySelector('[data-testid="accounts-page"] header')?.innerText.includes('canales de publicación')
+    document.title === 'Postline - Configuración'
+      && document.querySelector('[data-settings-item=channels]')?.getAttribute('aria-selected') === 'true'
+      && document.getElementById('publishing-channels-title')?.innerText === 'Canales de publicación'
       && document.querySelector('[data-channel="blog"]')?.innerText.includes('Incluido en Postline')
-      && [...document.querySelectorAll('[data-testid="accounts-page"] [role=status]')]
+      && [...document.querySelectorAll('[data-workspace-channels] [role=status]')]
         .some(status => status.getClientRects().length && status.innerText.includes('Se verificó el inicio de sesión en X.'))
   `), 5_000)
 
@@ -4734,7 +4753,7 @@ async function checkSpanishChannels(cdp: Cdp): Promise<void> {
   await evaluate(cdp, `${xApp}.querySelector('button[type=submit]').focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The Channels form displays its Spanish client ID error', () => evaluate<boolean>(cdp, `
-    document.querySelector('#stx-toast-container')?.textContent.includes(
+    ${xApp}.querySelector('[data-network-app-feedback][role=alert]')?.innerText.includes(
       'Pega el ID de cliente que aparece en la consola de desarrolladores de la red. No contiene espacios.')
   `), 5_000)
   await checkSpanishRejectedPosts(cdp, [
@@ -4773,6 +4792,9 @@ async function checkSpanishChannels(cdp: Cdp): Promise<void> {
     `), 5_000)
   }
 
+  await auditPage(`${site}${CLEANUP_PATH}`, { cdp })
+  await waitUntil('The Spanish Cleanup pane opens', () => evaluate<boolean>(cdp, `
+    Boolean(document.querySelector('[data-purge-card] summary')?.getClientRects().length)`), 5_000)
   await evaluate(cdp, `document.querySelector('[data-purge-card] summary').focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Spanish cleanup controls are ready', () => evaluate<boolean>(cdp, `

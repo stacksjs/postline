@@ -1,5 +1,6 @@
 import type { ServerConfig } from '@stacksjs/types'
 import { marketingRedirects } from '../app/Support/Marketing/site'
+import { CHANNELS_PATH } from '../app/Support/settings-paths'
 
 /**
  * **Server Configuration**
@@ -15,7 +16,10 @@ export default {
   // A self-hosted install opens the workspace at `/`. The marketing pages are
   // served only by the deployment started with POSTLINE_SITE=marketing; on any
   // other they redirect to the workspace (app/Support/Marketing/site.ts).
-  redirects: marketingRedirects(),
+  redirects: {
+    ...marketingRedirects(),
+    '/accounts': { to: CHANNELS_PATH, status: 302, preserveQuery: true },
+  },
 
   // Headers on every rendered page: HSTS on a real https host, an opener
   // policy that still lets OAuth popups report back, and a permissions policy.

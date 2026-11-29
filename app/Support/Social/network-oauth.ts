@@ -6,6 +6,7 @@ import { clearOAuthFlowCookie, consumeOAuthFlow, issueOAuthFlow, readOAuthFlowCo
 import { allowsNativeAppWithoutLogin } from '../Auth/native'
 import { publicMessage } from '../Http/action-error'
 import { workspaceNetworkConsentText as copy } from '../Localization/workspace'
+import { channelsPath } from '../settings-paths'
 import { finishNativeNetworkConsent, nativeConsentIsActive, nativeNetworkConsentPage, NETWORK_CONSENT_TTL_MS, networkConsentPurpose } from './native-network-consent'
 
 export interface NetworkOAuthExchangeOptions {
@@ -17,7 +18,7 @@ export interface NetworkOAuthExchangeOptions {
 function networkResult(provider: AppNetwork, status: 'connected' | 'tested' | 'error', message?: string): Response {
   const query = new URLSearchParams({ [provider]: status })
   if (message) query.set('message', message)
-  return networkOAuthRedirect(`/accounts?${query}`)
+  return networkOAuthRedirect(channelsPath(query))
 }
 
 export function networkOAuthRedirect(location: string, cookie?: string | null): Response {

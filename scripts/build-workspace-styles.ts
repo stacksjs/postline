@@ -29,7 +29,7 @@ try {
   })
   if (result.failedCount) throw new Error(`Could not build ${result.failedCount} workspace view(s).`)
 
-  const routes = ['/setup', ...workspaceNavigation.map(link => link.href)]
+  const routes = [...new Set(['/setup', ...workspaceNavigation.map(link => new URL(link.href, 'http://localhost').pathname)])]
   const pages = new Map(result.pages.map(page => [page.route, page.outputPath]))
   for (const route of routes) {
     const path = pages.get(route)

@@ -18,6 +18,7 @@ import type { ArchivedTargetAccount, IdentityKey, IdentityLike } from '../../Sup
 import type { PublishTarget } from '../../Support/Social/targets'
 import { db } from '@stacksjs/database'
 import { UserFacingError } from '../../Support/Http/user-error'
+import { CHANNELS_PATH } from '../../Support/settings-paths'
 import { alerts } from '../AlertService'
 import { matchArchivedTargetAccount, matchIdentity, normalizeIdentityHandle, pickDefaultIdentity, reconnectArchivedTargetMessage } from '../../Support/Social/accounts'
 import { isSealed, openToken, sealToken } from '../../Support/Social/token-vault'
@@ -330,7 +331,7 @@ export async function setDefaultIdentityRow(identityId: number): Promise<Identit
 }
 
 /**
- * Flag an account whose token the network rejected, so /accounts prompts a
+ * Flag an account whose token the network rejected, so Channels prompts a
  * reconnect. Never downgrades a revoked row back into view.
  */
 export async function markIdentityExpired(identity: IdentityLike): Promise<void> {
@@ -345,7 +346,7 @@ export async function markIdentityExpired(identity: IdentityLike): Promise<void>
     kind: 'account-expired',
     title: `${String(expired.provider).replace(/^./, (letter: string) => letter.toUpperCase())} account ${expired.handle} needs reconnecting`,
     body: 'The network turned its sign-in down. Posts to it will fail until you connect it again under Settings, Channels.',
-    link: '/accounts',
+    link: CHANNELS_PATH,
     key: `account-expired:${identity.id}:${now().slice(0, 10)}`,
   })
 }

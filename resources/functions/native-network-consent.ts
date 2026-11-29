@@ -1,3 +1,4 @@
+import { SETTINGS_PATH } from '../../app/Support/settings-paths'
 import { requestJson } from './postline-client'
 
 const endpoint = '/api/postline/desktop-network-consent'
@@ -25,7 +26,10 @@ export async function openNativeNetworkConsent(
   while (!signal.aborted) {
     await new Promise(resolve => setTimeout(resolve, 1_500))
     const { data: result } = await requestJson(endpoint, { method: 'POST', signal, body: JSON.stringify({ operation: 'result', id: data.id }) })
-    if (result.state === 'complete' && typeof result.location === 'string' && result.location.startsWith('/accounts?')) return result.location
+    if (result.state === 'complete' && typeof result.location === 'string' && result.location.startsWith(`${SETTINGS_PATH}?`)) {
+      const target = new URL(result.location, location.origin)
+      if (target.searchParams.get('pane') === 'channels') return target.pathname + target.search
+    }
     if (result.state !== 'pending') break
   }
   signal.throwIfAborted()

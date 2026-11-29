@@ -19,6 +19,7 @@ export const settingsLabel = workspaceText('workspace.navigation.settings')
 
 <script client>
 import type { CraftBridgeAPI } from 'craft-native'
+import { openWorkspaceSettings } from '../functions/workspace-settings'
 
 type WorkspaceBridge = CraftBridgeAPI & {
   window: CraftBridgeAPI['window'] & {
@@ -112,25 +113,10 @@ useEventListener('pointerdown', (event) => {
   if (event.target instanceof Node && !profile.current?.contains(event.target)) closeProfile()
 })
 
-function openSettings() {
+async function openSettings(path = '/settings') {
   const origin = shell.current?.ownerDocument.location.origin
-  const windowApi = bridge()?.window
-  if (!origin || !windowApi?.open) {
-    navigate('/settings', { reload: true })
-    return
-  }
-  void windowApi.open({
-    name: 'settings',
-    url: `${origin}/settings`,
-    title: {{ settingsLabel }},
-    width: 715,
-    height: 640,
-    minWidth: 715,
-    minHeight: 420,
-    titlebarHidden: true,
-    chromeControls: false,
-    persistentStorage: true,
-  }).catch(() => navigate('/settings', { reload: true }))
+  if (!origin || !await openWorkspaceSettings(bridge(), origin + path, {{ settingsLabel }}))
+    navigate(path, { reload: true })
 }
 
 function handleLink(event: MouseEvent) {
@@ -138,10 +124,11 @@ function handleLink(event: MouseEvent) {
   const target = event.target instanceof Element ? event.target.closest('a[data-stx-link]') : null
   if (!(target instanceof HTMLAnchorElement) || target.target === '_blank' || target.hasAttribute('download')) return
   if (profile.current?.contains(target)) closeProfile()
-  if (target.getAttribute('href') === '/settings') {
+  const href = target.getAttribute('href')
+  if (href === '/settings' || href?.startsWith('/settings?')) {
     event.preventDefault()
     event.stopPropagation()
-    openSettings()
+    openSettings(href)
     return
   }
   // The router does not need to remount a view when its link is clicked again.
@@ -169,7 +156,7 @@ function receiveSettings(event: MessageEvent) {
 
 desktop.onReady((host) => {
   native.set(true)
-  unbindSettingsMenu = (host as WorkspaceBridge).settings?.onOpen(openSettings)
+  unbindSettingsMenu = (host as WorkspaceBridge).settings?.onOpen(() => openSettings())
   const path = '/assets/scripts/view-code.ts'
   void import(path).then(async ({ loadDesktopAlerts }) => {
     const { bindDesktopAlerts } = await loadDesktopAlerts()
@@ -253,7 +240,7 @@ onDestroy(() => {
             </summary>
             <div class="grid absolute right-0 top-full gap-0.5 mt-1 p-1 min-w-40 bg-panel border border-line rounded-xl shadow-lg">
               <p class="m-0 px-2 py-1 text-muted text-xs truncate" :text="workspaceName()">Postline</p>
-              <a class="flex gap-2 items-center px-2 py-1.5 text-ui hover:bg-panel-2 rounded-lg" href="/accounts" data-stx-link>
+              <a class="flex gap-2 items-center px-2 py-1.5 text-ui hover:bg-panel-2 rounded-lg" href="/settings?pane=channels" data-stx-link data-no-router>
                 <span class="size-4 i-hugeicons-share-08" aria-hidden="true"></span>
                 {{ channelsLabel }}
               </a>

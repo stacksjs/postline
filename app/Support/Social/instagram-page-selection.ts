@@ -4,6 +4,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { clearOAuthFlowCookie, consumeOAuthFlow, databaseOAuthFlowStore, issueOAuthFlow, oauthFlowDigest, readOAuthFlowCookie } from '@stacksjs/socials'
 import { instagram } from '../../Services/Social/InstagramService'
 import { UserFacingError } from '../Http/user-error'
+import { channelsPath } from '../settings-paths'
 import { networkOAuthRedirect } from './network-oauth'
 import { isSealed, openToken, sealToken } from './token-vault'
 
@@ -25,7 +26,7 @@ export async function stageInstagramPageSelection(owner: number | null, selectio
     data: { pages, credentials },
   })
   const query = new URLSearchParams({ instagram: 'choose', instagram_state: flow.state })
-  return networkOAuthRedirect(`/accounts?${query}`, flow.cookie)
+  return networkOAuthRedirect(channelsPath(query), flow.cookie)
 }
 
 async function pendingSelection(request: RequestInstance, owner: number | null) {

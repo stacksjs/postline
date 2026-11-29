@@ -21,9 +21,8 @@ export const settingsAppearanceOptions = [
   @meta('description', settingsText.description)
   {{--
     The Settings window stx ships: the two columns System Settings has, with
-    its sidebar, search, panes and Mac controls. In the desktop app the
-    workspace opens this page in a window of its own (craft.window.open, from
-    layouts/app.stx); in a browser it is the whole page, with a way back.
+    its sidebar, search, panes and Mac controls. The desktop workspace opens
+    Settings in its own window. In a browser it is a separate page with a way back.
   --}}
   <main id="workspace-content" tabindex="-1" data-postline-page="settings" data-testid="settings-page" lang="{{ settingsLocale }}">
     <SettingsWindow id="postline-settings" title="{{ settingsText.title }}" searchPlaceholder="{{ settingsText.search }}" storageKey="postline" v-model:pane="pane" @pane="openRequestedPane">
@@ -175,7 +174,7 @@ export const settingsAppearanceOptions = [
       {{--
         Retention. Saved on the workspace (accounts row) and applied once a day
         by the AutoDeletePosts job through the same purge engine as the manual
-        tool under Channels, so it has the same caps and audit trail.
+        tool below, so it has the same caps and audit trail.
       --}}
       <SettingsPane id="deletion" title="{{ settingsText.cleanup }}" defer>
         <SettingsGroup footer="{{ settingsText.retentionCheck }}">
@@ -215,6 +214,7 @@ export const settingsAppearanceOptions = [
 
         <p class="m-0 mt-3 text-xs" :data-tone="retentionTone()" x-show="retentionMessage()" :text="retentionMessage()" role="status" aria-live="polite" data-retention-message></p>
         <p class="m-0 mt-2 text-muted text-xs" x-show="lastRunText()" :text="lastRunText()" data-retention-last-run></p>
+        <WorkspaceCleanup />
       </SettingsPane>
 
       {{--
@@ -384,7 +384,8 @@ export const settingsAppearanceOptions = [
     const age = new Intl.NumberFormat(language, { style: 'unit', unit: 'day', unitDisplay: 'long' })
     const themePref = state(readStoredTheme())
     const pane = state('general')
-    const requestedPane = useRoute().query.pane === 'channels' ? 'channels' : ''
+    const paneFromUrl = useRoute().query.pane
+    const requestedPane = paneFromUrl === 'channels' || paneFromUrl === 'deletion' ? paneFromUrl : ''
     let openedRequestedPane = false
     function openRequestedPane() {
       if (!requestedPane || openedRequestedPane) return

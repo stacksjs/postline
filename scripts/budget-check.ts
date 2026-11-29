@@ -27,7 +27,7 @@ export const BUDGETS = { script: 150 * KB, css: 30 * KB, fonts: 60 * KB, navigat
 const SCRIPT_TYPES = new Set(['module', 'text/javascript', 'application/javascript', 'stx/island'])
 
 /** The workspace pages, which carry the app's scripts. */
-const WORKSPACE_PAGES = ['composer', 'queue', 'timeline', 'analytics', 'campaigns', 'listening', 'inbox', 'accounts', 'activity', 'writing', 'settings']
+const WORKSPACE_PAGES = ['composer', 'queue', 'timeline', 'analytics', 'campaigns', 'listening', 'inbox', 'activity', 'writing', 'settings']
 const APP_PAGES = [...WORKSPACE_PAGES, 'login', 'setup']
 
 const gz = (text: string | Uint8Array): number => gzipSync(typeof text === 'string' ? Buffer.from(text) : text).length
@@ -48,6 +48,8 @@ for (const page of APP_PAGES) {
     continue
   }
   const html = readFileSync(file, 'utf8')
+  if (page === 'settings' && Buffer.byteLength(html) >= 100_000)
+    failures.push('settings: HTML must be smaller than 100 KB')
   if (locale !== undefined) {
     const language = html.match(/<html\b[^>]*\s+lang\s*=\s*["']([^"']+)["']/i)?.[1]
     if (language !== locale) failures.push(`${page}: expected document language ${locale}, found ${language ?? 'none'}`)

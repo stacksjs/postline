@@ -78,7 +78,7 @@ const availableHere = !isMarketingSite()
             <option x-for="channel in channels()" :key="channel.key" :value="channel.key" :text="channel.label"></option>
           </select>
         </label>
-        <a class="justify-self-start text-info text-sm underline" href="/accounts?setup=1" data-stx-link @click="continueThroughChannels">{{ setupText.connect }}</a>
+        <a class="justify-self-start text-info text-sm underline" href="/settings?pane=channels&setup=1" data-stx-link data-no-router @click="continueThroughChannels">{{ setupText.connect }}</a>
         <a :if="composerLink()" class="inline-flex items-center justify-center px-4 h-10 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl" :href="composerLink()" data-stx-link @click="continueThroughChannels">{{ setupText.compose }}</a>
         <a class="text-muted text-xs underline" href="/setup?step=workspace" data-stx-link>{{ setupText.back }}</a>
       </div>

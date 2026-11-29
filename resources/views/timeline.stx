@@ -36,7 +36,7 @@ export const timelineClient = { locale: workspaceLocale, messages: workspaceTime
             <Button variant="secondary" size="sm" @click="refresh()">{{ timelineText.refresh }}</Button>
           </EmptyState>
           <EmptyState :show="notConnected() && !busy() && !feedError()" variant="bare" title="{{ timelineText.connectBluesky }}">
-            <StxLink class="text-info text-ui underline" to="/accounts">{{ timelineText.openChannels }}</StxLink>
+            <a class="text-info text-ui underline" href="/settings?pane=channels" data-stx-link data-no-router>{{ timelineText.openChannels }}</a>
           </EmptyState>
 
           <article class="grid px-4 py-3.5 hover:bg-hover border-b border-line last:border-b-0 transition-colors" x-for="item in items()">

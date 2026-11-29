@@ -109,16 +109,17 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     check('the app runs on Postline\'s config: mail', String(config.email?.from?.address || '').startsWith('no-reply@') && (config.email as { server?: { enabled?: boolean } }).server?.enabled === false, JSON.stringify(config.email?.from))
   }
 
-  async function checkDeferredControls(html: string, name: string, selector: string, expectedMarkup: string): Promise<void> {
+  async function checkDeferredControls(html: string, name: string, selector: string, expectedMarkup: string): Promise<string> {
     let path: string | null = null
     new HTMLRewriter().on(selector, { element(element) { path = element.getAttribute('data-stx-fragment') } }).transform(html)
     check(`the compiled ${name} is deferred`, Boolean(path) && !html.includes(expectedMarkup))
-    if (!path) return
+    if (!path) return ''
     const anonymous = await fetch(origin + path)
     check(`the desktop gate protects ${name}`, anonymous.status === 401, String(anonymous.status))
     const content = await call('GET', path)
-    check(`a signed-in window can load ${name}`,
-      content.status === 200 && content.type === 'application/json' && JSON.parse(content.text).html.includes(expectedMarkup))
+    const fragment: string = content.status === 200 && content.type === 'application/json' ? JSON.parse(content.text).html : ''
+    check(`a signed-in window can load ${name}`, fragment.includes(expectedMarkup))
+    return fragment
   }
 
   const page = await call('GET', '/composer')
@@ -145,7 +146,9 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   }
   const settings = await call('GET', '/settings')
   check('Settings comes from the built views', settings.status === 200 && settings.text.includes('data-testid="settings-page"'), `${settings.status} ${settings.type}`)
-  await checkDeferredControls(settings.text, 'Settings Channels pane', '[data-settings-pane="channels"]', 'data-workspace-channels')
+  check('the compiled Settings document is smaller than 100 KB', Buffer.byteLength(settings.text) < 100_000)
+  const channels = await checkDeferredControls(settings.text, 'Settings Channels pane', '[data-settings-pane="channels"]', 'data-workspace-channels')
+  await checkDeferredControls(settings.text, 'Settings Cleanup pane', '[data-settings-pane="deletion"]', 'data-purge-preview-actions')
   await checkDeferredControls(page.text, 'Composer scheduling controls', '[data-composer-actions] [data-stx-fragment]', 'data-postline-schedule-picker')
   const queue = await call('GET', '/queue')
   await checkDeferredControls(queue.text, 'Queue posting slots', '[data-posting-slots] [data-stx-fragment]', 'data-posting-slot-form')
@@ -164,8 +167,9 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   check('Settings bootstraps CSRF protection', await pageIncludes(settings.text, hasCsrfBootstrap))
   const analytics = await call('GET', '/analytics')
   check('the desktop Analytics view survives its marketing namesake', analytics.status === 200 && analytics.text.includes('data-testid="analytics-page"'))
-  const channels = await call('GET', '/accounts')
-  await checkDeferredControls(channels.text, 'Channels cleanup controls', '[data-purge-card] [data-stx-fragment]', 'data-purge-preview-actions')
+  const legacyChannels = await call('GET', '/accounts?linkedin=tested&setup=1')
+  check('old Channels links redirect to Settings with their query intact', legacyChannels.status === 302
+    && legacyChannels.headers.get('location') === '/settings?pane=channels&linkedin=tested&setup=1')
   const language = Bun.env.POSTLINE_SMOKE_LOCALE === 'es' ? 'es' : 'en'
   const spanish = language === 'es'
   const xBrowser = spanish
@@ -183,9 +187,8 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
       }
   const guidePath = spanish ? '/docs/es/networks/x.md' : '/docs/networks/x.md'
   const guideStep = spanish ? 'Abre developer.x.com' : 'Open developer.x.com'
-  check('the compiled Channels view uses its network setup guide', channels.status === 200
-    && channels.text.includes(`<html lang="${language}">`)
-    && await pageIncludes(channels.text, source => source.includes(guidePath) && source.includes(guideStep)))
+  check('the compiled Channels pane uses its network setup guide', settings.text.includes(`<html lang="${language}">`)
+    && await pageIncludes(channels, source => source.includes(guidePath) && source.includes(guideStep)))
   const marketing = await call('GET', '/features/analytics')
   check('the desktop does not serve the marketing Analytics page', marketing.status !== 200)
 
@@ -305,7 +308,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
         method: 'POST', body: poll, headers: { 'Content-Type': 'application/json', 'Origin': origin },
       })
       check('the result stays available for retries in the Postline window only', result.status === 200
-        && JSON.parse(result.text).data?.location?.startsWith('/accounts?twitter=error') === true
+        && JSON.parse(result.text).data?.location?.startsWith('/settings?pane=channels&twitter=error') === true
         && retried.text === result.text && externalResult.status === 401)
       const destination = new URL(JSON.parse(result.text).data?.location ?? '/', origin)
       check('Channels receives the localized reason the connection failed', destination.searchParams.get('message') === messages.denied)
@@ -359,7 +362,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     const result = await call('POST', consentPath, JSON.stringify({ operation: 'result', id: testConsent.id }))
     const accounts = await call('GET', '/api/postline/accounts')
     check('desktop Test connection uses public-client PKCE and leaves accounts unchanged', accepted.status === 200
-      && verifiedTokenRequest && profileRead && JSON.parse(result.text).data?.location === '/accounts?twitter=tested'
+      && verifiedTokenRequest && profileRead && JSON.parse(result.text).data?.location === '/settings?pane=channels&twitter=tested'
       && !accounts.text.includes('fixture_test'))
   }
   finally {
@@ -413,7 +416,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     const result = await call('POST', consentPath, JSON.stringify({ operation: 'result', id: linkedInConsent.id }))
     const accounts = await call('GET', '/api/postline/accounts')
     check('the Mac exchanges the LinkedIn code with its bound verifier and saves the member', accepted.status === 200
-      && linkedInTokenVerified && JSON.parse(result.text).data?.location === '/accounts?linkedin=connected'
+      && linkedInTokenVerified && JSON.parse(result.text).data?.location === '/settings?pane=channels&linkedin=connected'
       && accounts.text.includes('LinkedIn member fixture') && !accounts.text.includes('fixture-linkedin-token'))
   }
   finally {

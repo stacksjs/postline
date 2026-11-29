@@ -38,17 +38,17 @@ describe('network OAuth flow state', () => {
     const exchange = mock<(code: string, options: NetworkOAuthExchangeOptions, owner: number | null) => Promise<void>>(async () => {})
     const fields = { code: 'test-code', state }
     const unbound = await finishNetworkConsent(request(fields), provider, exchange)
-    expect(unbound.headers.get('Location')).toContain(`?${provider}=error`)
+    expect(unbound.headers.get('Location')).toStartWith(`/settings?pane=channels&${provider}=error&`)
     expect(exchange).not.toHaveBeenCalled()
 
     const finished = await finishNetworkConsent(request(fields, cookie), provider, exchange)
-    expect(finished.headers.get('Location')).toBe(`/accounts?${provider}=connected`)
+    expect(finished.headers.get('Location')).toBe(`/settings?pane=channels&${provider}=connected`)
     expect(finished.headers.get('Set-Cookie')).toContain('Max-Age=0')
     expect(exchange).toHaveBeenCalledTimes(1)
     expect(exchange).toHaveBeenCalledWith('test-code', { codeVerifier: undefined, testOnly: false }, 7)
 
     const repeated = await finishNetworkConsent(request(fields, cookie), provider, exchange)
-    expect(repeated.headers.get('Location')).toContain(`?${provider}=error`)
+    expect(repeated.headers.get('Location')).toStartWith(`/settings?pane=channels&${provider}=error&`)
     expect(exchange).toHaveBeenCalledTimes(1)
   })
 
@@ -65,8 +65,8 @@ describe('network OAuth flow state', () => {
     const exchange = mock<(code: string, options: NetworkOAuthExchangeOptions, owner: number | null) => Promise<void>>(async () => {})
     const one = await finishNetworkConsent(request({ code: 'one', state: first.state }, first.cookie), 'twitter', exchange)
     const two = await finishNetworkConsent(request({ code: 'two', state: second.state }, second.cookie), 'twitter', exchange)
-    expect(one.headers.get('Location')).toBe('/accounts?twitter=connected')
-    expect(two.headers.get('Location')).toBe('/accounts?twitter=connected')
+    expect(one.headers.get('Location')).toBe('/settings?pane=channels&twitter=connected')
+    expect(two.headers.get('Location')).toBe('/settings?pane=channels&twitter=connected')
     expect(exchange.mock.calls).toEqual([
       ['one', { codeVerifier: 'first-verifier', testOnly: false }, 7],
       ['two', { codeVerifier: 'second-verifier', testOnly: false }, 7],
@@ -77,7 +77,7 @@ describe('network OAuth flow state', () => {
     const { state, cookie } = await start('instagram')
     const exchange = mock(async () => {})
     const reply = await finishNetworkConsent(request({ state, error: 'access_denied' }, cookie), 'instagram', exchange)
-    expect(reply.headers.get('Location')).toContain('?instagram=error')
+    expect(reply.headers.get('Location')).toStartWith('/settings?pane=channels&instagram=error&')
     expect(reply.headers.get('Set-Cookie')).toContain('Max-Age=0')
     expect(exchange).not.toHaveBeenCalled()
   })
@@ -100,9 +100,9 @@ describe('network OAuth flow state', () => {
     const exchange = mock(async () => {})
     const fields = { state, code: 'test-code' }
     const otherNetwork = await finishNetworkConsent(request(fields, cookie), 'threads', exchange)
-    expect(otherNetwork.headers.get('Location')).toContain('?threads=error')
+    expect(otherNetwork.headers.get('Location')).toStartWith('/settings?pane=channels&threads=error&')
     const otherOwner = await finishNetworkConsent(request(fields, cookie, 8), 'linkedin', exchange)
-    expect(otherOwner.headers.get('Location')).toContain('?linkedin=error')
+    expect(otherOwner.headers.get('Location')).toStartWith('/settings?pane=channels&linkedin=error&')
     expect(exchange).not.toHaveBeenCalled()
   })
 
@@ -110,7 +110,7 @@ describe('network OAuth flow state', () => {
     const { state, cookie } = await start('twitter', 'test-verifier', true)
     const exchange = mock(async () => {})
     const reply = await finishNetworkConsent(request({ state, code: 'test-code' }, cookie), 'twitter', exchange)
-    expect(reply.headers.get('Location')).toBe('/accounts?twitter=tested')
+    expect(reply.headers.get('Location')).toBe('/settings?pane=channels&twitter=tested')
     expect(exchange).toHaveBeenCalledWith('test-code', { codeVerifier: 'test-verifier', testOnly: true }, 7)
   })
 })

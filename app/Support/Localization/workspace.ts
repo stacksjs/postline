@@ -2,6 +2,7 @@ import { createI18n } from '@stacksjs/i18n/client'
 import app from '../../../config/app'
 import en from '../../../locales/en.json'
 import es from '../../../locales/es.json'
+import { CHANNELS_PATH } from '../settings-paths'
 
 const messages = { en, es: es satisfies typeof en }
 
@@ -31,7 +32,7 @@ export const workspaceNavigation = [
   { href: '/inbox', view: 'inbox', shortcut: '7', icon: 'i-hugeicons-message-01', primary: true, mobile: true },
   { href: '/writing', view: 'writing', shortcut: '8', icon: 'i-hugeicons-quill-write-02', primary: true },
   { href: '/activity', view: 'activity', shortcut: '9', icon: 'i-hugeicons-activity-01' },
-  { href: '/accounts', view: 'channels', icon: 'i-hugeicons-share-08' },
+  { href: CHANNELS_PATH, view: 'channels', icon: 'i-hugeicons-share-08' },
   { href: '/settings', view: 'settings', shortcut: ',', icon: 'i-hugeicons-settings-02' },
 ].map(({ view, ...link }) => ({
   ...link,

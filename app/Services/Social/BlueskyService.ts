@@ -585,7 +585,7 @@ export class BlueskyService {
       }
 
       // Access JWT expired — refresh once and retry. If the refresh token is
-      // also dead, mark the identity expired so /accounts prompts a reconnect.
+      // also dead, mark the identity expired so Settings prompts a reconnect.
       let refreshed: SocialIdentityRow
       try {
         const session = await (await this.driverFor(identity)).refreshSession(identity.refresh_token)

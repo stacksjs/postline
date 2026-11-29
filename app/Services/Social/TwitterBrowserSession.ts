@@ -5,6 +5,7 @@ import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { isDesktopAgent } from '../../Support/Auth/native'
 import { UserFacingError } from '../../Support/Http/user-error'
 import { workspaceXBrowserErrors, workspaceXBrowserSessionText } from '../../Support/Localization/workspace'
+import { CHANNELS_PATH } from '../../Support/settings-paths'
 import type { PublicAccount } from '../../Support/Social/accounts'
 import { toPublicAccount } from '../../Support/Social/accounts'
 import { engagementCounts } from '../../Support/Social/engagement-analytics'
@@ -142,7 +143,7 @@ async function raiseBrowserAlert(accountUuid: string, layout: boolean): Promise<
     kind: 'account-expired',
     title: layout ? workspaceXBrowserSessionText.layoutTitle : workspaceXBrowserSessionText.attentionTitle,
     body: layout ? workspaceXBrowserSessionText.layout : workspaceXBrowserSessionText.attentionBody,
-    link: '/accounts',
+    link: CHANNELS_PATH,
     key: `x-browser-attention:${accountUuid}:${now().slice(0, 10)}${layout ? ':layout' : ''}`,
   })
 }
@@ -198,7 +199,7 @@ async function raiseComposerLayoutAlert(accountUuid: string): Promise<void> {
     kind: 'account-expired',
     title: workspaceXBrowserSessionText.composerLayoutTitle,
     body: workspaceXBrowserSessionText.composerLayout,
-    link: '/accounts',
+    link: CHANNELS_PATH,
     key: `x-browser-composer:${accountUuid}:${now().slice(0, 10)}`,
   })
 }

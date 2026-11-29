@@ -194,7 +194,7 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
                 <span class="grid place-items-center size-5 text-body text-xs group-aria-pressed:text-info bg-panel-3 group-aria-pressed:bg-panel rounded">{{ providerInitial(provider.provider) }}</span><span>{{ providerLabel(provider.provider) }}</span>
               </button>
             </div>
-            <a class="text-info text-xs underline underline-offset-2" href="/accounts" data-stx-link x-show="providersLoaded() && connectedProviders().length === 0">{{ campaignText.connectAccount }}</a>
+            <a class="text-info text-xs underline underline-offset-2" href="/settings?pane=channels" data-stx-link data-no-router x-show="providersLoaded() && connectedProviders().length === 0">{{ campaignText.connectAccount }}</a>
             <small class="text-muted text-xs" x-show="!providersLoaded()">{{ campaignText.checkingAccounts }}</small>
           </div>
 

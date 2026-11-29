@@ -8,6 +8,7 @@ export const sidebarUnread = unreadText
 const currentPath = workspaceRoutePath(typeof requestContext === 'undefined' ? '/' : requestContext.url())
 const links = workspaceNavigation.map(link => ({
   ...link,
+  settingsLink: workspaceRoutePath(link.href) === '/settings',
   tooltip: link.href === '/settings' ? shellText.openSettings : link.shortcut
     ? workspaceText('workspace.shell.openView', { view: link.label, shortcut: link.shortcut })
     : link.label,
@@ -130,7 +131,7 @@ effect(() => {
             data-stx-exact-active-class="text-ink bg-nav-active"
             aria-current="{{ link.active ? 'page' : 'false' }}"
             @click="closeMore"
-            @if(link.href === '/settings')
+            @if(link.settingsLink)
               data-no-router
             @endif
           >
@@ -200,7 +201,7 @@ effect(() => {
             data-command-destination="{{ link.label }}"
             title="{{ link.tooltip }}"
             aria-current="{{ link.active ? 'page' : 'false' }}"
-            @if(link.href === '/settings')
+            @if(link.settingsLink)
               data-no-router
             @endif
             @if(link.shortcut)

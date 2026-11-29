@@ -1,6 +1,7 @@
 import type { WebviewAgentModule } from '@stacksjs/desktop-build'
 import type { Schedule } from './schedule'
 import process from 'node:process'
+import { channelsPath } from '../Support/settings-paths'
 import { finishWorkspacePreparation } from './Prepare'
 
 let schedule: Schedule | undefined
@@ -49,9 +50,11 @@ export default {
   },
 
   fetch(request) {
-    const { pathname } = new URL(request.url)
+    const { pathname, searchParams } = new URL(request.url)
     if (pathname === '/' || pathname === '/login')
       return Response.redirect(new URL('/composer', request.url).toString(), 302)
+    if (pathname === '/accounts' || pathname === '/accounts/')
+      return new Response(null, { status: 302, headers: { Location: channelsPath(searchParams), 'Cache-Control': 'no-store' } })
   },
 
   async beforeInstall() {

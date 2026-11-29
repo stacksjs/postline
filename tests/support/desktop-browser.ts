@@ -52,16 +52,16 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
   const { origin } = new URL(launchUrl)
   const { craft } = globalThis as typeof globalThis & {
     craft: { window: {
-      open(options: { name: string, url: string, headless: true }): Promise<unknown>
+      open(options: { name: string, url: string, headless: true, persistentStorage: true }): Promise<unknown>
       _call(action: string, data: { code: string } | { url: string }, target: string): Promise<unknown>
     } }
   }
   const name = 'compiled-workspace'
-  const evaluate = (code: string) => craft.window._call('executeJavaScript', { code }, name)
-  const waitFor = async (description: string, expression: string) => {
+  const evaluate = (code: string, target = name) => craft.window._call('executeJavaScript', { code }, target)
+  const waitFor = async (description: string, expression: string, target = name) => {
     const deadline = Date.now() + 15_000
     while (Date.now() < deadline) {
-      if (await evaluate(expression).catch(() => false) === true) return
+      if (await evaluate(expression, target).catch(() => false) === true) return
       await new Promise(resolve => setTimeout(resolve, 50))
     }
     throw new Error(`The compiled desktop window did not ${description}.`)
@@ -75,7 +75,8 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
   const picker = `${actions}?.querySelector('[data-date-time-trigger]')`
   let phase = 'open Composer'
   try {
-    await craft.window.open({ name, url: launchUrl, headless: true })
+    // Match the packaged workspace's shared WebKit cookie and preference store.
+    await craft.window.open({ name, url: launchUrl, headless: true, persistentStorage: true })
     await waitFor('hydrate Composer', `Boolean(${actions} && window.craft &&
       document.readyState === 'complete' && typeof window.stx?.hydrate === 'function')`)
     if (!await evaluate(`Boolean(${actions}.querySelector('[data-stx-fragment]')) && !(${picker}) &&
@@ -133,14 +134,8 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
     await activate(activityTab)
     await waitFor('load the Public activity panel', `Boolean(${activityRegion}?.querySelector('[data-testid="public-inbox"]')?.getClientRects().length)`)
 
-    phase = 'open Channels cleanup'
-    await craft.window._call('loadURL', { url: `${origin}/accounts` }, name)
-    await waitFor('hydrate Channels', `document.readyState === 'complete' &&
-      Boolean(document.querySelector('[data-purge-card] [role="status"]:not([x-cloak])'))`)
-    await activate('[data-purge-card] summary')
-    await waitFor('load the cleanup preview control', `Boolean(document.querySelector('[data-purge-preview-actions] button')?.getClientRects().length)`)
-
     phase = 'open Settings Channels'
+    await evaluate("localStorage.removeItem('stx:settings:postline')")
     await craft.window._call('loadURL', { url: `${origin}/settings` }, name)
     await waitFor('hydrate Settings with Channels deferred', `Boolean(window.stx &&
       document.querySelector('[data-settings-pane="channels"][data-stx-fragment]') &&
@@ -157,6 +152,28 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
     const cssBytes = settingsStyles.filter(style => style.transferred > 0).reduce((bytes, style) => bytes + style.bytes, 0)
     if (!Number.isFinite(cssBytes) || cssBytes <= 0 || cssBytes >= 5 * 1024)
       throw new Error(`Settings downloaded ${cssBytes} bytes of new CSS. Expected a nonempty sheet under 5 KiB.`)
+    phase = 'open Settings Cleanup'
+    await craft.window._call('loadURL', { url: `${origin}/settings?pane=deletion` }, name)
+    await waitFor('hydrate Cleanup', `document.readyState === 'complete' &&
+      Boolean(document.querySelector('[data-purge-card] summary')?.getClientRects().length)`)
+    if (!await evaluate(`!document.querySelector('[data-purge-card]').open &&
+      !performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname.startsWith('/api/postline/purge'))`))
+      throw new Error('Manual cleanup opens collapsed and does not request a preview until asked.')
+    await activate('[data-purge-card] summary')
+    await waitFor('load the cleanup preview control', `Boolean(document.querySelector('[data-purge-preview-actions] button')?.getClientRects().length)`)
+
+    phase = 'reuse the named Settings window for a Channels link'
+    await craft.window._call('loadURL', { url: `${origin}/composer` }, name)
+    const profile = '[data-workspace-profile]'
+    await activate(`${profile} summary`)
+    await activate(`${profile} a[href="/settings"]`)
+    await waitFor('open its own named window', `Boolean(document.querySelector('[data-testid="settings-page"]')) &&
+      location.pathname === '/settings' && !location.search`, 'settings')
+    await activate('[data-bluesky-connection]')
+    await waitFor('display Channels in the same named window', `location.search === '?pane=channels' &&
+      Boolean(document.querySelector('[data-workspace-channels]')?.getClientRects().length)`, 'settings')
+    if (!await evaluate(`location.pathname === '/composer' && Boolean(document.querySelector('[data-bluesky-connection]'))`))
+      throw new Error('Opening Channels navigated away from Composer.')
     await fetch(reportUrl, { method: 'POST', body: JSON.stringify({ cssBytes }) })
   }
   catch (error) {
@@ -170,8 +187,12 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
       channelFragment: Boolean(document.querySelector('[data-settings-pane="channels"][data-stx-fragment]')),
       channelMarkup: Boolean(document.querySelector('[data-workspace-channels]')),
       alerts: [...document.querySelectorAll('[role=alert]')].filter(element => element.getClientRects().length).map(element => element.textContent.trim()) })`).catch(() => null)
+    const settings = phase === 'reuse the named Settings window for a Channels link'
+      ? await evaluate(`JSON.stringify({ path: location.pathname, pane: location.search, main: Boolean(document.querySelector('[data-testid="settings-page"]')) })`, 'settings')
+        .catch(error => String(error))
+      : ''
     await fetch(reportUrl, { method: 'POST', body: JSON.stringify({
-      error: `Could not ${phase}. ${error instanceof Error ? error.message : String(error)} ${state ?? ''}`,
+      error: `Could not ${phase}. ${error instanceof Error ? error.message : String(error)} ${state ?? ''} ${settings}`.trim(),
     }) })
   }
 }
