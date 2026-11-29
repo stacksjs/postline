@@ -1,7 +1,7 @@
 @extends('layouts/app')
 
 <script server cache>
-import { workspaceActivityText, workspaceLocale, workspaceQueueText } from '../../app/Support/Localization/workspace'
+import { workspaceActivityText, workspaceErrorStateText, workspaceLocale, workspaceQueueText } from '../../app/Support/Localization/workspace'
 
 export const activityLocale = workspaceLocale
 export const activityText = workspaceActivityText
@@ -15,6 +15,7 @@ export const activityClient = {
     schedulerStoppedSince: workspaceQueueText.schedulerStoppedSince,
   },
 }
+export const errorStateText = workspaceErrorStateText
 </script>
 
 @section('title')Postline - {{ activityText.region }}@endsection
@@ -55,7 +56,7 @@ export const activityClient = {
             <span class="text-muted text-xs" :text="countText()"></span>
           </div>
           <WorkspaceListSkeleton :show="!loaded()" label="{{ activityText.loadingActivity }}" />
-          <ErrorState :show="loadError() && loaded()" title="{{ activityText.loadFailure }}" :message="loadError()" @retry="refresh()" />
+          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="loadError() && loaded()" title="{{ activityText.loadFailure }}" :message="loadError()" @retry="refresh()" />
           <EmptyState :show="showEmpty()" variant="bare" :title="filter() === 'failed' ? copy.emptyFailed : copy.emptySends" description="{{ activityText.emptyDescription }}">
             <StxLink class="text-info text-ui underline" to="/composer" :show="filter() !== 'failed'">{{ activityText.writePost }}</StxLink>
           </EmptyState>

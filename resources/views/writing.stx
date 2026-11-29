@@ -1,11 +1,12 @@
 @extends('layouts/app')
 
 <script server cache>
-import { workspaceLocale, workspaceWritingText } from '../../app/Support/Localization/workspace'
+import { workspaceErrorStateText, workspaceLocale, workspaceWritingText } from '../../app/Support/Localization/workspace'
 
 export const writingLocale = workspaceLocale
 export const writingText = workspaceWritingText
 export const writingClient = { locale: workspaceLocale, messages: workspaceWritingText }
+export const errorStateText = workspaceErrorStateText
 </script>
 
 @section('title')Postline - {{ writingText.blog }}@endsection
@@ -31,7 +32,7 @@ export const writingClient = { locale: workspaceLocale, messages: workspaceWriti
         </header>
 
         <WorkspaceListSkeleton :show="loading()" label="{{ writingText.loading }}" />
-        <ErrorState :show="errorMessage() && !loading()" title="{{ writingText.loadFailure }}" :message="errorMessage()" @retry="loadPosts()" />
+        <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="errorMessage() && !loading()" title="{{ writingText.loadFailure }}" :message="errorMessage()" @retry="loadPosts()" />
         <EmptyState :show="showEmpty()" variant="bare" title="{{ writingText.empty }}" description="{{ writingText.emptyDescription }}">
           <StxLink class="text-info text-ui underline" to="/composer">{{ writingText.openComposer }}</StxLink>
         </EmptyState>

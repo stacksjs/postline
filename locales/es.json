@@ -1181,8 +1181,6 @@
         "missed": "No enviada",
         "partly sent": "Enviada en parte"
       },
-      "retry": "Volver a intentar",
-      "retrying": "Reintentando…",
       "cancel": "Cancelar"
     },
     "settings": {
@@ -1479,6 +1477,10 @@
         "profileErasureBusy": "Cierra las demás ventanas que estén usando este perfil de X y vuelve a intentarlo.",
         "deleteDataAndProfileCompleted": "Se borraron los datos del espacio de trabajo y el perfil de X de este Mac."
       }
+    },
+    "errorState": {
+      "retry": "Volver a intentar",
+      "retrying": "Reintentando…"
     },
     "deferred": {
       "loading": "Cargando…",

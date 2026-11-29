@@ -1181,8 +1181,6 @@
         "missed": "Missed",
         "partly sent": "Partly sent"
       },
-      "retry": "Try again",
-      "retrying": "Trying again…",
       "cancel": "Cancel"
     },
     "settings": {
@@ -1479,6 +1477,10 @@
         "profileErasureBusy": "Close any other window using this X profile, then try again.",
         "deleteDataAndProfileCompleted": "Workspace data and the X browser profile on this Mac were deleted."
       }
+    },
+    "errorState": {
+      "retry": "Try again",
+      "retrying": "Trying again…"
     },
     "deferred": {
       "loading": "Loading…",

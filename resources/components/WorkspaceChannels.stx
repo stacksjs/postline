@@ -1,5 +1,5 @@
 <script server>
-import { workspaceChannelsText, workspaceLocale } from '../../app/Support/Localization/workspace'
+import { workspaceChannelsText, workspaceErrorStateText, workspaceLocale } from '../../app/Support/Localization/workspace'
 import { loadNetworkSetupGuides } from '../../app/Support/Social/network-setup-guides'
 
 const networkSetupGuides = await loadNetworkSetupGuides(workspaceLocale)
@@ -7,6 +7,7 @@ const channelPlaceholders = [1, 2, 3]
 export const channelsLocale = workspaceLocale
 export const channelsText = workspaceChannelsText
 export const channelsClient = { locale: workspaceLocale, messages: workspaceChannelsText }
+export const errorStateText = workspaceErrorStateText
 </script>
 
 <script client>
@@ -251,7 +252,7 @@ onMount(() => {
             </div>
           @endforeach
         </div>
-        <ErrorState :show="bootstrap.error() && !channelsReady()" title="{{ channelsText.loadFailed }}" :message="bootstrap.error()" @retry="bootstrap.refresh()" testID="channels-error" />
+        <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="bootstrap.error() && !channelsReady()" title="{{ channelsText.loadFailed }}" :message="bootstrap.error()" @retry="bootstrap.refresh()" testID="channels-error" />
         <EmptyState :show="channelsReady() && !channelProviders().length" variant="bare" title="{{ channelsText.empty }}" description="{{ channelsText.emptyDescription }}">
           <Button variant="secondary" size="xs" @click="bootstrap.refresh()">{{ channelsText.refresh }}</Button>
         </EmptyState>

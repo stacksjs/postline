@@ -1,11 +1,12 @@
 @extends('layouts/app')
 
 <script server cache>
-import { workspaceLocale, workspaceTimelineText } from '../../app/Support/Localization/workspace'
+import { workspaceErrorStateText, workspaceLocale, workspaceTimelineText } from '../../app/Support/Localization/workspace'
 
 export const timelineLocale = workspaceLocale
 export const timelineText = workspaceTimelineText
 export const timelineClient = { locale: workspaceLocale, messages: workspaceTimelineText }
+export const errorStateText = workspaceErrorStateText
 </script>
 
 @section('title')Postline - {{ timelineText.title }}@endsection
@@ -31,7 +32,7 @@ export const timelineClient = { locale: workspaceLocale, messages: workspaceTime
         </div>
         <div class="grid">
           <WorkspaceListSkeleton :show="busy()" label="{{ timelineText.loadingTimeline }}" />
-          <ErrorState :show="feedError()" title="{{ timelineText.loadError }}" :message="feedError()" @retry="refresh()" />
+          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="feedError()" title="{{ timelineText.loadError }}" :message="feedError()" @retry="refresh()" />
           <EmptyState :show="showEmpty() && !busy()" variant="bare" title="{{ timelineText.emptyFeed }}" description="{{ timelineText.emptyDescription }}">
             <Button variant="secondary" size="sm" @click="refresh()">{{ timelineText.refresh }}</Button>
           </EmptyState>

@@ -1,11 +1,12 @@
 @extends('layouts/app')
 
 <script server cache>
-import { workspaceAnalyticsText, workspaceLocale } from '../../app/Support/Localization/workspace'
+import { workspaceAnalyticsText, workspaceErrorStateText, workspaceLocale } from '../../app/Support/Localization/workspace'
 
 export const analyticsLocale = workspaceLocale
 export const analyticsText = workspaceAnalyticsText
 export const analyticsClient = { locale: workspaceLocale, messages: workspaceAnalyticsText }
+export const errorStateText = workspaceErrorStateText
 </script>
 
 @section('title')Postline - {{ analyticsText.title }}@endsection
@@ -25,7 +26,7 @@ export const analyticsClient = { locale: workspaceLocale, messages: workspaceAna
     </WorkspacePageHeader>
 
     <WorkspaceListSkeleton :show="loading()" label="{{ analyticsText.loading }}" />
-    <ErrorState :show="!loading() && error()" title="{{ analyticsText.loadFailed }}" :message="error()" @retry="loadAnalytics(page())" />
+    <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="!loading() && error()" title="{{ analyticsText.loadFailed }}" :message="error()" @retry="loadAnalytics(page())" />
     <EmptyState :show="!loading() && !error() && total() === 0" :title="words.t('empty', { days: days() })" description="{{ analyticsText.emptyDescription }}">
       <StxLink class="text-info text-ui underline" to="/composer">{{ analyticsText.write }}</StxLink>
     </EmptyState>

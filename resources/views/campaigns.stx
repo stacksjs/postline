@@ -1,13 +1,14 @@
 @extends('layouts/app')
 
 <script server cache>
-import { workspaceCampaignText, workspaceLocale } from '../../app/Support/Localization/workspace'
+import { workspaceCampaignText, workspaceErrorStateText, workspaceLocale } from '../../app/Support/Localization/workspace'
 
 export const campaignLocale = workspaceLocale
 export const campaignText = workspaceCampaignText.labels
 export const campaignCopy = workspaceCampaignText.client
 export const followUpPostLabel = campaignCopy['follow-up']
 export const campaignClient = { locale: workspaceLocale, messages: campaignCopy }
+export const errorStateText = workspaceErrorStateText
 </script>
 
 @section('title'){{ campaignText.title }}@endsection
@@ -44,7 +45,7 @@ export const campaignClient = { locale: workspaceLocale, messages: campaignCopy 
     </dl>
 
     <WorkspaceListSkeleton :show="loading()" label="{{ campaignText.loading }}" />
-    <ErrorState :show="!loading() && loadError()" title="{{ campaignText.loadFailed }}" :message="loadError()" @retry="retryLoad()" />
+    <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="!loading() && loadError()" title="{{ campaignText.loadFailed }}" :message="loadError()" @retry="retryLoad()" />
     <EmptyState :show="!loading() && !loadError() && !campaign() && panelMode() !== 'campaign'" title="{{ campaignText.firstCampaign }}" description="{{ campaignText.firstDescription }}">
       <Button variant="primary" size="sm" @click="openCampaignForm()">
         <span class="size-4 i-hugeicons-plus-sign" aria-hidden="true"></span>

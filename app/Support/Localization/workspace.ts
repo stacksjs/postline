@@ -49,6 +49,7 @@ export function workspaceRoutePath(url: string): string {
   return (URL.parse(url, 'http://localhost')?.pathname ?? '/').replace(/\/$/, '') || '/'
 }
 
+export const workspaceErrorStateText = workspaceI18n.tm('workspace.errorState') as typeof en.workspace.errorState
 export const workspaceQueueText = workspaceI18n.tm('workspace.queue') as typeof en.workspace.queue
 export const workspaceQueuePanelsText = workspaceI18n.tm('workspace.queuePanels') as typeof en.workspace.queuePanels
 

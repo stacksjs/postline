@@ -1,7 +1,7 @@
 @extends('layouts/app')
 
 <script server cache>
-import { workspaceLocale, workspaceQueuePanelsText, workspaceQueueText, workspaceText } from '../../app/Support/Localization/workspace'
+import { workspaceErrorStateText, workspaceLocale, workspaceQueuePanelsText, workspaceQueueText, workspaceText } from '../../app/Support/Localization/workspace'
 
 export const queueLocale = workspaceLocale
 export const queueText = workspaceQueueText
@@ -12,6 +12,7 @@ export const queueAlertSize = workspaceText('workspace.queue.alertCount', { coun
 export const queueActionClass = 'gap-1.5 px-3 py-1.5 text-sm'
 export const queueRowActionClass = 'gap-1 px-2.5 py-1.5 text-xs'
 export const queueClient = { locale: workspaceLocale, messages: workspaceQueueText, activity: queueActivity }
+export const errorStateText = workspaceErrorStateText
 </script>
 
 @section('title')Postline - {{ queueText.tablist }}@endsection
@@ -116,7 +117,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
       </div>
       <div class="grid gap-2.5 p-3" id="queue-results" :role="activeSearch() ? 'region' : 'tabpanel'" :aria-label="activeSearch() ? queueCopy.matchingPosts : null" :aria-labelledby="activeSearch() ? null : 'queue-tab-' + tab()">
         <WorkspaceListSkeleton :show="!loaded() && !loadError()" label="{{ queueText.loadingPosts }}" />
-        <ErrorState retryLabel="{{ queueText.retry }}" busyLabel="{{ queueText.retrying }}" :show="loadError()" title="{{ queueText.couldNotLoadPosts }}" :message="loadError()" :busy="readingQueue()" @retry="refresh()" />
+        <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="loadError()" title="{{ queueText.couldNotLoadPosts }}" :message="loadError()" :busy="readingQueue()" @retry="refresh()" />
         <EmptyState :show="showEmpty()" variant="bare" :title="emptyQueue().title" :description="emptyQueue().description">
           <StxLink class="text-info text-ui underline" to="/composer" :show="!activeSearch() && tab() !== 'attention'">{{ queueText.writePost }}</StxLink>
           <WorkspaceActionButton variant="toolbar" className="{{ queueActionClass }}" :show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</WorkspaceActionButton>
@@ -225,7 +226,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
             <SegmentedControl label="{{ queueText.calendarPeriod }}" size="sm" v-model:value="calendarPeriod" :options="[{ value: 'month', label: queueCopy.month }, { value: 'week', label: queueCopy.week }]" />
           </header>
           <WorkspaceListSkeleton :show="calendarBusy()" label="{{ queueText.loadingCalendar }}" />
-          <ErrorState retryLabel="{{ queueText.retry }}" busyLabel="{{ queueText.retrying }}" :show="calendarError() && !calendarBusy()" title="{{ queueText.couldNotLoadCalendar }}" :message="calendarError()" @retry="loadCalendar()" />
+          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="calendarError() && !calendarBusy()" title="{{ queueText.couldNotLoadCalendar }}" :message="calendarError()" @retry="loadCalendar()" />
           <div class="sm:hidden divide-line divide-y" :aria-label="calendarPeriod() === 'week' ? queueCopy.weeklyAgenda : queueCopy.monthlyAgenda" role="list">
             <article class="grid gap-2 px-3 py-2" role="listitem" x-for="day in calDays()" :key="day.key">
               <header class="flex gap-3 items-center justify-between">

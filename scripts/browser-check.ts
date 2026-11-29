@@ -4566,28 +4566,56 @@ async function checkSetupProviderRetry(cdp: Cdp): Promise<void> {
 
 async function checkListStates(cdp: Cdp): Promise<void> {
   const views = [
-    { route: 'queue', path: '/api/postline/queue', fragments: ['queue-list-results'], title: 'No scheduled posts', loading: 'Loading posts', data: { items: [], nextCursor: null } },
     {
-      route: CHANNELS_PATH.slice(1), path: '/api/postline/bootstrap', title: 'No publishing channels available', loading: 'Loading publishing channels',
+      route: 'queue', path: '/api/postline/queue', fragments: ['queue-list-results'],
+      title: spanishWorkspace ? 'No hay publicaciones programadas' : 'No scheduled posts',
+      loading: spanishWorkspace ? 'Cargando publicaciones' : 'Loading posts',
+      data: { items: [], nextCursor: null },
+    },
+    {
+      route: CHANNELS_PATH.slice(1), path: '/api/postline/bootstrap',
+      title: spanishWorkspace ? 'No hay canales de publicación disponibles' : 'No publishing channels available',
+      loading: spanishWorkspace ? 'Cargando canales de publicación' : 'Loading publishing channels',
       data: { providers: [], accounts: [], networkApps: [], unread: { inbox: 0, listening: 0 } },
     },
-    { route: 'campaigns', path: '/api/postline/campaigns', fragments: ['campaign-plan', 'campaign-assistant'], title: 'Plan your first campaign', loading: 'Loading campaigns', data: { campaigns: [], selected: null } },
     {
-      route: 'analytics', path: '/api/postline/analytics', fragments: ['analytics-results'], title: 'No publishing activity in the last 30 days', loading: 'Loading analytics',
+      route: 'campaigns', path: '/api/postline/campaigns', fragments: ['campaign-plan', 'campaign-assistant'],
+      title: spanishWorkspace ? 'Planifica tu primera campaña' : 'Plan your first campaign',
+      loading: spanishWorkspace ? 'Cargando campañas' : 'Loading campaigns',
+      data: { campaigns: [], selected: null },
+    },
+    {
+      route: 'analytics', path: '/api/postline/analytics', fragments: ['analytics-results'],
+      title: spanishWorkspace ? 'Sin actividad de publicación en los últimos 30 días' : 'No publishing activity in the last 30 days',
+      loading: spanishWorkspace ? 'Cargando estadísticas' : 'Loading analytics',
       data: { stats: { minSample: 3 }, totalPosts: 0, series: [], channelMix: [], windows: [], posts: [], page: 1, pageCount: 0 },
     },
-    { route: 'writing', page: 'blog', path: '/api/postline/blog', fragments: ['writing-posts'], title: 'No blog posts yet', loading: 'Loading blog posts', data: { items: [] } },
+    {
+      route: 'writing', page: 'blog', path: '/api/postline/blog', fragments: ['writing-posts'],
+      title: spanishWorkspace ? 'Aún no hay publicaciones en el blog' : 'No blog posts yet',
+      loading: spanishWorkspace ? 'Cargando publicaciones del blog' : 'Loading blog posts',
+      data: { items: [] },
+    },
     {
       route: 'listening', path: '/api/postline/listening', fragments: ['listening-watches', 'listening-mentions'],
-      title: 'Create your first listening rule', loading: 'Loading mentions', data: { monitors: [], mentions: [], nextOffset: null },
+      title: spanishWorkspace ? 'Crea tu primera regla de escucha' : 'Create your first listening rule',
+      loading: spanishWorkspace ? 'Cargando menciones' : 'Loading mentions',
+      data: { monitors: [], mentions: [], nextOffset: null },
     },
   ]
+  const retryLabel = spanishWorkspace ? 'Volver a intentar' : 'Try again'
+  const busyLabel = spanishWorkspace ? 'Reintentando…' : 'Trying again…'
+  const queueViewLabel = spanishWorkspace ? 'Vista de la cola' : 'Queue view'
+  const queueListLabel = spanishWorkspace ? 'Lista' : 'List'
   for (const view of views) {
+    const queue = view.route === 'queue'
     const fragments = view.fragments ?? []
     const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
       const actualFetch = window.fetch.bind(window)
       const failedRead = new Promise(resolve => { window.failListLoad = resolve })
+      const heldRetry = new Promise(resolve => { window.releaseListRetry = resolve })
       let reads = 0
+      window.listRetryStarted = false
       window.resultFragmentReads = 0
       window.fetch = async (input, options) => {
         const fragment = new Headers(options?.headers).get('X-STX-Deferred-Fragment')
@@ -4598,21 +4626,27 @@ async function checkListStates(cdp: Cdp): Promise<void> {
           await failedRead
           return Response.json({ ok: false, error: 'Temporary list failure' }, { status: 503 })
         }
+        if (${queue}) {
+          window.listRetryStarted = true
+          await heldRetry
+        }
         return Response.json({ ok: true, data: ${JSON.stringify(view.data)} })
       }
     ` })
     try {
       await auditPage(`${site}/${view.route}`, { cdp })
-      if (view.route === 'queue')
+      if (queue)
         await evaluate(cdp, `
-          [...document.querySelectorAll('[aria-label="Queue view"] button')].find(button => button.textContent.trim() === 'List').click()
+          [...document.querySelectorAll('[aria-label="${queueViewLabel}"] button')]
+            .find(button => button.textContent.trim() === ${JSON.stringify(queueListLabel)}).click()
           document.getElementById('queue-tab-scheduled').click()
         `)
       const channels = view.route === CHANNELS_PATH.slice(1)
-      const container = view.route === 'queue' ? '#queue-results' : channels ? '[data-workspace-channels]' : `[data-postline-page="${view.page ?? view.route}"]`
+      const container = queue ? '#queue-results' : channels ? '[data-workspace-channels]' : `[data-postline-page="${view.page ?? view.route}"]`
       const loadingSelector = channels ? '[data-channels-loading] [role=status]' : '[data-workspace-list-skeleton]'
       const skeleton = `document.querySelector('${container} ${loadingSelector}')`
       const errorState = `document.querySelector('${container} [data-stx-error-state]')`
+      const retry = `${errorState}?.querySelector('button')`
       const empty = `document.querySelector('${container} [data-stx-empty-state]')`
       await waitUntil(`${view.route} shows a named loading status`, () => evaluate<boolean>(cdp, `
         ${skeleton}?.getAttribute('role') === 'status' && ${skeleton}.textContent.trim() === ${JSON.stringify(view.loading)} && ${skeleton}.getClientRects().length > 0`), 5_000)
@@ -4620,8 +4654,17 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       await waitUntil(`${view.route} announces the load failure`, () => evaluate<boolean>(cdp, `
         ${errorState}?.getAttribute('role') === 'alert' && ${errorState}.getClientRects().length > 0
           && ${errorState}.textContent.includes('Temporary list failure') && !${empty}?.getClientRects().length`), 5_000)
-      await evaluate(cdp, `${errorState}.querySelector('button').focus()`)
+      const label = await evaluate<string>(cdp, `${retry}?.textContent.trim()`)
+      if (label !== retryLabel)
+        throw new Error(`${view.route} retry uses ${JSON.stringify(label)} instead of ${JSON.stringify(retryLabel)}.`)
+      await evaluate(cdp, `${retry}.focus()`)
       await pressKey(cdp, 'Enter', 13)
+      if (queue) {
+        await waitUntil('Queue announces the pending retry in the workspace language', () => evaluate<boolean>(cdp, `
+          window.listRetryStarted && ${retry}?.disabled && ${retry}.getAttribute('aria-busy') === 'true'
+            && ${retry}.textContent.trim() === ${JSON.stringify(busyLabel)}`), 5_000)
+        await evaluate(cdp, 'window.releaseListRetry()')
+      }
       await waitUntil(`${view.route} displays the empty result after retry`, () => evaluate<boolean>(cdp, `
         ${empty}?.getClientRects().length > 0 && ${empty}.textContent.includes(${JSON.stringify(view.title)})
           && !${errorState}.getClientRects().length && !${skeleton}.getClientRects().length`), 5_000)
@@ -6240,6 +6283,7 @@ ${migration.stderr.toString()}`)
     else if (spanishWorkspace) {
       await checkSpanishShell(cdp)
       await checkSpanishWorkspace(cdp)
+      await checkListStates(cdp)
       await checkXBrowserSession(cdp)
       await checkDesktopNetworkConsent(cdp)
       await checkBrowserShare(cdp)

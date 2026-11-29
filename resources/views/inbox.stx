@@ -1,11 +1,12 @@
 @extends('layouts/app')
 
 <script server cache>
-import { workspaceInboxText, workspaceLocale } from '../../app/Support/Localization/workspace'
+import { workspaceErrorStateText, workspaceInboxText, workspaceLocale } from '../../app/Support/Localization/workspace'
 
 export const inboxLocale = workspaceLocale
 export const inboxText = workspaceInboxText
 export const inboxClient = { locale: workspaceLocale, messages: inboxText }
+export const errorStateText = workspaceErrorStateText
 </script>
 
 @section('title')Postline - {{ inboxText.title }}@endsection
@@ -64,7 +65,7 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
           </header>
 
           <WorkspaceListSkeleton :show="loading()" label="{{ inboxText.loadingConversations }}" />
-          <ErrorState :show="conversationError() && !loading()" title="{{ inboxText.couldNotLoadConversations }}" :message="conversationError()" @retry="loadConversations()" />
+          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="conversationError() && !loading()" title="{{ inboxText.couldNotLoadConversations }}" :message="conversationError()" @retry="loadConversations()" />
           <EmptyState :show="showEmptyList()" variant="bare" :title="connectedCount() || xInbox().accounts.length ? copy.noConversations : copy.connectNetwork" :description="connectedCount() || xInbox().accounts.length ? copy.syncLatest : copy.supportedNetworks">
             <a class="text-info text-ui underline" href="/settings?pane=channels" data-stx-link data-no-router :show="!connectedCount() && !xInbox().accounts.length">{{ inboxText.openChannels }}</a>
             <Button variant="secondary" size="sm" :show="connectedCount() && providerFilter() !== 'twitter'" :loading="syncing()" :label="syncing() ? copy.syncing : copy.sync" @click="runSync">{{ inboxText.sync }}</Button>
@@ -132,7 +133,7 @@ export const inboxClient = { locale: workspaceLocale, messages: inboxText }
 
             <div class="grid overflow-y-auto content-start flex-1 gap-3 px-4 py-4 max-h-[30rem]" ref="threadList" data-inbox-thread>
               <WorkspaceListSkeleton :show="threadLoading()" label="{{ inboxText.loadingMessages }}" />
-              <ErrorState :show="threadError() && !threadLoading()" title="{{ inboxText.couldNotLoadMessages }}" :message="threadError()" @retry="loadThread()" />
+              <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="threadError() && !threadLoading()" title="{{ inboxText.couldNotLoadMessages }}" :message="threadError()" @retry="loadThread()" />
               <EmptyState :show="!threadLoading() && !threadError() && !messages().length" variant="bare" title="{{ inboxText.noSyncedMessages }}" description="{{ inboxText.syncHistory }}">
                 <Button variant="secondary" size="sm" :show="activeProvider() !== 'twitter'" :loading="syncing()" :label="syncing() ? copy.syncing : copy.sync" @click="runSync">{{ inboxText.sync }}</Button>
               </EmptyState>

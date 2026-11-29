@@ -1,11 +1,12 @@
 @extends('layouts/app')
 
 <script server cache>
-import { workspaceListeningText, workspaceLocale } from '../../app/Support/Localization/workspace'
+import { workspaceErrorStateText, workspaceListeningText, workspaceLocale } from '../../app/Support/Localization/workspace'
 
 export const listeningLocale = workspaceLocale
 export const listeningText = workspaceListeningText
 export const listeningClient = { locale: workspaceLocale, messages: workspaceListeningText }
+export const errorStateText = workspaceErrorStateText
 </script>
 
 @section('title')Postline - {{ listeningText.title }}@endsection
@@ -100,7 +101,7 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
           </header>
 
           <WorkspaceListSkeleton :show="loading()" label="{{ listeningText.loadingMentions }}" />
-          <ErrorState :show="mentionLoadError() && !loading()" title="{{ listeningText.readMentionsFailed }}" :message="mentionLoadError()" @retry="loadData()" />
+          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="mentionLoadError() && !loading()" title="{{ listeningText.readMentionsFailed }}" :message="mentionLoadError()" @retry="loadData()" />
           <EmptyState :show="showEmpty()" variant="bare" :title="monitors().length ? copy.noMentions : copy.firstRule" :description="monitors().length ? copy.matchesWillAppear : copy.chooseTerms">
             <Button variant="secondary" size="sm" :show="activeCount()" :loading="scanning()" @click="runScan">{{ listeningText.runScan }}</Button>
           </EmptyState>
