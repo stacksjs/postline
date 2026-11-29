@@ -139,6 +139,7 @@ export class BlogService {
 
         tx.updateTable('post_targets').set({
           status: 'published',
+          published_at: publishedAt,
           remote_uri: url,
           failure_reason: null,
           updated_at: publishedAt,

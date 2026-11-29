@@ -1498,10 +1498,14 @@ export class QueueService {
       const at = now()
       tx.updateTable('twitter_browser_dispatches').set({ state: 'published', remote_id: id, updated_at: at })
         .where('uuid', '=', receipt.uuid).execute()
-      tx.updateTable('post_targets').set({ status: 'published', remote_uri: id, remote_url: url, failure_reason: null, next_attempt_at: null, updated_at: at })
+      const publishedAt = new Date(time).toISOString().slice(0, 19).replace('T', ' ')
+      tx.updateTable('post_targets').set({
+        status: 'published', published_at: publishedAt, remote_uri: id, remote_url: url,
+        failure_reason: null, next_attempt_at: null, updated_at: at,
+      })
         .where('id', '=', targetId).execute()
       tx.updateTable('posts').set({
-        status: 'published', published_at: post.published_at ?? new Date(time).toISOString().slice(0, 19).replace('T', ' '), updated_at: at,
+        status: 'published', published_at: post.published_at ?? publishedAt, updated_at: at,
       }).where('id', '=', post.id).execute()
       postWebhooks.enqueueAttempt(tx, Number(post.id), [{
         ok: true, provider: 'twitter', target: targetKey({ provider: 'twitter', identityId: Number(identityId) }),

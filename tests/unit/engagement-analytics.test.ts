@@ -5,7 +5,7 @@ function target(provider: string, utcHour: string, likes: number | null) {
   return {
     post_id: 0,
     provider,
-    created_at: `2026-11-26 ${utcHour}:00:00`,
+    published_at: `2026-11-26 ${utcHour}:00:00`,
     metrics: likes === null ? null : JSON.stringify({ likes, reposts: 0, replies: 0 }),
   }
 }

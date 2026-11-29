@@ -287,13 +287,15 @@ export class LinkedInService {
         ...(content?.media?.length ? { media: content.media } : {}),
       })
 
+      const publishedAt = now()
       await database.updateTable('post_targets').set({
         status: 'published',
+        published_at: publishedAt,
         remote_uri: published.uri || null,
         remote_url: published.url || null,
         ...pendingFirstComment(content?.options, 'linkedin'),
         failure_reason: null,
-        updated_at: now(),
+        updated_at: publishedAt,
       }).where('id', '=', target.id).execute()
 
       return {

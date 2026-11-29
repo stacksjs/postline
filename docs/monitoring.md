@@ -24,9 +24,11 @@ apps**. The **Engagement by network** list shows the counts each network
 reports. Unmeasured posts still count toward publishing totals.
 
 **Best channel** and **Best window** compare likes or reactions plus replies
-per measured post in the last 30 days. The hour uses your workspace time
-zone. Each comparison requires enough samples in two groups and a unique
-highest average. The scheduler refreshes engagement periodically.
+per measured post in the selected 7-, 30-, or 90-day range. Posting windows
+use your workspace time zone and the time each destination confirmed
+publication. Older records use the post's publication time. Each comparison
+requires enough samples in two groups and a unique highest average. The
+scheduler refreshes engagement periodically.
 
 X has two ways to refresh engagement. To use its API, enable paid reads in
 the X network app settings, then select **Refresh engagement** in Analytics.

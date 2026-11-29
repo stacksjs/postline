@@ -52,6 +52,11 @@ export default defineModel({
       validation: { rule: schema.timestamp().optional() },
       factory: faker => faker.date.soon({ days: 14 }).toISOString().slice(0, 19).replace('T', ' '),
     },
+    publishedAt: {
+      required: false,
+      validation: { rule: schema.timestamp().optional() },
+      factory: () => null,
+    },
     remoteUri: {
       required: false,
       fillable: true,

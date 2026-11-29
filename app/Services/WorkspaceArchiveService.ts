@@ -53,7 +53,7 @@ export const ARCHIVE_VERSION = 12
 export const DELETE_EVERYTHING_PHRASE = workspaceDeletePhrase('en')
 
 const POST_COLUMNS = ['uuid', 'title', 'body', 'content', 'status', 'scheduled_at', 'published_at', 'timezone', 'source', 'thread_key', 'created_at', 'updated_at'] as const
-const TARGET_COLUMNS = ['uuid', 'provider', 'status', 'remote_uri', 'remote_url', 'remote_cid', 'failure_reason', 'metrics', 'attempts', 'first_comment_body', 'first_comment_status', 'first_comment_remote_id', 'first_comment_error', 'created_at', 'updated_at'] as const
+const TARGET_COLUMNS = ['uuid', 'provider', 'status', 'remote_uri', 'remote_url', 'remote_cid', 'failure_reason', 'metrics', 'attempts', 'first_comment_body', 'first_comment_status', 'first_comment_remote_id', 'first_comment_error', 'published_at', 'created_at', 'updated_at'] as const
 const CAMPAIGN_COLUMNS = ['uuid', 'name', 'objective', 'audience', 'tone', 'status', 'start_date', 'end_date', 'timezone', 'created_at', 'updated_at'] as const
 const CAMPAIGN_POST_COLUMNS = ['uuid', 'title', 'body', 'providers', 'pillar', 'status', 'scheduled_at', 'position', 'created_at', 'updated_at'] as const
 const MONITOR_COLUMNS = ['uuid', 'name', 'keywords', 'providers', 'match_mode', 'status', 'twitter_read_source', 'created_at', 'updated_at'] as const

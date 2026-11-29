@@ -1619,6 +1619,14 @@
             "isUnique": false,
             "isNullable": true,
             "hasDefault": false
+          },
+          {
+            "name": "published_at",
+            "type": "datetime",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": false
           }
         ],
         "indexes": [
@@ -4270,7 +4278,7 @@
       }
     ]
   },
-  "hash": "0a0e3976475386510d616e629eeda5c44e873f23fd463d3778cf659679116c95",
+  "hash": "86058fec37ef5be3dcaf328696899e670d8b19d9c46abb84d36a13bd96d7d920",
   "dialect": "sqlite",
-  "updatedAt": "2026-11-28T03:19:36.659Z"
+  "updatedAt": "2026-11-29T16:38:31.934Z"
 }

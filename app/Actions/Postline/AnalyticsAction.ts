@@ -55,17 +55,17 @@ export default new Action({
         .execute() as PublishedPost[]
 
       // Use the same set of posts for the chart, channel mix and engagement.
-      // Target creation time still gives the hour each destination was sent.
+      // New destinations record when they published. Older rows retain the parent post’s publication time.
       const targets = await database
         .selectFrom('post_targets')
         .innerJoin('posts', 'posts.id', '=', 'post_targets.post_id')
         .leftJoin('social_identities', 'social_identities.id', '=', 'post_targets.social_identity_id')
-        .select(['post_targets.id', 'post_targets.post_id', 'post_targets.provider', 'post_targets.created_at', 'post_targets.metrics', 'post_targets.remote_uri', 'social_identities.handle'])
+        .select(['post_targets.id', 'post_targets.post_id', 'post_targets.provider', 'posts.published_at', 'post_targets.published_at as target_published_at', 'post_targets.metrics', 'post_targets.remote_uri', 'social_identities.handle'])
         .where('post_targets.status', '=', 'published')
         .where('posts.status', '=', 'published')
         .where('posts.published_at', '>=', sinceKey)
         .where('posts.published_at', '<=', untilKey)
-        .execute() as Array<{ id: number, post_id: number, provider: string, created_at: string, metrics: string | null, remote_uri: string | null, handle: string | null }>
+        .execute() as Array<{ id: number, post_id: number, provider: string, published_at: string, target_published_at: string | null, metrics: string | null, remote_uri: string | null, handle: string | null }>
 
       // Fill each UTC calendar day, so a gap stays visible as zero.
       const byDay = new Map<string, number>()

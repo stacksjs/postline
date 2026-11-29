@@ -25,7 +25,7 @@ import { recurringPosts } from '../../app/Services/RecurringPostService'
 import { postQueue } from '../../app/Services/Social/QueueService'
 import { nextRecurringAt } from '../../app/Support/Social/recurring-posts'
 import { nextPostingSlot } from '../../app/Support/Social/posting-slots'
-import { wallTimeInZone } from '../../app/Support/time'
+import { hourInZone, wallTimeInZone } from '../../app/Support/time'
 import User from '../../storage/framework/defaults/app/Models/User'
 
 /** Every Postline endpoint below is behind `middleware('auth')`. */
@@ -294,6 +294,46 @@ describe('postline api — reads', () => {
     finally {
       await database.deleteFrom('post_targets').where('post_id', 'in', [current, earlier]).execute()
       await database.deleteFrom('posts').where('id', 'in', [current, earlier]).execute()
+    }
+  })
+
+  test('analytics recommends when destinations published instead of when targets were created', async () => {
+    const client = featureTest().actingAs(await actingUser())
+    const database = db as any
+    const day = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10)
+    const postIds: number[] = []
+    try {
+      for (const publishedAt of [null, `${day} 16:00:00`]) {
+        for (let sample = 0; sample < 3; sample++) {
+          const { postId } = await postQueue.save({ text: `Publish-time fixture ${publishedAt} ${sample}`, providers: ['bluesky'] })
+          postIds.push(postId)
+          await database.updateTable('posts').set({ status: 'published', published_at: `${day} 09:00:00` }).where('id', '=', postId).execute()
+          await database.updateTable('post_targets').set({
+            status: 'published',
+            published_at: publishedAt,
+            created_at: `${day} 02:00:00`,
+            updated_at: `${day} 20:00:00`,
+            metrics: JSON.stringify({ likes: publishedAt ? 70 : 3, replies: 2 }),
+          }).where('post_id', '=', postId).execute()
+        }
+      }
+      const response = await client.get('/api/postline/analytics')
+      response.assertStatus(200)
+      const { data } = await response.json<{ data: {
+        timezone: string
+        stats: { bestHour: { hour: number, count: number, average: number } | null }
+        windows: Array<{ hour: number, count: number }>
+      } }>()
+      const hour = (time: string) => hourInZone(new Date(`${day}T${time}:00:00Z`), data.timezone)
+      expect(data.stats.bestHour).toEqual({ hour: hour('16'), count: 3, average: 72 })
+      expect(data.windows).toContainEqual({ hour: hour('09'), count: 3 })
+      expect(data.windows).not.toContainEqual(expect.objectContaining({ hour: hour('02') }))
+    }
+    finally {
+      if (postIds.length) {
+        await database.deleteFrom('post_targets').where('post_id', 'in', postIds).execute()
+        await database.deleteFrom('posts').where('id', 'in', postIds).execute()
+      }
     }
   })
 })

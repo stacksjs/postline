@@ -480,10 +480,12 @@ export class CrosspostService {
         .where('id', 'not in', [...new Set([...oldRows, ...placeholders])]).where('status', '=', result.ok ? 'published' : 'failed')
         .executeTakeFirst()
       if (!saved) {
+        const at = now()
         tx.updateTable('post_targets').set({
           status: result.ok ? 'published' : 'failed', social_identity_id: identityId,
+          published_at: result.ok ? at : null,
           remote_uri: result.uri || null, remote_cid: result.cid || null, remote_url: result.url || null,
-          failure_reason: result.ok ? null : result.error || 'Publishing failed.', next_attempt_at: null, updated_at: now(),
+          failure_reason: result.ok ? null : result.error || 'Publishing failed.', next_attempt_at: null, updated_at: at,
         }).where('id', '=', placeholders[0]).execute()
       }
       const superseded = saved ? placeholders : placeholders.slice(1)

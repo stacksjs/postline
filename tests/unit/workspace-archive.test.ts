@@ -39,7 +39,8 @@ describe('workspace archive', () => {
     const postUuid = crypto.randomUUID()
     await database.insertInto('posts').values({ uuid: postUuid, title: tag, body: `post ${tag}`, status: 'published', content: JSON.stringify({ media: [{ path: `${tag}.png`, mimeType: 'image/png' }] }), published_at: at, created_at: at }).execute()
     const post = await database.selectFrom('posts').select(['id']).where('uuid', '=', postUuid).executeTakeFirstOrThrow()
-    await database.insertInto('post_targets').values({ uuid: crypto.randomUUID(), provider: 'bluesky', status: 'published', remote_uri: `at://${tag}`, post_id: post.id, social_identity_id: identity.id, created_at: at }).execute()
+    const targetPublishedAt = '2026-12-02 12:00:00'
+    await database.insertInto('post_targets').values({ uuid: crypto.randomUUID(), provider: 'bluesky', status: 'published', remote_uri: `at://${tag}`, post_id: post.id, social_identity_id: identity.id, created_at: at, published_at: targetPublishedAt }).execute()
     const campaignUuid = crypto.randomUUID()
     await database.insertInto('launch_campaigns').values({ uuid: campaignUuid, name: `Campaign ${tag}`, tone: 'clear', status: 'draft', start_date: '2026-12-01', end_date: '2026-12-10', created_at: at }).execute()
     const campaign = await database.selectFrom('launch_campaigns').select(['id']).where('uuid', '=', campaignUuid).executeTakeFirstOrThrow()
@@ -136,6 +137,7 @@ describe('workspace archive', () => {
     const target = await database.selectFrom('post_targets').selectAll().where('post_id', '=', back.id).executeTakeFirstOrThrow()
     const reconnected = await database.selectFrom('social_identities').select(['id']).where('handle', '=', `${tag}.bsky.social`).executeTakeFirstOrThrow()
     expect(Number(target.social_identity_id)).toBe(Number(reconnected.id))
+    expect(target.published_at).toBe(targetPublishedAt)
     const campaignBack = await database.selectFrom('launch_campaigns').select(['id']).where('uuid', '=', campaignUuid).executeTakeFirstOrThrow()
     const cp = await database.selectFrom('campaign_posts').selectAll().where('launch_campaign_id', '=', campaignBack.id).executeTakeFirstOrThrow()
     expect(Number(cp.post_id)).toBe(Number(back.id))

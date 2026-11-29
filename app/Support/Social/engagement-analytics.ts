@@ -5,7 +5,8 @@ const MIN_SAMPLE = 3
 interface PublishedTarget {
   post_id: number
   provider: string
-  created_at: string
+  published_at: string
+  target_published_at?: string | null
   metrics: string | null
 }
 
@@ -63,7 +64,8 @@ export function summarizeEngagement(targets: readonly PublishedTarget[], timezon
   const engagement = { likes: 0, reposts: 0, replies: 0, syncedTargets: 0 }
 
   for (const target of targets) {
-    const sentAt = new Date(`${String(target.created_at).replace(' ', 'T')}Z`)
+    const publishedAt = target.target_published_at ?? target.published_at
+    const sentAt = new Date(`${String(publishedAt).replace(' ', 'T')}Z`)
     const hour = Number.isNaN(sentAt.getTime()) ? null : hourInZone(sentAt, timezone)
     if (hour !== null) {
       const posts = postsByHour.get(hour) ?? new Set<number>()

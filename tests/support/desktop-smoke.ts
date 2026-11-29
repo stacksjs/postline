@@ -766,6 +766,13 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     check('an observed X post can settle its Queue receipt without another submission', linked.status === 200 && replayMatch.status === 422
       && linkedRow?.status === 'published' && linkedRow?.providers?.[0]?.remoteUrl === 'https://x.com/postline_test/status/246811'
       && !linkedRow?.providers?.[0]?.xBrowserReview && JSON.parse((await submit('claim')).text)?.data === null)
+    {
+      using appDatabase = new Database(join(dataDir, 'postline.sqlite'), { readonly: true })
+      const target = appDatabase.query<{ published_at: string | null }, [number]>(
+        'SELECT published_at FROM post_targets WHERE id = ?',
+      ).get(reviewId)
+      check('the observed X post retains its publication time in the target', target?.published_at === observed.postedAt.slice(0, 19).replace('T', ' '))
+    }
     const browserAnalytics = await call('GET', '/api/postline/analytics?days=30&page=1')
     const observedMetricsTarget = JSON.parse(browserAnalytics.text)?.data?.posts
       .find((post: { id: number }) => post.id === linkedRow?.id)?.targets[0]?.browserPost

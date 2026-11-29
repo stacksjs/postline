@@ -131,6 +131,14 @@ test('scheduled threads send their persisted options through the selected native
     expect(results).toHaveLength(4)
     expect(results.every(result => result.ok)).toBe(true)
 
+    const targets = await db.unsafe(
+      'SELECT published_at FROM post_targets WHERE post_id IN (?, ?) AND status = ?',
+      [...scheduled.postIds, 'published'],
+    )
+    expect(targets).toHaveLength(4)
+    for (const target of targets)
+      expect(target.published_at).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)
+
     expect(mastodon.mock.calls[0]?.[0].accessToken).toBe('mastodon-fixture')
     expect(mastodon.mock.calls[0]?.[2]).toMatchObject({ poll, spoilerText: 'Spoilers' })
     expect(mastodon.mock.calls[1]?.[2]).toMatchObject({ spoilerText: 'Spoilers' })

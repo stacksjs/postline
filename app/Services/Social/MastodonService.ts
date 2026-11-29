@@ -191,12 +191,14 @@ export class MastodonService {
         },
       )
 
+      const publishedAt = now()
       await database.updateTable('post_targets').set({
         status: 'published',
+        published_at: publishedAt,
         remote_uri: published.url || published.uri || null,
         remote_cid: published.cid || null,
         failure_reason: null,
-        updated_at: now(),
+        updated_at: publishedAt,
       }).where('id', '=', target.id).execute()
 
       return {

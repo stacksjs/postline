@@ -339,6 +339,7 @@ export class BlueskyService {
       const publishedAt = now()
       await database.updateTable('post_targets').set({
         status: 'published',
+        published_at: publishedAt,
         remote_uri: published.uri,
         remote_cid: published.cid || null,
         failure_reason: null,
