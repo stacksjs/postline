@@ -449,7 +449,8 @@
       "publicClientUnsupported": "Puedes usar clientes públicos con X y con LinkedIn en la app para Mac.",
       "publicClientSecret": "Si la aplicación es pública, deja en blanco el secreto de cliente.",
       "invalidRedirect": "La dirección de redirección debe empezar por http:// o https://.",
-      "missingClientSecret": "Pega también el secreto de cliente. Postline necesita los dos datos para conectarse."
+      "missingClientSecret": "Pega también el secreto de cliente. Postline necesita los dos datos para conectarse.",
+      "unreadableClientSecret": "Postline no pudo leer el secreto de cliente guardado. Restaura la clave de cifrado del espacio de trabajo o vuelve a introducir el secreto de cliente en Canales."
     },
     "networkConsent": {
       "startInApp": "Inicia la conexión desde Canales en la aplicación de Postline.",
@@ -507,6 +508,7 @@
       "environment": "Configurada en .env",
       "configured": "Configurada",
       "unconfigured": "Sin configurar",
+      "replaceSecret": "Reemplaza el secreto de cliente",
       "keepSecret": "Secreto guardado. Deja el campo en blanco para conservarlo.",
       "pasteSecret": "Pega el secreto de cliente",
       "environmentNote": "La configuración se leyó de .env. Los cambios que guardes aquí tendrán prioridad.",

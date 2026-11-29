@@ -98,7 +98,7 @@ export class LinkedInService {
   async status() {
     const rows = await listIdentityRows<SocialIdentityRow>('linkedin')
     const identity = pickDefaultIdentity(rows)
-    const cfg = (await this.config())
+    const app = await networkApps.status('linkedin')
     const connected = identity?.auth_status === 'connected' && Boolean(identity.access_token)
 
     return {
@@ -111,8 +111,8 @@ export class LinkedInService {
       authStatus: connected ? 'connected' : (identity?.handle ? identity.auth_status : 'missing'),
       characterLimit: this.driver.characterLimit,
       canPublish: connected,
-      configuredFromEnv: Boolean(cfg.accessToken),
-      oauthConfigured: Boolean(cfg.clientId && (cfg.publicClient || cfg.clientSecret) && cfg.redirectUrl),
+      configuredFromEnv: Boolean(String(env.LINKEDIN_ACCESS_TOKEN || '').trim()),
+      oauthConfigured: Boolean(app.configured && app.redirectUrl),
       accounts: rows.map(row => toPublicAccount(row, { isDefault: Number(row.id) === Number(identity?.id) })),
     }
   }

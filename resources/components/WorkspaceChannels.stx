@@ -1,12 +1,12 @@
 <script server>
-import { workspaceChannelsText, workspaceErrorStateText, workspaceLocale } from '../../app/Support/Localization/workspace'
+import { workspaceChannelsText, workspaceErrorStateText, workspaceLocale, workspaceNetworkAppErrors } from '../../app/Support/Localization/workspace'
 import { loadNetworkSetupGuides } from '../../app/Support/Social/network-setup-guides'
 
 const networkSetupGuides = await loadNetworkSetupGuides(workspaceLocale)
 const channelPlaceholders = [1, 2, 3]
 export const channelsLocale = workspaceLocale
 export const channelsText = workspaceChannelsText
-export const channelsClient = { locale: workspaceLocale, messages: workspaceChannelsText }
+export const channelsClient = { locale: workspaceLocale, messages: workspaceChannelsText, unreadableSecret: workspaceNetworkAppErrors.unreadableClientSecret }
 export const errorStateText = workspaceErrorStateText
 </script>
 
@@ -16,7 +16,7 @@ import { openNativeNetworkConsent } from '../functions/native-network-consent'
 import { xBrowserWindow } from '../functions/x-browser-window'
 import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
 
-const { locale: language, messages: copy } = {{ channelsClient }}
+const { locale: language, messages: copy, unreadableSecret } = {{ channelsClient }}
 const words = createI18n({ locale: language, messages: { [language]: copy } })
 const publishingHeading = useRef<HTMLElement>('publishingHeading')
 const channels = useRef<HTMLElement>('channels')
@@ -127,7 +127,7 @@ const appRows = derived(() => networkApps().map((app) => {
     readUsage: app.readUsage
       ? words.t('readUsage', { used: usd.format(app.readUsage.estimatedUsd), limit: usd.format(app.readUsage.limitUsd) })
       : '',
-    status: app.configured ? (app.source === 'environment' ? copy.environment : copy.configured) : copy.unconfigured,
+    status: app.secretUnreadable ? copy.replaceSecret : app.configured ? (app.source === 'environment' ? copy.environment : copy.configured) : copy.unconfigured,
     redirectUrl: app.redirectUrl,
     clientId,
     clientSecret,
@@ -138,10 +138,10 @@ const appRows = derived(() => networkApps().map((app) => {
     engagementMetrics,
     directMessages,
     firstComments,
-    secretPlaceholder: app.hasSecret ? copy.keepSecret : copy.pasteSecret,
+    secretPlaceholder: app.hasSecret && !app.secretUnreadable ? copy.keepSecret : copy.pasteSecret,
     removable: app.source === 'settings',
     testReady: app.configured && !hasChanges,
-    note: app.source === 'environment' ? copy.environmentNote : app.configured ? copy.configuredNote : '',
+    note: app.secretUnreadable ? unreadableSecret : app.source === 'environment' ? copy.environmentNote : app.configured ? copy.configuredNote : '',
   }
 }))
 const setAppField = (provider, field, event) => {

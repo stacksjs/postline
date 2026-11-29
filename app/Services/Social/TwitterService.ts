@@ -94,7 +94,7 @@ export class TwitterService {
   async status() {
     const rows = await listIdentityRows<SocialIdentityRow>('twitter')
     const identity = pickDefaultIdentity(rows)
-    const cfg = (await this.config())
+    const app = await networkApps.status('twitter')
     const connected = identity?.auth_status === 'connected' && Boolean(identity.access_token)
 
     return {
@@ -107,8 +107,8 @@ export class TwitterService {
       authStatus: connected ? 'connected' : (identity?.handle ? identity.auth_status : 'missing'),
       characterLimit: this.driver.characterLimit,
       canPublish: connected,
-      configuredFromEnv: Boolean(cfg.accessToken),
-      oauthConfigured: Boolean(cfg.clientId && cfg.redirectUrl),
+      configuredFromEnv: Boolean(String(env.TWITTER_ACCESS_TOKEN || '').trim()),
+      oauthConfigured: Boolean(app.configured && app.redirectUrl),
       accounts: [
         ...rows.map(row => toPublicAccount(row, { isDefault: Number(row.id) === Number(identity?.id) })),
         ...await twitterBrowserPublishingAccounts(),

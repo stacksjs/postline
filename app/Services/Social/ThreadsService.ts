@@ -85,7 +85,7 @@ export class ThreadsService {
   async status() {
     const rows = await listIdentityRows<SocialIdentityRow>('threads')
     const identity = pickDefaultIdentity(rows)
-    const cfg = (await this.config())
+    const app = await networkApps.status('threads')
     const connected = identity?.auth_status === 'connected' && Boolean(identity.access_token)
 
     return {
@@ -99,8 +99,8 @@ export class ThreadsService {
       characterLimit: this.driver.characterLimit,
       canPublish: connected,
       requiresMedia: false,
-      configuredFromEnv: Boolean(cfg.accessToken && cfg.userId),
-      oauthConfigured: Boolean(cfg.clientId && cfg.clientSecret && cfg.redirectUrl),
+      configuredFromEnv: Boolean(String(env.THREADS_ACCESS_TOKEN || '').trim() && String(env.THREADS_USER_ID || '').trim()),
+      oauthConfigured: Boolean(app.configured && app.redirectUrl),
       accounts: rows.map(row => toPublicAccount(row, { isDefault: Number(row.id) === Number(identity?.id) })),
     }
   }

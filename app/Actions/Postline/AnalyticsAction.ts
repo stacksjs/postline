@@ -106,7 +106,7 @@ export default new Action({
         }))
 
       const timezone = await workspace.timezone()
-      const xMetricsEnabled = byProvider.has('twitter') && (await networkApps.credentials('twitter')).engagementMetrics
+      const xMetricsEnabled = byProvider.has('twitter') && (await networkApps.status('twitter')).engagementMetrics
       const { engagement, providers, countsByProvider, minSample, bestChannel, bestHour, windows } = summarizeEngagement(targets, timezone)
 
       const pageCount = Math.ceil(posts.length / PAGE_SIZE)

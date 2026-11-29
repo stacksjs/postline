@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import process from 'node:process'
 import { db } from '@stacksjs/database'
 import { defaultRedirectUrl, networkApps } from '../../app/Services/NetworkAppService'
+import { workspaceBootstrap } from '../../app/Services/WorkspaceBootstrapService'
 
 const database = db as any
 
@@ -37,6 +38,40 @@ describe('the owner\'s own app on each network', () => {
     expect(summary).toMatchObject({ configured: true, source: 'settings', clientId: 'app-id', hasSecret: true })
     expect(JSON.stringify(summary)).not.toContain('app-secret')
     await networkApps.clear('instagram')
+  })
+
+  test('an unreadable app secret can be replaced without locking the workspace or enabling public consent', async () => {
+    await networkApps.clear('twitter')
+    await networkApps.clear('threads')
+    try {
+      await networkApps.save('twitter', { clientId: 'confidential-id', clientSecret: 'original-secret' })
+      await networkApps.save('threads', { clientId: 'threads-id', clientSecret: 'threads-secret' })
+      const unreadable = 'enc:v1:unreadable-test-ciphertext'
+      await database.updateTable('network_apps').set({ client_secret: unreadable }).where('provider', '=', 'twitter').execute()
+
+      const before = await workspaceBootstrap()
+      expect(before.networkApps.find(app => app.provider === 'twitter')).toMatchObject({
+        clientId: 'confidential-id', configured: false, hasSecret: true, publicClient: false, secretUnreadable: true,
+      })
+      expect(before.providers.find(provider => provider.provider === 'twitter')).toMatchObject({ oauthConfigured: false })
+      expect(before.providers.find(provider => provider.provider === 'threads')).toMatchObject({ oauthConfigured: true })
+      expect(JSON.stringify(before)).not.toContain(unreadable)
+      await expect(networkApps.credentials('twitter')).rejects.toThrow('could not read the saved client secret')
+      await expect(networkApps.save('twitter', { clientId: 'confidential-id' })).rejects.toThrow('could not read the saved client secret')
+
+      await networkApps.save('twitter', { clientId: 'confidential-id', clientSecret: 'replacement-secret' })
+      const after = await workspaceBootstrap()
+      expect(after.networkApps.find(app => app.provider === 'twitter')).toMatchObject({
+        configured: true, hasSecret: true, publicClient: false, secretUnreadable: false,
+      })
+      expect(after.providers.find(provider => provider.provider === 'twitter')).toMatchObject({ oauthConfigured: true })
+      expect(await networkApps.credentials('twitter')).toMatchObject({ clientSecret: 'replacement-secret', publicClient: false })
+      expect(JSON.stringify(after)).not.toContain('replacement-secret')
+    }
+    finally {
+      await networkApps.clear('twitter')
+      await networkApps.clear('threads')
+    }
   })
 
   test('a blank secret keeps the stored one; a first save needs one', async () => {

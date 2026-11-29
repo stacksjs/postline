@@ -2933,6 +2933,55 @@ async function checkCleanupPreview(cdp: Cdp): Promise<void> {
   }
 }
 
+async function checkUnreadableNetworkApp(cdp: Cdp): Promise<void> {
+  const copy = spanishWorkspace
+    ? { status: 'Reemplaza el secreto de cliente', problem: 'Postline no pudo leer el secreto de cliente guardado.', test: 'Probar conexión', saved: 'Se guardó la aplicación de X.' }
+    : { status: 'Secret needs replacement', problem: 'Postline could not read the saved client secret.', test: 'Test connection', saved: 'X app saved.' }
+  const clientId = 'fixture-unreadable-app'
+  const app = "document.querySelector('[data-network-app=twitter]')"
+  const client = `${app}.querySelector('[data-app-client-id]')`
+  const secret = `${app}.querySelector('[data-app-client-secret]')`
+  const publicClient = `${app}.querySelector('[data-app-public-client]')`
+  const retry = `[...(${app}?.querySelectorAll('button') ?? [])].find(button => button.textContent.trim() === ${JSON.stringify(copy.test)})`
+  const save = `${app}.querySelector('form button[type=submit]')`
+  using fixture = new Database(database)
+  await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
+  try {
+    await evaluate(cdp, `(async () => {
+      const response = await fetch('/api/postline/network-apps', {
+        method: 'POST', body: new URLSearchParams({ provider: 'twitter', client_id: ${JSON.stringify(clientId)}, client_secret: 'fixture-original-secret' }),
+      })
+      if (!response.ok) throw new Error('Could not save the confidential fixture app.')
+    })()`)
+    fixture.query("UPDATE network_apps SET client_secret = ? WHERE provider = 'twitter' AND client_id = ?")
+      .run('enc:v1:fixture-unreadable-ciphertext', clientId)
+    await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
+    await waitUntil('Channels can load the app with an unreadable secret', () => evaluate<boolean>(cdp, `
+      ${app}?.querySelector('summary').textContent.includes(${JSON.stringify(copy.status)})`), 5_000)
+    await evaluate(cdp, `${app}.querySelector('summary').focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('The damaged app can be edited without enabling consent', () => evaluate<boolean>(cdp, `
+      ${client}.value === ${JSON.stringify(clientId)} && ${secret}.getClientRects().length > 0
+        && ${secret}.value === '' && !${publicClient}.checked && (${retry})?.disabled
+        && ${app}.innerText.includes(${JSON.stringify(copy.problem)})`), 5_000)
+    await evaluate(cdp, `${save}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('Saving without a replacement reports the error', () => evaluate<boolean>(cdp, `
+      ${app}.querySelector('[data-network-app-feedback][role=alert]')?.innerText.includes(${JSON.stringify(copy.problem)})
+        && (${retry})?.disabled`), 5_000)
+    await evaluate(cdp, `${secret}.focus()`)
+    await cdp.send('Input.insertText', { text: 'fixture-replacement-secret' })
+    await evaluate(cdp, `${save}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('Saving a replacement restores the connection test and clears the password field', () => evaluate<boolean>(cdp, `
+      (${retry})?.disabled === false && ${secret}.value === ''
+        && ${app}.querySelector('[data-network-app-feedback][role=status]')?.innerText.includes(${JSON.stringify(copy.saved)})`), 5_000)
+  }
+  finally {
+    fixture.query("DELETE FROM network_apps WHERE provider = 'twitter' AND client_id = ?").run(clientId)
+  }
+}
+
 async function checkXPublicAppSettings(cdp: Cdp): Promise<void> {
   await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
   const app = "document.querySelector('[data-network-app=twitter]')"
@@ -6236,6 +6285,7 @@ async function checkWorkspace(cdp: Cdp): Promise<void> {
   await checkWorkspaceBootstrap(cdp)
   await checkSettingsChannels(cdp)
   await checkChannels(cdp)
+  await checkUnreadableNetworkApp(cdp)
   await checkXPublicAppSettings(cdp)
   await checkCleanupPreview(cdp)
   await checkDesktopNetworkConsent(cdp)
@@ -6316,6 +6366,7 @@ ${migration.stderr.toString()}`)
     else if (spanishWorkspace) {
       await checkSpanishShell(cdp)
       await checkSpanishWorkspace(cdp)
+      await checkUnreadableNetworkApp(cdp)
       await checkListStates(cdp)
       await checkXBrowserSession(cdp)
       await checkDesktopNetworkConsent(cdp)

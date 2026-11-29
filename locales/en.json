@@ -449,7 +449,8 @@
       "publicClientUnsupported": "Public clients are supported for X and for LinkedIn in the Mac app.",
       "publicClientSecret": "For a public app, omit the client secret.",
       "invalidRedirect": "The redirect address must start with http:// or https://.",
-      "missingClientSecret": "Paste the client secret as well. Postline needs both to connect."
+      "missingClientSecret": "Paste the client secret as well. Postline needs both to connect.",
+      "unreadableClientSecret": "Postline could not read the saved client secret. Restore the workspace encryption key or enter the client secret again in Channels."
     },
     "networkConsent": {
       "startInApp": "Start the connection from Channels in the Postline app.",
@@ -507,6 +508,7 @@
       "environment": "Set in .env",
       "configured": "Set up",
       "unconfigured": "Not set up",
+      "replaceSecret": "Secret needs replacement",
       "keepSecret": "Stored. Leave blank to keep it.",
       "pasteSecret": "Paste the client secret",
       "environmentNote": "Read from .env. Saving here takes over from it.",

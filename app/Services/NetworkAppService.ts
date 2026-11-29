@@ -43,6 +43,7 @@ export interface NetworkAppSummary {
   source: NetworkAppCredentials['source']
   clientId: string
   hasSecret: boolean
+  secretUnreadable: boolean
   allowsPublicClient: boolean
   publicClient: boolean
   redirectUrl: string
@@ -70,7 +71,7 @@ function allowsPublicClient(network: AppNetwork): boolean {
 }
 
 export class NetworkAppService {
-  async credentials(network: AppNetwork): Promise<NetworkAppCredentials> {
+  private async readConfiguration(network: AppNetwork): Promise<NetworkAppCredentials & { secretUnreadable: boolean }> {
     const row = await database.selectFrom('network_apps').selectAll().where('provider', '=', network).executeTakeFirst()
     const env = (name: string): string => String(process.env[`${ENV_PREFIX[network]}_${name}`] || '').trim()
     // An imported workspace may carry the callback of its previous host.
@@ -79,11 +80,13 @@ export class NetworkAppService {
     const redirectUrl = isDesktopAgent() ? defaultRedirectUrl(network) : savedRedirect || env('REDIRECT_URL') || defaultRedirectUrl(network)
 
     if (row?.client_id) {
-      const clientSecret = (await openToken(row.client_secret)) || ''
+      const clientSecret = await openToken(row.client_secret).catch(() => null)
+      const secretUnreadable = Boolean(row.client_secret && !clientSecret)
       return {
         clientId: String(row.client_id),
-        clientSecret,
-        publicClient: allowsPublicClient(network) && !clientSecret,
+        clientSecret: clientSecret ?? '',
+        secretUnreadable,
+        publicClient: allowsPublicClient(network) && !row.client_secret,
         redirectUrl,
         organizationPages: network === 'linkedin' && Boolean(Number(row.organization_pages ?? 0)),
         engagementMetrics: Boolean(Number(row.engagement_metrics ?? 0)),
@@ -97,6 +100,7 @@ export class NetworkAppService {
     return {
       clientId,
       clientSecret,
+      secretUnreadable: false,
       publicClient: allowsPublicClient(network) && Boolean(clientId) && !clientSecret,
       redirectUrl,
       organizationPages: network === 'linkedin' && env('PAGES').toLowerCase() === 'true',
@@ -107,25 +111,31 @@ export class NetworkAppService {
     }
   }
 
+  async credentials(network: AppNetwork): Promise<NetworkAppCredentials> {
+    const { secretUnreadable, ...credentials } = await this.readConfiguration(network)
+    if (secretUnreadable) throw new UserFacingError(workspaceNetworkAppErrors.unreadableClientSecret)
+    return credentials
+  }
+
+  /** Read settings without letting an unreadable secret make the repair form unavailable. */
+  async status(provider: AppNetwork): Promise<NetworkAppSummary> {
+    const { clientSecret, ...configuration } = await this.readConfiguration(provider)
+    return {
+      provider,
+      ...configuration,
+      configured: Boolean(configuration.clientId && (configuration.publicClient || clientSecret)),
+      hasSecret: Boolean(clientSecret || configuration.secretUnreadable),
+      allowsPublicClient: allowsPublicClient(provider),
+    }
+  }
+
+  private async appSummary(provider: AppNetwork): Promise<NetworkAppSummary> {
+    const status = await this.status(provider)
+    return provider === 'twitter' ? { ...status, readUsage: await twitterReadUsage() } : status
+  }
+
   async summary(): Promise<NetworkAppSummary[]> {
-    return await Promise.all(APP_NETWORKS.map(async (provider) => {
-      const credentials = await this.credentials(provider)
-      return {
-        provider,
-        configured: Boolean(credentials.clientId && (credentials.publicClient || credentials.clientSecret)),
-        source: credentials.source,
-        clientId: credentials.clientId,
-        hasSecret: Boolean(credentials.clientSecret),
-        allowsPublicClient: allowsPublicClient(provider),
-        publicClient: credentials.publicClient,
-        redirectUrl: credentials.redirectUrl,
-        organizationPages: credentials.organizationPages,
-        engagementMetrics: credentials.engagementMetrics,
-        directMessages: credentials.directMessages,
-        firstComments: credentials.firstComments,
-        ...(provider === 'twitter' ? { readUsage: await twitterReadUsage() } : {}),
-      }
-    }))
+    return await Promise.all(APP_NETWORKS.map(provider => this.appSummary(provider)))
   }
 
   /**
@@ -147,7 +157,11 @@ export class NetworkAppService {
     const existing = await database.selectFrom('network_apps').selectAll().where('provider', '=', network).executeTakeFirst()
     const keepPublicClient = !secret && Boolean(existing?.client_id) && existing.client_secret === null
     const publicClient = allowsPublic && (input.publicClient ?? keepPublicClient)
-    if (!publicClient && !secret && !existing?.client_secret) throw new UserFacingError(workspaceNetworkAppErrors.missingClientSecret)
+    if (!publicClient && !secret) {
+      if (!existing?.client_secret) throw new UserFacingError(workspaceNetworkAppErrors.missingClientSecret)
+      if (!(await openToken(existing.client_secret).catch(() => null)))
+        throw new UserFacingError(workspaceNetworkAppErrors.unreadableClientSecret)
+    }
 
     const values = {
       client_id: clientId,
@@ -165,7 +179,7 @@ export class NetworkAppService {
     else
       await database.insertInto('network_apps').values({ provider: network, ...values, created_at: now() }).execute()
 
-    return (await this.summary()).find(entry => entry.provider === network)!
+    return await this.appSummary(network)
   }
 
   /** Forget a network's stored app; the environment, if set, applies again. */

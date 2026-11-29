@@ -42,7 +42,7 @@ function checkpoint(raw: string | null): Checkpoint {
 }
 
 export async function twitterDmOptions() {
-  const enabled = (await networkApps.credentials('twitter')).directMessages
+  const enabled = (await networkApps.status('twitter')).directMessages
   const rows = enabled
     ? database.selectFrom('social_identities').select(['id', 'handle', 'twitter_dm_state'])
         .where('provider', '=', 'twitter').where('auth_status', '=', 'connected')

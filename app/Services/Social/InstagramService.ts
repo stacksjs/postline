@@ -111,7 +111,7 @@ export class InstagramService {
   async status() {
     const rows = await listIdentityRows<SocialIdentityRow>('instagram')
     const identity = pickDefaultIdentity(rows)
-    const cfg = (await this.config())
+    const app = await networkApps.status('instagram')
     const connected = identity?.auth_status === 'connected' && Boolean(identity.access_token)
 
     return {
@@ -125,9 +125,9 @@ export class InstagramService {
       characterLimit: this.driver.characterLimit,
       canPublish: connected,
       requiresMedia: true,
-      firstCommentsEnabled: cfg.firstComments,
-      configuredFromEnv: Boolean(cfg.accessToken && cfg.userId),
-      oauthConfigured: Boolean(cfg.clientId && cfg.clientSecret && cfg.redirectUrl),
+      firstCommentsEnabled: app.firstComments,
+      configuredFromEnv: Boolean(String(env.INSTAGRAM_ACCESS_TOKEN || '').trim() && String(env.INSTAGRAM_USER_ID || '').trim()),
+      oauthConfigured: Boolean(app.configured && app.redirectUrl),
       accounts: rows.map(row => toPublicAccount(row, { isDefault: Number(row.id) === Number(identity?.id) })),
     }
   }
