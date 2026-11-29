@@ -4346,14 +4346,15 @@ async function openCampaignDay(cdp: Cdp, trigger: string, title: string, labelPr
 
 async function checkCampaignScheduling(cdp: Cdp): Promise<void> {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false })
-  const fixture = await evaluate<{ campaignId: number, postId: number, addDay: string }>(cdp, `(async () => {
+  const fixture = await evaluate<{ campaignId: number, postId: number, addDay: string, moveDay: string }>(cdp, `(async () => {
     const write = async (path, body) => {
       const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       if (!response.ok) throw new Error('Could not create the campaign schedule fixture: ' + await response.text())
       return (await response.json()).data
     }
-    const day = new Date().toISOString().slice(0, 10)
-    const end = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10)
+    const now = Date.now()
+    const day = new Date(now).toISOString().slice(0, 10)
+    const end = new Date(now + 10 * 86_400_000).toISOString().slice(0, 10)
     const { campaign } = await write('/api/postline/campaigns', {
       name: 'Scheduling fixture campaign', timezone: 'America/New_York', start_date: day, end_date: end,
     })
@@ -4361,7 +4362,9 @@ async function checkCampaignScheduling(cdp: Cdp): Promise<void> {
       campaign_id: campaign.id, title: 'Plan the scheduling fixture', body: 'Keep the campaign clock time.',
       providers: ['blog'], scheduled_at: day + ' 09:00:00',
     })
-    return { campaignId: campaign.id, postId: post.id, addDay: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10) }
+    const addDay = new Date(now + 86_400_000).toISOString().slice(0, 10)
+    const moveDay = new Date(now + 3 * 86_400_000).toISOString().slice(0, 10)
+    return { campaignId: campaign.id, postId: post.id, addDay, moveDay }
   })()`)
   const recommendation = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     const send = window.fetch.bind(window)
@@ -4372,7 +4375,7 @@ async function checkCampaignScheduling(cdp: Cdp): Promise<void> {
     }
   ` })
   try {
-    const post = `[...document.querySelectorAll('article[role=button]')].find(item => item.textContent.includes('Plan the scheduling fixture') && item.getClientRects().length > 0)`
+    const post = `[...document.querySelectorAll('button[data-campaign-post]')].find(item => item.textContent.includes('Plan the scheduling fixture') && item.getClientRects().length > 0)`
     for (const mode of [MODES[1], MODES[2], MODES[0]]) {
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: mode.width, height: mode.height, deviceScaleFactor: 1, mobile: mode.mobile })
       await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode.scheme }] })
@@ -4439,12 +4442,26 @@ async function checkCampaignScheduling(cdp: Cdp): Promise<void> {
     await waitUntil('Closing the blank post returns focus to its day', () => evaluate<boolean>(cdp, `
       !${titleInput}?.getClientRects().length && document.activeElement === ${dayButton}
     `), 5_000)
+    const { nodes: calendarControls } = await cdp.send<{ nodes: AccessibleControl[] }>('Accessibility.getFullAXTree')
+    if (!calendarControls.some(node => !node.ignored && node.role?.value === 'button'
+      && node.name?.value?.startsWith('Plan the scheduling fixture, ')
+      && node.name.value.includes('9:00')
+      && !node.name.value.includes('Keep the campaign clock time.')))
+      fail('campaigns', 'accessibility', 'the calendar post name did not include its title and time without the body')
+    if (!await evaluate<boolean>(cdp, `${post}.draggable`))
+      fail('campaigns', 'calendar', 'the planned post cannot be dragged')
     await evaluate(cdp, `${post}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('The campaign editor opens with the saved post fields', () => evaluate<boolean>(cdp, `
       Boolean(${picker}?.getClientRects().length)
         && document.querySelector('input[placeholder=\"The first signal\"]')?.value === 'Plan the scheduling fixture'
         && document.querySelector('textarea[placeholder=\"Write the post…\"]')?.value === 'Keep the campaign clock time.'`), 5_000)
+    await pressKey(cdp, 'Escape', 27)
+    await waitUntil('Closing the editor returns focus to the campaign post', () => evaluate<boolean>(cdp, `
+      !${titleInput}?.getClientRects().length && document.activeElement === ${post}`), 5_000)
+    await pressKey(cdp, ' ', 32)
+    await waitUntil('Space reopens the campaign editor', () => evaluate<boolean>(cdp, `
+      document.activeElement === ${titleInput} && Boolean(${picker}?.getClientRects().length)`), 5_000)
     await evaluate(cdp, `${picker}.click()`)
     const suggested = `document.querySelector('[data-date-time-preset=suggested]')`
     await waitUntil('The next best time in the campaign zone', () => evaluate<boolean>(cdp, `
@@ -4457,6 +4474,26 @@ async function checkCampaignScheduling(cdp: Cdp): Promise<void> {
       const response = await fetch('/api/postline/campaigns?id=${fixture.campaignId}')
       const posts = (await response.json()).data.selected.posts
       return posts.find(post => post.id === ${fixture.postId})?.scheduledAt.endsWith('13:00:00')
+    })()`), 5_000)
+    const dropDay = `document.querySelector('[data-campaign-day="${fixture.moveDay}"]')`
+    await waitUntil('The saved campaign card is ready to drag', () => evaluate<boolean>(cdp, `
+      Boolean(${post}?.draggable && ${dropDay} && !${dropDay}.contains(${post}))`), 5_000)
+    const canDrop = await evaluate<boolean>(cdp, `(() => {
+      const button = ${post}
+      const dataTransfer = new DataTransfer()
+      const options = { dataTransfer, bubbles: true, cancelable: true }
+      button.dispatchEvent(new DragEvent('dragstart', options))
+      const target = ${dropDay}
+      const accepted = !target.dispatchEvent(new DragEvent('dragover', options))
+      target.dispatchEvent(new DragEvent('drop', options))
+      return accepted
+    })()`)
+    if (!canDrop) fail('campaigns', 'calendar', 'the calendar refused to move the drafted post')
+    await waitUntil('Dragging a campaign button saves the new date and keeps the time', () => evaluate<boolean>(cdp, `(async () => {
+      const response = await fetch('/api/postline/campaigns?id=${fixture.campaignId}')
+      const posts = (await response.json()).data.selected.posts
+      return ${dropDay}?.contains(${post})
+        && posts.find(post => post.id === ${fixture.postId})?.scheduledAt === '${fixture.moveDay} 13:00:00'
     })()`), 5_000)
     const views = `document.querySelector('[data-stx-segmented-control][aria-label="Campaign view"]')`
     await evaluate(cdp, `${views}.querySelector('[aria-label=List]').focus()`)
@@ -5805,7 +5842,7 @@ async function checkSpanishCampaigns(cdp: Cdp): Promise<void> {
   await evaluate(cdp, `${postTitle}.form.querySelector('button[type=submit]').focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The Spanish calendar shows the saved planned post', () => evaluate<boolean>(cdp, `
-    [...${plan}.querySelectorAll('article')].some(item => item.innerText.includes('Anuncio de prueba')
+    [...${plan}.querySelectorAll('button[data-campaign-post]')].some(item => item.innerText.includes('Anuncio de prueba')
       && item.innerText.includes('Historia') && item.innerText.includes('idea'))
   `), 5_000)
 
@@ -5832,7 +5869,7 @@ async function checkSpanishCampaigns(cdp: Cdp): Promise<void> {
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The local planner returns Spanish feedback and drafts', () => evaluate<boolean>(cdp, `
     ${tools}.querySelector('[data-role="assistant"]')?.innerText.includes('Preparé un plan local equilibrado.')
-      && [...${plan}.querySelectorAll('article')].some(item => item.innerText.includes('El primer adelanto'))
+      && [...${plan}.querySelectorAll('button[data-campaign-post]')].some(item => item.innerText.includes('El primer adelanto'))
   `), 10_000)
 }
 

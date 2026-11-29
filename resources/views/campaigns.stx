@@ -91,30 +91,30 @@ export const errorStateText = workspaceErrorStateText
                 <WorkspaceIconButton label="{{ campaignText.addPost }}" :label="copy.addOn.replace('{date}', cell.label)" icon="i-hugeicons-plus-sign" className="group-focus-within:opacity-100 group-hover:opacity-100 pointer-fine:opacity-0 transition-opacity" @activate="openPostForm(null, cell.key)" />
               </header>
               <div class="grid gap-1.5">
-                <article
-                  class="grid overflow-hidden gap-1.5 p-2 bg-panel focus-visible:bg-hover hover:bg-hover border border-l-[3px] border-l-info border-line data-[pillar=education]:border-l-success data-[pillar=follow-up]:border-l-muted data-[pillar=launch]:border-l-danger data-[pillar=proof]:border-l-warning data-[pillar=teaser]:border-l-note rounded-xl shadow-sm transition-colors cursor-grab data-[queued=true]:cursor-pointer active:cursor-grabbing"
+                <button
+                  type="button"
+                  data-campaign-post
+                  class="grid overflow-hidden gap-1.5 p-2 text-left bg-panel focus-visible:bg-hover hover:bg-hover border border-l-[3px] border-l-info border-line data-[pillar=education]:border-l-success data-[pillar=follow-up]:border-l-muted data-[pillar=launch]:border-l-danger data-[pillar=proof]:border-l-warning data-[pillar=teaser]:border-l-note rounded-xl shadow-sm transition-colors cursor-grab data-[queued=true]:cursor-pointer active:cursor-grabbing"
                   x-for="item in cell.posts"
                   :data-pillar="item.pillar"
                   :data-queued="!!item.postId"
-                  :draggable="!item.postId"
+                  :draggable="item.postId ? 'false' : 'true'"
                   @dragstart="beginDrag($event, item)"
                   @dragend="endDrag"
                   @click="openPostForm(item)"
-                  @keydown="openOnKey($event, item)"
-                  tabindex="0"
-                  role="button"
+                  :aria-label="campaignPostLabel(item)"
                 >
-                  <div class="flex flex-wrap gap-1 justify-between capitalize text-muted text-xs">
+                  <span class="flex flex-wrap gap-1 justify-between capitalize text-muted text-xs">
                     <span>{{ timeLabel(item.scheduledAt) }}</span>
                     <span>{{ campaignStatus(item.pillar) }}</span>
-                  </div>
+                  </span>
                   <strong class="text-ink text-xs truncate">{{ item.title }}</strong>
-                  <p class="m-0 line-clamp-2 text-body text-xs">{{ item.body }}</p>
-                  <footer class="flex flex-wrap gap-1 items-center justify-between">
+                  <span class="line-clamp-2 text-body text-xs">{{ item.body }}</span>
+                  <span class="flex flex-wrap gap-1 items-center justify-between">
                     <span class="flex pl-0.5"><span class="grid place-items-center -ml-0.5 size-5 font-medium text-body text-xs bg-panel-3 border border-panel rounded-full" x-for="provider in item.providers.slice(0, 3)" :title="providerLabel(provider)">{{ providerInitial(provider) }}</span></span>
                     <Badge size="sm" className="capitalize" :variant="postStatusVariant(item.status)">{{ campaignStatus(item.status) }}</Badge>
-                  </footer>
-                </article>
+                  </span>
+                </button>
               </div>
             </div>
           </div>
@@ -122,19 +122,19 @@ export const errorStateText = workspaceErrorStateText
 
         <div x-show="view() === 'list'">
           <EmptyState :show="posts().length === 0" variant="bare" title="{{ campaignText.noPosts }}" description="{{ campaignText.noPostsDescription }}" />
-          <article class="grid gap-3 grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center sm:grid-cols-[5rem_minmax(0,1fr)_auto_auto] xl:grid-cols-[5rem_minmax(0,1fr)_auto_minmax(0,7rem)_auto] px-3.5 py-3 focus-visible:bg-hover hover:bg-hover border-b border-line last:border-b-0 transition-colors cursor-pointer" data-campaign-list-row x-for="item in posts()" @click="openPostForm(item)" @keydown="openOnKey($event, item)" tabindex="0" role="button">
-            <div class="grid gap-0.5 min-w-0">
+          <button type="button" class="grid gap-3 grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center sm:grid-cols-[5rem_minmax(0,1fr)_auto_auto] xl:grid-cols-[5rem_minmax(0,1fr)_auto_minmax(0,7rem)_auto] px-3.5 py-3 w-full text-left focus-visible:bg-hover hover:bg-hover border-b border-line last:border-b-0 transition-colors cursor-pointer" data-campaign-post data-campaign-list-row x-for="item in posts()" @click="openPostForm(item)" :aria-label="campaignPostLabel(item)">
+            <span class="grid gap-0.5 min-w-0">
               <strong class="text-ink text-ui truncate">{{ shortDate(item.scheduledAt) }}</strong>
               <span class="text-muted text-xs">{{ timeLabel(item.scheduledAt) }}</span>
-            </div>
-            <div class="grid gap-0.5 min-w-0">
+            </span>
+            <span class="grid gap-0.5 min-w-0">
               <strong class="text-ink text-ui truncate">{{ item.title }}</strong>
-              <p class="m-0 text-body text-xs truncate">{{ item.body }}</p>
-            </div>
+              <span class="text-body text-xs truncate">{{ item.body }}</span>
+            </span>
             <span class="hidden sm:inline-flex px-2 py-0.5 capitalize text-muted text-xs bg-panel-3 rounded-full">{{ campaignStatus(item.pillar) }}</span>
             <span class="hidden xl:block text-muted text-xs truncate">{{ item.providers.map(providerLabel).join(', ') }}</span>
             <Badge size="sm" className="capitalize" :variant="postStatusVariant(item.status)">{{ campaignStatus(item.status) }}</Badge>
-          </article>
+          </button>
         </div>
         </WorkspaceDeferredContent>
       </section>
@@ -485,6 +485,10 @@ export const errorStateText = workspaceErrorStateText
       return parseDay(String(value).slice(0, 10)).toLocaleDateString(language, { month: 'short', day: 'numeric', weekday: 'short' })
     }
 
+    function campaignPostLabel(item) {
+      return `${item.title}, ${shortDate(item.scheduledAt)} ${timeLabel(item.scheduledAt)}, ${campaignStatus(item.status)}`
+    }
+
     const campaignWindow = derived(() => {
       const current = campaign()
       if (!current) return '-'
@@ -686,13 +690,6 @@ export const errorStateText = workspaceErrorStateText
       panelMode.set('post')
       openedWith = formSnapshot()
       void nextTick(() => focusPostPanel())
-    }
-
-    // Cards that open a post answer the keyboard as a button does (#160).
-    function openOnKey(event, item) {
-      if (event.key !== 'Enter' && event.key !== ' ') return
-      event.preventDefault()
-      openPostForm(item)
     }
 
     async function canLeaveForm() {
