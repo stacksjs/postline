@@ -59,6 +59,7 @@ declare global {
   const postStatusVariant: typeof autoImports.postStatusVariant
   const workspaceCommands: typeof autoImports.workspaceCommands
   const runWorkspaceCommand: typeof autoImports.runWorkspaceCommand
+  const retryWorkspaceRequest: typeof autoImports.retryWorkspaceRequest
   const openWorkspaceSettings: typeof autoImports.openWorkspaceSettings
   const openXBrowser: typeof autoImports.openXBrowser
   const removeXBrowserProfile: typeof autoImports.removeXBrowserProfile

@@ -2,6 +2,7 @@
 import { workspaceLocale, workspaceText } from '../../app/Support/Localization/workspace'
 
 export const language = workspaceLocale
+export const headingId = $props.headingId || ''
 export const workspacePageTitle = workspaceText($props.titleKey)
 export const workspacePageDescription = $props.descriptionKey ? workspaceText($props.descriptionKey) : ''
 </script>
@@ -9,7 +10,7 @@ export const workspacePageDescription = $props.descriptionKey ? workspaceText($p
 <header class="flex flex-wrap gap-x-5 gap-y-2 items-end justify-between" data-workspace-page-header>
   <div class="min-w-0">
     <div class="flex flex-wrap gap-2 items-center">
-      <h1 class="m-0 font-semibold text-2xl text-ink tracking-normal" lang="{{ language }}">{{ workspacePageTitle }}</h1>
+      <h1 @if(headingId)id="{{ headingId }}"@endif class="m-0 font-semibold text-2xl text-ink tracking-normal" lang="{{ language }}">{{ workspacePageTitle }}</h1>
       <slot name="status" />
     </div>
     <p class="empty:hidden mb-0 mt-1.5 text-muted text-ui">@if (workspacePageDescription)<span lang="{{ language }}">{{ workspacePageDescription }}</span>@endif<slot name="description" /></p>

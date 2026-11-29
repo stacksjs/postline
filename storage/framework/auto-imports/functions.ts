@@ -24,6 +24,7 @@ export type { AccountStatus, ProviderStatus } from '../../../resources/functions
 export { postStatusVariant } from '../../../resources/functions/status-badge'
 export { workspaceCommands, runWorkspaceCommand } from '../../../resources/functions/workspace-commands'
 export type { WorkspaceCommand } from '../../../resources/functions/workspace-commands'
+export { retryWorkspaceRequest } from '../../../resources/functions/workspace-request-focus'
 export { openWorkspaceSettings } from '../../../resources/functions/workspace-settings'
 export { openXBrowser, removeXBrowserProfile, readXBrowserSession, xComposerWindowName, xListeningWindowName, withXBrowserProfile, inspectXPage } from '../../../resources/functions/x-browser-session'
 export { xBrowserWindow } from '../../../resources/functions/x-browser-window'

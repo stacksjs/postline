@@ -56,7 +56,7 @@ export const errorStateText = workspaceErrorStateText
             <span class="text-muted text-xs" :text="countText()"></span>
           </div>
           <WorkspaceListSkeleton :show="!loaded()" label="{{ activityText.loadingActivity }}" />
-          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="loadError() && loaded()" title="{{ activityText.loadFailure }}" :message="loadError()" @retry="refresh()" />
+          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="loadError() && loaded()" title="{{ activityText.loadFailure }}" :message="loadError()" @retry="retryWorkspaceRequest(sendsHeading.current, refresh)" />
           <EmptyState :show="showEmpty()" variant="bare" :title="filter() === 'failed' ? copy.emptyFailed : copy.emptySends" description="{{ activityText.emptyDescription }}">
             <StxLink class="text-info text-ui underline" to="/composer" :show="filter() !== 'failed'">{{ activityText.writePost }}</StxLink>
           </EmptyState>
@@ -106,6 +106,7 @@ export const errorStateText = workspaceErrorStateText
   <script client>
     import { CHANNELS_PATH } from '../../app/Support/settings-paths'
     import { createI18n } from '@stacksjs/i18n/client'
+    import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
 
     const { locale: language, messages: copy } = {{ activityClient }}
     const words = createI18n({ locale: language, messages: { [language]: copy } })

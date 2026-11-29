@@ -21,7 +21,7 @@ export const errorStateText = workspaceErrorStateText
       </div>
     </WorkspacePageHeader>
 
-    <section aria-label="{{ timelineText.region }}">
+    <section aria-label="{{ timelineText.region }}" ref="timelineResults" tabindex="-1">
       <Card padding="none" className="shadow-sm">
         <div class="flex gap-3 items-center justify-between px-4 py-3.5 border-b border-line">
           <div>
@@ -32,7 +32,7 @@ export const errorStateText = workspaceErrorStateText
         </div>
         <div class="grid">
           <WorkspaceListSkeleton :show="busy()" label="{{ timelineText.loadingTimeline }}" />
-          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="feedError()" title="{{ timelineText.loadError }}" :message="feedError()" @retry="refresh()" />
+          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="feedError()" title="{{ timelineText.loadError }}" :message="feedError()" @retry="retryWorkspaceRequest(timelineResults.current, refresh)" />
           <EmptyState :show="showEmpty() && !busy()" variant="bare" title="{{ timelineText.emptyFeed }}" description="{{ timelineText.emptyDescription }}">
             <Button variant="secondary" size="sm" @click="refresh()">{{ timelineText.refresh }}</Button>
           </EmptyState>
@@ -105,7 +105,9 @@ export const errorStateText = workspaceErrorStateText
       repostCount?: number | null
       likeCount?: number | null
     }
+    import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
 
+    const timelineResults = useRef<HTMLElement>('timelineResults')
     /** A timeline post flattened to exactly what one row renders. */
     interface TimelineRow {
       handle: string

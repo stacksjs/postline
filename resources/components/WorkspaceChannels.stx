@@ -14,9 +14,11 @@ export const errorStateText = workspaceErrorStateText
 import { createI18n } from '@stacksjs/i18n/client'
 import { openNativeNetworkConsent } from '../functions/native-network-consent'
 import { xBrowserWindow } from '../functions/x-browser-window'
+import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
 
 const { locale: language, messages: copy } = {{ channelsClient }}
 const words = createI18n({ locale: language, messages: { [language]: copy } })
+const publishingHeading = useRef<HTMLElement>('publishingHeading')
 const channels = useRef<HTMLElement>('channels')
 const route = useRoute()
 const chooseInstagramPage = route.query.instagram === 'choose' && typeof route.query.instagram_state === 'string' && route.query.instagram_state.length > 0
@@ -237,7 +239,7 @@ onMount(() => {
       <Card padding="none" className="shadow-sm">
         <header class="flex gap-3 items-start justify-between px-4 py-3.5 border-b border-line">
           <div>
-            <h2 class="m-0 font-semibold text-ink text-sm" id="publishing-channels-title">{{ channelsText.publishing }}</h2>
+            <h2 class="m-0 font-semibold text-ink text-sm" id="publishing-channels-title" ref="publishingHeading" tabindex="-1">{{ channelsText.publishing }}</h2>
             <p class="m-0 mt-1 text-muted text-xs">{{ channelsText.credentialStorage }}</p>
           </div>
         </header>
@@ -252,7 +254,7 @@ onMount(() => {
             </div>
           @endforeach
         </div>
-        <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="bootstrap.error() && !channelsReady()" title="{{ channelsText.loadFailed }}" :message="bootstrap.error()" @retry="bootstrap.refresh()" testID="channels-error" />
+        <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="bootstrap.error() && !channelsReady()" title="{{ channelsText.loadFailed }}" :message="bootstrap.error()" @retry="retryWorkspaceRequest(publishingHeading.current, () => bootstrap.refresh())" testID="channels-error" />
         <EmptyState :show="channelsReady() && !channelProviders().length" variant="bare" title="{{ channelsText.empty }}" description="{{ channelsText.emptyDescription }}">
           <Button variant="secondary" size="xs" @click="bootstrap.refresh()">{{ channelsText.refresh }}</Button>
         </EmptyState>

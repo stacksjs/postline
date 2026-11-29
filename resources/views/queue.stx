@@ -115,9 +115,9 @@ export const errorStateText = workspaceErrorStateText
           {{ queueText.clearSelection }}
         </WorkspaceActionButton>
       </div>
-      <div class="grid gap-2.5 p-3" id="queue-results" :role="activeSearch() ? 'region' : 'tabpanel'" :aria-label="activeSearch() ? queueCopy.matchingPosts : null" :aria-labelledby="activeSearch() ? null : 'queue-tab-' + tab()">
+      <div class="grid gap-2.5 p-3" id="queue-results" ref="queueResults" tabindex="-1" :role="activeSearch() ? 'region' : 'tabpanel'" :aria-label="activeSearch() ? queueCopy.matchingPosts : null" :aria-labelledby="activeSearch() ? null : 'queue-tab-' + tab()">
         <WorkspaceListSkeleton :show="!loaded() && !loadError()" label="{{ queueText.loadingPosts }}" />
-        <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="loadError()" title="{{ queueText.couldNotLoadPosts }}" :message="loadError()" :busy="readingQueue()" @retry="refresh()" />
+        <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="loadError()" title="{{ queueText.couldNotLoadPosts }}" :message="loadError()" :busy="readingQueue()" @retry="retryWorkspaceRequest(queueResults.current, refresh)" />
         <EmptyState :show="showEmpty()" variant="bare" :title="emptyQueue().title" :description="emptyQueue().description">
           <StxLink class="text-info text-ui underline" to="/composer" :show="!activeSearch() && tab() !== 'attention'">{{ queueText.writePost }}</StxLink>
           <WorkspaceActionButton variant="toolbar" className="{{ queueActionClass }}" :show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</WorkspaceActionButton>
@@ -213,7 +213,7 @@ export const errorStateText = workspaceErrorStateText
       </div>
     </section>
 
-    <section aria-label="{{ queueText.calendarRegion }}" x-cloak x-show="!activeSearch() && view() === 'calendar'">
+    <section aria-label="{{ queueText.calendarRegion }}" ref="calendarResults" tabindex="-1" x-cloak x-show="!activeSearch() && view() === 'calendar'">
       <WorkspaceDeferredContent name="queue-calendar" :active="!activeSearch() && view() === 'calendar'">
         <Card padding="none" className="shadow-sm">
           <header class="flex flex-wrap gap-3 items-center justify-between p-3.5 border-b border-line">
@@ -226,7 +226,7 @@ export const errorStateText = workspaceErrorStateText
             <SegmentedControl label="{{ queueText.calendarPeriod }}" size="sm" v-model:value="calendarPeriod" :options="[{ value: 'month', label: queueCopy.month }, { value: 'week', label: queueCopy.week }]" />
           </header>
           <WorkspaceListSkeleton :show="calendarBusy()" label="{{ queueText.loadingCalendar }}" />
-          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="calendarError() && !calendarBusy()" title="{{ queueText.couldNotLoadCalendar }}" :message="calendarError()" @retry="loadCalendar()" />
+          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="calendarError() && !calendarBusy()" title="{{ queueText.couldNotLoadCalendar }}" :message="calendarError()" @retry="retryWorkspaceRequest(calendarResults.current, loadCalendar)" />
           <div class="sm:hidden divide-line divide-y" :aria-label="calendarPeriod() === 'week' ? queueCopy.weeklyAgenda : queueCopy.monthlyAgenda" role="list">
             <article class="grid gap-2 px-3 py-2" role="listitem" x-for="day in calDays()" :key="day.key">
               <header class="flex gap-3 items-center justify-between">
@@ -280,6 +280,7 @@ export const errorStateText = workspaceErrorStateText
     import { fetchWorkspace, targetLabel } from '../functions/social-client'
     import { postStatusVariant } from '../functions/status-badge'
     import { xBrowserWindow } from '../functions/x-browser-window'
+    import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
 
     const { locale: language, messages: queueCopy, activity: activityLabel } = {{ queueClient }}
     const queueWords = createI18n({ locale: language, messages: { [language]: queueCopy } })
@@ -394,6 +395,8 @@ export const errorStateText = workspaceErrorStateText
     const loadError = state('')
     const loaded = state(false)
     const readingQueue = state(false)
+    const queueResults = useRef<HTMLElement>('queueResults')
+    const calendarResults = useRef<HTMLElement>('calendarResults')
     const searchField = useRef<HTMLInputElement>('searchField')
     const searchText = state('')
     const activeSearch = state('')

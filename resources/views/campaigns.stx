@@ -15,8 +15,8 @@ export const errorStateText = workspaceErrorStateText
 
 @section('content')
   @meta('description', campaignText.description)
-  <section class="grid gap-4" data-postline-page="campaigns" data-testid="campaigns-page" ref="campaignPage" lang="{{ campaignLocale }}">
-    <WorkspacePageHeader titleKey="workspace.navigation.campaigns" descriptionKey="workspace.pages.campaigns.description">
+  <section class="grid gap-4" data-postline-page="campaigns" data-testid="campaigns-page" aria-labelledby="campaigns-heading" tabindex="-1" ref="campaignPage" lang="{{ campaignLocale }}">
+    <WorkspacePageHeader titleKey="workspace.navigation.campaigns" headingId="campaigns-heading" descriptionKey="workspace.pages.campaigns.description">
       <template #status>
         <span x-show="campaign()">
           <Badge size="sm" className="capitalize" :variant="postStatusVariant(campaign()?.status)">{{ campaignStatus(campaign()?.status) }}</Badge>
@@ -45,7 +45,7 @@ export const errorStateText = workspaceErrorStateText
     </dl>
 
     <WorkspaceListSkeleton :show="loading()" label="{{ campaignText.loading }}" />
-    <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="!loading() && loadError()" title="{{ campaignText.loadFailed }}" :message="loadError()" @retry="retryLoad()" />
+    <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="!loading() && loadError()" title="{{ campaignText.loadFailed }}" :message="loadError()" @retry="retryWorkspaceRequest(campaignPage.current, retryLoad)" />
     <EmptyState :show="!loading() && !loadError() && !campaign() && panelMode() !== 'campaign'" title="{{ campaignText.firstCampaign }}" description="{{ campaignText.firstDescription }}">
       <Button variant="primary" size="sm" @click="openCampaignForm()">
         <span class="size-4 i-hugeicons-plus-sign" aria-hidden="true"></span>
@@ -356,6 +356,7 @@ export const errorStateText = workspaceErrorStateText
     import { instantFromWallTime, systemTimeZone, wallTimeInZone } from '../../app/Support/time'
     import { fetchProviders } from '../functions/social-client'
     import { postStatusVariant } from '../functions/status-badge'
+    import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
 
     const { locale: language, messages: copy } = {{ campaignClient }}
     const numbers = new Intl.NumberFormat(language)

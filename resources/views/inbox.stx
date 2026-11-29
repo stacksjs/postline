@@ -50,7 +50,7 @@ export const errorStateText = workspaceErrorStateText
         <Card padding="none" className="shadow-sm">
           <header class="grid gap-2.5 px-4 py-3 border-b border-line" ref="conversationFilters">
             <div class="flex gap-2 items-center justify-between">
-              <h2 class="m-0 font-semibold text-ink text-sm" :text="statusFilter() === 'archived' ? copy.archived : copy.title">{{ inboxText.title }}</h2>
+              <h2 class="m-0 font-semibold text-ink text-sm" ref="conversationsHeading" tabindex="-1" :text="statusFilter() === 'archived' ? copy.archived : copy.title">{{ inboxText.title }}</h2>
               <Button variant="secondary" size="xs" data-inbox-status-filter :label="statusFilter() === 'archived' ? copy.showInbox : copy.showArchived" @click="toggleStatusFilter">{{ inboxText.showArchived }}</Button>
             </div>
             <select class="px-3 h-8 text-ink text-xs bg-panel-2 border border-field-line rounded-lg" aria-label="{{ inboxText.network }}" @change="setProviderFilter($event.target.value)">
@@ -65,7 +65,7 @@ export const errorStateText = workspaceErrorStateText
           </header>
 
           <WorkspaceListSkeleton :show="loading()" label="{{ inboxText.loadingConversations }}" />
-          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="conversationError() && !loading()" title="{{ inboxText.couldNotLoadConversations }}" :message="conversationError()" @retry="loadConversations()" />
+          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="conversationError() && !loading()" title="{{ inboxText.couldNotLoadConversations }}" :message="conversationError()" @retry="retryWorkspaceRequest(conversationsHeading.current, loadConversations)" />
           <EmptyState :show="showEmptyList()" variant="bare" :title="connectedCount() || xInbox().accounts.length ? copy.noConversations : copy.connectNetwork" :description="connectedCount() || xInbox().accounts.length ? copy.syncLatest : copy.supportedNetworks">
             <a class="text-info text-ui underline" href="/settings?pane=channels" data-stx-link data-no-router :show="!connectedCount() && !xInbox().accounts.length">{{ inboxText.openChannels }}</a>
             <Button variant="secondary" size="sm" :show="connectedCount() && providerFilter() !== 'twitter'" :loading="syncing()" :label="syncing() ? copy.syncing : copy.sync" @click="runSync">{{ inboxText.sync }}</Button>
@@ -105,7 +105,7 @@ export const errorStateText = workspaceErrorStateText
         </section>
       </aside>
 
-      <section class="flex overflow-hidden flex-col min-h-[34rem] bg-panel border border-line rounded-2xl shadow-sm" aria-label="{{ inboxText.conversation }}">
+      <section class="flex overflow-hidden flex-col min-h-[34rem] bg-panel border border-line rounded-2xl shadow-sm" aria-label="{{ inboxText.conversation }}" ref="conversationRegion" tabindex="-1">
         <div class="grid flex-1 gap-3 place-items-center px-6 py-20 text-center" x-show="!activeId()">
           <span class="grid place-items-center h-14 w-14 text-2xl text-info bg-info-soft rounded-2xl" aria-hidden="true"><span class="i-hugeicons-message-01"></span></span>
           <div>
@@ -133,7 +133,7 @@ export const errorStateText = workspaceErrorStateText
 
             <div class="grid overflow-y-auto content-start flex-1 gap-3 px-4 py-4 max-h-[30rem]" ref="threadList" data-inbox-thread>
               <WorkspaceListSkeleton :show="threadLoading()" label="{{ inboxText.loadingMessages }}" />
-              <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="threadError() && !threadLoading()" title="{{ inboxText.couldNotLoadMessages }}" :message="threadError()" @retry="loadThread()" />
+              <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="threadError() && !threadLoading()" title="{{ inboxText.couldNotLoadMessages }}" :message="threadError()" @retry="retryWorkspaceRequest(conversationRegion.current, loadThread)" />
               <EmptyState :show="!threadLoading() && !threadError() && !messages().length" variant="bare" title="{{ inboxText.noSyncedMessages }}" description="{{ inboxText.syncHistory }}">
                 <Button variant="secondary" size="sm" :show="activeProvider() !== 'twitter'" :loading="syncing()" :label="syncing() ? copy.syncing : copy.sync" @click="runSync">{{ inboxText.sync }}</Button>
               </EmptyState>
@@ -172,6 +172,7 @@ export const errorStateText = workspaceErrorStateText
   <script client>
     import { createI18n } from '@stacksjs/i18n/client'
     import { showNotification } from '../functions/notification'
+    import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
 
     const { locale: language, messages: copy } = {{ inboxClient }}
     const words = createI18n({ locale: language, messages: { [language]: copy } })
@@ -247,6 +248,8 @@ export const errorStateText = workspaceErrorStateText
       if (draftBody().trim()) drafts.set(activeId(), draftBody())
       else drafts.delete(activeId())
     }
+    const conversationsHeading = useRef<HTMLElement>('conversationsHeading')
+    const conversationRegion = useRef<HTMLElement>('conversationRegion')
     const threadList = useRef('threadList')
     const activeThread = useRef<HTMLElement>('activeThread')
     const conversationFilters = useRef<HTMLElement>('conversationFilters')

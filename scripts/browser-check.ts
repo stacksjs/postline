@@ -2337,6 +2337,8 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
           return ok({ messages: [fresh(id, 1, person + ' older message')], olderOffset: null })
         }
         input.loadedThreads.push(id)
+        if (input.failedConversation === id)
+          return Response.json({ ok: false, error: 'Temporary thread failure' }, { status: 503 })
         const recent = id === 701 ? Array.from({ length: 16 }, (_, index) => fresh(id, index + 10, 'First earlier message ' + index)) : []
         return ok({ messages: [...recent, fresh(id, 2, person + ' latest message')], olderOffset: 1 })
       }
@@ -2411,6 +2413,18 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
         && document.activeElement === ${threadPanel}
         && window.directMessageFixture.readThreads.join(',') === '701'
         && window.directMessageFixture.threadFragmentRequests === 2`), 5_000)
+    await evaluate(cdp, 'window.directMessageFixture.failedConversation = 702')
+    await activate(entry('Second conversation'))
+    const threadError = `${thread}.querySelector('[data-stx-error-state]')`
+    const threadRetry = `${threadError}?.querySelector('button')`
+    await waitUntil('The selected conversation announces a failed message request', () => evaluate<boolean>(cdp, `
+      ${threadError}?.getClientRects().length > 0 && ${threadError}.textContent.includes('Temporary thread failure')`), 5_000)
+    await evaluate(cdp, 'window.directMessageFixture.failedConversation = null')
+    await activate(threadRetry)
+    await waitUntil('Retrying messages returns focus to the conversation region', () => evaluate<boolean>(cdp, `
+      ${thread}.innerText.includes('Second latest message')
+        && document.activeElement === ${thread}.closest('section[aria-label="Conversation"]')`), 5_000)
+    await select('First')
     await activate(older)
     await waitUntil('The first conversation requests older messages', () => evaluate<boolean>(cdp, 'Boolean(window.directMessageFixture.older[701])'), 5_000)
     await select('Second')
@@ -3584,8 +3598,10 @@ async function checkQueueCalendar(cdp: Cdp): Promise<void> {
     const read = window.fetch.bind(window)
     window.fetch = async (input, options) => {
       if (new Headers(options?.headers).get('X-STX-Deferred-Fragment') === 'queue-list-results') window.queueListRequests++
-      const result = await read(input, options)
       const url = new URL(input instanceof Request ? input.url : input, location.href)
+      if (url.pathname === '/api/postline/queue' && url.searchParams.has('calendar_from') && !window.allowCalendarRead)
+        return Response.json({ ok: false, error: 'Temporary calendar failure' }, { status: 503 })
+      const result = await read(input, options)
       if (url.pathname === '/api/postline/queue' && !url.searchParams.has('calendar_from') && result.ok) {
         const json = result.json.bind(result)
         result.json = async () => {
@@ -3609,6 +3625,17 @@ async function checkQueueCalendar(cdp: Cdp): Promise<void> {
   finally {
     await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: savedView.identifier })
   }
+  const calendar = `document.querySelector('section[aria-label="Queue calendar"]')`
+  const calendarError = `${calendar}.querySelector('[data-stx-error-state]')`
+  const calendarRetry = `${calendarError}?.querySelector('button')`
+  await waitUntil('Calendar announces a failed read', () => evaluate<boolean>(cdp, `
+    ${calendarError}?.getClientRects().length > 0 && ${calendarError}.textContent.includes('Temporary calendar failure')`), 5_000)
+  await evaluate(cdp, `window.allowCalendarRead = true; ${calendarRetry}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Calendar retry restores the dates and retains focus in the calendar', () => evaluate<boolean>(cdp, `
+    !${calendarError}?.getClientRects().length && ${calendar}.querySelector('[data-calendar-date]')
+      && document.activeElement === ${calendar}`), 5_000)
+
   const week = `[...document.querySelectorAll('[aria-label="Calendar period"] button')].find(button => button.textContent === 'Week')`
   await waitUntil('The Calendar period controls', () => evaluate<boolean>(cdp, `Boolean(${week}?.getClientRects().length)`), 5_000)
   await evaluate(cdp, `${week}.click()`)
@@ -4668,6 +4695,12 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       await waitUntil(`${view.route} displays the empty result after retry`, () => evaluate<boolean>(cdp, `
         ${empty}?.getClientRects().length > 0 && ${empty}.textContent.includes(${JSON.stringify(view.title)})
           && !${errorState}.getClientRects().length && !${skeleton}.getClientRects().length`), 5_000)
+      const focus = await evaluate<{ local: boolean, tag: string }>(cdp, `({
+        local: Boolean(document.activeElement?.closest('${container}')) && document.activeElement.tabIndex === -1,
+        tag: document.activeElement?.tagName,
+      })`)
+      if (!focus.local)
+        throw new Error(`${view.route} retry left focus on ${focus.tag} outside the recovery target.`)
       if (production && fragments.length && !await evaluate<boolean>(cdp, `
         window.resultFragmentReads === 0 && ${JSON.stringify(fragments)}.every(name =>
           document.querySelector('[data-stx-fragment="request:' + name + '"]')?.childNodes.length === 0)

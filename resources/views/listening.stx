@@ -90,7 +90,7 @@ export const errorStateText = workspaceErrorStateText
       <section aria-label="{{ listeningText.mentions }}" data-listening-results>
         <Card padding="none" className="min-h-[34rem] shadow-sm">
           <header class="flex flex-wrap gap-3 items-center justify-between px-4 py-3.5 border-b border-line">
-            <div><h2 class="m-0 font-semibold text-ink text-sm" tabindex="-1">{{ listeningText.mentionInbox }}</h2><p class="m-0 mt-1 text-muted text-xs" :text="inboxSummary()">{{ listeningText.newMatches }}</p></div>
+            <div><h2 class="m-0 font-semibold text-ink text-sm" id="listening-mentions-heading" ref="mentionsHeading" tabindex="-1">{{ listeningText.mentionInbox }}</h2><p class="m-0 mt-1 text-muted text-xs" :text="inboxSummary()">{{ listeningText.newMatches }}</p></div>
             <div class="flex gap-2 items-center">
               <select class="px-3 h-8 text-ink text-xs bg-panel-2 border border-field-line rounded-lg" aria-label="{{ listeningText.watch }}" @change="selectMentionFilter(Number($event.target.value))">
                 <option value="0" :selected="filterMonitorId() === 0">{{ listeningText.allWatches }}</option>
@@ -101,7 +101,7 @@ export const errorStateText = workspaceErrorStateText
           </header>
 
           <WorkspaceListSkeleton :show="loading()" label="{{ listeningText.loadingMentions }}" />
-          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="mentionLoadError() && !loading()" title="{{ listeningText.readMentionsFailed }}" :message="mentionLoadError()" @retry="loadData()" />
+          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="mentionLoadError() && !loading()" title="{{ listeningText.readMentionsFailed }}" :message="mentionLoadError()" @retry="retryWorkspaceRequest(mentionsHeading.current, loadData)" />
           <EmptyState :show="showEmpty()" variant="bare" :title="monitors().length ? copy.noMentions : copy.firstRule" :description="monitors().length ? copy.matchesWillAppear : copy.chooseTerms">
             <Button variant="secondary" size="sm" :show="activeCount()" :loading="scanning()" @click="runScan">{{ listeningText.runScan }}</Button>
           </EmptyState>
@@ -142,6 +142,7 @@ export const errorStateText = workspaceErrorStateText
     const { locale: language, messages: copy } = {{ listeningClient }}
     const words = createI18n({ locale: language, messages: { [language]: copy } })
     const elapsed = language === 'en' ? undefined : new Intl.RelativeTimeFormat(language, { numeric: 'auto' })
+    import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
 
     interface ListeningMonitor {
       id: number
@@ -187,6 +188,7 @@ export const errorStateText = workspaceErrorStateText
     const loadingMore = state(false)
     const draftId = state(0)
     const draftName = state('')
+    const mentionsHeading = useRef<HTMLElement>('mentionsHeading')
     const watchName = useRef('watchName')
     const draftKeywords = state('')
     const draftProviders = state(['bluesky'])

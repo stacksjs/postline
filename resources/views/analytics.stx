@@ -13,8 +13,8 @@ export const errorStateText = workspaceErrorStateText
 
 @section('content')
   @meta('description', analyticsText.description)
-  <section class="grid gap-5" data-postline-page="analytics" data-testid="analytics-page" lang="{{ analyticsLocale }}">
-    <WorkspacePageHeader titleKey="workspace.pages.analytics.title">
+  <section class="grid gap-5" data-postline-page="analytics" data-testid="analytics-page" aria-labelledby="analytics-heading" ref="analyticsPage" tabindex="-1" lang="{{ analyticsLocale }}">
+    <WorkspacePageHeader titleKey="workspace.pages.analytics.title" headingId="analytics-heading">
       <label class="grid gap-1 text-muted text-xs">
         <span>{{ analyticsText.dateRange }}</span>
         <select class="px-2.5 h-9 text-ink text-ui bg-panel border border-field-line rounded-xl" @change="changeRange(Number($event.target.value))">
@@ -26,7 +26,7 @@ export const errorStateText = workspaceErrorStateText
     </WorkspacePageHeader>
 
     <WorkspaceListSkeleton :show="loading()" label="{{ analyticsText.loading }}" />
-    <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="!loading() && error()" title="{{ analyticsText.loadFailed }}" :message="error()" @retry="loadAnalytics(page())" />
+    <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="!loading() && error()" title="{{ analyticsText.loadFailed }}" :message="error()" @retry="retryWorkspaceRequest(analyticsPage.current, () => loadAnalytics(page()))" />
     <EmptyState :show="!loading() && !error() && total() === 0" :title="words.t('empty', { days: days() })" description="{{ analyticsText.emptyDescription }}">
       <StxLink class="text-info text-ui underline" to="/composer">{{ analyticsText.write }}</StxLink>
     </EmptyState>
@@ -175,6 +175,7 @@ export const errorStateText = workspaceErrorStateText
     import { formatPostDate, formatWindow } from '../assets/scripts/lib/analytics'
     import { providerLabel } from '../functions/networks'
     import { requestJson } from '../functions/postline-client'
+    import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
 
     const { locale: language, messages: copy } = {{ analyticsClient }}
     const words = createI18n({ locale: language, messages: { [language]: copy } })
@@ -184,6 +185,7 @@ export const errorStateText = workspaceErrorStateText
     const averages = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
     const metricNames = ['likes', 'reposts', 'replies', 'quotes', 'views', 'shares', 'reach', 'saves'] as const
 
+    const analyticsPage = useRef<HTMLElement>('analyticsPage')
     const resultsRegion = useRef<HTMLElement>('resultsRegion')
     const data = state<AnalyticsPayload | null>(null)
     const days = state(30)

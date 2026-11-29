@@ -26,13 +26,13 @@ export const errorStateText = workspaceErrorStateText
       <Card padding="none" className="shadow-sm">
         <header class="flex gap-3 items-center justify-between px-4 py-3.5 border-b border-line">
           <div>
-            <h2 class="m-0 font-semibold text-ink text-sm">{{ writingText.posts }}</h2>
+            <h2 class="m-0 font-semibold text-ink text-sm" id="writing-posts-heading" ref="postsHeading" tabindex="-1">{{ writingText.posts }}</h2>
           </div>
           <Button variant="secondary" size="xs" leftIcon="<span class='i-hugeicons-refresh' aria-hidden='true'></span>" :disabled="Boolean(pending()) || importing()" :loading="loading()" :label="loading() ? copy.loading : copy.refresh" @click="loadPosts">{{ writingText.refresh }}</Button>
         </header>
 
         <WorkspaceListSkeleton :show="loading()" label="{{ writingText.loading }}" />
-        <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="errorMessage() && !loading()" title="{{ writingText.loadFailure }}" :message="errorMessage()" @retry="loadPosts()" />
+        <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="errorMessage() && !loading()" title="{{ writingText.loadFailure }}" :message="errorMessage()" @retry="retryWorkspaceRequest(postsHeading.current, loadPosts)" />
         <EmptyState :show="showEmpty()" variant="bare" title="{{ writingText.empty }}" description="{{ writingText.emptyDescription }}">
           <StxLink class="text-info text-ui underline" to="/composer">{{ writingText.openComposer }}</StxLink>
         </EmptyState>
@@ -105,7 +105,9 @@ export const errorStateText = workspaceErrorStateText
     import type { ImportReport } from '../../app/Services/ImportService'
     import { createI18n } from '@stacksjs/i18n/client'
     import { showNotification } from '../functions/notification'
+    import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
 
+    const postsHeading = useRef<HTMLElement>('postsHeading')
     const { locale: language, messages: copy } = {{ writingClient }}
     const words = createI18n({ locale: language, messages: { [language]: copy } })
     const dateLocale = language === 'en' ? undefined : language
