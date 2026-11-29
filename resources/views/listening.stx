@@ -86,16 +86,16 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
         </section>
       </aside>
 
-      <section aria-label="{{ listeningText.mentions }}">
+      <section aria-label="{{ listeningText.mentions }}" data-listening-results>
         <Card padding="none" className="min-h-[34rem] shadow-sm">
           <header class="flex flex-wrap gap-3 items-center justify-between px-4 py-3.5 border-b border-line">
-            <div><h2 class="m-0 font-semibold text-ink text-sm">{{ listeningText.mentionInbox }}</h2><p class="m-0 mt-1 text-muted text-xs" :text="inboxSummary()">{{ listeningText.newMatches }}</p></div>
+            <div><h2 class="m-0 font-semibold text-ink text-sm" tabindex="-1">{{ listeningText.mentionInbox }}</h2><p class="m-0 mt-1 text-muted text-xs" :text="inboxSummary()">{{ listeningText.newMatches }}</p></div>
             <div class="flex gap-2 items-center">
-              <select class="px-3 h-8 text-ink text-xs bg-panel-2 border border-field-line rounded-lg" aria-label="{{ listeningText.watch }}" @change="filterMonitorId.set(Number($event.target.value))">
+              <select class="px-3 h-8 text-ink text-xs bg-panel-2 border border-field-line rounded-lg" aria-label="{{ listeningText.watch }}" @change="selectMentionFilter(Number($event.target.value))">
                 <option value="0" :selected="filterMonitorId() === 0">{{ listeningText.allWatches }}</option>
                 <option x-for="monitor in monitors()" :value="monitor.id" :selected="monitor.id === filterMonitorId()" :text="monitor.name"></option>
               </select>
-              <Button variant="secondary" size="xs" :disabled="unreadCount() === 0" @click="markAllRead">{{ listeningText.markAllRead }}</Button>
+              <Button variant="secondary" size="xs" :disabled="selectedUnreadCount() === 0" @click="markAllRead">{{ listeningText.markAllRead }}</Button>
             </div>
           </header>
 
@@ -105,9 +105,9 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
             <Button variant="secondary" size="sm" :show="activeCount()" :loading="scanning()" @click="runScan">{{ listeningText.runScan }}</Button>
           </EmptyState>
 
-          <WorkspaceDeferredContent name="listening-mentions" :active="!loading() && filteredMentions().length > 0">
-            <div class="divide-line divide-y" x-show="!loading() && filteredMentions().length">
-              <article class="grid gap-3 p-4 hover:bg-panel-2/45 transition-colors" x-for="mention in filteredMentions()" :data-command-context="mention.authorName || mention.authorHandle" :class="mention.status === 'unread' ? 'bg-info-soft' : ''">
+          <WorkspaceDeferredContent name="listening-mentions" :active="!loading() && mentions().length > 0">
+            <div class="divide-line divide-y" x-show="!loading() && mentions().length">
+              <article class="grid gap-3 p-4 hover:bg-panel-2/45 transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus" x-for="mention in mentions()" :key="mention.id" :data-listening-mention="mention.id" :data-command-context="mention.authorName || mention.authorHandle" :class="mention.status === 'unread' ? 'bg-info-soft' : ''" tabindex="-1">
                 <div class="flex gap-3 items-start">
                   <NetworkChip :provider="mention.provider" />
                   <div class="flex-1 min-w-0">
@@ -124,7 +124,7 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
                 </div>
               </article>
               <div x-show="nextOffset() !== null">
-                <Button variant="ghost" size="sm" fullWidth="true" :loading="loadingMore()" :label="loadingMore() ? copy.loading : copy.moreMentions" @click="loadMoreMentions">{{ listeningText.moreMentions }}</Button>
+                <Button variant="ghost" size="sm" fullWidth="true" :loading="loadingMore()" :label="loadingMore() ? copy.loading : copy.moreMentions" @click="loadMoreMentions($event)">{{ listeningText.moreMentions }}</Button>
               </div>
             </div>
           </WorkspaceDeferredContent>
@@ -196,16 +196,19 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
     useNativeDesktop().onReady(host => canReadXInBrowser.set(Boolean(xBrowserWindow(host))))
     const draftStatus = state('active')
     let pollTimer = 0
+    let mentionRequest: AbortController | undefined
 
-    const filteredMentions = derived(() => filterMonitorId() ? mentions().filter(item => item.monitorId === filterMonitorId()) : mentions())
-    const unreadCount = derived(() => mentions().filter(item => item.status === 'unread').length)
+    const unreadCount = derived(() => monitors().reduce((total, monitor) => total + monitor.unreadCount, 0))
+    const selectedUnreadCount = derived(() => filterMonitorId()
+      ? monitors().find(monitor => monitor.id === filterMonitorId())?.unreadCount ?? 0
+      : unreadCount())
     const activeCount = derived(() => monitors().filter(item => item.status === 'active').length)
     const canScan = derived(() => monitors().some(monitor => monitor.status === 'active'
       && (!filterMonitorId() || monitor.id === filterMonitorId())
       && monitor.providers.some(provider => provider !== 'twitter' || monitor.twitterReadSource !== 'browser')))
-    const showEmpty = derived(() => loaded() && !loading() && !mentionLoadError() && filteredMentions().length === 0)
+    const showEmpty = derived(() => loaded() && !loading() && !mentionLoadError() && mentions().length === 0)
     const inboxSummary = derived(() => {
-      const rows = filteredMentions()
+      const rows = mentions()
       return words.tc('mentionSummary', rows.length, { unread: rows.filter(item => item.status === 'unread').length })
     })
     const lastCheckedLabel = derived(() => {
@@ -218,16 +221,33 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
       return time ? `${summary} · ${words.t('lastChecked', { time })}` : summary
     })
 
+    function mentionPageUrl(offset = 0) {
+      const query = new URLSearchParams()
+      if (filterMonitorId()) query.set('monitor_id', String(filterMonitorId()))
+      if (offset) query.set('offset', String(offset))
+      const params = query.toString()
+      return params ? `/api/postline/listening?${params}` : '/api/postline/listening'
+    }
+
     const loadData = async ({ quiet = false } = {}) => {
-      if (!quiet) loading.set(true)
+      if (quiet && mentionRequest) return
+      mentionRequest?.abort()
+      const request = new AbortController()
+      mentionRequest = request
+      if (!quiet) {
+        loading.set(true)
+        loadingMore.set(false)
+        errorMessage.set('')
+      }
       mentionLoadError.set('')
       try {
-        const payload = await requestJson('/api/postline/listening', {}, copy.readMentionsFailed)
+        const payload = await requestJson(mentionPageUrl(), { signal: request.signal }, copy.readMentionsFailed)
+        if (request.signal.aborted) return
         const monitorRows = Array.isArray(payload.data?.monitors) ? payload.data.monitors : []
         const mentionRows = Array.isArray(payload.data?.mentions) ? payload.data.mentions : []
         monitors.set(monitorRows)
         // A quiet refresh updates the first page and keeps pages loaded below it.
-        if (quiet && nextOffset() !== null && mentions().length > mentionRows.length) {
+        if (quiet && payload.data?.nextOffset != null && mentions().length > mentionRows.length) {
           const fresh = new Set(mentionRows.map(item => item.id))
           mentions.set([...mentionRows, ...mentions().filter(item => !fresh.has(item.id))])
         }
@@ -237,30 +257,63 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
         }
       }
       catch (error) {
-        mentionLoadError.set(error instanceof Error ? error.message : String(error))
+        if (!request.signal.aborted) mentionLoadError.set(error instanceof Error ? error.message : String(error))
       }
       finally {
-        loading.set(false)
-        loaded.set(true)
+        if (!request.signal.aborted) {
+          mentionRequest = undefined
+          loading.set(false)
+          loaded.set(true)
+        }
       }
     }
 
-    const loadMoreMentions = async () => {
+    const loadMoreMentions = async (event: MouseEvent) => {
       const offset = nextOffset()
-      if (offset === null || loadingMore()) return
+      if (offset === null || loading() || loadingMore()) return
+      const monitorId = filterMonitorId()
+      const trigger = event.currentTarget
+      const origin = event.detail === 0 && trigger instanceof HTMLButtonElement && trigger.ownerDocument.activeElement === trigger ? trigger : null
+      mentionRequest?.abort()
+      const request = new AbortController()
+      mentionRequest = request
       loadingMore.set(true)
+      errorMessage.set('')
+      let firstAppendedId: number | undefined
       try {
-        const payload = await requestJson(`/api/postline/listening?offset=${offset}`, {}, copy.readMentionsFailed)
+        const payload = await requestJson(mentionPageUrl(offset), { signal: request.signal }, copy.readMentionsFailed)
+        if (request.signal.aborted) return
         const seen = new Set(mentions().map(item => item.id))
-        mentions.set([...mentions(), ...(Array.isArray(payload.data?.mentions) ? payload.data.mentions : []).filter(item => !seen.has(item.id))])
+        const appended = (Array.isArray(payload.data?.mentions) ? payload.data.mentions : []).filter(item => !seen.has(item.id))
+        mentions.set([...mentions(), ...appended])
+        firstAppendedId = appended[0]?.id
         nextOffset.set(payload.data?.nextOffset ?? null)
       }
       catch (error) {
-        errorMessage.set(error instanceof Error ? error.message : String(error))
+        if (!request.signal.aborted) errorMessage.set(error instanceof Error ? error.message : String(error))
       }
       finally {
-        loadingMore.set(false)
+        if (!request.signal.aborted) {
+          mentionRequest = undefined
+          loadingMore.set(false)
+          if (origin) void nextTick(() => {
+            const owner = origin.ownerDocument
+            if (!origin.isConnected || filterMonitorId() !== monitorId || (owner.activeElement !== origin && owner.activeElement !== owner.body)) return
+            const results = origin.closest('[data-listening-results]')
+            const appended = firstAppendedId == null ? null : results?.querySelector<HTMLElement>(`[data-listening-mention="${firstAppendedId}"]`)
+            const target = appended ?? (nextOffset() == null ? results?.querySelector('h2') : origin)
+            target?.focus()
+          })
+        }
       }
+    }
+
+    const selectMentionFilter = (id: number) => {
+      if (filterMonitorId() === id) return
+      filterMonitorId.set(id)
+      mentions.set([])
+      nextOffset.set(null)
+      return loadData()
     }
 
     const resetForm = () => {
@@ -288,7 +341,7 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
       draftTwitterReadSource.set(monitor.twitterReadSource === 'browser' ? 'browser' : 'api')
       draftTwitterBrowserBackground.set(Boolean(monitor.twitterBrowserBackground))
       draftStatus.set(monitor.status)
-      filterMonitorId.set(monitor.id)
+      void selectMentionFilter(monitor.id)
     }
 
     const toggleProvider = (provider: string) => {
@@ -333,8 +386,8 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
               watchName.current?.focus()
           })
         }
-        if (filterMonitorId() === id) filterMonitorId.set(0)
-        await loadData()
+        if (filterMonitorId() === id) await selectMentionFilter(0)
+        else await loadData()
         showNotification({ title: copy.deleted, message: copy.deletedDescription, tone: 'success', id: 'listening-delete' })
       }
       catch (error) {
@@ -364,7 +417,10 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
     }
 
     const markRead = async (id: number) => {
+      const unread = mentions().find(item => item.id === id && item.status === 'unread')
+      if (!unread) return
       mentions.set(mentions().map(item => item.id === id ? { ...item, status: 'read' } : item))
+      monitors.set(monitors().map(monitor => monitor.id === unread.monitorId ? { ...monitor, unreadCount: Math.max(0, monitor.unreadCount - 1) } : monitor))
       try {
         await requestJson('/api/postline/listening/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) })
       }
@@ -374,9 +430,11 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
     }
 
     const markAllRead = async () => {
+      const monitorId = filterMonitorId()
       try {
-        await requestJson('/api/postline/listening/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ monitor_id: filterMonitorId() || 0 }) })
-        mentions.set(mentions().map(item => !filterMonitorId() || item.monitorId === filterMonitorId() ? { ...item, status: 'read' } : item))
+        await requestJson('/api/postline/listening/read', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ monitor_id: monitorId }) })
+        mentions.set(mentions().map(item => !monitorId || item.monitorId === monitorId ? { ...item, status: 'read' } : item))
+        monitors.set(monitors().map(monitor => !monitorId || monitor.id === monitorId ? { ...monitor, unreadCount: 0 } : monitor))
       }
       catch (error) {
         showNotification({ title: copy.updateMentionsFailed, message: error instanceof Error ? error.message : String(error), tone: 'error', id: 'listening-read' })
@@ -396,6 +454,9 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
     useEventListener('postline:x-listening', () => {
       if (visibility.value !== 'hidden') void loadData({ quiet: true })
     })
-    onUnmounted(() => window.clearInterval(pollTimer))
+    onUnmounted(() => {
+      mentionRequest?.abort()
+      window.clearInterval(pollTimer)
+    })
   </script>
 @endsection

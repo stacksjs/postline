@@ -4831,6 +4831,126 @@ async function checkSpanishListening(cdp: Cdp): Promise<void> {
   })()`), 5_000)
 }
 
+async function checkSpanishListeningPagination(cdp: Cdp): Promise<void> {
+  using databaseFixture = new Database(database)
+  const seedWatch = databaseFixture.query<{ id: number }, [string, string]>(`INSERT INTO keyword_monitors (uuid, name, keywords, providers)
+    VALUES (?, ?, '["Postline"]', '["bluesky"]') RETURNING id`)
+  const seedMention = databaseFixture.query(`INSERT INTO keyword_mentions (uuid, keyword_monitor_id, provider, remote_uri, url, author_handle, body, matched_keywords, posted_at)
+    VALUES (?, ?, 'bluesky', ?, ?, 'autora.example', ?, '["Postline"]', ?)`)
+  const watches = databaseFixture.transaction(() => {
+    const newWatch = seedWatch.get(crypto.randomUUID(), 'Menciones recientes')!.id
+    const oldWatch = seedWatch.get(crypto.randomUUID(), 'Mención antigua')!.id
+    const pagedWatch = seedWatch.get(crypto.randomUUID(), 'Menciones archivadas')!.id
+    const add = (watchId: number, label: string, postedAt: string) => {
+      const key = crypto.randomUUID()
+      seedMention.run(key, watchId, `at://did:plc:fixture/app.bsky.feed.post/${key}`, `https://bsky.app/profile/autora.example/post/${key}`, label, postedAt)
+    }
+    for (let index = 0; index < 50; index++) add(newWatch, `Reciente ${index}`, '2026-11-25 12:00:00')
+    add(oldWatch, 'Una mención antigua', '2026-11-24 12:00:00')
+    add(pagedWatch, 'Última mención archivada', '2026-11-22 12:00:00')
+    for (let index = 0; index < 50; index++) add(pagedWatch, `Archivada ${index}`, '2026-11-23 12:00:00')
+    return { newWatch, oldWatch, pagedWatch }
+  })()
+  const intercept = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
+    const listeningFetch = window.fetch.bind(window)
+    window.fetch = async (input, options) => {
+      const url = new URL(input instanceof Request ? input.url : input, location.href)
+      const hold = window.holdListeningResponse
+      if (!hold || url.pathname !== '/api/postline/listening'
+        || Number(url.searchParams.get('monitor_id')) !== hold.monitorId
+        || Number(url.searchParams.get('offset')) !== hold.offset) return listeningFetch(input, options)
+      window.holdListeningResponse = undefined
+      const response = await listeningFetch(input, options)
+      const payload = await response.json()
+      return new Promise(resolve => {
+        window.releaseListeningResponse = () => {
+          const buffered = Response.json(payload, { status: response.status })
+          buffered.json = async () => {
+            window.listeningResponseRead = true
+            return payload
+          }
+          window.releaseListeningResponse = undefined
+          resolve(buffered)
+        }
+      })
+    }
+  ` })
+  try {
+    await auditPage(`${site}/listening`, { cdp })
+    const results = "document.querySelector('[data-listening-results]')"
+    const filter = `${results}.querySelector('select[aria-label="Regla"]')`
+    const rows = `${results}.querySelectorAll('[data-listening-mention]')`
+    const more = `[...${results}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Cargar más menciones')`
+    const select = (id: number) => evaluate(cdp, `(() => {
+      const filter = ${filter}
+      filter.value = '${id}'
+      filter.dispatchEvent(new Event('change', { bubbles: true }))
+    })()`)
+    const visibleRows = (count: number, text: string) => evaluate<boolean>(cdp, `
+      ${rows}.length === ${count} && [...${rows}].some(row => row.getClientRects().length && row.textContent.includes(${JSON.stringify(text)}))
+    `)
+    const hold = (monitorId: number, offset = 0) => evaluate(cdp, `
+      window.listeningResponseRead = false
+      window.holdListeningResponse = { monitorId: ${monitorId}, offset: ${offset} }
+    `)
+    const waitForHeld = () => waitUntil('A real Listening response is buffered', () => evaluate<boolean>(cdp, 'Boolean(window.releaseListeningResponse)'), 5_000)
+    const release = async () => {
+      await evaluate(cdp, 'window.releaseListeningResponse()')
+      await waitUntil('The buffered Listening response was read', () => evaluate<boolean>(cdp, 'window.listeningResponseRead === true'), 5_000)
+    }
+    const loadMore = async () => {
+      await evaluate(cdp, `${more}.focus()`)
+      await pressKey(cdp, 'Enter', 13)
+    }
+
+    await waitUntil('All watches opens on its first 50 mentions', () => visibleRows(50, 'Reciente'), 5_000)
+    await hold(watches.pagedWatch)
+    await select(watches.pagedWatch)
+    await waitForHeld()
+    await select(watches.oldWatch)
+    await waitUntil('Selecting a watch finds its only mention beyond the first combined page', () => visibleRows(1, 'Una mención antigua'), 5_000)
+    await release()
+    if (!await visibleRows(1, 'Una mención antigua'))
+      throw new Error('An earlier Listening filter response replaced the selected watch.')
+
+    await select(watches.pagedWatch)
+    await waitUntil('The archived watch has a first page and a Load more button', async () =>
+      await visibleRows(50, 'Archivada') && await evaluate<boolean>(cdp, `Boolean(${more}?.getClientRects().length)`), 5_000)
+    await hold(watches.pagedWatch, 50)
+    await loadMore()
+    await waitForHeld()
+    await select(watches.oldWatch)
+    await waitUntil('The selected watch stays navigable while a different page is pending', () => visibleRows(1, 'Una mención antigua'), 5_000)
+    await release()
+    if (!await visibleRows(1, 'Una mención antigua'))
+      throw new Error('An earlier Listening page was appended to the selected watch.')
+
+    await select(watches.pagedWatch)
+    await waitUntil('Returning to the archived watch resets its page', () => visibleRows(50, 'Archivada'), 5_000)
+    await loadMore()
+    const last = `[...${rows}].find(row => row.textContent.includes('Última mención archivada'))`
+    await waitUntil('Loading the final scoped page focuses the newly added mention', () => evaluate<boolean>(cdp, `
+      ${rows}.length === 51 && document.activeElement === ${last} && !${more}?.getClientRects().length
+    `), 5_000)
+
+    await select(0)
+    await waitUntil('Returning to All watches restores all recent mentions', () => visibleRows(50, 'Reciente'), 5_000)
+    await hold(0, 50)
+    await loadMore()
+    await waitForHeld()
+    await evaluate(cdp, `${filter}.focus()`)
+    await release()
+    await waitUntil('Loading another page respects a deliberate focus change', () => evaluate<boolean>(cdp, `
+      ${rows}.length === 100 && document.activeElement === ${filter}
+    `), 5_000)
+  }
+  finally {
+    await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: intercept.identifier })
+    databaseFixture.query('DELETE FROM keyword_mentions WHERE keyword_monitor_id IN (?, ?, ?)').run(watches.newWatch, watches.oldWatch, watches.pagedWatch)
+    databaseFixture.query('DELETE FROM keyword_monitors WHERE id IN (?, ?, ?)').run(watches.newWatch, watches.oldWatch, watches.pagedWatch)
+  }
+}
+
 async function checkSpanishAnalytics(cdp: Cdp): Promise<void> {
   const report = await auditPage(`${site}/analytics`, { cdp })
   for (const error of report.errors) fail('analytics', 'Spanish', error)
@@ -5693,6 +5813,7 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     `), 5_000)
     await checkSpanishInbox(cdp)
     await checkSpanishListening(cdp)
+    await checkSpanishListeningPagination(cdp)
     await checkSpanishAnalytics(cdp)
     await checkSpanishChannels(cdp)
     await checkSpanishCampaigns(cdp)
