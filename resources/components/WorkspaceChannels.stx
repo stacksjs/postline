@@ -14,12 +14,15 @@ export const channelsClient = { locale: workspaceLocale, messages: workspaceChan
 import { createI18n } from '@stacksjs/i18n/client'
 import { openNativeNetworkConsent } from '../functions/native-network-consent'
 import { showNotification } from '../functions/notification'
+import { xBrowserWindow } from '../functions/x-browser-window'
 
 const { locale: language, messages: copy } = {{ channelsClient }}
 const words = createI18n({ locale: language, messages: { [language]: copy } })
 const numbers = new Intl.NumberFormat(language)
 const plural = new Intl.PluralRules(language)
 const channels = useRef<HTMLElement>('channels')
+const route = useRoute()
+const chooseInstagramPage = route.query.instagram === 'choose' && typeof route.query.instagram_state === 'string' && route.query.instagram_state.length > 0
 const bootstrap = workspaceBootstrapQuery()
 const channelsReady = derived(() => Boolean(bootstrap.data()))
 const channelProviders = derived(() => bootstrap.data()?.providers.map(status => status.provider) ?? [])
@@ -32,6 +35,7 @@ const networkApps = derived(() => bootstrap.data()?.networkApps ?? [])
 const oauthFeedback = state('')
 const oauthFailed = state(false)
 const desktop = useNativeDesktop()
+const xBrowserAvailable = derived(() => Boolean(xBrowserWindow(desktop())))
 const nativeConsentPending = state(false)
 let consent: AbortController | undefined
 
@@ -206,7 +210,6 @@ async function copyRedirect(provider: string) {
 }
 
 onMount(() => {
-  const route = useRoute()
   const params = new URLSearchParams(route.fullPath.split('?')[1] || '')
   for (const provider of ['linkedin', 'twitter', 'instagram', 'threads']) {
     const result = route.query[provider]
@@ -243,7 +246,11 @@ onMount(() => {
     </nav>
     @endif
 
-    <InstagramPagePicker />
+    <div x-cloak x-show="chooseInstagramPage">
+      <WorkspaceDeferredContent name="channels-instagram-page-picker" :active="chooseInstagramPage">
+        <InstagramPagePicker />
+      </WorkspaceDeferredContent>
+    </div>
 
     <section aria-labelledby="publishing-channels-title" :aria-busy="!channelsReady() && !bootstrap.error()">
       <Card padding="none" className="shadow-sm">
@@ -276,7 +283,11 @@ onMount(() => {
       </Card>
     </section>
 
-    <XBrowserSession />
+    <div x-cloak x-show="xBrowserAvailable()">
+      <WorkspaceDeferredContent name="channels-x-browser-session" :active="xBrowserAvailable()">
+        <XBrowserSession />
+      </WorkspaceDeferredContent>
+    </div>
 
     {{--
       Bring your own keys: the X API, LinkedIn, Instagram and Threads sign in through a

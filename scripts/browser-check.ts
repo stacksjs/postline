@@ -217,7 +217,7 @@ async function checkWorkspaceCommands(cdp: Cdp): Promise<void> {
 
 async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
   const shell = "document.querySelector('[data-postline-shell]')"
-  const toggle = "document.querySelector('[data-sidebar-collapse]')"
+  const toggle = "document.querySelector('button[aria-controls=workspace-sidebar]')"
   const back = "document.querySelector('[data-workspace-back]')"
   const forward = "document.querySelector('[data-workspace-forward]')"
   const location = "document.querySelector('[data-workspace-location]')"
@@ -235,11 +235,22 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
       && ${location}.innerText.includes('Queue')`))
     fail('queue', 'shell', 'the desktop toolbar or inset workspace was not rendered')
   await evaluate(cdp, `${toggle}.focus()`)
+  const hint = `document.getElementById(${toggle}.getAttribute('aria-describedby'))`
+  await waitUntil('The sidebar disclosure shows its tooltip on keyboard focus', () => evaluate<boolean>(cdp, `
+    ${toggle}.getAttribute('aria-label') === 'Collapse sidebar'
+      && ${toggle}.getAttribute('aria-expanded') === 'true'
+      && Boolean(${hint}?.getClientRects().length) && ${hint}.textContent.includes('Collapse sidebar')
+  `), 5_000)
+  await pressKey(cdp, 'Escape', 27)
+  await waitUntil('Escape hides the sidebar tooltip and keeps focus', () => evaluate<boolean>(cdp, `
+    !${hint}?.getClientRects().length && document.activeElement === ${toggle}
+  `), 5_000)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The browser sidebar is collapsed', () => evaluate<boolean>(cdp, `
     ${shell}.dataset.sidebarCollapsed === 'true' && ${width} === 0
       && getComputedStyle(${sidebar}).visibility === 'hidden'
       && ${toggle}.getAttribute('aria-expanded') === 'false'
+      && ${toggle}.getAttribute('aria-label') === 'Expand sidebar'
       && document.activeElement === ${toggle}`), 5_000)
   await auditPage(`${site}/queue`, { cdp })
   if (!await evaluate<boolean>(cdp, `${shell}.dataset.sidebarCollapsed === 'true' && ${width} === 0`))
@@ -1598,6 +1609,11 @@ async function checkWorkspaceErasure(cdp: Cdp): Promise<void> {
 async function checkXBrowserSession(cdp: Cdp): Promise<void> {
   const endpoint = '/api/postline/twitter/browser-session'
   await auditPage(`${site}/accounts`, { cdp })
+  if (production && !await evaluate<boolean>(cdp, `
+    Boolean(document.querySelector('[data-stx-fragment="request:channels-x-browser-session"]'))
+      && !document.getElementById('x-browser-session-title')
+  `))
+    fail('accounts', 'X browser session', 'the hosted Channels document shipped Mac browser controls')
   const hostedStatus = await evaluate<number>(cdp, `fetch('${endpoint}').then(response => response.status)`)
   if (hostedStatus !== 404) fail('accounts', 'X browser session', 'the hosted process exposed the desktop session')
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
@@ -2343,6 +2359,11 @@ async function checkInstagramPagePicker(cdp: Cdp): Promise<void> {
   ` })
   try {
     await auditPage(`${site}/accounts`, { cdp })
+    if (production && !await evaluate<boolean>(cdp, `
+      Boolean(document.querySelector('[data-stx-fragment="request:channels-instagram-page-picker"]'))
+        && !${picker}
+    `))
+      throw new Error('Channels shipped the Instagram Page picker before consent needed it.')
     const connect = "[...document.querySelectorAll('[data-channel=instagram] button')].find(button => button.textContent.trim() === 'Connect Instagram')"
     await waitUntil('The Mac can request Instagram consent', () => evaluate<boolean>(cdp, `Boolean((${connect})?.getClientRects().length)`), 5_000)
     await evaluate(cdp, `(${connect}).focus()`)
@@ -2356,12 +2377,15 @@ async function checkInstagramPagePicker(cdp: Cdp): Promise<void> {
       const select = ${picker}.querySelector('select')
       select.value = '701'
       select.dispatchEvent(new Event('change', { bubbles: true }))
-      ${picker}.querySelector('button[type="submit"]').focus()
     })()`)
+    const submit = `${picker}.querySelector('button[type="submit"]')`
+    await waitUntil('The chosen Instagram Page can be connected', () => evaluate<boolean>(cdp, `!${submit}.disabled`), 5_000)
+    await evaluate(cdp, `${submit}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Instagram connects the selected Page and clears the picker', () => evaluate<boolean>(cdp, `
       sessionStorage.getItem('test-instagram-page') === '701'
-        && document.querySelector('[data-testid="accounts-page"] [role="status"]')?.textContent.includes('Instagram connected.')
+        && [...document.querySelectorAll('[data-testid="accounts-page"] [role="status"]')]
+          .some(status => status.getClientRects().length && status.textContent.includes('Instagram connected.'))
         && !document.querySelector('#instagram-page-choice-title')?.getClientRects().length`), 5_000)
   }
   finally {
