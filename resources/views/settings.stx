@@ -2,12 +2,14 @@
 
 <script server cache>
 import manifest from '../../package.json'
-import { workspaceLocale, workspaceSettingsText } from '../../app/Support/Localization/workspace'
+import { workspaceDeletePhrase, workspaceLocale, workspaceSettingsText, workspaceText } from '../../app/Support/Localization/workspace'
 
 export const buildVersion = manifest.version
 export const settingsLocale = workspaceLocale
 export const settingsText = workspaceSettingsText.labels
 export const settingsCopy = { locale: workspaceLocale, messages: workspaceSettingsText.client }
+export const workspaceDeletionPhrase = workspaceDeletePhrase()
+export const workspaceDeletionPrompt = workspaceText('workspace.settings.labels.deleteDataPhrase', { phrase: workspaceDeletionPhrase })
 export const settingsAppearanceOptions = [
   { value: 'light', label: settingsText.light },
   { value: 'dark', label: settingsText.dark },
@@ -234,13 +236,13 @@ export const settingsAppearanceOptions = [
           </SettingsRow>
         </SettingsGroup>
         <SettingsGroup title="{{ settingsText.deleteDataHeading }}" footer="{{ settingsText.deleteDataHelp }}">
-          <SettingsRow label="{{ settingsText.deleteDataPhrase }}" setting="delete-everything" keywords="{{ settingsText.deleteDataKeywords }}">
-            <TextInput variant="mac" v-model:value="deletePhrase" placeholder="DELETE EVERYTHING" autocomplete="off" data-delete-phrase />
+          <SettingsRow label="{{ workspaceDeletionPrompt }}" setting="delete-everything" keywords="{{ settingsText.deleteDataKeywords }}">
+            <TextInput variant="mac" v-model:value="deletePhrase" placeholder="{{ workspaceDeletionPhrase }}" autocomplete="off" data-delete-phrase />
           </SettingsRow>
         </SettingsGroup>
         <div class="flex gap-2 items-center justify-end mt-3">
           <p class="m-0 mr-auto text-xs" :data-tone="dataTone()" x-show="dataMessage()" :text="dataMessage()" role="status" aria-live="polite" data-workspace-data-message></p>
-          <Button appearance="mac" variant="danger" :disabled="dataBusy() || deletePhrase() !== 'DELETE EVERYTHING'" @click="deleteEverything">{{ settingsText.deleteDataAction }}</Button>
+          <Button appearance="mac" variant="danger" :disabled="dataBusy() || deletePhrase() !== copy.deleteDataTypedPhrase" @click="deleteEverything">{{ settingsText.deleteDataAction }}</Button>
         </div>
       </SettingsPane>
 
@@ -896,7 +898,7 @@ export const settingsAppearanceOptions = [
 
     const deleteEverything = async (): Promise<void> => {
       const confirmation = deletePhrase()
-      if (dataBusy() || confirmation !== 'DELETE EVERYTHING') return
+      if (dataBusy() || confirmation !== copy.deleteDataTypedPhrase) return
       if (!await stxConfirm(copy.deleteDataWarning, { title: copy.deleteDataQuestion, type: 'error', confirmText: copy.deleteDataConfirm, cancelText: copy.cancelDataDeletion })) return
       if (dataBusy()) return
       await dataAction(async () => {

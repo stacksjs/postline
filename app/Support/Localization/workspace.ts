@@ -18,6 +18,10 @@ const workspaceI18n = createI18n({
 
 export const workspaceText = workspaceI18n.t.bind(workspaceI18n)
 
+export function workspaceDeletePhrase(locale: keyof typeof messages = workspaceLocale): string {
+  return messages[locale].workspace.settings.client.deleteDataTypedPhrase
+}
+
 export const workspaceNotFoundText = workspaceI18n.tm('workspace.notFound') as typeof en.workspace.notFound
 export const workspaceShellText = workspaceI18n.tm('workspace.shell') as typeof en.workspace.shell
 export const workspaceCommandsText = workspaceI18n.tm('workspace.commands')

@@ -1326,9 +1326,13 @@
         "chooseArchive": "Elegir un archivo…",
         "deleteDataHeading": "Borrar todos los datos",
         "deleteDataHelp": "Elimina las publicaciones, resultados, campañas, entradas del blog, reglas de escucha, mensajes, cuentas conectadas, aplicaciones de red e imágenes de esta instalación. Solo se eliminan los datos locales. Exporta una copia si puedes necesitar esos datos.",
-        "deleteDataPhrase": "Escribe DELETE EVERYTHING",
+        "deleteDataPhrase": "Escribe {phrase}",
         "deleteDataKeywords": "borrar restablecer eliminar",
         "deleteDataAction": "Borrar todos los datos"
+      },
+      "errors": {
+        "wrongDeletePhrase": "Escribe {phrase} para confirmar.",
+        "deleteProfileFirst": "Borra el perfil local de X desde Postline en este Mac antes de borrar los datos del espacio de trabajo."
       },
       "client": {
         "checking": "Comprobando",
@@ -1465,6 +1469,7 @@
         "deleteDataWarning": "Esta acción es irreversible. Para borrar la sesión de X del navegador local, usa Borrar todos los datos en Postline en ese Mac.",
         "deleteDataQuestion": "¿Borrar todos los datos de este espacio de trabajo?",
         "deleteDataConfirm": "Borrar todos los datos",
+        "deleteDataTypedPhrase": "BORRAR TODO",
         "deleteDataFailed": "No se pudo terminar de borrar el espacio de trabajo. Vuelve a intentar Borrar todos los datos.",
         "deleteDataCompleted": "Se borraron los datos del espacio de trabajo de esta instalación.",
         "cancelDataDeletion": "Cancelar",

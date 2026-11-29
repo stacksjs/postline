@@ -1326,9 +1326,13 @@
         "chooseArchive": "Choose a file…",
         "deleteDataHeading": "Delete everything",
         "deleteDataHelp": "Deletes every post, result, campaign, blog post, Listening rule, inbox copy, connected account, network app and image in this workspace, on this install. Your posts on the networks themselves are not touched. Export first if you may want any of it.",
-        "deleteDataPhrase": "Type DELETE EVERYTHING",
+        "deleteDataPhrase": "Type {phrase}",
         "deleteDataKeywords": "wipe reset erase",
         "deleteDataAction": "Delete Everything"
+      },
+      "errors": {
+        "wrongDeletePhrase": "Type {phrase} to confirm.",
+        "deleteProfileFirst": "Delete the local X browser profile from Postline on this Mac before clearing the workspace."
       },
       "client": {
         "checking": "Checking",
@@ -1465,6 +1469,7 @@
         "deleteDataWarning": "This cannot be undone. To clear the local X browser session, run Delete Everything in Postline on that Mac.",
         "deleteDataQuestion": "Delete everything in this workspace?",
         "deleteDataConfirm": "Delete everything",
+        "deleteDataTypedPhrase": "DELETE EVERYTHING",
         "deleteDataFailed": "Could not finish deleting the workspace. Retry Delete Everything.",
         "deleteDataCompleted": "Workspace data on this install was deleted.",
         "cancelDataDeletion": "Cancel",

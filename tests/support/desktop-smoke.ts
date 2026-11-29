@@ -850,29 +850,40 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     && browserAlerts.filter(item => item.title === xBrowser.layoutAlert).length === 1)
   const system = await call('GET', '/api/postline/system')
   const localProfile: string | null = JSON.parse(system.text).data?.localTwitterProfile
+  const confirmation = spanish ? 'BORRAR TODO' : 'DELETE EVERYTHING'
+  const erasureProfile: Record<string, string> = localProfile ? { removedTwitterProfile: localProfile } : {}
   const canHaveNativeProfile = process.platform === 'darwin' && Number(release().split('.')[0]) >= 23
   if (canHaveNativeProfile) {
     check('the erasure scope identifies this Mac’s named profile', localProfile === initialProfile.profile)
-    const blocked = await call('POST', '/api/postline/settings/delete-everything', { confirmation: 'DELETE EVERYTHING' })
+    const blocked = await call('POST', '/api/postline/settings/delete-everything', { confirmation })
     const stillSaved = await call('GET', browserSessionPath)
     const stillQueued = await call('GET', '/api/postline/queue')
+    const profileHint = spanish
+      ? 'Borra el perfil local de X desde Postline en este Mac antes de borrar los datos del espacio de trabajo.'
+      : 'Delete the local X browser profile from Postline on this Mac before clearing the workspace.'
     check('the agent keeps the workspace and handle until the native profile is erased', blocked.status === 409
+      && JSON.parse(blocked.text).error === profileHint
       && JSON.parse(stillSaved.text).data?.handle === 'postline_test'
       && JSON.parse(stillQueued.text).data?.items?.some((item: { status: string }) => item.status === 'draft') === true)
   }
   else {
     check('the erasure scope stays within the workspace on this platform', localProfile === null)
   }
-  const erased = await call('POST', '/api/postline/settings/delete-everything', {
-    confirmation: 'DELETE EVERYTHING',
-    ...(localProfile && { removedTwitterProfile: localProfile }),
-  })
+  const wrong = await call('POST', '/api/postline/settings/delete-everything', { confirmation: confirmation.toLowerCase(), ...erasureProfile })
+  const confirmationHint = spanish ? 'Escribe BORRAR TODO para confirmar.' : 'Type DELETE EVERYTHING to confirm.'
+  check('a malformed confirmation reports the required phrase in the workspace language', wrong.status === 422
+    && JSON.parse(wrong.text).error === confirmationHint)
+  const erased = await call('POST', '/api/postline/settings/delete-everything', { confirmation, ...erasureProfile })
   const afterErasure = await call('GET', browserSessionPath)
   const remainingSession = JSON.parse(afterErasure.text).data
   check('workspace erasure clears X sign-in state and keeps the owner profile identity', erased.status === 200
     && typeof JSON.parse(erased.text).data?.deleted?.posts === 'number'
     && remainingSession?.profile === initialProfile.profile
     && remainingSession?.handle === null && remainingSession?.needsCheck === false && remainingSession?.needsLayoutCheck === false)
+  if (spanish) {
+    const legacy = await call('POST', '/api/postline/settings/delete-everything', { confirmation: 'DELETE EVERYTHING', ...erasureProfile })
+    check('the Spanish agent still accepts the original confirmation from older clients', legacy.status === 200)
+  }
 
   if (failures.length > 0) {
     console.error(`\n${failures.length} check(s) failed.`)

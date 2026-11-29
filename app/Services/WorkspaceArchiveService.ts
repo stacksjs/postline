@@ -18,7 +18,7 @@ import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { UserFacingError } from '../Support/Http/user-error'
-import { workspaceBlogErrors } from '../Support/Localization/workspace'
+import { workspaceBlogErrors, workspaceDeletePhrase, workspaceText } from '../Support/Localization/workspace'
 import { isRealTimestamp } from '../Support/time'
 import type { ArchivedTargetAccount, IdentityLike } from '../Support/Social/accounts'
 import { archivedTargetAccount, matchArchivedTargetAccount } from '../Support/Social/accounts'
@@ -50,7 +50,7 @@ export const ARCHIVE_FORMAT = 'postline-workspace'
 export const ARCHIVE_VERSION = 12
 
 /** Typed to delete everything, so a stray click cannot. */
-export const DELETE_EVERYTHING_PHRASE = 'DELETE EVERYTHING'
+export const DELETE_EVERYTHING_PHRASE = workspaceDeletePhrase('en')
 
 const POST_COLUMNS = ['uuid', 'title', 'body', 'content', 'status', 'scheduled_at', 'published_at', 'timezone', 'source', 'thread_key', 'created_at', 'updated_at'] as const
 const TARGET_COLUMNS = ['uuid', 'provider', 'status', 'remote_uri', 'remote_url', 'remote_cid', 'failure_reason', 'metrics', 'attempts', 'first_comment_body', 'first_comment_status', 'first_comment_remote_id', 'first_comment_error', 'created_at', 'updated_at'] as const
@@ -497,8 +497,10 @@ export class WorkspaceArchiveService {
    * on the networks themselves.
    */
   async deleteEverything(confirmation: string): Promise<{ deleted: Record<string, number> }> {
-    if (String(confirmation).trim() !== DELETE_EVERYTHING_PHRASE)
-      throw new UserFacingError(`Type ${DELETE_EVERYTHING_PHRASE} to confirm.`)
+    const phrase = workspaceDeletePhrase()
+    const supplied = String(confirmation).trim()
+    if (supplied !== phrase && supplied !== DELETE_EVERYTHING_PHRASE)
+      throw new UserFacingError(workspaceText('workspace.settings.errors.wrongDeletePhrase', { phrase }))
 
     const accountId = await ensureAccount()
     const deleted = await database.transaction((tx: typeof database) => {

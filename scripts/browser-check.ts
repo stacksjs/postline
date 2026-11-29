@@ -5056,6 +5056,8 @@ async function checkSpanishSettings(cdp: Cdp): Promise<void> {
   await waitUntil('Spanish Data shows the export and locks deletion behind the confirmation phrase', () => evaluate<boolean>(cdp, `
     ${data}.querySelector('a[download]')?.textContent.trim() === 'Exportar…'
       && ${data}.innerText.includes('Elegir un archivo…')
+      && ${data}.innerText.includes('Escribe BORRAR TODO')
+      && ${phrase}?.placeholder === 'BORRAR TODO'
       && (${deleteButton})?.disabled === true
   `), 5_000)
   await evaluate(cdp, `(async () => {
@@ -5073,7 +5075,12 @@ async function checkSpanishSettings(cdp: Cdp): Promise<void> {
   if (!importSummary.includes('Se importaron 0 publicaciones') || !/Se conserv(?:ó|aron) [1-9][0-9]* elementos? existentes?/.test(importSummary))
     throw new Error(`Expected the Spanish archive summary for existing records. Received: ${importSummary}`)
   await evaluate(cdp, `${phrase}.focus()`)
-  await cdp.send('Input.insertText', { text: 'DELETE EVERYTHING' })
+  await cdp.send('Input.insertText', { text: 'borrar todo' })
+  await waitUntil('Spanish confirmation is case-sensitive', () => evaluate<boolean>(cdp, `
+    ${phrase}.value === 'borrar todo' && (${deleteButton})?.disabled === true
+  `), 5_000)
+  await evaluate(cdp, `${phrase}.select()`)
+  await cdp.send('Input.insertText', { text: 'BORRAR TODO' })
   await waitUntil('The confirmation phrase makes the Spanish delete button available', () => evaluate<boolean>(cdp, `(${deleteButton})?.disabled === false`), 5_000)
   await evaluate(cdp, `(${deleteButton}).focus()`)
   await pressKey(cdp, 'Enter', 13)
