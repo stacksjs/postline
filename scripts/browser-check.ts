@@ -2196,11 +2196,21 @@ async function checkTwitterDmControls(cdp: Cdp): Promise<void> {
   const older = `Array.from(${group}?.querySelectorAll('button') || []).find(button => button.textContent.trim() === 'Load older from X')`
   try {
     await auditPage(`${site}/inbox`, { cdp })
+    if (production && !await evaluate<boolean>(cdp, `(async () => {
+      const response = await fetch('/inbox', { cache: 'no-store' })
+      if (!response.ok) return false
+      const html = new DOMParser().parseFromString(await response.text(), 'text/html')
+      const panel = html.querySelector('[aria-labelledby="x-inbox-title"]')
+      return Boolean(panel?.querySelector('[data-stx-fragment="request:inbox-x-accounts"]'))
+        && !panel.querySelector('[data-inbox-x-sync]')
+    })()`))
+      fail('inbox', 'X messages', 'the initial document shipped the X account actions')
     await waitUntil('Inbox shows the X refresh and projected cost without a paid request', () => evaluate<boolean>(cdp, `
       Boolean(${sync}?.getClientRects().length) && !${older}?.getClientRects().length
       && document.querySelector('[data-x-inbox-cost]')?.textContent.includes('$0.50')
       && window.xInboxRequests.length === 0`), 5_000)
-    await evaluate(cdp, `${sync}.click()`)
+    await evaluate(cdp, `${sync}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
     await waitUntil('Inbox offers the next X history page after syncing', () => evaluate<boolean>(cdp, `
       Boolean(${older}?.getClientRects().length) && !${older}.disabled
       && document.querySelector('[data-x-inbox-cost]')?.textContent.includes('$0.02')`), 5_000)
