@@ -4868,8 +4868,15 @@ async function checkSpanishSettings(cdp: Cdp): Promise<void> {
   const general = `${settings}.querySelector('[data-settings-pane=general]')`
   const workspaceName = `${general}.querySelector('[data-setting=workspace-name] input')`
   const tab = (pane: string) => `${settings}.querySelector('[data-settings-item=${pane}]')`
+  await waitUntil('Spanish Settings restores the last visited pane', () => evaluate<boolean>(cdp, `
+    ${tab('deletion')}?.getAttribute('aria-selected') === 'true'
+      && Boolean(${tab('general')}?.getClientRects().length)
+  `), 5_000)
+  await evaluate(cdp, `${tab('general')}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
   await waitUntil('Spanish Settings opens General with the localized search and controls', () => evaluate<boolean>(cdp, `
     document.title === 'Postline - Configuración'
+      && ${tab('general')}?.getAttribute('aria-selected') === 'true'
       && ${settings}.querySelector('[data-settings-search-input]')?.placeholder === 'Buscar en la configuración'
       && ${settings}.querySelector('[data-settings-back]')?.innerText.trim() === 'Volver a Postline'
       && ${general}?.innerText.includes('Zona horaria')
@@ -4938,7 +4945,7 @@ async function checkSpanishSettings(cdp: Cdp): Promise<void> {
   await evaluate(cdp, `${tab('deletion')}.focus()`)
   await pressKey(cdp, 'Enter', 13)
   const preview = `[...${settings}.querySelectorAll('[data-settings-pane=deletion] button')].find(button =>
-    button.textContent.trim() === 'Ver qué publicaciones se eliminarían')`
+    !button.closest('[data-purge-card]') && button.textContent.trim() === 'Ver qué publicaciones se eliminarían')`
   await waitUntil('Spanish retention preview is ready', () => evaluate<boolean>(cdp, `(${preview})?.disabled === false`), 5_000)
   await evaluate(cdp, `(${preview}).focus()`)
   await pressKey(cdp, 'Enter', 13)
