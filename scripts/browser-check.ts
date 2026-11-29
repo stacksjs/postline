@@ -4838,7 +4838,10 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
   await evaluate(cdp, `${queueLink}.focus()`)
   await pressKey(cdp, 'Enter', 13)
   try {
-    await waitUntil('The Queue opens after setup', () => evaluate<boolean>(cdp, `location.pathname === '/queue' && !!document.getElementById('queue-tab-published')`), 15_000)
+    await waitUntil('The Queue opens after setup', () => evaluate<boolean>(cdp, `
+      location.pathname === '/queue'
+        && Boolean(document.getElementById('queue-tab-published')?.getClientRects().length)
+        && document.getElementById('queue-tab-scheduled')?.getAttribute('aria-selected') === 'true'`), 15_000)
   }
   catch (error) {
     const state = await evaluate(cdp, `({
@@ -4852,7 +4855,16 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
   await click("document.getElementById('queue-tab-published')")
   await waitUntil('The first Blog post is published in the queue', () => evaluate<boolean>(cdp, `
     [...document.querySelectorAll('#queue-results article')].some(row =>
-      row.innerText.includes(${JSON.stringify(body)}) && row.querySelector('[data-target-chip][data-state="sent"]')?.textContent.includes('Blog'))`), 5_000)
+      row.innerText.includes(${JSON.stringify(body)}) && row.querySelector('[data-target-chip][data-state="sent"]')?.textContent.includes('Blog'))
+      && document.querySelector('#queue-tab-published [data-queue-tab-count]')?.textContent === '1'`), 5_000)
+  const servedTabs = await evaluate<string[]>(cdp, `(async () => {
+    const response = await fetch('/queue', { cache: 'no-store' })
+    if (!response.ok) throw new Error('Queue document returned ' + response.status)
+    const page = new DOMParser().parseFromString(await response.text(), 'text/html')
+    return Array.from(page.querySelectorAll('[role="tablist"] [role="tab"][data-queue-tab]'), tab => tab.id)
+  })()`)
+  if (servedTabs.join(',') !== 'queue-tab-scheduled,queue-tab-drafts,queue-tab-published,queue-tab-attention')
+    throw new Error(`Queue should render all four tabs in the document. Tabs received: ${servedTabs.join(', ') || 'none'}`)
   await click("document.getElementById('queue-tab-scheduled')")
 }
 

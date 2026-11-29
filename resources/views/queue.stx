@@ -12,6 +12,12 @@ export const queueAlertSize = workspaceText('workspace.queue.alertCount', { coun
 export const queueActionClass = 'gap-1.5 px-3 py-1.5 text-sm'
 export const queueRowActionClass = 'gap-1 px-2.5 py-1.5 text-xs'
 export const queueClient = { locale: workspaceLocale, messages: workspaceQueueText, activity: queueActivity }
+export const queueTabs = [
+  { id: 'scheduled', label: queueText.scheduledTab },
+  { id: 'drafts', label: queueText.draftsTab },
+  { id: 'published', label: queueText.publishedTab },
+  { id: 'attention', label: queueText.attentionTab },
+]
 export const errorStateText = workspaceErrorStateText
 </script>
 
@@ -76,12 +82,12 @@ export const errorStateText = workspaceErrorStateText
     <section class="bg-panel border border-line rounded-2xl shadow-sm" x-cloak x-show="listVisible()">
       <header class="flex flex-wrap gap-3 items-center justify-between p-2.5 border-b border-line">
         <TabList label="{{ queueText.tablist }}" variant="none" className="flex flex-wrap gap-1" :show="!activeSearch()" :value="tab()" @change="setTab">
-          <span class="contents" x-for="entry in tabs()" :key="entry.id">
-            <Tab variant="pills" className="inline-flex gap-1.5 items-center min-h-8" controls="queue-results" :id="'queue-tab-' + entry.id" :data-value="entry.id" :data-tone="entry.tone" data-queue-tab>
-              <span :text="entry.label"></span>
-              <span class="px-1.5 min-w-8 tabular-nums text-center text-xs rounded-full" data-queue-tab-count :text="entry.count"></span>
+          @foreach (queueTabs as entry)
+            <Tab variant="pills" className="inline-flex gap-1.5 items-center min-h-8" controls="queue-results" id="queue-tab-{{ entry.id }}" value="{{ entry.id }}" :data-tone="'{{ entry.id }}' === 'attention' && tabCounts().attention ? 'danger' : ''" data-queue-tab>
+              <span>{{ entry.label }}</span>
+              <span class="px-1.5 min-w-8 tabular-nums text-center text-xs rounded-full" data-queue-tab-count :text="tabCounts()['{{ entry.id }}']"></span>
             </Tab>
-          </span>
+          @endforeach
         </TabList>
         <h2 class="m-0 px-1 font-semibold text-ui" x-show="activeSearch()">{{ queueText.searchResults }}</h2>
         <div class="flex gap-2 items-center">
@@ -598,14 +604,10 @@ export const errorStateText = workspaceErrorStateText
       if (which === 'published') return row.status === 'published'
       return row.status === 'scheduled' || row.status === 'publishing'
     }
-    const tabs = derived(() => {
-      const count = (which: string) => rows().filter(row => inTab(row, which)).length
-      return [
-        { id: 'scheduled', label: queueCopy.scheduledTab, count: count('scheduled'), tone: '' },
-        { id: 'drafts', label: queueCopy.draftsTab, count: count('drafts'), tone: '' },
-        { id: 'published', label: queueCopy.publishedTab, count: count('published'), tone: '' },
-        { id: 'attention', label: queueCopy.attentionTab, count: count('attention'), tone: count('attention') ? 'danger' : '' },
-      ]
+    const tabCounts = derived(() => {
+      const queueRows = rows()
+      const count = (which: QueueTab) => queueRows.filter(row => inTab(row, which)).length
+      return { scheduled: count('scheduled'), drafts: count('drafts'), published: count('published'), attention: count('attention') }
     })
     const visible = derived(() => activeSearch() ? rows() : rows().filter(row => inTab(row, tab())))
     const listVisible = derived(() => Boolean(activeSearch()) || view() === 'list')
