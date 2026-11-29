@@ -4796,9 +4796,29 @@ async function checkRejectedPublishInputs(cdp: Cdp): Promise<void> {
       throw new Error(`Publishing invalid thread input should return 422 with “${error}”. Got ${JSON.stringify(result)}.`)
   }
 
-  using fixture = new Database(database, { readonly: true })
+  using fixture = new Database(database)
   if (fixture.query('SELECT id FROM posts WHERE body IN (?, ?, ?, ?)').get(text, lead, reply, variant))
     throw new Error('The rejected publishing request wrote a post.')
+
+  const disconnected = fixture.query<{ id: number }, [string]>(`INSERT INTO social_identities (uuid, provider, handle, auth_status)
+    VALUES (?, 'mastodon', 'disconnected.example', 'revoked') RETURNING id`).get(crypto.randomUUID())!
+  try {
+    const result = await evaluate<{ status: number, error: string }>(cdp, `(async () => {
+      const body = new URLSearchParams({ text: 'Disconnected destination fixture', providers: 'mastodon:${disconnected.id}' })
+      const response = await fetch('/api/postline/queue', { method: 'POST', body })
+      return { status: response.status, error: (await response.json()).error }
+    })()`)
+    const expected = spanishWorkspace
+      ? 'La cuenta @disconnected.example de Mastodon está desconectada. Vuelve a conectarla en Configuración > Canales.'
+      : 'Mastodon account @disconnected.example was disconnected. Reconnect it under Settings, Channels.'
+    if (result.status !== 422 || result.error !== expected)
+      throw new Error(`Queueing to a disconnected account should return 422 with “${expected}”. Got ${JSON.stringify(result)}.`)
+    if (fixture.query("SELECT id FROM posts WHERE body = 'Disconnected destination fixture'").get())
+      throw new Error('Queueing to a disconnected account wrote a post.')
+  }
+  finally {
+    fixture.query('DELETE FROM social_identities WHERE id = ?').run(disconnected.id)
+  }
 }
 
 async function checkSetupProviderRetry(cdp: Cdp): Promise<void> {

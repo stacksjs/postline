@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { UserFacingError } from '../../app/Support/Http/user-error'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
 import { describeNetworkError, explainNetworkError, networkReason } from '../../app/Support/Social/network-errors'
 
 const apiError = (status: number, body: unknown = ''): Error =>
@@ -8,7 +10,7 @@ describe('what kind of failure it was', () => {
   test('X refusing a duplicate is a duplicate, not a signed-out account', () => {
     const explained = explainNetworkError('twitter', apiError(403, { detail: 'You are not allowed to create a Tweet with duplicate content.', type: 'about:blank', title: 'Forbidden', status: 403 }))
     expect(explained.kind).toBe('duplicate')
-    expect(explained.message).toContain('duplicate')
+    expect(explained.message).toContain(workspaceLocale === 'es' ? 'duplicado' : 'duplicate')
   })
 
   test('only a rejected sign-in is expired', () => {
@@ -49,7 +51,9 @@ describe('what the owner reads', () => {
 
   test('the network\'s own reason is quoted when it is a sentence', () => {
     const message = describeNetworkError('mastodon', apiError(422, { error: 'Validation failed: Text character limit of 500 exceeded' }))
-    expect(message).toBe('Mastodon rejected the post. Mastodon said: Validation failed: Text character limit of 500 exceeded. Edit it and try again.')
+    expect(message).toBe(workspaceLocale === 'es'
+      ? 'Mastodon rechazó la publicación. Mastodon indicó: Validation failed: Text character limit of 500 exceeded. Edítala y vuelve a intentarlo.'
+      : 'Mastodon rejected the post. Mastodon said: Validation failed: Text character limit of 500 exceeded. Edit it and try again.')
   })
 
   test('a code or a dump is not quoted as a reason', () => {
@@ -60,14 +64,20 @@ describe('what the owner reads', () => {
   })
 
   test('says what to do', () => {
-    expect(describeNetworkError('twitter', apiError(401))).toBe('X no longer accepts this sign-in. Connect the account again under Settings, Channels.')
-    expect(describeNetworkError('threads', apiError(429))).toContain('try again later')
-    expect(describeNetworkError('linkedin', new TypeError('fetch failed'))).toBe('Postline could not reach LinkedIn. It will try again shortly.')
+    expect(describeNetworkError('twitter', apiError(401))).toBe(workspaceLocale === 'es'
+      ? 'X ya no acepta este inicio de sesión. Vuelve a conectar la cuenta en Configuración > Canales.'
+      : 'X no longer accepts this sign-in. Connect the account again under Settings, Channels.')
+    expect(describeNetworkError('threads', apiError(429))).toContain(workspaceLocale === 'es' ? 'intentarlo más tarde' : 'try again later')
+    expect(describeNetworkError('linkedin', new TypeError('fetch failed'))).toBe(workspaceLocale === 'es'
+      ? 'Postline no pudo conectarse con LinkedIn. Volverá a intentarlo en breve.'
+      : 'Postline could not reach LinkedIn. It will try again shortly.')
   })
 
   test('a message Postline wrote itself passes through unchanged', () => {
     expect(describeNetworkError('twitter', new Error('Connect X/Twitter before publishing.'))).toBe('Connect X/Twitter before publishing.')
     expect(describeNetworkError('mastodon', new Error('Posts on hachyderm.io must be 500 characters or fewer.'))).toBe('Posts on hachyderm.io must be 500 characters or fewer.')
+    const reconnect = 'Vuelve a conectar la cuenta en Configuración > Canales.'
+    expect(describeNetworkError('mastodon', new UserFacingError(reconnect))).toBe(reconnect)
   })
 })
 
@@ -75,9 +85,23 @@ describe('the same failure, named for what Postline was doing (#134)', () => {
   test('a rate limit while deleting says deleting, and while searching says searching', async () => {
     const { describeNetworkError } = await import('../../app/Support/Social/network-errors')
     const limited = Object.assign(new Error('Too Many Requests'), { status: 429 })
-    expect(describeNetworkError('twitter', limited, 'delete')).toContain('delete posts')
-    expect(describeNetworkError('mastodon', limited, 'search')).toContain('search')
-    expect(describeNetworkError('bluesky', limited, 'read')).toContain('read messages')
+    expect(describeNetworkError('twitter', limited, 'delete')).toContain(workspaceLocale === 'es' ? 'eliminar publicaciones' : 'delete posts')
+    expect(describeNetworkError('mastodon', limited, 'search')).toContain(workspaceLocale === 'es' ? 'búsquedas' : 'search')
+    expect(describeNetworkError('bluesky', limited, 'read')).toContain(workspaceLocale === 'es' ? 'leer mensajes' : 'read messages')
+  })
+
+  test('a manual metrics refresh tells the owner when to retry', () => {
+    const message = describeNetworkError('linkedin', apiError(503), 'metrics')
+    expect(message).toBe(workspaceLocale === 'es'
+      ? 'LinkedIn está teniendo problemas (503). Vuelve a intentarlo más tarde.'
+      : 'LinkedIn is having trouble right now (503). Try again later.')
+  })
+
+  test('a rejected delete describes the delete', () => {
+    const message = describeNetworkError('mastodon', apiError(422, { error: 'Validation failed: this entry is unavailable.' }), 'delete')
+    expect(message).toBe(workspaceLocale === 'es'
+      ? 'Mastodon no pudo eliminar esta publicación (422). Mastodon indicó: Validation failed: this entry is unavailable.'
+      : 'Mastodon could not delete this post (422). Mastodon said: Validation failed: this entry is unavailable.')
   })
 
   test('a raw API body is never passed on', async () => {
@@ -85,7 +109,7 @@ describe('the same failure, named for what Postline was doing (#134)', () => {
     const raw = new Error('{"errors":[{"code":"InternalError","message":"stack trace follows"}]}')
     const message = describeNetworkError('bluesky', raw, 'read')
     expect(message).not.toContain('{')
-    expect(message).toBe('Bluesky could not load your messages.')
+    expect(message).toBe(workspaceLocale === 'es' ? 'Bluesky no pudo cargar tus mensajes.' : 'Bluesky could not load your messages.')
     // Postline's own sentences pass through as they are.
     expect(describeNetworkError('threads', new Error('Threads cannot list your whole post history to Postline.'), 'delete')).toBe('Threads cannot list your whole post history to Postline.')
   })

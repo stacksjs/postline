@@ -61,6 +61,7 @@ export const workspaceQueuePanelsText = workspaceI18n.tm('workspace.queuePanels'
 export const workspaceActivityText = workspaceI18n.tm('workspace.activity') as typeof en.workspace.activity
 export const workspaceTimelineText = workspaceI18n.tm('workspace.timeline') as typeof en.workspace.timeline
 export const workspaceListeningText = workspaceI18n.tm('workspace.listening') as typeof en.workspace.listening
+export const workspaceNetworkErrors = workspaceI18n.tm('workspace.networkErrors') as typeof en.workspace.networkErrors
 export const workspaceListeningErrors = workspaceI18n.tm('workspace.listeningErrors') as typeof en.workspace.listeningErrors
 export const workspaceAnalyticsText = workspaceI18n.tm('workspace.analytics') as typeof en.workspace.analytics
 export const workspaceAccountErrors = workspaceI18n.tm('workspace.accountErrors') as typeof en.workspace.accountErrors

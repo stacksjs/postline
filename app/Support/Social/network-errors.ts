@@ -15,7 +15,7 @@
 import type { SocialErrorKind } from '@stacksjs/socials'
 import { classifySocialError, networkReason } from '@stacksjs/socials'
 import { UserFacingError } from '../Http/user-error'
-import { workspaceText } from '../Localization/workspace'
+import { workspaceNetworkErrors as copy, workspaceText } from '../Localization/workspace'
 
 export { networkReason }
 
@@ -34,27 +34,10 @@ const NAMES: Record<string, string> = {
   linkedin: 'LinkedIn',
   instagram: 'Instagram',
   threads: 'Threads',
-  blog: 'The blog',
 }
 
-/**
- * Explain a publish failure on `provider`.
- *
- * An error with no HTTP status that is not a network fault is one Postline
- * raised itself ("Connect X before publishing.", "Posts must be 280
- * characters or fewer."). It is already written for the owner and passes
- * through as it is.
- */
 /** What Postline was doing when the network said no, so the message names it. */
 export type NetworkAction = 'post' | 'delete' | 'read' | 'search' | 'metrics' | 'comment'
-
-const DOING: Record<Exclude<NetworkAction, 'search'>, { thing: string, verb: string }> = {
-  post: { thing: 'take this post', verb: 'post' },
-  comment: { thing: 'add the first comment', verb: 'comment' },
-  delete: { thing: 'delete this post', verb: 'delete posts' },
-  read: { thing: 'load your messages', verb: 'read messages' },
-  metrics: { thing: 'load engagement metrics', verb: 'read engagement metrics' },
-}
 
 /**
  * A message thrown by Postline's own code reads well as it is; a network's
@@ -64,8 +47,7 @@ function readable(message: string): boolean {
   return Boolean(message) && message.length <= 300 && !/[{}<>]|\n\s+at /.test(message)
 }
 
-function searchFailure(provider: string, name: string, error: unknown, kind: NetworkErrorKind, status?: number): string {
-  if (error instanceof UserFacingError) return error.message
+function searchFailure(provider: string, name: string, kind: NetworkErrorKind, status?: number): string {
   const values = { provider: name, status }
   switch (kind) {
     case 'expired':
@@ -83,37 +65,49 @@ function searchFailure(provider: string, name: string, error: unknown, kind: Net
 }
 
 export function explainNetworkError(provider: string, error: unknown, action: NetworkAction = 'post'): NetworkErrorExplanation {
-  const name = NAMES[provider] || provider
+  const name = provider === 'blog' ? copy.blog : NAMES[provider] || provider
   const { kind, status, reason } = classifySocialError(error)
+  if (error instanceof UserFacingError)
+    return { kind, message: error.message }
   if (action === 'search')
-    return { kind, message: searchFailure(provider, name, error, kind, status) }
+    return { kind, message: searchFailure(provider, name, kind, status) }
 
-  const doing = DOING[action]
+  const { thing, verb } = copy.actions[action]
   const own = String((error as { message?: unknown } | null)?.message ?? error ?? '')
+  const detail = reason && readable(reason)
+    ? workspaceText('workspace.networkErrors.detail', { provider: name, reason })
+    : ''
+  const values = { provider: name, thing, verb, detail, status: status ? ` (${status})` : '' }
 
-  if (!status && kind === 'unknown')
-    return { kind, message: readable(own) ? own : `${name} could not ${doing.thing}.` }
+  if (!status && kind === 'unknown' && readable(own))
+    return { kind, message: own }
 
-  const said = reason && readable(reason) ? ` ${name} said: ${reason}.` : ''
   switch (kind) {
     case 'expired':
-      return { kind, message: `${name} no longer accepts this sign-in. Connect the account again under Settings, Channels.` }
+      return { kind, message: workspaceText('workspace.networkErrors.expired', values) }
     case 'permission':
-      return { kind, message: `${name} did not allow this.${said} Check that the app or token has permission to ${doing.verb}, then try again.` }
-    case 'rate-limited':
-      return { kind, message: `${name} is limiting how often Postline can ${doing.verb} right now. ${action === 'comment' ? 'Try again later.' : 'It will try again later.'}` }
+      return { kind, message: workspaceText('workspace.networkErrors.permission', values) }
+    case 'rate-limited': {
+      const retry = action === 'post' ? copy.retryLater : copy.tryAgain
+      return { kind, message: workspaceText('workspace.networkErrors.rateLimited', { ...values, retry }) }
+    }
     case 'duplicate':
-      return { kind, message: `${name} refused this as a duplicate of a post already there. Change the text, or leave it: the earlier post is up.` }
+      if (action === 'post') return { kind, message: workspaceText('workspace.networkErrors.duplicate', values) }
+      break
     case 'media':
-      return { kind, message: `${name} would not take the image.${said} Try a smaller file or a different format.` }
+      if (action === 'post') return { kind, message: workspaceText('workspace.networkErrors.media', values) }
+      break
     case 'content':
-      if (action === 'comment') return { kind, message: `${name} rejected the comment.${said}` }
-      return { kind, message: `${name} rejected the post.${said} Edit it and try again.` }
-    case 'temporary':
-      return { kind, message: status ? `${name} is having trouble right now (${status}). Postline will try again shortly.` : `Postline could not reach ${name}. It will try again shortly.` }
-    default:
-      return { kind, message: `${name} could not ${doing.thing}${status ? ` (${status})` : ''}.${said}` }
+      if (action === 'post') return { kind, message: workspaceText('workspace.networkErrors.rejectedPost', values) }
+      if (action === 'comment') return { kind, message: workspaceText('workspace.networkErrors.rejectedComment', values) }
+      break
+    case 'temporary': {
+      const retry = action === 'post' ? copy.retrySoon : copy.tryAgain
+      const key = status ? 'temporary' : action === 'post' ? 'unreachablePost' : 'unreachable'
+      return { kind, message: workspaceText(`workspace.networkErrors.${key}`, { provider: name, status, retry }) }
+    }
   }
+  return { kind, message: workspaceText('workspace.networkErrors.failed', values) }
 }
 
 export function describeNetworkError(provider: string, error: unknown, action: NetworkAction = 'post'): string {

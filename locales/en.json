@@ -184,6 +184,49 @@
       "schedulerRunning": "The scheduler is running.",
       "schedulerNotRunning": "The scheduler is not running."
     },
+    "networkErrors": {
+      "blog": "The blog",
+      "actions": {
+        "post": {
+          "thing": "take this post",
+          "verb": "post"
+        },
+        "comment": {
+          "thing": "add the first comment",
+          "verb": "comment"
+        },
+        "delete": {
+          "thing": "delete this post",
+          "verb": "delete posts"
+        },
+        "read": {
+          "thing": "load your messages",
+          "verb": "read messages"
+        },
+        "metrics": {
+          "thing": "load engagement metrics",
+          "verb": "read engagement metrics"
+        }
+      },
+      "detail": " {provider} said: {reason}.",
+      "expired": "{provider} no longer accepts this sign-in. Connect the account again under Settings, Channels.",
+      "permission": "{provider} did not allow this.{detail} Check that the app or token has permission to {verb}, then try again.",
+      "rateLimited": "{provider} is limiting how often Postline can {verb} right now. {retry}",
+      "duplicate": "{provider} refused this as a duplicate of a post already there. Change the text, or leave it: the earlier post is up.",
+      "media": "{provider} would not take the image.{detail} Try a smaller file or a different format.",
+      "rejectedComment": "{provider} rejected the comment.{detail}",
+      "rejectedPost": "{provider} rejected the post.{detail} Edit it and try again.",
+      "temporary": "{provider} is having trouble right now ({status}). {retry}",
+      "unreachable": "Postline could not reach {provider}. {retry}",
+      "unreachablePost": "Postline could not reach {provider}. It will try again shortly.",
+      "retrySoon": "Postline will try again shortly.",
+      "retryLater": "It will try again later.",
+      "tryAgain": "Try again later.",
+      "failed": "{provider} could not {thing}{status}.{detail}",
+      "accountMissing": "That {provider} account is not connected.",
+      "accountDisconnected": "{provider} account @{handle} was disconnected. Reconnect it under Settings, Channels.",
+      "accountReconnect": "{provider} account @{handle} needs reconnecting under Settings, Channels."
+    },
     "listeningErrors": {
       "nameRequired": "Give this listening rule a name.",
       "keywordRequired": "Add at least one keyword with two or more characters.",

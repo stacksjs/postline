@@ -355,7 +355,8 @@ export async function markIdentityExpired(identity: IdentityLike): Promise<void>
 
 /** The error a service returns when an explicitly chosen account is unusable. */
 export function unavailableAccountError(label: string, row: IdentityLike | undefined): Error {
-  if (!row) return new Error(`That ${label} account is not connected.`)
-  if (row.auth_status === 'revoked') return new Error(`${label} account @${row.handle.replace(/^@/, '')} was disconnected. Reconnect it on the Accounts page.`)
-  return new Error(`${label} account @${row.handle.replace(/^@/, '')} needs reconnecting on the Accounts page.`)
+  if (!row) return new UserFacingError(workspaceText('workspace.networkErrors.accountMissing', { provider: label }))
+  const handle = row.handle.replace(/^@/, '')
+  const key = row.auth_status === 'revoked' ? 'accountDisconnected' : 'accountReconnect'
+  return new UserFacingError(workspaceText(`workspace.networkErrors.${key}`, { provider: label, handle }))
 }

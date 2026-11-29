@@ -184,6 +184,49 @@
       "schedulerRunning": "El programador está en funcionamiento.",
       "schedulerNotRunning": "El programador está detenido."
     },
+    "networkErrors": {
+      "blog": "El blog",
+      "actions": {
+        "post": {
+          "thing": "aceptar esta publicación",
+          "verb": "publicar"
+        },
+        "comment": {
+          "thing": "añadir el primer comentario",
+          "verb": "comentar"
+        },
+        "delete": {
+          "thing": "eliminar esta publicación",
+          "verb": "eliminar publicaciones"
+        },
+        "read": {
+          "thing": "cargar tus mensajes",
+          "verb": "leer mensajes"
+        },
+        "metrics": {
+          "thing": "cargar las métricas de interacción",
+          "verb": "leer las métricas de interacción"
+        }
+      },
+      "detail": " {provider} indicó: {reason}.",
+      "expired": "{provider} ya no acepta este inicio de sesión. Vuelve a conectar la cuenta en Configuración > Canales.",
+      "permission": "{provider} rechazó la solicitud.{detail} Comprueba que la aplicación o el token tenga permiso para {verb} y vuelve a intentarlo.",
+      "rateLimited": "{provider} está limitando la frecuencia con la que Postline puede {verb}. {retry}",
+      "duplicate": "{provider} rechazó la publicación porque es un duplicado. Cambia el texto si quieres publicar otra.",
+      "media": "{provider} rechazó la imagen.{detail} Prueba con un archivo más pequeño o con otro formato.",
+      "rejectedComment": "{provider} rechazó el comentario.{detail}",
+      "rejectedPost": "{provider} rechazó la publicación.{detail} Edítala y vuelve a intentarlo.",
+      "temporary": "{provider} está teniendo problemas ({status}). {retry}",
+      "unreachable": "Postline no pudo conectarse con {provider}. {retry}",
+      "unreachablePost": "Postline no pudo conectarse con {provider}. Volverá a intentarlo en breve.",
+      "retrySoon": "Postline volverá a intentarlo en breve.",
+      "retryLater": "Postline volverá a intentarlo más tarde.",
+      "tryAgain": "Vuelve a intentarlo más tarde.",
+      "failed": "{provider} no pudo {thing}{status}.{detail}",
+      "accountMissing": "Esa cuenta de {provider} no está conectada.",
+      "accountDisconnected": "La cuenta @{handle} de {provider} está desconectada. Vuelve a conectarla en Configuración > Canales.",
+      "accountReconnect": "Vuelve a conectar la cuenta @{handle} de {provider} en Configuración > Canales."
+    },
     "listeningErrors": {
       "nameRequired": "Dale un nombre a la regla de escucha.",
       "keywordRequired": "Añade al menos una palabra clave de dos caracteres o más.",
