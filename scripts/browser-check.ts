@@ -2565,7 +2565,9 @@ async function checkInstagramPagePicker(cdp: Cdp): Promise<void> {
         if (selection.state !== '${state}' || selection.page_id !== '701')
           return Response.json({ ok: false, error: 'Unexpected Page selection' }, { status: 422 })
         sessionStorage.setItem('test-instagram-page', selection.page_id)
-        return Response.json({ ok: true, data: { handle: 'second.page' } })
+        return new Promise(resolve => {
+          window.releaseInstagramChoice = () => resolve(Response.json({ ok: true, data: { handle: 'second.page' } }))
+        })
       }
       if (url.searchParams.get('state') !== '${state}')
         return Response.json({ ok: false, error: 'Missing connection state' }, { status: 422 })
@@ -2607,13 +2609,23 @@ async function checkInstagramPagePicker(cdp: Cdp): Promise<void> {
     })()`)
     const submit = `${picker}.querySelector('button[type="submit"]')`
     await waitUntil('The chosen Instagram Page can be connected', () => evaluate<boolean>(cdp, `!${submit}.disabled`), 5_000)
+    const pickerDocument = await evaluate<number>(cdp, 'performance.timeOrigin')
     await evaluate(cdp, `${submit}.focus()`)
     await pressKey(cdp, 'Enter', 13)
-    await waitUntil('Instagram connects the selected Page and clears the picker', () => evaluate<boolean>(cdp, `
+    await waitUntil('Instagram submits the selected Page and marks the form busy', () => evaluate<boolean>(cdp, `
       sessionStorage.getItem('test-instagram-page') === '701'
-        && [...document.querySelectorAll('[data-workspace-channels] [role="status"]')]
-          .some(status => status.getClientRects().length && status.textContent.includes('Instagram connected.'))
+        && typeof window.releaseInstagramChoice === 'function'
+        && ${picker}?.querySelector('form')?.getAttribute('aria-busy') === 'true'
+        && ${submit}?.disabled`), 5_000)
+    await evaluate(cdp, 'window.releaseInstagramChoice()')
+    await waitUntil('Instagram reloads Channels and clears the Page picker after connecting', () => evaluate<boolean>(cdp, `
+      performance.timeOrigin !== ${pickerDocument} && location.pathname === '/settings'
+        && new URLSearchParams(location.search).get('pane') === 'channels'
         && !document.querySelector('#instagram-page-choice-title')?.getClientRects().length`), 5_000)
+    await waitUntil('Channels announces that Instagram is connected', () => evaluate<boolean>(cdp, `
+      [...document.querySelectorAll('[data-workspace-channels] [role="status"]')]
+          .some(status => status.getClientRects().length && status.textContent.includes('Instagram connected.'))
+    `), 5_000)
   }
   finally {
     await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier })
