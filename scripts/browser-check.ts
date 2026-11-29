@@ -4458,6 +4458,10 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       data: { stats: { minSample: 3 }, totalPosts: 0, series: [], channelMix: [], windows: [], posts: [], page: 1, pageCount: 0 },
     },
     { route: 'writing', page: 'blog', path: '/api/postline/blog', fragments: ['writing-posts'], title: 'No blog posts yet', loading: 'Loading blog posts', data: { items: [] } },
+    {
+      route: 'listening', path: '/api/postline/listening', fragments: ['listening-watches', 'listening-mentions'],
+      title: 'Create your first listening rule', loading: 'Loading mentions', data: { monitors: [], mentions: [], nextOffset: null },
+    },
   ]
   for (const view of views) {
     const fragments = view.fragments ?? []
@@ -4730,24 +4734,38 @@ async function checkSpanishInbox(cdp: Cdp): Promise<void> {
 }
 
 async function checkSpanishListening(cdp: Cdp): Promise<void> {
-  const fixture = new Database(database)
-  try {
+  let monitorId: number
+  {
+    using fixture = new Database(database)
     const monitor = fixture.query(`INSERT INTO keyword_monitors (uuid, name, keywords, providers, last_checked_at)
       VALUES (?, 'Marca de prueba', '["Postline"]', '["bluesky"]', datetime('now', '-3 minutes')) RETURNING id`)
       .get(crypto.randomUUID()) as { id: number }
+    monitorId = monitor.id
+  }
+
+  const listening = "document.querySelector('[data-testid=listening-page][lang=es]')"
+  const mentions = `${listening}?.querySelector('[aria-label="Menciones de palabras clave"]')`
+  const watch = `[...${listening}.querySelectorAll('aside button')].find(button => button.innerText.includes('Marca de prueba'))`
+  const withoutMentions = await auditPage(`${site}/listening`, { cdp })
+  for (const error of withoutMentions.errors) fail('listening', 'Spanish empty mentions', error)
+  for (const request of withoutMentions.failed) fail('listening', 'Spanish empty mentions', request)
+  await waitUntil('Listening shows a saved watch while its mentions are empty', () => evaluate<boolean>(cdp, `
+    Boolean(${watch}?.getClientRects().length && ${mentions}?.querySelector('[data-stx-empty-state]')?.getClientRects().length)
+  `), 5_000)
+  if (production && !await evaluate<boolean>(cdp, `
+    document.querySelector('[data-stx-fragment="request:listening-mentions"]')?.childNodes.length === 0
+  `)) fail('listening', 'Spanish empty mentions', 'the saved watch fetched the empty mention list')
+
+  {
+    using fixture = new Database(database)
     fixture.query(`INSERT INTO keyword_mentions (uuid, keyword_monitor_id, provider, remote_uri, url, author_handle, body, matched_keywords, posted_at)
       VALUES (?, ?, 'bluesky', 'at://did:plc:fixture/app.bsky.feed.post/es-mention', ?, 'autora.example', 'Una mención de Postline', '["Postline"]', datetime('now', '-3 minutes'))`)
-      .run(crypto.randomUUID(), monitor.id, 'https://bsky.app/profile/autora.example/post/es-mention')
-  }
-  finally {
-    fixture.close()
+      .run(crypto.randomUUID(), monitorId, 'https://bsky.app/profile/autora.example/post/es-mention')
   }
 
   const report = await auditPage(`${site}/listening`, { cdp })
   for (const error of report.errors) fail('listening', 'Spanish', error)
   for (const request of report.failed) fail('listening', 'Spanish', request)
-  const listening = "document.querySelector('[data-testid=listening-page][lang=es]')"
-  const mentions = `${listening}?.querySelector('[aria-label="Menciones de palabras clave"]')`
   await waitUntil('Spanish Listening shows the mention, watch count, and last check', () => evaluate<boolean>(cdp, `
     document.title === 'Postline - Escucha'
       && ${listening}?.querySelector('h1')?.textContent === 'Escucha social'
@@ -4756,7 +4774,6 @@ async function checkSpanishListening(cdp: Cdp): Promise<void> {
       && ${mentions}?.querySelector('select[aria-label="Regla"] option')?.textContent === 'Todas las reglas'
       && ${mentions}?.querySelector('article a[aria-label="Abrir mención"]')?.getClientRects().length > 0
   `), 5_000)
-  const watch = `[...${listening}.querySelectorAll('aside button')].find(button => button.innerText.includes('Marca de prueba'))`
   await evaluate(cdp, `${watch}.focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The Spanish watch opens in the editor from the keyboard', () => evaluate<boolean>(cdp, `

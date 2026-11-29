@@ -72,15 +72,17 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
 
         <section class="overflow-hidden bg-panel border border-line rounded-2xl shadow-sm" x-show="monitors().length">
           <header class="px-4 py-3 border-b border-line"><h2 class="m-0 font-semibold text-ink text-sm">{{ listeningText.savedWatches }}</h2></header>
-          <div class="divide-line divide-y">
-            <div x-for="monitor in monitors()" :key="monitor.id">
-              <WorkspaceActionButton :aria-current="monitor.id === draftId() ? 'true' : 'false'" @click="selectMonitor(monitor)">
-                <span class="flex gap-2 items-center justify-between"><strong class="text-ink text-ui" :text="monitor.name"></strong><span class="px-2 py-0.5 font-semibold text-xs rounded-full" :class="monitor.status === 'active' ? 'text-success bg-success-soft' : 'text-muted bg-panel-2'" :text="copy.statuses[monitor.status] || monitor.status"></span></span>
-                <span class="line-clamp-2 text-muted text-xs" :text="monitor.keywords.join(', ')"></span>
-                <span class="flex gap-2 items-center text-muted text-xs"><span :text="words.t('unreadCount', { count: monitor.unreadCount })"></span><span>·</span><span :text="monitor.providers.map(providerLabel).join(', ')"></span></span>
-              </WorkspaceActionButton>
+          <WorkspaceDeferredContent name="listening-watches" :active="monitors().length > 0">
+            <div class="divide-line divide-y">
+              <div x-for="monitor in monitors()" :key="monitor.id">
+                <WorkspaceActionButton :aria-current="monitor.id === draftId() ? 'true' : 'false'" @click="selectMonitor(monitor)">
+                  <span class="flex gap-2 items-center justify-between"><strong class="text-ink text-ui" :text="monitor.name"></strong><span class="px-2 py-0.5 font-semibold text-xs rounded-full" :class="monitor.status === 'active' ? 'text-success bg-success-soft' : 'text-muted bg-panel-2'" :text="copy.statuses[monitor.status] || monitor.status"></span></span>
+                  <span class="line-clamp-2 text-muted text-xs" :text="monitor.keywords.join(', ')"></span>
+                  <span class="flex gap-2 items-center text-muted text-xs"><span :text="words.t('unreadCount', { count: monitor.unreadCount })"></span><span>·</span><span :text="monitor.providers.map(providerLabel).join(', ')"></span></span>
+                </WorkspaceActionButton>
+              </div>
             </div>
-          </div>
+          </WorkspaceDeferredContent>
         </section>
       </aside>
 
@@ -103,27 +105,29 @@ export const listeningClient = { locale: workspaceLocale, messages: workspaceLis
             <Button variant="secondary" size="sm" :show="activeCount()" :loading="scanning()" @click="runScan">{{ listeningText.runScan }}</Button>
           </EmptyState>
 
-          <div class="divide-line divide-y" x-show="!loading() && filteredMentions().length">
-            <article class="grid gap-3 p-4 hover:bg-panel-2/45 transition-colors" x-for="mention in filteredMentions()" :data-command-context="mention.authorName || mention.authorHandle" :class="mention.status === 'unread' ? 'bg-info-soft' : ''">
-              <div class="flex gap-3 items-start">
-                <NetworkChip :provider="mention.provider" />
-                <div class="flex-1 min-w-0">
-                  <div class="flex flex-wrap gap-x-2 gap-y-1 items-center">
-                    <strong class="text-ink text-ui" :text="mention.authorName || `@${mention.authorHandle}`"></strong>
-                    <span class="text-muted text-xs" :text="`@${mention.authorHandle}`" x-show="mention.authorName"></span>
-                    <span class="text-muted text-xs">·</span><time class="text-muted text-xs" :datetime="mention.postedAt" :text="relativeTime(mention.postedAt, { fallback: copy.notYet, formatter: elapsed })"></time>
-                    <span class="h-2 w-2 bg-info-solid rounded-full" x-show="mention.status === 'unread'" aria-label="{{ listeningText.unread }}"></span>
+          <WorkspaceDeferredContent name="listening-mentions" :active="!loading() && filteredMentions().length > 0">
+            <div class="divide-line divide-y" x-show="!loading() && filteredMentions().length">
+              <article class="grid gap-3 p-4 hover:bg-panel-2/45 transition-colors" x-for="mention in filteredMentions()" :data-command-context="mention.authorName || mention.authorHandle" :class="mention.status === 'unread' ? 'bg-info-soft' : ''">
+                <div class="flex gap-3 items-start">
+                  <NetworkChip :provider="mention.provider" />
+                  <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap gap-x-2 gap-y-1 items-center">
+                      <strong class="text-ink text-ui" :text="mention.authorName || `@${mention.authorHandle}`"></strong>
+                      <span class="text-muted text-xs" :text="`@${mention.authorHandle}`" x-show="mention.authorName"></span>
+                      <span class="text-muted text-xs">·</span><time class="text-muted text-xs" :datetime="mention.postedAt" :text="relativeTime(mention.postedAt, { fallback: copy.notYet, formatter: elapsed })"></time>
+                      <span class="h-2 w-2 bg-info-solid rounded-full" x-show="mention.status === 'unread'" aria-label="{{ listeningText.unread }}"></span>
+                    </div>
+                    <p class="m-0 mt-2 leading-5 text-body text-ui whitespace-pre-line" :text="mention.body"></p>
+                    <div class="flex flex-wrap gap-1.5 mt-3"><span class="px-2 py-0.5 font-semibold text-note text-xs bg-note-soft border border-note-line rounded-full" x-for="keyword in mention.matchedKeywords" :text="keyword"></span></div>
                   </div>
-                  <p class="m-0 mt-2 leading-5 text-body text-ui whitespace-pre-line" :text="mention.body"></p>
-                  <div class="flex flex-wrap gap-1.5 mt-3"><span class="px-2 py-0.5 font-semibold text-note text-xs bg-note-soft border border-note-line rounded-full" x-for="keyword in mention.matchedKeywords" :text="keyword"></span></div>
+                  <a class="grid place-items-center shrink-0 h-8 w-8 text-muted hover:text-ink hover:bg-raised border border-line rounded-lg" :href="mention.url" target="_blank" rel="noopener noreferrer" aria-label="{{ listeningText.openMention }}" @click="markRead(mention.id)"><span class="h-4 w-4 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span></a>
                 </div>
-                <a class="grid place-items-center shrink-0 h-8 w-8 text-muted hover:text-ink hover:bg-raised border border-line rounded-lg" :href="mention.url" target="_blank" rel="noopener noreferrer" aria-label="{{ listeningText.openMention }}" @click="markRead(mention.id)"><span class="h-4 w-4 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span></a>
+              </article>
+              <div x-show="nextOffset() !== null">
+                <Button variant="ghost" size="sm" fullWidth="true" :loading="loadingMore()" :label="loadingMore() ? copy.loading : copy.moreMentions" @click="loadMoreMentions">{{ listeningText.moreMentions }}</Button>
               </div>
-            </article>
-            <div x-show="nextOffset() !== null">
-              <Button variant="ghost" size="sm" fullWidth="true" :loading="loadingMore()" :label="loadingMore() ? copy.loading : copy.moreMentions" @click="loadMoreMentions">{{ listeningText.moreMentions }}</Button>
             </div>
-          </div>
+          </WorkspaceDeferredContent>
           <p class="m-0 px-4 py-3 text-danger text-sm bg-danger-soft border-danger-line border-t" x-show="errorMessage()" :text="errorMessage()"></p>
         </Card>
       </section>
