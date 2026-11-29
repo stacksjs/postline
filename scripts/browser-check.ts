@@ -3292,6 +3292,20 @@ async function checkBrowserPasskey(cdp: Cdp): Promise<void> {
       document.querySelector('[data-security-message]')?.textContent === ${JSON.stringify(copy.duplicate)}
         && document.querySelectorAll('[data-passkey-row]').length === 1
         && !${addPasskey}.disabled`), 10_000)
+    await evaluate(cdp, "document.querySelector('[data-passkey-row] button').focus()")
+    await pressKey(cdp, 'Enter', 13)
+    const confirmation = "document.querySelector('[data-security-confirm]')"
+    const passwordName = spanishWorkspace ? 'Contraseña' : 'Password'
+    await waitUntil('Passkey removal shows the explicitly labelled password field', () => evaluate<boolean>(cdp, `
+      Boolean(${confirmation}?.getClientRects().length)
+        && ${confirmation}.querySelector('input[type=password]')?.labels?.[0]?.textContent.trim() === ${JSON.stringify(passwordName)}
+    `), 5_000)
+    const cancel = spanishWorkspace ? 'Cancelar' : 'Cancel'
+    await evaluate(cdp, `[...${confirmation}.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(cancel)}).focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('Cancelling passkey removal preserves the registered passkey', () => evaluate<boolean>(cdp, `
+      !${confirmation}?.getClientRects().length && document.querySelectorAll('[data-passkey-row]').length === 1
+    `), 5_000)
     await evaluate(cdp, "document.querySelector('[data-setting=sign-out] button').click()")
     const signIn = `[...document.querySelectorAll('[data-testid=login-page] button[type=button]')].find(button => button.innerText.trim() === ${JSON.stringify(copy.passkey)})`
     await waitUntil('The ready passkey sign-in button after signing out', () => evaluate<boolean>(cdp, `
@@ -5675,6 +5689,15 @@ async function checkSpanishSettings(cdp: Cdp): Promise<void> {
       && ${securitySetup}.querySelector('img')?.alt === 'Código QR para tu aplicación de autenticación'
       && ${securitySetup}.innerText.includes('Escanea el código con tu aplicación de autenticación')
   `), 5_000)
+  const codeName = 'Código de autenticación'
+  const { nodes } = await cdp.send<{ nodes: AccessibleControl[] }>('Accessibility.getFullAXTree')
+  if (!nodes.some(node => !node.ignored && node.role?.value === 'textbox' && node.name?.value === codeName))
+    throw new Error('The authenticator code field has no Spanish name in the accessibility tree.')
+  const recoveryLabel = await evaluate<string>(cdp, `
+    ${settings}.querySelector('[data-security-confirm] input[autocomplete=one-time-code]')?.labels?.[0]?.textContent.trim()
+  `)
+  if (recoveryLabel !== 'Código de autenticación o recuperación')
+    throw new Error('The recovery-code confirmation field has no Spanish label.')
   await evaluate(cdp, `[...${securitySetup}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Cancelar').focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Cancelling the Spanish authenticator setup leaves two-factor off', () => evaluate<boolean>(cdp, `(async () => {

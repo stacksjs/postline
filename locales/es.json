@@ -1379,6 +1379,8 @@
         "copyCodes": "Copiar",
         "codesSaved": "Ya los guardé",
         "passwordLabel": "Contraseña",
+        "authenticatorCode": "Código de autenticación",
+        "authenticatorOrRecoveryCode": "Código de autenticación o recuperación",
         "confirmSecurity": "Confirmar",
         "signOutHelp": "Al cerrar sesión se termina la sesión en el servidor y se borra de este navegador.",
         "signOutLabel": "Cerrar sesión en Postline",

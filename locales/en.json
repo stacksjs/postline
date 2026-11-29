@@ -1379,6 +1379,8 @@
         "copyCodes": "Copy",
         "codesSaved": "I Saved Them",
         "passwordLabel": "Password",
+        "authenticatorCode": "Authenticator code",
+        "authenticatorOrRecoveryCode": "Authenticator or recovery code",
         "confirmSecurity": "Confirm",
         "signOutHelp": "Signing out ends this session on the server and clears it from this browser.",
         "signOutLabel": "Sign out of Postline",

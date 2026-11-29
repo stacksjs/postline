@@ -280,7 +280,7 @@ export const settingsAppearanceOptions = [
             <img class="h-44 w-44 rounded-lg" :src="setupQr()" alt="{{ settingsText.qrLabel }}">
             <p class="m-0 text-muted text-xs">{{ settingsText.manualCode }} <code class="break-all text-body" :text="setupSecret()"></code></p>
             <div class="flex flex-wrap gap-2 items-center">
-              <TextInput variant="mac" v-model:value="setupCode" placeholder="123456" autocomplete="one-time-code" maxlength="6" data-two-factor-setup-code />
+              <TextInput variant="mac" label="{{ settingsText.authenticatorCode }}" v-model:value="setupCode" placeholder="123456" autocomplete="one-time-code" inputmode="numeric" maxlength="6" data-two-factor-setup-code />
               <Button appearance="mac" variant="primary" :disabled="securityBusy() || setupCode().trim().length !== 6" @click="confirmTwoFactor">{{ settingsText.turnOn }}</Button>
               <Button appearance="mac" :disabled="securityBusy()" @click="cancelTwoFactorSetup">{{ settingsText.cancel }}</Button>
             </div>
@@ -308,8 +308,8 @@ export const settingsAppearanceOptions = [
         <div class="gap-2 mt-3 p-3 bg-panel-2 border border-line rounded-lg" :class="confirming() ? 'grid' : 'hidden'" data-security-confirm>
           <p class="m-0 text-body text-ui" :text="confirmPrompt()"></p>
           <div class="flex flex-wrap gap-2 items-center">
-            <span :class="confirming() === 'codes' ? 'hidden' : ''"><TextInput variant="mac" type="password" v-model:value="confirmValue" autocomplete="current-password" placeholder="{{ settingsText.passwordLabel }}" data-security-confirm-password /></span>
-            <span :class="confirming() === 'codes' ? '' : 'hidden'"><TextInput variant="mac" v-model:value="confirmValue" autocomplete="one-time-code" placeholder="123456" data-security-confirm-code /></span>
+            <span :class="confirming() === 'codes' ? 'hidden' : ''"><TextInput variant="mac" type="password" label="{{ settingsText.passwordLabel }}" v-model:value="confirmValue" autocomplete="current-password" data-security-confirm-password /></span>
+            <span :class="confirming() === 'codes' ? '' : 'hidden'"><TextInput variant="mac" label="{{ settingsText.authenticatorOrRecoveryCode }}" v-model:value="confirmValue" autocomplete="one-time-code" placeholder="123456" data-security-confirm-code /></span>
             <Button appearance="mac" variant="primary" :disabled="securityBusy() || !confirmValue().trim()" @click="runConfirmed">{{ settingsText.confirmSecurity }}</Button>
             <Button appearance="mac" :disabled="securityBusy()" @click="cancelConfirm">{{ settingsText.cancel }}</Button>
           </div>
