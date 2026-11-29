@@ -35,6 +35,7 @@ const desktop = useNativeDesktop()
 const nativeWindow = state<SidebarWindow | undefined>(undefined)
 const moreDialog = useRef('moreDialog')
 const moreOpen = state(false)
+const morePath = state(useRoute().path.replace(/\/$/, ''))
 const desktopWidth = useMediaQuery('(min-width: 1024px)')
 
 const bootstrap = workspaceBootstrapQuery()
@@ -69,6 +70,13 @@ function unreadBadge(href: string): string {
 onMount(refreshUnread)
 useEventListener('stx:load', refreshUnread)
 useInterval(refreshUnread, 60_000, { whileVisible: true })
+
+function syncMorePath() {
+  morePath.set(useRoute().path.replace(/\/$/, ''))
+}
+
+useEventListener('stx:navigate', syncMorePath)
+useEventListener('popstate', syncMorePath)
 
 function showMore() {
   moreDialog.current?.showModal()
@@ -122,28 +130,30 @@ effect(() => {
         <h2 id="workspace-more-title" class="m-0 font-semibold text-base">{{ shellText.moreViews }}</h2>
         <Button variant="secondary" size="sm" className="min-h-11" aria-label="{{ shellText.closeMenu }}" autofocus @click="closeMore">{{ shellText.closeMenu }}</Button>
       </header>
-      <nav class="grid gap-1.5 grid-cols-2" aria-label="{{ shellText.moreViews }}">
-        @foreach (moreLinks as link)
-          <a
-            href="{{ link.href }}"
-            class="flex min-w-0 gap-2 items-center px-3 min-h-11 font-medium text-ui rounded-xl hover:bg-panel-2 {{ link.active ? 'bg-nav-active text-ink' : 'text-body' }}"
-            data-stx-link
-            data-stx-exact-active-class="text-ink bg-nav-active"
-            aria-current="{{ link.active ? 'page' : 'false' }}"
-            @click="closeMore"
-            @if(link.settingsLink)
-              data-no-router
-            @endif
-          >
-            <span class="shrink-0 h-5 w-5 {{ link.icon }}" aria-hidden="true"></span>
-            <span class="flex-1 truncate">{{ link.label }}</span>
-            @if(link.href === '/listening')
-              <span class="px-1.5 min-w-5 font-semibold text-center text-on-accent text-xs bg-accent rounded-full" x-cloak x-show="unreadFor('/listening') > 0" :text="unreadBadge('/listening')" aria-hidden="true"></span>
-              <span class="sr-only" x-show="unreadFor('/listening') > 0" :text="unreadLabel('/listening')"></span>
-            @endif
-          </a>
-        @endforeach
-      </nav>
+      <WorkspaceDeferredContent name="workspace-more-links" :active="moreOpen()">
+        <nav class="grid gap-1.5 grid-cols-2" aria-label="{{ shellText.moreViews }}" data-mobile-more-links>
+          @foreach (moreLinks as link)
+            <a
+              href="{{ link.href }}"
+              class="flex gap-2 items-center px-3 min-h-11 min-w-0 aria-[current=page]:text-ink font-medium text-body text-ui aria-[current=page]:bg-nav-active hover:bg-panel-2 rounded-xl"
+              data-stx-link
+              aria-current="{{ link.active ? 'page' : 'false' }}"
+              :aria-current="morePath() === '{{ link.href }}' ? 'page' : 'false'"
+              @click="closeMore"
+              @if(link.settingsLink)
+                data-no-router
+              @endif
+            >
+              <span class="shrink-0 h-5 w-5 {{ link.icon }}" aria-hidden="true"></span>
+              <span class="flex-1 truncate">{{ link.label }}</span>
+              @if(link.href === '/listening')
+                <span class="px-1.5 min-w-5 font-semibold text-center text-on-accent text-xs bg-accent rounded-full" x-cloak x-show="unreadFor('/listening') > 0" :text="unreadBadge('/listening')" aria-hidden="true"></span>
+                <span class="sr-only" x-show="unreadFor('/listening') > 0" :text="unreadLabel('/listening')"></span>
+              @endif
+            </a>
+          @endforeach
+        </nav>
+      </WorkspaceDeferredContent>
     </div>
   </dialog>
 

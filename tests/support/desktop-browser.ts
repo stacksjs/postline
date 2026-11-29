@@ -178,6 +178,7 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
     phase = 'reuse the named Settings window for a Channels link'
     await craft.window._call('loadURL', { url: `${origin}/composer` }, name)
     const profile = '[data-workspace-profile]'
+    await waitFor('hydrate the native workspace shell', `Boolean(document.querySelector('[data-postline-shell][data-shell-native="true"] ${profile}'))`)
     await activate(`${profile} summary`)
     await activate(`${profile} a[href="/settings"]`)
     await waitFor('open its own named window', `Boolean(document.querySelector('[data-testid="settings-page"]')) &&

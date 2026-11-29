@@ -3096,6 +3096,9 @@ async function checkPhoneNavigation(cdp: Cdp): Promise<void> {
     })()`), 5_000)
 
   const more = '[aria-controls="workspace-more"]'
+  if (production && !await evaluate<boolean>(cdp, `!document.querySelector('[data-mobile-more-links]') && Boolean(
+    document.querySelector('#workspace-more [data-stx-fragment="request:workspace-more-links"]'))`))
+    fail('queue', 'phone', 'the More dialog shipped unopened navigation')
   await evaluate(cdp, `document.querySelector('${more}').focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The More dialog and its focused Close button', () => evaluate<boolean>(cdp, `
@@ -3120,7 +3123,9 @@ async function checkPhoneNavigation(cdp: Cdp): Promise<void> {
   writeFileSync(join(out, 'queue-agenda-phone.png'), Buffer.from(agendaScreenshot.data, 'base64'))
 
   await evaluate(cdp, `document.querySelector('${more}').click()`)
-  await waitUntil('More reopens before choosing Analytics', () => evaluate<boolean>(cdp, `document.querySelector('#workspace-more').open`), 5_000)
+  await waitUntil('More loads the Analytics link', () => evaluate<boolean>(cdp, `
+    document.querySelector('#workspace-more[open] a[href="/analytics"]')?.getClientRects().length > 0
+  `), 5_000)
   await evaluate(cdp, `document.querySelector('#workspace-more a[href="/analytics"]').click()`)
   await waitUntil('The Analytics view opens and closes the menu', () => evaluate<boolean>(cdp, `
     location.pathname === '/analytics' && !document.querySelector('#workspace-more').open`), 10_000)
@@ -3133,6 +3138,8 @@ async function checkPhoneNavigation(cdp: Cdp): Promise<void> {
   await pressKey(cdp, 'Enter', 13)
   const settings = "document.querySelector('#workspace-more[open] a[href=\"/settings\"]')"
   await waitUntil('Settings is available in the phone navigation', () => evaluate<boolean>(cdp, `Boolean(${settings}?.getClientRects().length)`), 5_000)
+  if (!await evaluate<boolean>(cdp, `document.querySelector('#workspace-more[open] a[href="/analytics"]')?.getAttribute('aria-current') === 'page'`))
+    fail('analytics', 'phone', 'More did not announce Analytics as the current view after client navigation')
   await evaluate(cdp, `${settings}.focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The phone Settings link loads the Settings document', () => evaluate<boolean>(cdp, `
@@ -3274,6 +3281,9 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
   })()`), 5_000)
   const select = `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Select posts')`
   const checkboxes = `[...document.querySelectorAll('#queue-results input[type=checkbox][aria-label^="Select Bulk move fixture"]')]`
+  if (production && !await evaluate<boolean>(cdp, `!document.querySelector('[data-queue-selection-schedule]') && Boolean(
+    document.querySelector('[data-stx-fragment="request:queue-selection-schedule"]'))`))
+    fail('queue', 'rescheduling', 'the initial list shipped unopened bulk scheduling controls')
   await waitUntil('Five scheduled posts with the selection control', () => evaluate<boolean>(cdp, `
     ${checkboxes}.length === 5 && ${select}.getClientRects().length > 0`), 5_000)
   await evaluate(cdp, `${select}.click(); ${checkboxes}.forEach(checkbox => checkbox.click())`)
@@ -5360,6 +5370,7 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Spanish mobile menu', () => evaluate<boolean>(cdp, `
       document.querySelector('#workspace-more[open] h2')?.textContent === 'Más vistas'
+        && document.querySelector('#workspace-more[open] [data-mobile-more-links] a[href="/analytics"]')?.textContent.trim() === 'Estadísticas'
     `), 5_000)
 
     await cdp.send('Emulation.clearDeviceMetricsOverride')

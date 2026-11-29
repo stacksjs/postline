@@ -90,17 +90,21 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
       </header>
       <div class="flex flex-wrap gap-2 items-end p-3 border-b border-line" x-show="selectionOpen()">
         <span class="self-center font-semibold text-muted text-xs" role="status" :text="queueWords.t('selectedCount', { count: selectedPosts().length })"></span>
-        <Button size="sm" className="min-h-9" :show="hasScheduledRows()" :disabled="!canReschedule() || queueChanging()" @click="rescheduleSelection({ days: 7 })">
-          {{ queueText.moveWeek }}
-        </Button>
-        <form class="flex flex-wrap gap-2 items-end" x-show="hasScheduledRows()" @submit.prevent="rescheduleSelection({ date: rescheduleDate() })">
-          <WorkspaceDeferredContent name="queue-feed-selection" :active="selectionOpen() && hasScheduledRows()">
-            <PostlineDatePicker :value="rescheduleDate" :timeZone="zone" @change="selectRescheduleDate" />
+        <div class="contents" x-show="hasScheduledRows()">
+          <WorkspaceDeferredContent name="queue-selection-schedule" :active="selectionOpen() && hasScheduledRows()">
+            <div class="flex flex-wrap gap-2 items-end" data-queue-selection-schedule>
+              <Button size="sm" className="min-h-9" disabled="true" :disabled="!canReschedule() || queueChanging()" @click="rescheduleSelection({ days: 7 })">
+                {{ queueText.moveWeek }}
+              </Button>
+              <form class="flex flex-wrap gap-2 items-end" @submit.prevent="rescheduleSelection({ date: rescheduleDate() })">
+                <PostlineDatePicker :value="rescheduleDate" :timeZone="zone" @change="selectRescheduleDate" />
+                <Button variant="secondary" size="sm" className="min-h-9" type="submit" disabled="true" :disabled="!canReschedule() || !rescheduleDate() || queueChanging()">
+                  {{ queueText.moveDate }}
+                </Button>
+              </form>
+            </div>
           </WorkspaceDeferredContent>
-          <Button variant="secondary" size="sm" className="min-h-9" type="submit" :disabled="!canReschedule() || !rescheduleDate() || queueChanging()">
-            {{ queueText.moveDate }}
-          </Button>
-        </form>
+        </div>
         <Button variant="danger" size="sm" className="min-h-9" :disabled="!selectedPosts().length || queueChanging()" @click="deleteSelected">
           {{ queueText.deleteSelected }}
         </Button>
