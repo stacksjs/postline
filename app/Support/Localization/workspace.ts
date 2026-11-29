@@ -49,6 +49,8 @@ export function workspaceRoutePath(url: string): string {
   return (URL.parse(url, 'http://localhost')?.pathname ?? '/').replace(/\/$/, '') || '/'
 }
 
+export const workspaceFetchErrors = workspaceI18n.tm('workspace.fetchErrors') as typeof en.workspace.fetchErrors
+export const workspaceCleanupErrors = workspaceI18n.tm('workspace.cleanupErrors') as typeof en.workspace.cleanupErrors
 export const workspaceErrorStateText = workspaceI18n.tm('workspace.errorState') as typeof en.workspace.errorState
 export const workspaceQueueText = workspaceI18n.tm('workspace.queue') as typeof en.workspace.queue
 export const workspaceQueueErrors = workspaceI18n.tm('workspace.queueErrors') as typeof en.workspace.queueErrors

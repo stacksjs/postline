@@ -7,7 +7,7 @@
  * moment it is submitted, so a post never sits in the queue pointing somewhere
  * a driver must not be sent.
  */
-import { workspaceLocale } from '../Localization/workspace'
+import { workspaceFetchErrors, workspaceLocale, workspaceText } from '../Localization/workspace'
 import { composerMediaText } from './media-messages'
 import { assertPublicHttpUrl, safeFetch, UnsafeUrlError } from '../Http/safe-fetch'
 import { MAX_IMAGE_BYTES, MAX_POST_IMAGES } from './media-rules'
@@ -75,7 +75,7 @@ export async function readImageInput(request: ImageRequest): Promise<ImageInput>
       await assertPublicHttpUrl(url)
     }
     catch (error) {
-      return { ok: false, error: error instanceof UnsafeUrlError ? `Image address: ${error.message}` : 'That image address cannot be used.' }
+      return { ok: false, error: error instanceof UnsafeUrlError ? workspaceText('workspace.fetchErrors.imageAddress', { reason: error.message }) : workspaceFetchErrors.invalidImageAddress }
     }
   }
 

@@ -1,6 +1,7 @@
 import type { SocialProvider } from '../Support/Social/types'
 import type { PurgeResult, PurgeScope } from './Social/PurgeService'
 import { db } from '@stacksjs/database'
+import { workspaceCleanupErrors, workspaceText } from '../Support/Localization/workspace'
 import { PURGEABLE_PROVIDERS, postPurge } from './Social/PurgeService'
 import { ensureAccount, now } from './Social/support'
 
@@ -72,7 +73,7 @@ function parseProviders(value: unknown): SocialProvider[] {
 export function normalizeDays(value: unknown): number {
   const days = Math.floor(Number(value))
   if (!Number.isFinite(days) || days < MIN_RETENTION_DAYS || days > MAX_RETENTION_DAYS)
-    throw new Error(`Keep posts for between ${MIN_RETENTION_DAYS} and ${MAX_RETENTION_DAYS} days.`)
+    throw new Error(workspaceText('workspace.cleanupErrors.retentionRange', { minimum: MIN_RETENTION_DAYS, maximum: MAX_RETENTION_DAYS }))
   return days
 }
 
@@ -127,13 +128,13 @@ export function resolveRetentionSave(input: SaveRetentionInput, current: Retenti
 
   const unsupported = providers.filter(provider => !PURGEABLE_PROVIDERS.includes(provider))
   if (unsupported.length)
-    throw new Error(`These networks cannot delete posts through their API: ${unsupported.join(', ')}.`)
+    throw new Error(workspaceText('workspace.cleanupErrors.unsupportedNetworks', { providers: unsupported.join(', ') }))
 
   const next: RetentionSettings = { enabled, days, providers, scope }
   if (widensDeletion(next, current) && input.acknowledged !== true) {
     throw new Error(current.enabled
-      ? 'This change deletes more posts than before. Confirm that they will be permanently deleted.'
-      : 'Confirm that posts will be permanently deleted before turning automatic deletion on.')
+      ? workspaceCleanupErrors.confirmWiderDeletion
+      : workspaceCleanupErrors.confirmAutomaticDeletion)
   }
 
   return next
@@ -200,7 +201,7 @@ export class RetentionService {
   /** What the daily job calls. A no-op unless the owner turned it on. */
   async run(): Promise<RetentionRunResult> {
     const settings = await this.get()
-    if (!settings.enabled) return { ran: false, reason: 'Automatic deletion is off.' }
+    if (!settings.enabled) return { ran: false, reason: workspaceCleanupErrors.automaticDeletionOff }
 
     const result = await postPurge.purgeOlderThan({
       olderThanDays: settings.days,

@@ -2,6 +2,7 @@ import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions'
 import { response } from '@stacksjs/router'
 import { UnsafeUrlError } from '../../Support/Http/safe-fetch'
+import { workspaceFetchErrors } from '../../Support/Localization/workspace'
 import { fetchLinkPreview } from '../../Support/Social/link-preview'
 
 export default new Action({
@@ -18,7 +19,7 @@ export default new Action({
       // on; anything else is a network or parsing failure they cannot act on.
       return response.json({
         ok: false,
-        error: error instanceof UnsafeUrlError ? error.message : 'That link could not be previewed.',
+        error: error instanceof UnsafeUrlError ? error.message : workspaceFetchErrors.previewFailed,
       }, { status: 422 })
     }
   },

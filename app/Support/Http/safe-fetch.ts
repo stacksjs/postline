@@ -13,6 +13,7 @@
  */
 import { lookup } from 'node:dns/promises'
 import { isIP } from 'node:net'
+import { workspaceFetchErrors } from '../Localization/workspace'
 
 export class UnsafeUrlError extends Error {}
 
@@ -84,18 +85,18 @@ async function resolvePublicTarget(value: string, resolve: Resolver = systemReso
     url = new URL(value)
   }
   catch {
-    throw new UnsafeUrlError('That is not a valid web address.')
+    throw new UnsafeUrlError(workspaceFetchErrors.invalidAddress)
   }
 
   if (url.protocol !== 'http:' && url.protocol !== 'https:')
-    throw new UnsafeUrlError('Only http and https addresses can be used.')
+    throw new UnsafeUrlError(workspaceFetchErrors.protocol)
   if (url.username || url.password)
-    throw new UnsafeUrlError('Addresses with a username or password cannot be used.')
+    throw new UnsafeUrlError(workspaceFetchErrors.credentials)
 
   const hostname = url.hostname.replace(/^\[|\]$/g, '')
   const lower = hostname.toLowerCase()
   if (!lower || lower === 'localhost' || /\.(?:localhost|local|internal|lan|home|test)$/.test(lower))
-    throw new UnsafeUrlError('That address is not on the public internet.')
+    throw new UnsafeUrlError(workspaceFetchErrors.publicAddress)
 
   let addresses: string[]
   if (isIP(hostname)) {
@@ -106,12 +107,12 @@ async function resolvePublicTarget(value: string, resolve: Resolver = systemReso
       addresses = await resolve(hostname)
     }
     catch {
-      throw new UnsafeUrlError('That address could not be found.')
+      throw new UnsafeUrlError(workspaceFetchErrors.addressNotFound)
     }
   }
 
   if (addresses.length === 0 || addresses.some(isPrivateAddress))
-    throw new UnsafeUrlError('That address is not on the public internet.')
+    throw new UnsafeUrlError(workspaceFetchErrors.publicAddress)
 
   return { url, addresses }
 }
@@ -219,11 +220,11 @@ async function follow(value: string, options: SafeFetchOptions, signal: AbortSig
       const location = response.headers.get('location')
       await response.body?.cancel().catch(() => {})
       if (options.redirect === 'error')
-        throw new UnsafeUrlError('That address returned an unexpected redirect.')
+        throw new UnsafeUrlError(workspaceFetchErrors.unexpectedRedirect)
       if (!location)
-        throw new UnsafeUrlError('That address redirected nowhere.')
+        throw new UnsafeUrlError(workspaceFetchErrors.missingRedirect)
       if (hop >= MAX_REDIRECTS)
-        throw new UnsafeUrlError('That address redirected too many times.')
+        throw new UnsafeUrlError(workspaceFetchErrors.redirectLimit)
       target = await resolvePublicTarget(new URL(location, target.url).toString(), options.resolve)
       continue
     }
@@ -242,7 +243,7 @@ async function follow(value: string, options: SafeFetchOptions, signal: AbortSig
 /** Fetch a caller-supplied URL with the deadline covering DNS, transport, and the body. */
 export async function safeFetch(value: string, options: SafeFetchOptions): Promise<SafeFetchResult> {
   const controller = new AbortController()
-  const deadline = new UnsafeUrlError('That address took too long to answer.')
+  const deadline = new UnsafeUrlError(workspaceFetchErrors.timeout)
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {

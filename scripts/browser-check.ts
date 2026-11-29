@@ -2570,11 +2570,20 @@ async function checkInstagramPagePicker(cdp: Cdp): Promise<void> {
       throw new Error('Channels opened the Instagram Page picker before consent needed it.')
     await evaluate(cdp, `(${connect}).focus()`)
     await pressKey(cdp, 'Enter', 13)
+    await waitUntil('The Mac opens Instagram consent in the browser', () => evaluate<boolean>(cdp, `
+      Boolean(sessionStorage.getItem('test-instagram-browser')?.includes('/desktop-network-consent/launch?ticket=instagram-consent'))
+    `), 5_000)
+    await waitUntil('Instagram consent returns to the Channels picker', () => evaluate<boolean>(cdp, `
+      location.pathname === '/settings'
+        && new URLSearchParams(location.search).get('pane') === 'channels'
+        && new URLSearchParams(location.search).get('instagram') === 'choose'
+        && new URLSearchParams(location.search).get('instagram_state') === '${state}'
+    `), 5_000)
     await waitUntil('The Instagram Page picker shows both authorized Pages', () => evaluate<boolean>(cdp, `
       Boolean(${picker}?.getClientRects().length
-        && sessionStorage.getItem('test-instagram-browser')?.includes('/desktop-network-consent/launch?ticket=instagram-consent')
-        && ${picker}.querySelector('select')?.options[2]?.textContent.includes('Second Page · @second.page')
-        && ${picker}.querySelector('button[type="submit"]').disabled)`), 5_000)
+        && ${picker}.querySelector('select')?.options[1]?.textContent === 'First Page · @first.page'
+        && ${picker}.querySelector('select')?.options[2]?.textContent === 'Second Page · @second.page'
+        && ${picker}.querySelector('button[type="submit"]')?.disabled)`), 5_000)
     await evaluate(cdp, `(() => {
       const select = ${picker}.querySelector('select')
       select.value = '701'
@@ -5441,6 +5450,17 @@ async function checkSpanishChannels(cdp: Cdp): Promise<void> {
       && document.querySelector('[data-purge-confirmation-actions] button')?.disabled === true
       && document.querySelector('[data-purge-hint]')?.innerText === 'La vista previa no encontró publicaciones para eliminar.'
   `), 5_000)
+  const rejection = await evaluate<{ status: number, error: string }>(cdp, `(async () => {
+    const preview = await fetch('/api/postline/purge/preview?scope=tracked&providers=blog').then(response => response.json())
+    if (preview.data?.matched !== 0 || preview.data?.confirmation !== 'DELETE 0 POSTS'
+      || preview.data?.providers[0]?.skippedReason !== 'Gestiona las entradas desde el Blog.')
+      throw new Error('Expected the empty Blog preview and Spanish skip reason.')
+    const body = new URLSearchParams({ scope: 'tracked', providers: 'blog', preview_token: preview.data.previewToken, confirmation: 'incorrect' })
+    const response = await fetch('/api/postline/purge', { method: 'POST', body })
+    return { status: response.status, error: (await response.json()).error }
+  })()`)
+  if (rejection.status !== 422 || rejection.error !== 'Escribe «DELETE 0 POSTS» para confirmar. No se eliminó ninguna publicación.')
+    throw new Error('Cleanup confirmation did not return the Spanish message with the exact phrase.')
 }
 
 async function checkSpanishCampaigns(cdp: Cdp): Promise<void> {
@@ -5549,6 +5569,8 @@ async function checkSpanishSettings(cdp: Cdp): Promise<void> {
     },
     { path: '/settings/ai', fields: { provider: 'invalid' }, message: 'Elige Anthropic, OpenAI u Ollama.' },
     { path: '/settings/ai', fields: { model: 'a'.repeat(121) }, message: 'El nombre del modelo es demasiado largo.' },
+    { path: '/settings/retention', fields: { days: '0' }, message: 'Conserva las publicaciones entre 1 y 3650 días.' },
+    { path: '/purge', fields: { scope: 'tracked' }, message: 'Genera una vista previa primero. No se eliminó ninguna publicación.' },
   ])
   const persistedName = await evaluate<string>(cdp, `fetch('/api/postline/settings/workspace').then(response => response.json()).then(payload => payload.data?.workspaceName)`)
   if (persistedName !== 'Taller de publicaciones')
@@ -5795,6 +5817,18 @@ async function checkSpanishComposerAttachments(cdp: Cdp): Promise<void> {
   })()`)
   if (invalid.status !== 422 || invalid.error !== 'Adjunta un archivo MP4 que contenga una pista de video.')
     throw new Error('The Queue API did not return the Spanish video validation message.')
+  await checkSpanishRejectedPosts(cdp, [{
+    path: '/queue',
+    fields: { providers: 'blog', text: 'Validación de dirección', image_url: 'http://localhost/' },
+    message: 'Revisa la dirección de la imagen. Esa dirección no es accesible desde internet.',
+  }])
+  const preview = await evaluate<{ status: number, error: string }>(cdp, `(async () => {
+    const query = new URLSearchParams({ url: 'dirección no válida' })
+    const response = await fetch('/api/postline/bluesky/link-preview?' + query)
+    return { status: response.status, error: (await response.json()).error }
+  })()`)
+  if (preview.status !== 422 || preview.error !== 'Esa dirección web no es válida.')
+    throw new Error('Link preview validation did not return the Spanish invalid-address message.')
   await evaluate(cdp, "localStorage.removeItem('postline:composer-draft:v1')")
 }
 

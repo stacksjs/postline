@@ -2,6 +2,7 @@ import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions'
 import { response } from '@stacksjs/router'
 import { postPurge } from '../../Services/Social/PurgeService'
+import { workspaceCleanupErrors } from '../../Support/Localization/workspace'
 
 export default new Action({
   name: 'Postline Purge Cancel',
@@ -11,7 +12,7 @@ export default new Action({
   async handle(request: RequestInstance) {
     const runId = String(request.get('run') || '')
     if (!postPurge.cancel(runId))
-      return response.json({ ok: false, error: 'That deletion run is not running.' }, { status: 409 })
+      return response.json({ ok: false, error: workspaceCleanupErrors.inactiveRun }, { status: 409 })
     return response.json({ ok: true, data: postPurge.progress(runId) })
   },
 })

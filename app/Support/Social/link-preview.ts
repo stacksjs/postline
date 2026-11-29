@@ -5,6 +5,7 @@
  * person, and must not be able to reach this machine's own network.
  */
 import { safeFetch, UnsafeUrlError } from '../Http/safe-fetch'
+import { workspaceText } from '../Localization/workspace'
 
 const META_RE = /<meta\s+[^>]*(?:property|name)=["']([^"']+)["'][^>]*content=["']([^"']*)["'][^>]*>|<meta\s+[^>]*content=["']([^"']*)["'][^>]*(?:property|name)=["']([^"']+)["'][^>]*>/gi
 const TITLE_RE = /<title[^>]*>([^<]*)<\/title>/i
@@ -70,7 +71,7 @@ export async function fetchLinkPreview(address: string): Promise<LinkPreview> {
   })
 
   if (fetched.status < 200 || fetched.status >= 300)
-    throw new UnsafeUrlError(`That page answered with an error (${fetched.status}).`)
+    throw new UnsafeUrlError(workspaceText('workspace.fetchErrors.pageStatus', { status: fetched.status }))
 
   return parseLinkPreview(new TextDecoder().decode(fetched.bytes), fetched.url)
 }

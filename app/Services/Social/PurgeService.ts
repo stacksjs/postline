@@ -11,6 +11,7 @@ import { mastodon } from './MastodonService'
 import { threads } from './ThreadsService'
 import { ensureAccount, now, uuid } from './support'
 import { UserFacingError } from '../../Support/Http/user-error'
+import { workspaceCleanupErrors, workspaceText } from '../../Support/Localization/workspace'
 import { twitter } from './TwitterService'
 import { describeNetworkError } from '../../Support/Social/network-errors'
 
@@ -80,25 +81,25 @@ function signClaims(claims: PreviewClaims): string {
 export function readPreviewToken(token: unknown, expected: { scope: PurgeScope, providers: string[], olderThanDays: number | null }, nowMs: number = Date.now()): PreviewClaims {
   const [body, signature] = String(token || '').split('.')
   if (!body || !signature)
-    throw new UserFacingError('Run a preview first. Nothing was deleted.')
+    throw new UserFacingError(workspaceCleanupErrors.previewRequired)
   const valid = new Bun.CryptoHasher('sha256', previewKey()).update(body).digest('base64url')
   if (valid.length !== signature.length || !timingSafeEqual(Buffer.from(valid), Buffer.from(signature)))
-    throw new UserFacingError('That preview is not one this Postline made. Run the preview again. Nothing was deleted.')
+    throw new UserFacingError(workspaceCleanupErrors.previewUnknown)
 
   let claims: PreviewClaims
   try {
     claims = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'))
   }
   catch {
-    throw new UserFacingError('Run the preview again. Nothing was deleted.')
+    throw new UserFacingError(workspaceCleanupErrors.previewInvalid)
   }
   if (nowMs - claims.issuedAt > PREVIEW_TTL_MS)
-    throw new UserFacingError('That preview is more than 15 minutes old. Run it again. Nothing was deleted.')
+    throw new UserFacingError(workspaceCleanupErrors.previewOld)
   const same = claims.scope === expected.scope
     && claims.olderThanDays === expected.olderThanDays
     && [...claims.providers].sort().join(',') === [...expected.providers].sort().join(',')
   if (!same)
-    throw new UserFacingError('The selection changed since the preview. Run the preview again. Nothing was deleted.')
+    throw new UserFacingError(workspaceCleanupErrors.selectionChanged)
   return claims
 }
 
@@ -114,10 +115,10 @@ export const PURGEABLE_PROVIDERS: SocialProvider[] = ['bluesky', 'twitter', 'mas
  * translated into an actionable skip reason at run time.
  */
 const UNSUPPORTED_REASONS: Partial<Record<SocialProvider, string>> = {
-  instagram: 'The Instagram Graph API cannot delete feed posts — remove them in the Instagram app.',
-  facebook: 'Facebook is not a connected publishing target.',
-  tiktok: 'TikTok is not a connected publishing target.',
-  blog: 'Blog posts are managed from the blog, not the purge tool.',
+  instagram: workspaceCleanupErrors.instagramUnsupported,
+  facebook: workspaceCleanupErrors.facebookUnsupported,
+  tiktok: workspaceCleanupErrors.tiktokUnsupported,
+  blog: workspaceCleanupErrors.blogUnsupported,
 }
 
 /**
@@ -135,7 +136,7 @@ const CLEANUP_LEASE_MS = 2 * 60 * 60 * 1000
 
 function claimCleanup(): SocialOperationLease {
   const lease = acquireSocialOperationLease('cleanup', CLEANUP_LEASE_MS)
-  if (!lease) throw new UserFacingError('A deletion run is already in progress. Wait for it to finish, then try again.')
+  if (!lease) throw new UserFacingError(workspaceCleanupErrors.runInProgress)
   return lease
 }
 
@@ -293,7 +294,7 @@ function consumePreview(claims: PreviewClaims): CleanupPreviewAccount[] {
       .where('expires_at', '>', now()).returning('snapshot').executeTakeFirst()
     if (preview) return typeof preview.snapshot === 'string' ? JSON.parse(preview.snapshot) : preview.snapshot
   }
-  throw new UserFacingError('That preview was used or has expired. Run a new preview before deleting.')
+  throw new UserFacingError(workspaceCleanupErrors.previewUsed)
 }
 
 interface CleanupRunInput extends PurgeInput {
@@ -321,7 +322,7 @@ export function parseTimestamp(value: unknown): Date | null {
 export function cutoffFor(olderThanDays: number | undefined, from = new Date()): Date | null {
   if (olderThanDays === undefined || olderThanDays === null) return null
   const days = Number(olderThanDays)
-  if (!Number.isFinite(days) || days < 1) throw new Error('Age limit must be at least one day.')
+  if (!Number.isFinite(days) || days < 1) throw new Error(workspaceCleanupErrors.ageLimit)
   return new Date(from.getTime() - Math.floor(days) * 24 * 60 * 60 * 1000)
 }
 
@@ -437,9 +438,9 @@ export class PurgeService {
     })
     const phrase = purgeConfirmationFor(claims.matched)
     if (String(input.confirmation || '').trim() !== phrase)
-      throw new UserFacingError(`Type "${phrase}" to confirm. Nothing was deleted.`)
+      throw new UserFacingError(workspaceText('workspace.cleanupErrors.confirmPhrase', { phrase }))
     if (claims.matched === 0)
-      throw new UserFacingError('The preview matched no posts. Nothing was deleted.')
+      throw new UserFacingError(workspaceCleanupErrors.emptyPreview)
     const lease = claimCleanup()
     try {
       return { lease, approved: consumePreview(claims), limit: claims.matched }
@@ -457,7 +458,7 @@ export class PurgeService {
    * here so a schedule can never become a full wipe.
    */
   async purgeOlderThan(input: PurgeInput & { olderThanDays: number }): Promise<PurgeResult> {
-    if (!(Number(input.olderThanDays) >= 1)) throw new Error('Automatic deletion needs an age limit of at least one day.')
+    if (!(Number(input.olderThanDays) >= 1)) throw new Error(workspaceCleanupErrors.autoDeletionAgeLimit)
     return await this.run({ ...input, dryRun: false, trigger: 'schedule' })
   }
 
@@ -540,7 +541,7 @@ export class PurgeService {
     if (!requested?.length) return [...PURGEABLE_PROVIDERS]
 
     const unknown = requested.filter(provider => !(provider in UNSUPPORTED_REASONS) && !PURGEABLE_PROVIDERS.includes(provider))
-    if (unknown.length) throw new Error(`Unknown provider: ${unknown.join(', ')}.`)
+    if (unknown.length) throw new Error(workspaceText('workspace.cleanupErrors.unknownNetworks', { providers: unknown.join(', ') }))
 
     // De-duplicate while preserving the caller's order.
     return [...new Set(requested)]
@@ -578,7 +579,7 @@ export class PurgeService {
     }
 
     if (!result.supported) {
-      result.skippedReason = UNSUPPORTED_REASONS[provider] || `${provider} cannot delete posts through its API.`
+      result.skippedReason = UNSUPPORTED_REASONS[provider] || workspaceText('workspace.cleanupErrors.unsupportedNetwork', { provider })
       await this.recordRun(result, context, 'skipped')
       return result
     }
@@ -587,7 +588,7 @@ export class PurgeService {
     try {
       adapter = await this.adapterFor(provider, snapshot?.identityId ?? account?.id)
       if (snapshot && adapter.identityId !== snapshot.identityId)
-        throw new UserFacingError('Reconnect the account from the preview to delete its posts.')
+        throw new UserFacingError(workspaceCleanupErrors.reconnect)
     }
     catch (error) {
       result.skippedReason = describeNetworkError(provider, error, 'delete')
@@ -675,7 +676,7 @@ export class PurgeService {
       }
       if (!context.lease?.renew()) {
         result.truncated = true
-        result.skippedReason = 'The cleanup claim expired. Review this run before starting a new cleanup.'
+        result.skippedReason = workspaceCleanupErrors.claimExpired
         break
       }
       context.budget.left -= 1
@@ -709,7 +710,7 @@ export class PurgeService {
     if (provider === 'mastodon') return await mastodon.purgeAdapter(identityId)
     if (provider === 'linkedin') return await linkedin.purgeAdapter(identityId)
     if (provider === 'threads') return await threads.purgeAdapter(identityId)
-    throw new Error(`${provider} cannot delete posts through its API.`)
+    throw new Error(workspaceText('workspace.cleanupErrors.unsupportedNetwork', { provider }))
   }
 
   /**
