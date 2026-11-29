@@ -4390,6 +4390,39 @@ async function checkCampaignScheduling(cdp: Cdp): Promise<void> {
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Confirming delete removes the planned post', () => evaluate<boolean>(cdp, `
       !${post} && document.querySelector('#stx-toast-container')?.textContent.includes('Post removed')`), 5_000)
+
+    const queuedTitle = 'Queued campaign keyboard fixture'
+    await evaluate(cdp, `(async () => {
+      const write = async (path, body) => {
+        const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        const result = await response.json()
+        if (!response.ok) throw new Error('Could not queue the campaign fixture: ' + JSON.stringify(result))
+        return result.data
+      }
+      await write('/api/postline/campaigns/post', {
+        campaign_id: ${fixture.campaignId}, title: ${JSON.stringify(queuedTitle)}, body: 'An already queued campaign post.',
+        providers: ['blog'], status: 'ready', scheduled_at: '${fixture.addDay} 09:00:00',
+      })
+      const result = await write('/api/postline/campaigns/activate', { campaign_id: ${fixture.campaignId} })
+      if (result.queued !== 1) throw new Error('Could not queue the campaign fixture: ' + JSON.stringify(result))
+    })()`)
+    await auditPage(`${site}/campaigns`, { cdp })
+    const queuedRow = `[...document.querySelectorAll('[data-campaign-list-row]')].find(row => row.getClientRects().length && row.textContent.includes(${JSON.stringify(queuedTitle)}))`
+    await waitUntil('The queued campaign post is available in List view', () => evaluate<boolean>(cdp, `Boolean(${queuedRow})`), 5_000)
+    await evaluate(cdp, `${queuedRow}.focus()`)
+    await pressKey(cdp, ' ', 32)
+    await waitUntil('Opening a queued campaign post focuses Edit in Composer', () => evaluate<boolean>(cdp, `
+      document.activeElement?.getAttribute('href')?.startsWith('/composer?edit=')
+        && document.activeElement.textContent.trim() === 'Edit in Composer'`
+    ), 5_000)
+    const { nodes } = await cdp.send<{ nodes: AccessibleControl[] }>('Accessibility.getFullAXTree')
+    if (!nodes.some(node => !node.ignored && node.role?.value === 'link' && node.name?.value === 'Edit in Composer'
+      && node.description?.value === 'This post is already in Queue.'))
+      fail('campaigns', 'accessibility', 'Edit in Composer did not describe why the planned post is read-only')
+    await pressKey(cdp, 'Escape', 27)
+    await waitUntil('Closing the queued campaign post returns focus to its row', () => evaluate<boolean>(cdp, `
+      document.activeElement === ${queuedRow} && !document.querySelector('a[href^="/composer?edit="]')
+    `), 5_000)
   }
   finally {
     await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: recommendation.identifier })

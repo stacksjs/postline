@@ -284,12 +284,12 @@ export const errorStateText = workspaceErrorStateText
         </template>
         </WorkspaceDeferredContent>
 
-        <WorkspaceDeferredContent name="campaign-post-form" :active="panelMode() === 'post'" @loaded="focusPostTitle($event)">
+        <WorkspaceDeferredContent name="campaign-post-form" :active="panelMode() === 'post'" @loaded="focusPostPanel($event)">
         <template :if="panelMode() === 'post'">
         <section class="grid gap-4 p-4">
           <header class="flex gap-2.5 items-start">
             <span class="grid place-items-center shrink-0 size-9 text-info bg-info-soft rounded-xl" aria-hidden="true"><span class="size-5 i-hugeicons-edit-02"></span></span>
-            <div><h2 class="m-0 font-semibold text-ink text-ui" :text="postDraftId() ? copy.editPlannedPost : copy.addPlannedPost"></h2><p class="m-0 mt-0.5 text-muted text-xs" x-show="!queuedPostId()">{{ campaignText.editPostHelp }}</p><p class="m-0 mt-0.5 text-muted text-xs" x-show="queuedPostId()">{{ campaignText.alreadyQueued }}</p></div>
+            <div><h2 class="m-0 font-semibold text-ink text-ui" :text="postDraftId() ? copy.editPlannedPost : copy.addPlannedPost"></h2><p class="m-0 mt-0.5 text-muted text-xs" x-show="!queuedPostId()">{{ campaignText.editPostHelp }}</p><p class="m-0 mt-0.5 text-muted text-xs" id="campaign-post-queued-help" x-show="queuedPostId()">{{ campaignText.alreadyQueued }}</p></div>
           </header>
           <form class="grid gap-3" @submit="savePost($event)">
             <div class="flex gap-2 items-start p-2.5 text-success bg-success-soft border border-success-line rounded-xl" x-show="queuedPostId()">
@@ -338,7 +338,7 @@ export const errorStateText = workspaceErrorStateText
                 <Button variant="danger" size="sm" :loading="busyAction() === 'delete'" :disabled="busy()" :label="busyAction() === 'delete' ? copy.deleting : copy.deletePostLabel" @click="deletePost">{{ campaignCopy.deletePostLabel }}</Button>
               </span>
               <Button variant="secondary" size="sm" :disabled="busy()" @click="closePanel">{{ campaignText.close }}</Button>
-              <a class="inline-flex px-3 py-1.5 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl transition-colors" x-show="queuedPostId()" :href="`/composer?edit=${queuedPostId()}`" data-stx-link>{{ campaignText.editInComposer }}</a>
+              <a class="inline-flex px-3 py-1.5 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl transition-colors" x-show="queuedPostId()" :href="`/composer?edit=${queuedPostId()}`" aria-describedby="campaign-post-queued-help" ref="queuedPostLink" data-stx-link>{{ campaignText.editInComposer }}</a>
               <span x-show="!queuedPostId()">
                 <Button variant="primary" size="sm" type="submit" :loading="busyAction() === 'post'" :disabled="busy() || !postScheduledAt()" :label="busyAction() === 'post' ? copy.saving : copy.savePost">{{ campaignCopy.savePost }}</Button>
               </span>
@@ -647,6 +647,7 @@ export const errorStateText = workspaceErrorStateText
 
     const campaignPage = useRef<HTMLElement>('campaignPage')
     const postTitleInput = useRef<HTMLInputElement>('postTitleInput')
+    const queuedPostLink = useRef<HTMLAnchorElement>('queuedPostLink')
     let panelOpener: HTMLElement | undefined
 
     function focusedCampaignControl() {
@@ -655,13 +656,13 @@ export const errorStateText = workspaceErrorStateText
       return active instanceof HTMLElement && page?.contains(active) ? active : undefined
     }
 
-    function focusPostTitle(fragment?: HTMLElement) {
-      if (panelMode() !== 'post' || queuedPostId()) return
-      const field = postTitleInput.current
-      if (!field) return
-      const owner = field.ownerDocument
+    function focusPostPanel(fragment?: HTMLElement) {
+      if (panelMode() !== 'post') return
+      const target = queuedPostId() ? queuedPostLink.current : postTitleInput.current
+      if (!target) return
+      const owner = target.ownerDocument
       if (owner.activeElement === panelOpener || owner.activeElement === owner.body || owner.activeElement === fragment)
-        field.focus()
+        target.focus()
     }
 
     async function openPostForm(item, day) {
@@ -684,7 +685,7 @@ export const errorStateText = workspaceErrorStateText
       panelOpener = opener
       panelMode.set('post')
       openedWith = formSnapshot()
-      void nextTick(() => focusPostTitle())
+      void nextTick(() => focusPostPanel())
     }
 
     // Cards that open a post answer the keyboard as a button does (#160).
