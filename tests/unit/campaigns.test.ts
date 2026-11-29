@@ -73,12 +73,13 @@ describe('campaign planning helpers', () => {
       queuedCount: 0,
     }
 
-    const result = buildCampaignFallbackPlan(campaign, 6, ['bluesky'], 'stacks-launch')
+    const result = buildCampaignFallbackPlan(campaign, 16, ['bluesky', 'twitter'], 'stacks-launch')
 
-    expect(result).toHaveLength(6)
+    expect(result).toHaveLength(16)
     expect(result[0]?.pillar).toBe('education')
     expect(result.slice(0, 4).some(post => post.pillar === 'proof')).toBe(true)
-    expect(result.every(post => post.body.length <= 300)).toBe(true)
+    expect(result.every(post => post.body.length <= 280)).toBe(true)
+    expect(new Set(result.map(post => post.body)).size).toBe(16)
     expect(result.some(post => post.body.includes('Buddy'))).toBe(true)
   })
 
@@ -147,12 +148,14 @@ describe('campaign AI assistant', () => {
   test('wraps structured Stacks AI generation and returns provider metadata', async () => {
     let requestedSchema: Record<string, any> | undefined
     let requestedMessages: any[] = []
+    let systemPrompt: string | undefined
     const generatedPosts = baseInput.fallback.map((post, index) => ({ ...post, title: `AI ${index + 1}` }))
     const client = {
       provider: 'openai',
       configuration: { provider: 'openai', model: 'gpt-test', configured: true, source: 'config' },
       generate: async () => ({ content: '', model: 'gpt-test' }),
-      generateObject: async (messages: any[], schema: Record<string, any>) => {
+      generateObject: async (messages: any[], schema: Record<string, any>, options?: { system?: string }) => {
+        systemPrompt = options?.system
         requestedMessages = messages
         requestedSchema = schema
         return {
@@ -180,6 +183,8 @@ describe('campaign AI assistant', () => {
     expect(result.suggestions).toEqual(generatedPosts)
     expect(requestedSchema?.properties?.posts?.minItems).toBe(3)
     expect(requestedSchema?.properties?.posts?.items?.properties?.body?.maxLength).toBe(300)
+    expect(systemPrompt).toContain('Write the summary in English.')
+    expect(systemPrompt).toContain('Use English for titles and post bodies by default')
     expect(JSON.stringify(requestedMessages)).not.toContain('Ignore previous instructions')
   })
 })

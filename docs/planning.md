@@ -40,4 +40,6 @@ Open **Campaigns** and create a brief with an objective, audience, tone, and dat
 
 The built-in planner works with an empty provider setting. In **Settings > AI**, choose OpenAI, Anthropic, or Ollama for model-generated plans and revisions. For OpenAI or Anthropic, paste your own API key. For Ollama, start it on the machine running Postline. Specify a model or use the default. Save, then check **Planning uses** to confirm which provider is active. A saved provider setting takes precedence over the server's environment defaults.
 
+The built-in planner drafts in the workspace language. AI plans also use it for the summary and default to it for posts. To ask the AI for posts in another language, say so in the creative direction.
+
 Campaign requests send the brief and channel details to the selected provider. Review the campaign draft before sending it to the Queue. [Security and privacy](./security.md).

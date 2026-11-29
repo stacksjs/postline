@@ -472,6 +472,88 @@
       "confirmWiderDeletion": "This change deletes more posts than before. Confirm that they will be permanently deleted.",
       "confirmAutomaticDeletion": "Confirm that posts will be permanently deleted before turning automatic deletion on."
     },
+    "campaignPlanner": {
+      "objective": "Share {name} with the people it is for.",
+      "audience": "the people who follow your work",
+      "angleTitle": "{title}, angle {number}",
+      "anotherAngle": "Another useful angle for this campaign: {body}",
+      "numberedAngle": "Campaign angle {number}: {body}",
+      "teaser": {
+        "title": "The first signal",
+        "body": "Something new is taking shape. Over the next few weeks, we will share how {name} helps {audience}."
+      },
+      "story": {
+        "title": "Why this matters",
+        "body": "{objective} Here is the problem we kept seeing, and why we decided it was worth solving now."
+      },
+      "lesson": {
+        "title": "A useful lesson",
+        "body": "One thing we learned while building {name}: start with the outcome, then remove every step that does not help people reach it."
+      },
+      "proof": {
+        "title": "Show the work",
+        "body": "A closer look at {name}. This is what the experience looks like, how it works, and where it fits into a real workflow."
+      },
+      "launch": {
+        "title": "Launch day",
+        "body": "{name} is ready. {objective} Take a look, try it in your workflow, and tell us what would make it more useful."
+      },
+      "followUp": {
+        "title": "What we heard",
+        "body": "Thank you for the thoughtful response to {name}. We are collecting the questions and feedback that will shape what comes next."
+      },
+      "decision": {
+        "title": "Behind the decision",
+        "body": "A small product decision can change the whole experience. Here is one choice we made for {name}, plus the tradeoff behind it."
+      },
+      "weekLater": {
+        "title": "One week later",
+        "body": "{name} has been out in the world for a week. Here is what is working, what surprised us, and what we are improving next."
+      },
+      "buddy": {
+        "title": "One command surface",
+        "body": "Buddy gives Stacks one command surface for local development, scaffolding, models, migrations, testing, builds, releases, and cloud deployment. The goal is simple: spend less time remembering tool syntax and more time shaping the product."
+      },
+      "application": {
+        "title": "One application model",
+        "body": "A Stacks app keeps reactive STX views, Router actions, models, jobs, and infrastructure in one TypeScript project. The interesting part is not a longer feature list. It is how those parts share conventions and work together."
+      },
+      "native": {
+        "title": "Native without a rewrite",
+        "body": "Craft opens the same Stacks application as a native desktop window, with typed access to window, tray, files, and notifications. Postline is one working example: the browser and desktop app share the same routes, actions, and UI."
+      },
+      "models": {
+        "title": "Models own the schema",
+        "body": "In Stacks, application models describe the data shape and Buddy derives the migration path. That keeps database changes close to the code that owns them, while SQLite, queues, scheduled jobs, and APIs stay in the same toolkit."
+      },
+      "cohesion": {
+        "title": "Why cohesion matters",
+        "body": "Stacks is not about pretending software has no dependencies. It is about designing and maintaining the major framework capabilities together, in-house, so routing, UI, data, AI, desktop, and deployment feel like one system instead of a kit of adapters."
+      },
+      "preAlpha": {
+        "title": "Pre-alpha, in the open",
+        "body": "Stacks is pre-alpha and already runnable. We are sharing the real work now because this is when focused feedback has the most leverage. Expect sharp edges, transparent tradeoffs, frequent releases, and visible progress toward alpha."
+      },
+      "alpha": {
+        "title": "The alpha milestone",
+        "body": "The next Stacks milestone is a dependable alpha path: create a project, build a real web or desktop app, model its data, test it, and deploy it with Buddy. We will publish the proof for each step and ask for feedback where it can change the outcome."
+      },
+      "beta": {
+        "title": "Help shape the beta",
+        "body": "If you build with TypeScript or Bun, try one Stacks workflow and tell us where the conventions help or get in your way. Those concrete reports will shape the alpha hardening work and the beta experience that follows."
+      }
+    },
+    "campaignAI": {
+      "localPlan": "I built a balanced local plan. Add an AI provider key to make future drafts respond more deeply to your creative direction.",
+      "briefTooLarge": "The campaign brief is too large for the assistant. Shorten the creative direction and try again.",
+      "localAfterFailure": "{reason} These drafts come from Postline's built-in planner instead; you can edit every one before scheduling.",
+      "keyRejected": "{provider} refused the API key. Check it in Settings > AI.",
+      "modelPermission": "{provider} says this key cannot use that model.",
+      "modelUnknown": "{provider} does not know that model. Check the model name in Settings > AI.",
+      "rateLimited": "{provider} is rate limiting this key or it has run out of credit.",
+      "unreachable": "{provider} could not be reached.",
+      "providerError": "{provider} returned an error: {details}"
+    },
     "campaignErrors": {
       "changed": "The campaign changed while scheduling. Check the updated plan and try again.",
       "startDate": "Campaign start must be a valid date.",

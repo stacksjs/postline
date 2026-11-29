@@ -68,6 +68,8 @@ const env = {
   POSTLINE_BLOG_DIR: join(work, 'blog'),
   POSTLINE_MEDIA_DIR: join(work, 'media'),
   MAIL_MAILER: 'log',
+  AI_PROVIDER: 'openai',
+  OPENAI_API_KEY: '',
   PASSKEY_ORIGIN: site,
 }
 
@@ -5654,6 +5656,17 @@ async function checkSpanishCampaigns(cdp: Cdp): Promise<void> {
     document.querySelector('#stx-toast-container')?.textContent.includes('No se programaron publicaciones')
       && document.querySelector('#stx-toast-container')?.textContent.includes('Anuncio de prueba: sigue siendo una idea. Márcala como lista para programarla')
   `), 5_000)
+  const tools = `${page}.querySelector('[aria-label="Herramientas de campaña"]')`
+  const generate = `[...${tools}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Pedir otra secuencia')`
+  await waitUntil('The campaign can generate a local plan', () => evaluate<boolean>(cdp, `
+    Boolean((${generate})?.getClientRects().length) && !(${generate}).disabled
+  `), 5_000)
+  await evaluate(cdp, `(${generate}).focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('The local planner returns Spanish feedback and drafts', () => evaluate<boolean>(cdp, `
+    ${tools}.querySelector('[data-role="assistant"]')?.innerText.includes('Preparé un plan local equilibrado.')
+      && [...${plan}.querySelectorAll('article')].some(item => item.innerText.includes('El primer adelanto'))
+  `), 10_000)
 }
 
 async function checkSpanishSettings(cdp: Cdp): Promise<void> {

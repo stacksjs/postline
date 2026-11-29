@@ -191,29 +191,36 @@ export function buildCampaignFallbackPlan(
   strategy: CampaignAIStrategy = 'full-launch',
   existingPosts: CampaignPostView[] = [],
 ): PlanSuggestion[] {
-  const objective = campaign.objective || `Share ${campaign.name} with the people it is for.`
-  const audience = campaign.audience || 'the people who follow your work'
+  const name = campaign.name
+  const objective = campaign.objective || workspaceText('workspace.campaignPlanner.objective', { name })
+  const audience = campaign.audience || workspaceText('workspace.campaignPlanner.audience')
   const campaignDays = Math.max(0, Math.floor((Date.parse(campaign.endDate) - Date.parse(campaign.startDate)) / 86400000))
   const cadence = Math.max(1, Math.floor(Math.max(7, campaignDays) / Math.max(1, count - 1)))
-  const standardSeeds: Array<Omit<PlanSuggestion, 'offsetDays' | 'providers'>> = [
-    { title: 'The first signal', body: `Something new is taking shape. Over the next few weeks, we will share how ${campaign.name} helps ${audience}.`, pillar: 'teaser', time: '09:15' },
-    { title: 'Why this matters', body: `${objective} Here is the problem we kept seeing, and why we decided it was worth solving now.`, pillar: 'story', time: '10:30' },
-    { title: 'A useful lesson', body: `One thing we learned while building ${campaign.name}: start with the outcome, then remove every step that does not help people reach it.`, pillar: 'education', time: '09:45' },
-    { title: 'Show the work', body: `A closer look at ${campaign.name}. This is what the experience looks like, how it works, and where it fits into a real workflow.`, pillar: 'proof', time: '11:00' },
-    { title: 'Launch day', body: `${campaign.name} is ready. ${objective} Take a look, try it in your workflow, and tell us what would make it more useful.`, pillar: 'launch', time: '08:30' },
-    { title: 'What we heard', body: `Thank you for the thoughtful response to ${campaign.name}. We are collecting the questions and feedback that will shape what comes next.`, pillar: 'follow-up', time: '10:00' },
-    { title: 'Behind the decision', body: `A small product decision can change the whole experience. Here is one choice we made for ${campaign.name}, plus the tradeoff behind it.`, pillar: 'story', time: '09:30' },
-    { title: 'One week later', body: `${campaign.name} has been out in the world for a week. Here is what is working, what surprised us, and what we are improving next.`, pillar: 'follow-up', time: '10:15' },
+  const seed = (key: string, pillar: CampaignPillar, time: string) => ({
+    title: workspaceText(`workspace.campaignPlanner.${key}.title`),
+    body: workspaceText(`workspace.campaignPlanner.${key}.body`, { name, objective, audience }),
+    pillar,
+    time,
+  })
+  const standardSeeds = [
+    seed('teaser', 'teaser', '09:15'),
+    seed('story', 'story', '10:30'),
+    seed('lesson', 'education', '09:45'),
+    seed('proof', 'proof', '11:00'),
+    seed('launch', 'launch', '08:30'),
+    seed('followUp', 'follow-up', '10:00'),
+    seed('decision', 'story', '09:30'),
+    seed('weekLater', 'follow-up', '10:15'),
   ]
-  const stacksSeeds: Array<Omit<PlanSuggestion, 'offsetDays' | 'providers'>> = [
-    { title: 'One command surface', body: 'Buddy gives Stacks one command surface for local development, scaffolding, models, migrations, testing, builds, releases, and cloud deployment. The goal is simple: spend less time remembering tool syntax and more time shaping the product.', pillar: 'education', time: '09:45' },
-    { title: 'One application model', body: 'A Stacks app keeps reactive STX views, Router actions, models, jobs, and infrastructure in one TypeScript project. The interesting part is not a longer feature list. It is how those parts share conventions and work together.', pillar: 'proof', time: '11:00' },
-    { title: 'Native without a rewrite', body: 'Craft opens the same Stacks application as a native desktop window, with typed access to window, tray, files, and notifications. Postline is one working example: the browser and desktop app share the same routes, actions, and UI.', pillar: 'proof', time: '10:30' },
-    { title: 'Models own the schema', body: 'In Stacks, application models describe the data shape and Buddy derives the migration path. That keeps database changes close to the code that owns them, while SQLite, queues, scheduled jobs, and APIs stay in the same toolkit.', pillar: 'education', time: '09:30' },
-    { title: 'Why cohesion matters', body: 'Stacks is not about pretending software has no dependencies. It is about designing and maintaining the major framework capabilities together, in-house, so routing, UI, data, AI, desktop, and deployment feel like one system instead of a kit of adapters.', pillar: 'story', time: '09:15' },
-    { title: 'Pre-alpha, in the open', body: 'Stacks is pre-alpha and already runnable. We are sharing the real work now because this is when focused feedback has the most leverage. Expect sharp edges, transparent tradeoffs, frequent releases, and visible progress toward alpha.', pillar: 'teaser', time: '10:00' },
-    { title: 'The alpha milestone', body: 'The next Stacks milestone is a dependable alpha path: create a project, build a real web or desktop app, model its data, test it, and deploy it with Buddy. We will publish the proof for each step and ask for feedback where it can change the outcome.', pillar: 'launch', time: '08:30' },
-    { title: 'Help shape the beta', body: 'If you build with TypeScript or Bun, try one Stacks workflow and tell us where the conventions help or get in your way. Those concrete reports will shape the alpha hardening work and the beta experience that follows.', pillar: 'follow-up', time: '10:15' },
+  const stacksSeeds = [
+    seed('buddy', 'education', '09:45'),
+    seed('application', 'proof', '11:00'),
+    seed('native', 'proof', '10:30'),
+    seed('models', 'education', '09:30'),
+    seed('cohesion', 'story', '09:15'),
+    seed('preAlpha', 'teaser', '10:00'),
+    seed('alpha', 'launch', '08:30'),
+    seed('beta', 'follow-up', '10:15'),
   ]
   const seeds = strategy === 'stacks-launch' ? stacksSeeds : standardSeeds
 
@@ -232,15 +239,16 @@ export function buildCampaignFallbackPlan(
 
   return Array.from({ length: count }, (_, index) => {
     const launchWeekOffset = Math.max(0, campaignDays - Math.min(6, count - 1)) + Math.min(index, 6)
-    const seed = orderedSeeds[index % orderedSeeds.length] as Omit<PlanSuggestion, 'offsetDays' | 'providers'>
+    const seed = orderedSeeds[index % orderedSeeds.length]!
     let variation = Math.floor(index / orderedSeeds.length)
     let title = seed.title
-    let body = seed.body
+    let body = fitCampaignBody(seed.body, providers)
     while (usedBodies.has(body.trim().toLowerCase())) {
       variation += 1
-      title = `${seed.title}, angle ${variation + 1}`
-      body = `Another useful angle for this campaign: ${seed.body}`
-      if (variation > 1) body = `Campaign angle ${variation + 1}: ${seed.body}`
+      const number = variation + 1
+      title = workspaceText('workspace.campaignPlanner.angleTitle', { title: seed.title, number })
+      const angle = variation === 1 ? 'anotherAngle' : 'numberedAngle'
+      body = fitCampaignBody(workspaceText(`workspace.campaignPlanner.${angle}`, { body: seed.body, number }), providers)
     }
     usedBodies.add(body.trim().toLowerCase())
     return {

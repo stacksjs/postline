@@ -472,6 +472,88 @@
       "confirmWiderDeletion": "Este cambio eliminará más publicaciones. Confirma que quieres eliminarlas definitivamente.",
       "confirmAutomaticDeletion": "Confirma que quieres eliminar publicaciones definitivamente antes de activar la eliminación automática."
     },
+    "campaignPlanner": {
+      "objective": "Queremos dar a conocer {name} a quienes pueden aprovecharlo.",
+      "audience": "quienes siguen tu trabajo",
+      "angleTitle": "{title}, enfoque {number}",
+      "anotherAngle": "Otro enfoque para esta campaña: {body}",
+      "numberedAngle": "Enfoque {number} de la campaña: {body}",
+      "teaser": {
+        "title": "El primer adelanto",
+        "body": "Estamos preparando algo nuevo. En las próximas semanas contaremos cómo {name} puede ayudar a {audience}."
+      },
+      "story": {
+        "title": "Por qué importa",
+        "body": "{objective} Este es el problema que veíamos una y otra vez y por qué decidimos resolverlo ahora."
+      },
+      "lesson": {
+        "title": "Una lección útil",
+        "body": "Algo que aprendimos al crear {name}: empieza por el resultado y elimina los pasos que no ayudan a conseguirlo."
+      },
+      "proof": {
+        "title": "El trabajo en acción",
+        "body": "Mira {name} de cerca. Así se usa, así funciona y así encaja en el trabajo diario."
+      },
+      "launch": {
+        "title": "Día del lanzamiento",
+        "body": "Ya puedes usar {name}. {objective} Pruébalo en tu trabajo y cuéntanos qué lo haría más útil."
+      },
+      "followUp": {
+        "title": "Lo que nos contaron",
+        "body": "Gracias por compartir sus impresiones sobre {name}. Estamos reuniendo preguntas y sugerencias para decidir qué hacer a continuación."
+      },
+      "decision": {
+        "title": "Detrás de la decisión",
+        "body": "Una pequeña decisión de producto puede cambiar toda la experiencia. Te contamos qué decidimos para {name} y qué tuvimos que valorar."
+      },
+      "weekLater": {
+        "title": "Una semana después",
+        "body": "Ya pasó una semana desde el lanzamiento de {name}. Esto es lo que funciona, lo que nos sorprendió y lo que queremos mejorar."
+      },
+      "buddy": {
+        "title": "Una sola interfaz de comandos",
+        "body": "Buddy reúne en una sola CLI de Stacks el desarrollo local, la creación de proyectos y modelos, las migraciones, las pruebas, la compilación, las versiones y el despliegue. Así puedes dedicar menos tiempo a recordar comandos y más a desarrollar el producto."
+      },
+      "application": {
+        "title": "Un solo modelo de aplicación",
+        "body": "Una app de Stacks reúne vistas reactivas con STX, acciones de Router, modelos, tareas e infraestructura en un proyecto TypeScript. Todas estas piezas comparten convenciones para que puedas usarlas juntas."
+      },
+      "native": {
+        "title": "Una app nativa sin reescribirla",
+        "body": "Craft abre la misma app de Stacks en una ventana nativa y ofrece acceso tipado a la ventana, la bandeja, los archivos y las notificaciones. Postline usa las mismas rutas, acciones e interfaz en la web y en el escritorio."
+      },
+      "models": {
+        "title": "Los modelos definen el esquema",
+        "body": "En Stacks, los modelos de la aplicación describen los datos y Buddy deriva las migraciones. Los cambios quedan junto al código que usa esos datos. SQLite, las colas, las tareas programadas y las API forman parte del mismo conjunto."
+      },
+      "cohesion": {
+        "title": "Por qué importa la integración",
+        "body": "Desarrollamos en conjunto las piezas principales de Stacks. Las rutas, la interfaz, los datos, la IA, el escritorio y el despliegue pueden evolucionar con convenciones compartidas."
+      },
+      "preAlpha": {
+        "title": "Una fase prealfa abierta",
+        "body": "Stacks está en fase prealfa y ya se puede probar. Aún hay detalles por pulir. Compartimos el trabajo ahora para que tus comentarios ayuden a decidir las prioridades antes de la alfa."
+      },
+      "alpha": {
+        "title": "El camino hacia la alfa",
+        "body": "Para la alfa de Stacks queremos que puedas crear un proyecto, construir una app web o de escritorio, modelar sus datos, probarla y desplegarla con Buddy. Mostraremos cada paso y pediremos comentarios sobre lo que falte."
+      },
+      "beta": {
+        "title": "Ayúdanos a preparar la beta",
+        "body": "Si trabajas con TypeScript o Bun, prueba un flujo de Stacks y dinos qué convenciones te ayudaron y dónde tuviste problemas. Esos detalles nos ayudarán a mejorar la alfa y preparar la beta."
+      }
+    },
+    "campaignAI": {
+      "localPlan": "Preparé un plan local equilibrado. Añade una clave de un proveedor de IA para que los próximos borradores se ajusten mejor a tus indicaciones.",
+      "briefTooLarge": "La descripción de la campaña es demasiado extensa para el asistente. Acorta tus indicaciones y vuelve a intentarlo.",
+      "localAfterFailure": "{reason} Estos borradores se crearon con el planificador local de Postline. Puedes editarlos antes de programarlos.",
+      "keyRejected": "{provider} rechazó la clave de API. Revísala en Configuración > IA.",
+      "modelPermission": "Según {provider}, la clave no tiene permiso para usar ese modelo.",
+      "modelUnknown": "{provider} no reconoce ese modelo. Revisa su nombre en Configuración > IA.",
+      "rateLimited": "La clave alcanzó el límite de solicitudes o se quedó sin crédito en {provider}.",
+      "unreachable": "No se pudo conectar con {provider}.",
+      "providerError": "{provider} devolvió un error: {details}"
+    },
     "campaignErrors": {
       "changed": "La campaña cambió durante la programación. Revisa el plan actualizado y vuelve a intentarlo.",
       "startDate": "El inicio de la campaña debe ser una fecha válida.",
