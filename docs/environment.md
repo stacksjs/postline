@@ -10,6 +10,7 @@ For a server install, start with `.env.example` in the project root and keep the
 | `PASSKEY_ORIGIN` | Optional origin override when browsers reach the app at a different origin. Include the scheme. |
 | `DB_CONNECTION`, `DB_DATABASE_PATH` | Set the connection to `sqlite` and point the web, API, and scheduler at the same database. Use a persistent directory outside deploy releases. |
 | `POSTLINE_MEDIA_DIR` | Persistent image directory shared by the API and scheduler. |
+| `POSTLINE_WORKSPACE_CSS_DIR` | Directory of shared stylesheet plans for the production web server. The Docker image sets it and supplies both languages. |
 | `POSTLINE_LATE_GRACE_MINUTES` | Minutes the scheduler still sends an overdue post after resuming. The default is `30`. |
 | `POSTLINE_BACKUP_BUCKET`, `POSTLINE_BACKUP_REGION` | Private off-site S3 destination for server recovery sets. |
 | `POSTLINE_BACKUP_ACCESS_KEY_ID`, `POSTLINE_BACKUP_SECRET_ACCESS_KEY` | Scoped credentials for the backup scheduler. |
