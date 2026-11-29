@@ -1,11 +1,12 @@
 @extends('layouts/app')
 
 <script server cache>
-import { workspaceComposerText, workspaceLocale } from '../../app/Support/Localization/workspace'
+import { workspaceComposerText, workspaceLocale, workspaceSavedText } from '../../app/Support/Localization/workspace'
 
 export const composerLocale = workspaceLocale
 export const composerText = workspaceComposerText.labels
 export const composerMessages = { ...workspaceComposerText.client, checkingAccounts: composerText.checkingAccounts }
+export const savedTextTitle = workspaceSavedText.title
 </script>
 
 @section('title'){{ composerText.documentTitle }}@endsection
@@ -228,14 +229,10 @@ export const composerMessages = { ...workspaceComposerText.client, checkingAccou
             <span class="min-w-0 text-xs truncate" data-bluesky-count :class="countSummary().tone === 'danger' ? 'text-danger' : countSummary().tone === 'warning' ? 'text-warning' : 'text-muted'" :title="countSummary().text" :text="countSummary().text">{{ composerText.initialCount }}</span>
           </div>
           <div class="flex flex-wrap gap-2 items-center justify-end w-full sm:w-auto">
-            <ComposerPresetLibrary :disabled="submitting()" @insert="insertSavedText" />
+            <Button variant="secondary" size="sm" aria-haspopup="dialog" :disabled="submitting()" @click="savedTextOpen.set(true)" data-composer-saved-text>{{ savedTextTitle }}</Button>
             <input class="hidden" type="file" :accept="composerAttachmentTypes" multiple aria-label="{{ composerText.attach }}" ref="attachInput" @change="chooseImages" data-attach-input>
-            <button class="inline-flex items-center justify-center h-9 w-9 text-ink bg-panel hover:bg-hover border border-line rounded-xl shadow-sm transition-colors" type="button" aria-label="{{ composerText.attach }}" title="{{ composerText.attachHelp }}" :disabled="submitting()" @click="openImageChooser" data-attach-button>
-              <span class="h-4 w-4 i-hugeicons-image-01" aria-hidden="true"></span>
-            </button>
-            <button class="inline-flex items-center justify-center h-9 w-9 text-ink bg-panel hover:bg-hover border border-line rounded-xl shadow-sm transition-colors" type="button" aria-label="{{ composerText.addPost }}" title="{{ composerText.addPost }}" data-add-post :disabled="submitting()" x-show="!editingQueued() || composerFormat() === 'thread'" @click="appendSegment">
-              <span class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></span>
-            </button>
+            <WorkspaceIconButton label="{{ composerText.attach }}" hint="{{ composerText.attachHelp }}" icon="i-hugeicons-image-01" variant="secondary" size="sm" :disabled="submitting()" @activate="openImageChooser" data-attach-button />
+            <WorkspaceIconButton label="{{ composerText.addPost }}" icon="i-hugeicons-plus-sign" variant="secondary" size="sm" :disabled="submitting()" x-show="!editingQueued() || composerFormat() === 'thread'" @activate="appendSegment" data-add-post />
             <div class="inline-flex ml-auto sm:ml-0 text-on-accent bg-accent rounded-xl">
               <button class="inline-flex gap-2 items-center justify-center px-4 h-9 font-semibold hover:bg-accent-hover rounded-l-xl disabled:opacity-50 transition-colors disabled:cursor-not-allowed" type="button" ref="publishTrigger" data-bluesky-publish aria-keyshortcuts="Meta+Enter Control+Enter" :disabled="!canPublish() || submitting() || attaching() || mediaWarnings().length > 0" @click="runPostAction">
                 <span class="shrink-0 h-4 w-4 i-hugeicons-sent" aria-hidden="true"></span>
@@ -257,6 +254,9 @@ export const composerMessages = { ...workspaceComposerText.client, checkingAccou
             </div>
           </div>
         </footer>
+        <WorkspaceDeferredContent name="composer-saved-text" :active="savedTextOpen()">
+          <ComposerPresetLibrary :open="savedTextOpen()" :disabled="submitting()" @insert="insertSavedText" @close="savedTextOpen.set(false)" />
+        </WorkspaceDeferredContent>
       </section>
 
       <aside class="grid content-start gap-3 min-w-0" aria-labelledby="composer-preview-title">
@@ -341,6 +341,7 @@ export const composerMessages = { ...workspaceComposerText.client, checkingAccou
     const editingQueued = () => Boolean(editParam)
     const canPublish = derived(() => selectedConnected().length > 0 && (!editParam || editingId() !== null))
     const submitting = state(false)
+    const savedTextOpen = state(false)
     const postAction = state<ComposerAction>('publish')
     const savedDraft = useLocalStorage<ComposerDraft | null>(COMPOSER_DRAFT_KEY, null, {
       serializer: { read: readComposerDraft, write: writeComposerDraft },

@@ -10,6 +10,7 @@ export const savedTextLocale = workspaceLocale
 import type { ComposerPreset, ComposerPresetKind } from '../../app/Services/ComposerPresetService'
 
 const disabled = useReactiveProp('disabled', false)
+const openRequested = useReactiveProp('open', false)
 const dialog = useRef<HTMLDialogElement>('library')
 const nameInput = useRef<HTMLInputElement>('nameInput')
 const selection = useRef<HTMLSelectElement>('selection')
@@ -18,7 +19,7 @@ const editButton = useRef<HTMLButtonElement>('editButton')
 const deleteButton = useRef<HTMLButtonElement>('deleteButton')
 const cancelDelete = useRef<HTMLButtonElement>('cancelDelete')
 const title = useId('saved-text')
-const emit = defineEmits(['insert'])
+const emit = defineEmits(['insert', 'close'])
 const items = state<ComposerPreset[]>([])
 const selectedId = state('')
 const selected = derived(() => items().find(item => item.uuid === selectedId()))
@@ -62,15 +63,19 @@ function browse(control: HTMLElement | null | undefined) {
 }
 
 function open() {
-  if (disabled()) return
+  if (!dialog.current || dialog.current.open) return
   mode.set('browse')
-  dialog.current?.showModal()
+  dialog.current.showModal()
   void run(async (api) => {
     const data = await api.loadSavedText(locale)
     items.set(data)
     if (!selected()) selectedId.set(data[0]?.uuid || '')
   })
 }
+
+onMount(() => effect(() => {
+  if (openRequested()) peek(open)
+}))
 
 function edit(item?: ComposerPreset) {
   id.set(item?.uuid || '')
@@ -121,8 +126,7 @@ function insert() {
 
 <template>
   <div>
-    <button class="px-3 h-9 font-medium text-ink text-ui bg-panel hover:bg-hover border border-line rounded-lg" type="button" aria-haspopup="dialog" :disabled="disabled()" @click="open" data-composer-saved-text>{{ savedText.title }}</button>
-    <dialog class="m-auto p-5 max-h-[85vh] max-w-md w-11/12 text-ink bg-panel backdrop:bg-black/40 border border-line rounded-2xl shadow-xl" role="dialog" :aria-labelledby="title" ref="library" data-saved-text-library>
+    <dialog class="m-auto p-5 max-h-[85vh] max-w-md w-11/12 text-ink bg-panel backdrop:bg-black/40 border border-line rounded-2xl shadow-xl" role="dialog" :aria-labelledby="title" ref="library" @close="emit('close')" data-saved-text-library>
       <header class="flex gap-3 items-center justify-between mb-3">
         <h2 class="m-0 font-semibold text-base text-ink" :id="title">{{ savedText.title }}</h2>
         <form method="dialog"><button class="text-info text-ui" type="submit">{{ savedText.close }}</button></form>

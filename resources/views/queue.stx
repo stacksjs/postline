@@ -176,59 +176,57 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
     </section>
 
     <section aria-label="{{ queueText.calendarRegion }}" x-cloak x-show="!activeSearch() && view() === 'calendar'">
-      <Card padding="none" className="shadow-sm">
-        <header class="flex flex-wrap gap-3 items-center justify-between p-3.5 border-b border-line">
-          <div class="flex gap-2 items-center">
-            <button class="inline-flex items-center justify-center h-8 w-8 text-muted bg-panel hover:bg-hover border border-line rounded-lg shadow-sm transition-colors" type="button" :aria-label="calendarPeriod() === 'week' ? queueCopy.previousWeek : queueCopy.previousMonth" @click="shiftCalendar(-1)">
-              <span class="h-4 w-4 i-hugeicons-arrow-left-02" aria-hidden="true"></span>
-            </button>
-            <Button variant="secondary" size="sm" @click="goToday">{{ queueText.today }}</Button>
-            <button class="inline-flex items-center justify-center h-8 w-8 text-muted bg-panel hover:bg-hover border border-line rounded-lg shadow-sm transition-colors" type="button" :aria-label="calendarPeriod() === 'week' ? queueCopy.nextWeek : queueCopy.nextMonth" @click="shiftCalendar(1)">
-              <span class="h-4 w-4 i-hugeicons-arrow-right-02" aria-hidden="true"></span>
-            </button>
-          </div>
-          <strong class="text-ui" aria-live="polite" :text="calTitle()">{{ queueText.calendar }}</strong>
-          <SegmentedControl label="{{ queueText.calendarPeriod }}" size="sm" v-model:value="calendarPeriod" :options="[{ value: 'month', label: queueCopy.month }, { value: 'week', label: queueCopy.week }]" />
-        </header>
-        <WorkspaceListSkeleton :show="calendarBusy()" label="{{ queueText.loadingCalendar }}" />
-        <ErrorState retryLabel="{{ queueText.retry }}" busyLabel="{{ queueText.retrying }}" :show="calendarError() && !calendarBusy()" title="{{ queueText.couldNotLoadCalendar }}" :message="calendarError()" @retry="loadCalendar()" />
-        <div class="sm:hidden divide-line divide-y" :aria-label="calendarPeriod() === 'week' ? queueCopy.weeklyAgenda : queueCopy.monthlyAgenda" role="list">
-          <article class="grid gap-2 px-3 py-2" role="listitem" x-for="day in calDays()" :key="day.key">
-            <header class="flex gap-3 items-center justify-between">
-              <time class="font-semibold text-ui" :datetime="day.key" :aria-current="day.isToday ? 'date' : null" :text="day.label"></time>
-              <a class="grid place-items-center shrink-0 h-11 w-11 text-ink bg-panel-2 hover:bg-raised rounded-xl" :href="day.scheduleUrl" :aria-label="queueWords.t('scheduleOn', { day: day.label })" data-stx-link>
-                <span class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></span>
-              </a>
-            </header>
-            <div class="grid gap-1" x-show="day.chips.length">
-              <a class="grid gap-1 p-2.5 min-w-0 text-body text-ui bg-panel-2 hover:bg-raised rounded-xl" x-for="chip in day.chips" :href="chip.href" data-stx-link>
-                <span class="flex gap-2 items-center font-semibold text-xs">
-                  <span class="h-1.5 w-1.5 rounded-full" data-cal-dot :data-status="chip.status" aria-hidden="true"></span>
-                  <span :text="chip.time"></span>
-                </span>
-                <span class="min-w-0 break-words" :text="chip.label"></span>
-              </a>
+      <WorkspaceDeferredContent name="queue-calendar" :active="!activeSearch() && view() === 'calendar'">
+        <Card padding="none" className="shadow-sm">
+          <header class="flex flex-wrap gap-3 items-center justify-between p-3.5 border-b border-line">
+            <div class="flex gap-2 items-center">
+              <WorkspaceIconButton label="{{ queueText.previousMonth }}" :label="calendarPeriod() === 'week' ? queueCopy.previousWeek : queueCopy.previousMonth" icon="i-hugeicons-arrow-left-02" variant="secondary" @activate="shiftCalendar(-1)" />
+              <Button variant="secondary" size="sm" @click="goToday">{{ queueText.today }}</Button>
+              <WorkspaceIconButton label="{{ queueText.nextMonth }}" :label="calendarPeriod() === 'week' ? queueCopy.nextWeek : queueCopy.nextMonth" icon="i-hugeicons-arrow-right-02" variant="secondary" @activate="shiftCalendar(1)" />
             </div>
-          </article>
-        </div>
-        <div class="hidden sm:block overflow-x-auto">
-          <div class="min-w-[560px]">
-            <div class="grid grid-cols-7 font-semibold text-muted text-xs border-b border-line">
-              <div class="p-2 text-center">{{ queueText.sun }}</div><div class="p-2 text-center">{{ queueText.mon }}</div><div class="p-2 text-center">{{ queueText.tue }}</div><div class="p-2 text-center">{{ queueText.wed }}</div><div class="p-2 text-center">{{ queueText.thu }}</div><div class="p-2 text-center">{{ queueText.fri }}</div><div class="p-2 text-center">{{ queueText.sat }}</div>
-            </div>
-            <div class="grid grid-cols-7">
-              <div class="grid content-start gap-1 p-1.5 min-h-24 border-b border-line border-r data-[drop-target=true]:ring-2 data-[drop-target=true]:ring-focus data-[drop-target=true]:ring-inset" data-cal-cell :data-blank="cell.blank" :data-today="cell.isToday" :data-calendar-date="cell.blank ? null : cell.key" :data-drop-target="!cell.blank && dropDay() === cell.key" x-for="cell in calCells()" :key="cell.key" @dragover="allowCalendarDrop($event, cell)" @drop="dropOnCalendar($event, cell)">
-                <a class="font-semibold text-xs hover:text-ink transition-colors" data-cal-day x-show="!cell.blank" :href="cell.scheduleUrl" data-stx-link title="{{ queueText.scheduleThisDay }}">{{ cell.day }}</a>
-                <a class="flex gap-1 items-center px-1 py-0.5 text-body text-xs bg-panel-2 hover:bg-panel-2 rounded transition-colors" x-for="chip in cell.chips" :key="chip.id" :href="chip.href" :draggable="chip.schedule ? 'true' : 'false'" @dragstart="startCalendarDrag($event, chip.schedule)" @dragend="endCalendarDrag" data-stx-link>
-                  <span class="shrink-0 h-1.5 w-1.5 rounded-full" data-cal-dot :data-status="chip.status" aria-hidden="true"></span>
-                  <span class="truncate">{{ chip.time }} {{ chip.label }}</span>
+            <strong class="text-ui" aria-live="polite" :text="calTitle()">{{ queueText.calendar }}</strong>
+            <SegmentedControl label="{{ queueText.calendarPeriod }}" size="sm" v-model:value="calendarPeriod" :options="[{ value: 'month', label: queueCopy.month }, { value: 'week', label: queueCopy.week }]" />
+          </header>
+          <WorkspaceListSkeleton :show="calendarBusy()" label="{{ queueText.loadingCalendar }}" />
+          <ErrorState retryLabel="{{ queueText.retry }}" busyLabel="{{ queueText.retrying }}" :show="calendarError() && !calendarBusy()" title="{{ queueText.couldNotLoadCalendar }}" :message="calendarError()" @retry="loadCalendar()" />
+          <div class="sm:hidden divide-line divide-y" :aria-label="calendarPeriod() === 'week' ? queueCopy.weeklyAgenda : queueCopy.monthlyAgenda" role="list">
+            <article class="grid gap-2 px-3 py-2" role="listitem" x-for="day in calDays()" :key="day.key">
+              <header class="flex gap-3 items-center justify-between">
+                <time class="font-semibold text-ui" :datetime="day.key" :aria-current="day.isToday ? 'date' : null" :text="day.label"></time>
+                <a class="grid place-items-center shrink-0 h-11 w-11 text-ink bg-panel-2 hover:bg-raised rounded-xl" :href="day.scheduleUrl" :aria-label="queueWords.t('scheduleOn', { day: day.label })" data-stx-link>
+                  <span class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></span>
                 </a>
-                <button class="px-1 text-left text-muted text-xs hover:text-ink" type="button" x-show="cell.more" :text="queueWords.t('moreOnDay', { count: cell.more })" :aria-label="queueWords.t('showAllOn', { day: cell.label })" @click="showCalendarWeek(cell.key)"></button>
+              </header>
+              <div class="grid gap-1" x-show="day.chips.length">
+                <a class="grid gap-1 p-2.5 min-w-0 text-body text-ui bg-panel-2 hover:bg-raised rounded-xl" x-for="chip in day.chips" :href="chip.href" data-stx-link>
+                  <span class="flex gap-2 items-center font-semibold text-xs">
+                    <span class="h-1.5 w-1.5 rounded-full" data-cal-dot :data-status="chip.status" aria-hidden="true"></span>
+                    <span :text="chip.time"></span>
+                  </span>
+                  <span class="min-w-0 break-words" :text="chip.label"></span>
+                </a>
+              </div>
+            </article>
+          </div>
+          <div class="hidden sm:block overflow-x-auto">
+            <div class="min-w-[560px]">
+              <div class="grid grid-cols-7 font-semibold text-muted text-xs border-b border-line">
+                <div class="p-2 text-center">{{ queueText.sun }}</div><div class="p-2 text-center">{{ queueText.mon }}</div><div class="p-2 text-center">{{ queueText.tue }}</div><div class="p-2 text-center">{{ queueText.wed }}</div><div class="p-2 text-center">{{ queueText.thu }}</div><div class="p-2 text-center">{{ queueText.fri }}</div><div class="p-2 text-center">{{ queueText.sat }}</div>
+              </div>
+              <div class="grid grid-cols-7">
+                <div class="grid content-start gap-1 p-1.5 min-h-24 border-b border-line border-r data-[drop-target=true]:ring-2 data-[drop-target=true]:ring-focus data-[drop-target=true]:ring-inset" data-cal-cell :data-blank="cell.blank" :data-today="cell.isToday" :data-calendar-date="cell.blank ? null : cell.key" :data-drop-target="!cell.blank && dropDay() === cell.key" x-for="cell in calCells()" :key="cell.key" @dragover="allowCalendarDrop($event, cell)" @drop="dropOnCalendar($event, cell)">
+                  <a class="font-semibold text-xs hover:text-ink transition-colors" data-cal-day x-show="!cell.blank" :href="cell.scheduleUrl" data-stx-link title="{{ queueText.scheduleThisDay }}">{{ cell.day }}</a>
+                  <a class="flex gap-1 items-center px-1 py-0.5 text-body text-xs bg-panel-2 hover:bg-panel-2 rounded transition-colors" x-for="chip in cell.chips" :key="chip.id" :href="chip.href" :draggable="chip.schedule ? 'true' : 'false'" @dragstart="startCalendarDrag($event, chip.schedule)" @dragend="endCalendarDrag" data-stx-link>
+                    <span class="shrink-0 h-1.5 w-1.5 rounded-full" data-cal-dot :data-status="chip.status" aria-hidden="true"></span>
+                    <span class="truncate">{{ chip.time }} {{ chip.label }}</span>
+                  </a>
+                  <button class="px-1 text-left text-muted text-xs hover:text-ink" type="button" x-show="cell.more" :text="queueWords.t('moreOnDay', { count: cell.more })" :aria-label="queueWords.t('showAllOn', { day: cell.label })" @click="showCalendarWeek(cell.key)"></button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </Card>
+        </Card>
+      </WorkspaceDeferredContent>
     </section>
   </section>
 

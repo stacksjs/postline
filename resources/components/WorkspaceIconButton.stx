@@ -6,11 +6,15 @@ export const variant = $props.variant || 'ghost'
 export const size = $props.size || 'xs'
 export const position = $props.position || 'bottom'
 export const className = $props.className || ''
+export const hint = $props.hint || ''
+export const disabled = $bool($props.disabled)
 </script>
 
 <script client>
 const emit = defineEmits(['activate'])
 const fallbackLabel = {{ label }}
+const hint = {{ hint }}
+const isDisabled = useReactiveProp('disabled', {{ disabled }})
 const currentLabel = useReactiveProp('label', fallbackLabel, {
   parse: value => String(value ?? '').trim() || fallbackLabel,
 })
@@ -20,8 +24,8 @@ function activate(event) {
 }
 </script>
 
-<Tooltip content="{{ label }}" :content="currentLabel()" position="{{ position }}">
-  <Button variant="{{ variant }}" size="{{ size }}" className="{{ className }}" aria-label="{{ label }}" :ariaLabel="currentLabel()" @click="activate">
+<Tooltip content="{{ hint || label }}" :content="hint || currentLabel()" position="{{ position }}">
+  <Button variant="{{ variant }}" size="{{ size }}" className="{{ className }}" aria-label="{{ label }}" :ariaLabel="currentLabel()" disabled="{{ disabled }}" :disabled="isDisabled()" @click="activate">
     <span class="size-4 {{ icon }}" aria-hidden="true"></span>
   </Button>
 </Tooltip>

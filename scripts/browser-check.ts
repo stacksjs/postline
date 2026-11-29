@@ -159,7 +159,7 @@ async function checkWorkspaceCommands(cdp: Cdp): Promise<void> {
   if (!await evaluate<boolean>(cdp, `${option}?.textContent.includes('Calendar') && ${search}.getAttribute('aria-activedescendant') === ${option}.id`))
     fail('queue', 'commands', 'Arrow Down did not move the accessible selection to Calendar')
   await pressKey(cdp, 'Enter', 13)
-  await waitUntil('The existing Calendar action', () => evaluate<boolean>(cdp, `!${dialog}.open && Boolean(document.querySelector('[aria-label="Queue calendar"] [aria-label="Previous month"]')?.getClientRects().length)`), 5_000)
+  await waitUntil('The existing Calendar action', () => evaluate<boolean>(cdp, `!${dialog}.open && Boolean(document.querySelector('[aria-label="Queue calendar"] button[aria-label="Previous month"]')?.getClientRects().length)`), 5_000)
 
   await openPalette(4)
   await typeQuery('analytics')
@@ -200,6 +200,9 @@ async function checkWorkspaceCommands(cdp: Cdp): Promise<void> {
       loadedDocument: new URL(performance.getEntriesByType('navigation')[0].name).pathname,
       shell: Boolean(document.querySelector('[data-postline-shell]')),
       settings: Boolean(document.querySelector('[data-postline-page=settings]')),
+      router: Boolean(window.stxRouter),
+      routerMode: document.querySelector('meta[name=stx-router]')?.content,
+      dialogs: document.querySelectorAll('#workspace-commands').length,
       expanded: ${trigger}?.getAttribute('aria-expanded'),
     })`)
     throw new Error(`${String(error)} (${JSON.stringify(state)})`)
@@ -1075,7 +1078,7 @@ async function checkComposerPreferences(cdp: Cdp): Promise<void> {
 }
 
 async function checkSavedComposerText(cdp: Cdp): Promise<void> {
-  const trigger = "document.querySelector('[data-composer-saved-text]')"
+  const trigger = "document.querySelector('button[data-composer-saved-text]')"
   const library = "document.querySelector('[data-saved-text-library]')"
   const field = (name: string) => `${library}.querySelector('[name=${name}]')`
   const select = `${library}.querySelector('[data-saved-text-select]')`
@@ -1109,10 +1112,12 @@ async function checkSavedComposerText(cdp: Cdp): Promise<void> {
   }
 
   await auditPage(`${site}/composer`, { cdp })
+  if (production && await evaluate<boolean>(cdp, `Boolean(${library})`))
+    fail('composer', 'saved text', 'the library was present before it opened')
   await evaluate(cdp, `${trigger}.focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The saved Composer text dialog opens in the workspace language', () => evaluate<boolean>(cdp, `
-    ${library}.open && !${button('new')}.disabled
+    ${library}?.open && !${button('new')}.disabled
       && ${trigger}.textContent.trim() === ${JSON.stringify(title)}
       && document.getElementById(${library}.getAttribute('aria-labelledby'))?.textContent.trim() === ${JSON.stringify(title)}
   `), 5_000)
@@ -1147,7 +1152,7 @@ async function checkSavedComposerText(cdp: Cdp): Promise<void> {
   await auditPage(`${site}/composer`, { cdp })
   await evaluate(cdp, `${editor}.value = 'Update copy'; ${editor}.dispatchEvent(new Event('input', { bubbles: true }))`)
   await evaluate(cdp, `${trigger}.click()`)
-  await waitUntil('Saved text is available after a reload', () => evaluate<boolean>(cdp, `${select}.selectedOptions[0]?.textContent === ${JSON.stringify(label)}`), 5_000)
+  await waitUntil('Saved text is available after a reload', () => evaluate<boolean>(cdp, `${library}?.open && ${select}.selectedOptions[0]?.textContent === ${JSON.stringify(label)}`), 5_000)
   await click('insert')
   await waitUntil('Inserting saved text returns focus to the post', () => evaluate<boolean>(cdp, `
     !${library}.open && ${editor}.value === 'Update copy\\n#Postline #OpenSource'
@@ -1275,6 +1280,28 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Keyboard selection of Thread opens two editors', () => evaluate<boolean>(cdp, `
     ${format}.getAttribute('aria-pressed') === 'true' && ${editors}.length === 2`), 5_000)
+  const attachment = `document.querySelector('button[aria-label="Attach images or video"]')`
+  await evaluate(cdp, `(() => {
+    window.threadAttachmentOpened = false
+    document.querySelector('[data-attach-input]').addEventListener('click', event => {
+      event.preventDefault()
+      window.threadAttachmentOpened = true
+    }, { once: true })
+    ${attachment}.focus()
+  })()`)
+  await waitUntil('The attachment button shows its keyboard hint', () => evaluate<boolean>(cdp, `
+    document.activeElement === ${attachment}
+      && document.getElementById(${attachment}.getAttribute('aria-describedby'))?.textContent.trim() === 'Attach up to four images or one MP4 video'
+  `), 5_000)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Enter on the attachment button opens the file input', () => evaluate<boolean>(cdp, 'window.threadAttachmentOpened'), 5_000)
+
+  await evaluate(cdp, `document.querySelector('button[aria-label="Add post"]').focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Enter on Add post adds a thread editor', () => evaluate<boolean>(cdp, `${editors}.length === 3`), 5_000)
+  await evaluate(cdp, `document.querySelector('button[aria-label="Remove post 3"]').focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Removing the extra editor returns the thread to two posts', () => evaluate<boolean>(cdp, `${editors}.length === 2`), 5_000)
   await evaluate(cdp, `(() => {
     const segments = ${JSON.stringify(segments)}
     ${editors}.forEach((editor, index) => {
@@ -3073,6 +3100,7 @@ async function checkPhoneNavigation(cdp: Cdp): Promise<void> {
       const bounds = panel?.getBoundingClientRect()
       return bounds?.width > 0 && bounds.left >= 0 && bounds.right <= innerWidth
         && panel.textContent.includes(${JSON.stringify(timezone)})
+        && document.activeElement === panel.querySelector('[data-date-time-clock]')
     })()`), 5_000)
   await evaluate(cdp, `document.querySelector('[data-date-time-preset=hour]').focus()`)
   await pressKey(cdp, 'Enter', 13)
@@ -3292,7 +3320,15 @@ async function checkQueueCalendar(cdp: Cdp): Promise<void> {
     ${week}.getAttribute('aria-pressed') === 'true'
       && document.querySelectorAll('[data-calendar-date]').length === 7
       && !!document.querySelector('[aria-label="Next week"]')`), 5_000)
-  await evaluate(cdp, `document.querySelector('[aria-label="Next week"]').click()`)
+  const nextWeek = `document.querySelector('button[aria-label="Next week"]')`
+  const tip = `document.getElementById(${nextWeek}?.getAttribute('aria-describedby') || '')`
+  await evaluate(cdp, `${nextWeek}.focus()`)
+  await waitUntil('Next week shows its current tooltip on keyboard focus', () => evaluate<boolean>(cdp, `
+    Boolean(${tip}?.getClientRects().length) && ${tip}.textContent.trim() === 'Next week'`), 5_000)
+  await pressKey(cdp, 'Escape', 27)
+  await waitUntil('Escape dismisses the calendar tooltip and keeps focus', () => evaluate<boolean>(cdp, `
+    !${tip}?.getClientRects().length && document.activeElement === ${nextWeek}`), 5_000)
+  await pressKey(cdp, 'Enter', 13)
 
   const source = `[...document.querySelectorAll('[data-calendar-date="${fixture.from}"] a[draggable=true]')].find(link => link.textContent.includes('Move this calendar post'))`
   const target = `document.querySelector('[data-calendar-date="${fixture.to}"]')`
@@ -5367,10 +5403,16 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
         && Boolean([...${menu}.parentElement.querySelectorAll('button')].find(button => button.textContent.trim() === 'Guardar borrador'))
     `), 5_000)
     const schedule = `${editor}.querySelector('[data-postline-schedule-picker] [data-date-time-trigger]')`
+    await waitUntil('The Spanish scheduling picker is ready', () => evaluate<boolean>(cdp, `
+      ${schedule}?.getAttribute('aria-expanded') === 'false' && ${schedule}.getClientRects().length > 0
+    `), 5_000)
     await evaluate(cdp, `${schedule}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     const hour = `${editor}.querySelector('[data-date-time-preset=hour]')`
-    await waitUntil('Spanish Composer shows the one-hour scheduling choice', () => evaluate<boolean>(cdp, `Boolean(${hour}?.getClientRects().length)`), 5_000)
+    await waitUntil('Spanish Composer shows the one-hour choice and focuses the time field', () => evaluate<boolean>(cdp, `
+      Boolean(${hour}?.getClientRects().length)
+        && document.activeElement === ${editor}.querySelector('[data-date-time-clock]')
+    `), 5_000)
     await evaluate(cdp, `${hour}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Picking a time shows the Spanish scheduled action', () => evaluate<boolean>(cdp, `
