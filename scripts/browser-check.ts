@@ -1368,13 +1368,16 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
     dropTarget.dispatchEvent(new DragEvent('drop', { dataTransfer: transfer, bubbles: true, cancelable: true }))
   })()`)
   const alts = "document.querySelectorAll('[data-image-alt]')"
-  await waitUntil('Dropping four images adds four alt-text fields', () => evaluate<boolean>(cdp, `${alts}.length === 4`), 5_000)
+  const moveFourth = `document.querySelector('button[aria-label="Move Fourth.png earlier"]')`
+  await waitUntil('Dropping four images adds alt-text fields and keyboard controls', () => evaluate<boolean>(cdp, `
+    ${alts}.length === 4 && ${moveFourth}?.disabled === false
+  `), 5_000)
   await evaluate(cdp, `(() => {
     ${alts}.forEach((input, index) => {
       input.value = 'Description ' + (index + 1)
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    document.querySelector('[aria-label="Move Fourth.png earlier"]').focus()
+    ${moveFourth}.focus()
   })()`)
   await pressKey(cdp, 'Enter', 13)
   const orderedAlts = ['Description 1', 'Description 2', 'Description 4', 'Description 3']
@@ -5063,18 +5066,34 @@ async function checkSpanishComposerAttachments(cdp: Cdp): Promise<void> {
     ${warnings}.innerText.trim() === 'No se pudo adjuntar nota.txt. Elige una imagen JPEG, PNG, WebP o GIF.'
   `), 5_000)
   await files(['primera.png', 'segunda.png'], png, 'image/png')
-  const move = "document.querySelector('[aria-label=\"Subir segunda.png\"]')"
+  const move = "document.querySelector('button[aria-label=\"Subir segunda.png\"]')"
   await waitUntil('Spanish image controls are named by file and position', () => evaluate<boolean>(cdp, `
     !${warnings}.innerText.trim() && ${rows}.length === 2
       && Boolean(${move}?.getClientRects().length)
       && Boolean(${rows}[1].querySelector('[aria-label="Texto alternativo de la imagen 2"]'))
   `), 5_000)
   await evaluate(cdp, `${move}.focus()`)
-  await pressKey(cdp, 'Enter', 13)
-  await waitUntil('The Spanish Move up control reorders images', () => evaluate<boolean>(cdp, `
-    ${rows}[0]?.querySelector('[data-image-name]')?.textContent === 'segunda.png'
+  const tooltip = `document.getElementById(${move}.getAttribute('aria-describedby'))`
+  await waitUntil('The focused attachment button shows its localized tooltip', () => evaluate<boolean>(cdp, `
+    Boolean(${tooltip}?.getClientRects().length) && ${tooltip}.textContent.trim() === 'Subir segunda.png'
   `), 5_000)
-  const remove = "document.querySelector('[aria-label=\"Quitar segunda.png\"]')"
+  await pressKey(cdp, 'Escape', 27)
+  await waitUntil('Dismissing the tooltip keeps focus on the attachment button', () => evaluate<boolean>(cdp, `
+    !${tooltip}?.getClientRects().length && document.activeElement === ${move}
+  `), 5_000)
+  await pressKey(cdp, 'Enter', 13)
+  const moveBack = `document.querySelector('button[aria-label="Bajar segunda.png"]')`
+  await waitUntil('The Spanish Move up control reorders images and updates their position controls', () => evaluate<boolean>(cdp, `
+    ${rows}[0]?.querySelector('[data-image-name]')?.textContent === 'segunda.png'
+      && ${move}?.disabled === true && ${moveBack}?.disabled === false
+  `), 5_000)
+  await evaluate(cdp, `${moveBack}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('The Spanish Move down control restores the image order', () => evaluate<boolean>(cdp, `
+    ${rows}[0]?.querySelector('[data-image-name]')?.textContent === 'primera.png'
+      && ${rows}[1]?.querySelector('[data-image-name]')?.textContent === 'segunda.png'
+  `), 5_000)
+  const remove = "document.querySelector('button[aria-label=\"Quitar segunda.png\"]')"
   await evaluate(cdp, `${remove}.focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The Spanish Remove control preserves the other image', () => evaluate<boolean>(cdp, `
