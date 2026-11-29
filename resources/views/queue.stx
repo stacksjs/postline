@@ -191,9 +191,15 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
                     <div class="grid absolute right-0 top-full z-10 gap-0.5 mt-1 p-1 min-w-28 text-ui bg-panel border border-line rounded-lg shadow-sm">
                       <a class="block px-2 py-1 text-ink hover:bg-hover rounded-md" x-show="row.liveUrl" :href="row.liveUrl" target="_blank" rel="noopener noreferrer">{{ queueText.viewPost }}</a>
                       <a class="block px-2 py-1 text-ink hover:bg-hover rounded-md" x-show="row.actionable" :href="row.editUrl" data-stx-link>{{ queueText.edit }}</a>
-                      <WorkspaceActionButton variant="toolbar" className="{{ queueRowActionClass }} w-full" x-show="row.canRepeat" @click="chooseRepeat(row, $event)"><span class="w-full text-left">{{ queueText.repeat }}</span></WorkspaceActionButton>
-                      <WorkspaceActionButton variant="toolbar" className="{{ queueRowActionClass }} w-full" x-show="row.xBrowserDelete" :disabled="Boolean(busyId())" @click="deleteFromX(row, $event)"><span class="w-full text-danger text-left">{{ queueText.deleteFromX }}</span></WorkspaceActionButton>
-                      <WorkspaceActionButton variant="toolbar" className="{{ queueRowActionClass }} w-full" x-show="row.actionable" :disabled="queueChanging() || busyId() === row.id" @click="deleteItem(row.id)"><span class="w-full text-danger text-left">{{ queueText.deleteAction }}</span></WorkspaceActionButton>
+                      <span class="contents" x-show="row.canRepeat">
+                        <WorkspaceActionButton variant="toolbar" className="{{ queueRowActionClass }} w-full" @click="chooseRepeat(row, $event)"><span class="w-full text-left">{{ queueText.repeat }}</span></WorkspaceActionButton>
+                      </span>
+                      <span class="contents" x-show="row.xBrowserDelete">
+                        <WorkspaceActionButton variant="toolbar" className="{{ queueRowActionClass }} w-full" :disabled="Boolean(busyId())" @click="deleteFromX(row, $event)"><span class="w-full text-danger text-left">{{ queueText.deleteFromX }}</span></WorkspaceActionButton>
+                      </span>
+                      <span class="contents" x-show="row.actionable">
+                        <WorkspaceActionButton variant="toolbar" className="{{ queueRowActionClass }} w-full" :disabled="queueChanging() || busyId() === row.id" @click="deleteItem(row.id)"><span class="w-full text-danger text-left">{{ queueText.deleteAction }}</span></WorkspaceActionButton>
+                      </span>
                     </div>
                   </details>
                 </footer>
