@@ -122,14 +122,14 @@ useEventListener('keydown', handleShortcut)
 <template>
   <div class="contents" lang="{{ language }}">
     <Tooltip content="{{ commandText.tooltip }}" position="bottom">
-      <Button variant="{{ compact ? 'ghost' : 'secondary' }}" size="sm" className="{{ compact ? '!p-0 size-9 lg:size-8' : 'min-h-11 sm:min-h-9' }}"
-        aria-label="{{ commandText.open }}" ariaControls="workspace-commands" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K"
-        :ariaExpanded="open()" data-command-ignore @click="showCommands()">
+      <WorkspaceActionButton variant="{{ compact ? 'toolbar' : 'toolbar-secondary' }}" className="{{ compact ? 'p-0 size-9 lg:size-8' : 'gap-1.5 px-3 py-1.5 min-h-11 text-sm sm:min-h-9' }}"
+        aria-label="{{ commandText.open }}" aria-controls="workspace-commands" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K"
+        aria-expanded="false" :aria-expanded="open() ? 'true' : 'false'" data-command-ignore @click="showCommands()">
         <span class="size-4 i-hugeicons-search-01" aria-hidden="true"></span>
         @if(!compact)
           <span class="hidden sm:inline">{{ commandText.label }}</span>
         @endif
-      </Button>
+      </WorkspaceActionButton>
     </Tooltip>
     <dialog
       id="workspace-commands"
@@ -145,11 +145,13 @@ useEventListener('keydown', handleShortcut)
         <header class="flex gap-3 items-center justify-between">
           <h2 class="m-0 font-semibold text-base" id="workspace-commands-title" tabindex="-1" autofocus :text="sheet() ? modeText.shortcutsTitle : modeText.title">{{ commandText.title }}</h2>
           <div class="flex gap-2 items-center">
-            <Button variant="ghost" size="xs" className="min-h-9" :label="sheet() ? modeText.label : modeText.shortcuts" @click="sheet.set(!sheet())">{{ commandText.shortcuts }}</Button>
+            <WorkspaceActionButton variant="toolbar" className="px-2.5 py-1.5 min-h-9 text-xs" data-command-mode @click="sheet.set(!sheet())">
+              <span :text="sheet() ? modeText.label : modeText.shortcuts">{{ commandText.shortcuts }}</span>
+            </WorkspaceActionButton>
             <Tooltip content="{{ commandText.close }}" position="bottom">
-              <Button variant="secondary" size="sm" className="!p-0 size-9" aria-label="{{ commandText.close }}" data-command-close @click="closeCommands">
+              <WorkspaceActionButton variant="toolbar-secondary" className="p-0 size-9" aria-label="{{ commandText.close }}" data-command-close @click="closeCommands">
                 <span class="size-5 i-hugeicons-cancel-01" aria-hidden="true"></span>
-              </Button>
+              </WorkspaceActionButton>
             </Tooltip>
           </div>
         </header>

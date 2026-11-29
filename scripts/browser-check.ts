@@ -128,6 +128,8 @@ async function checkWorkspaceCommands(cdp: Cdp): Promise<void> {
   const search = `${dialog}.querySelector('input')`
   const option = `${dialog}.querySelector('[role=option][aria-selected=true]')`
   const trigger = "document.querySelector('button[aria-controls=workspace-commands]')"
+  const mode = `${dialog}.querySelector('button[data-command-mode]')`
+  const close = `${dialog}.querySelector('button[data-command-close]')`
   if (production && !await evaluate<boolean>(cdp, `!${search} && Boolean(
     ${dialog}.querySelector('[data-stx-fragment="request:workspace-command-panel"]'))`))
     fail('queue', 'commands', 'the initial document shipped the unopened command search panel')
@@ -154,6 +156,22 @@ async function checkWorkspaceCommands(cdp: Cdp): Promise<void> {
   await pressKey(cdp, 'Escape', 27)
   if (!await evaluate<boolean>(cdp, `!${dialog}.open && document.activeElement === ${trigger}`))
     fail('queue', 'commands', 'Escape did not restore focus after the shortcut sheet')
+
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('The command button opens the palette and announces its expanded state', () => evaluate<boolean>(cdp, `
+    ${dialog}.open && ${trigger}.getAttribute('aria-expanded') === 'true' && document.activeElement === ${search}`), 5_000)
+  await evaluate(cdp, `${mode}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('The command mode button opens the shortcut sheet', () => evaluate<boolean>(cdp, `
+    ${dialog}.querySelector('h2').textContent === 'Keyboard shortcuts' && ${mode}.textContent.trim() === 'Commands'`), 5_000)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('The command mode button returns to search', () => evaluate<boolean>(cdp, `
+    ${dialog}.querySelector('h2').textContent === 'Command palette'
+      && ${mode}.textContent.trim() === 'Shortcuts' && Boolean(${search}.getClientRects().length)`), 5_000)
+  await evaluate(cdp, `${close}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('The close button restores focus and collapses the command trigger', () => evaluate<boolean>(cdp, `
+    !${dialog}.open && ${trigger}.getAttribute('aria-expanded') === 'false' && document.activeElement === ${trigger}`), 5_000)
 
   await openPalette(2)
   await typeQuery('queue view')

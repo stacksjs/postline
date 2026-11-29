@@ -124,6 +124,12 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
 
   const page = await call('GET', '/composer')
   check('Composer comes from the built views', page.status === 200 && page.text.includes('data-testid="composer-page"'), `${page.status} ${page.type}`)
+  let disabledHistoryButtons = 0
+  new HTMLRewriter().on('button[disabled]', { element(element) {
+    if (element.hasAttribute('data-workspace-back') || element.hasAttribute('data-workspace-forward'))
+      disabledHistoryButtons++
+  } }).transform(page.text)
+  check('the history controls are disabled before they know the window history', disabledHistoryButtons === 2)
   const stylesheet = /href="(\/_stx\/style\.[a-f0-9]{16}\.css)"/.exec(page.text)?.[1]
   check('the compiled Composer links a fingerprinted stylesheet', Boolean(stylesheet))
   if (stylesheet) {
