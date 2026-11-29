@@ -5525,6 +5525,12 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
         && ${editor}.querySelector('[data-bluesky-publish-label]')?.textContent === 'Publicar'
         && ${editor}.querySelector('#composer-preview-title')?.textContent === 'Vista previa'
     `), 5_000)
+    const instagramChannel = `${editor}.querySelector('button[data-provider-toggle="instagram"]')`
+    await waitUntil('The disconnected Instagram channel has a Spanish name and hint', () => evaluate<boolean>(cdp, `
+      ${instagramChannel}?.getClientRects().length > 0
+        && ${instagramChannel}.textContent.trim() === 'Conectar Instagram'
+        && ${instagramChannel}.title === 'Abre Canales para conectar Instagram.'
+    `), 5_000)
     await evaluate(cdp, `${menu}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('The Spanish publishing menu opens from the keyboard', () => evaluate<boolean>(cdp, `

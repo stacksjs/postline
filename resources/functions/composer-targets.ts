@@ -47,24 +47,40 @@ export function composerKeyForSpec(targets: readonly ComposerTarget[], spec: str
   return (candidates.find(target => target.account?.isDefault) ?? candidates[0])?.key ?? null
 }
 
-export function composerTargetRows(targets: readonly ComposerTarget[], selected: readonly string[], overTargets: readonly ComposerTarget[]) {
+interface ComposerTargetMessages {
+  connectNetwork: string
+  connectNetworkHint: string
+  overlongNetworkHint: string
+  xBrowserAccount: string
+}
+
+export function composerTargetRows(
+  targets: readonly ComposerTarget[],
+  selected: readonly string[],
+  overTargets: readonly ComposerTarget[],
+  messages: ComposerTargetMessages,
+) {
   const overKeys = new Set(overTargets.map(target => target.key))
   return targets.map((target) => {
     const connected = Boolean(target.canPublish)
     const isSelected = connected && selected.includes(target.key)
     const network = providerLabel(target.provider)
     const over = isSelected && overKeys.has(target.key)
+    const handle = formatHandle(target.provider, target.account?.handle)
+    const label = target.account?.transport === 'browser'
+      ? messages.xBrowserAccount.replace('{handle}', () => handle)
+      : target.multi ? handle : network
     return {
       key: target.key,
       icon: target.multi ? providerIcon(target.provider) : '',
-      label: target.account?.transport === 'browser' ? `X browser ${formatHandle(target.provider, target.account.handle)}` : target.multi ? formatHandle(target.provider, target.account?.handle) : network,
+      label: connected ? label : messages.connectNetwork.replace('{network}', () => label),
       connected,
       selected: isSelected,
       over,
       title: !connected
-        ? `Open Channels to connect ${network}.`
+        ? messages.connectNetworkHint.replace('{network}', () => network)
         : over
-          ? `Too long for ${network}. Shorten this version before publishing.`
+          ? messages.overlongNetworkHint.replace('{network}', () => network)
           : target.multi ? targetLabel(target.provider, target.account?.handle) : '',
     }
   })

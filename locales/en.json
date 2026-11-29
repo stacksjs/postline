@@ -1765,6 +1765,10 @@
       "client": {
         "newPost": "New post",
         "connectAnAccount": "Connect an account",
+        "connectNetwork": "Connect {network}",
+        "connectNetworkHint": "Open Channels to connect {network}.",
+        "overlongNetworkHint": "Too long for {network}. Shorten this version before publishing.",
+        "xBrowserAccount": "X browser {handle}",
         "networksReady": "{networks} ready",
         "languagesFailed": "Could not load post languages.",
         "countSummary": "{length} / {limit} characters - {posts}",

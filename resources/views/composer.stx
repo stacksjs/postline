@@ -71,7 +71,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
               >
                 <span class="h-2 w-2 rounded-full" data-provider-dot aria-hidden="true"></span>
                 <span class="shrink-0 h-3.5 w-3.5" :class="row.icon || 'hidden'" aria-hidden="true"></span>
-                <span :text="row.connected ? row.label : `Connect ${row.label}`"></span>
+                <span :text="row.label"></span>
               </WorkspaceActionButton>
             </span>
           </div>
@@ -757,7 +757,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const overLimitProviders = () => selectedConnected()
       .filter(provider => provider.characterLimit && countText(provider.provider, bodyFor(provider.provider)) > provider.characterLimit)
     const overLimitNetworks = () => uniqueComposerNetworks(overLimitProviders())
-    const providerRows = derived(() => composerTargetRows(publishTargets(), selectedList(), overLimitProviders()))
+    const providerRows = derived(() => composerTargetRows(publishTargets(), selectedList(), overLimitProviders(), copy))
 
     const providersPending = derived(() => !providersLoaded())
     const providersEmpty = derived(() => providersLoaded() && providers().length === 0 && !providersFailed())

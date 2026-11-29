@@ -1765,6 +1765,10 @@
       "client": {
         "newPost": "Nueva publicación",
         "connectAnAccount": "Conecta una cuenta",
+        "connectNetwork": "Conectar {network}",
+        "connectNetworkHint": "Abre Canales para conectar {network}.",
+        "overlongNetworkHint": "El texto supera el límite de {network}. Acórtalo antes de publicar.",
+        "xBrowserAccount": "Navegador de X {handle}",
         "networksReady": "{networks} con conexión",
         "languagesFailed": "No se pudieron cargar los idiomas de publicación.",
         "countSummary": "{length} / {limit} caracteres - {posts}",
