@@ -5,6 +5,8 @@ import { campaignAI } from './CampaignAIService'
 import { postQueue } from './Social/QueueService'
 import { instantFromWallTime, isRealTimestamp, isValidTimeZone } from '../Support/time'
 import { workspace } from './WorkspaceService'
+import { publicMessage } from '../Support/Http/action-error'
+import { workspaceCampaignErrors as campaignErrors, workspaceText } from '../Support/Localization/workspace'
 import { UserFacingError } from '../Support/Http/user-error'
 import { ensureAccount, now, uuid } from './Social/support'
 
@@ -88,7 +90,7 @@ interface PlanSuggestion extends CampaignAISuggestion {
 function campaignZone(value: string | undefined): string | undefined {
   const zone = value?.trim()
   if (!zone) return undefined
-  if (!isValidTimeZone(zone)) throw new UserFacingError(`"${zone}" is not a time zone Postline knows. Pick one from the list, such as Europe/Berlin.`)
+  if (!isValidTimeZone(zone)) throw new UserFacingError(workspaceText('workspace.profileErrors.invalidTimeZone', { timezone: zone }))
   return zone
 }
 
@@ -96,20 +98,20 @@ function dateOnly(value: string): string {
   return value.trim().slice(0, 10)
 }
 
-function assertDate(value: string, field: string): string {
+function assertDate(value: string, message: string): string {
   const normalized = dateOnly(value)
   if (!isRealTimestamp(`${normalized} 00:00:00`))
-    throw new Error(`${field} must be a valid date.`)
+    throw new Error(message)
   return normalized
 }
 
 function sqliteTimestamp(value: string): string {
   const normalized = value.trim().replace('T', ' ')
   if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})?$/.test(normalized))
-    throw new Error('Post time must include a date and time.')
+    throw new Error(campaignErrors.dateTimeRequired)
   const timestamp = normalized.length === 16 ? `${normalized}:00` : normalized
   if (!isRealTimestamp(timestamp))
-    throw new UserFacingError('That date or time does not exist. Check the day and the hour.')
+    throw new UserFacingError(campaignErrors.invalidDateTime)
   return timestamp
 }
 
@@ -128,14 +130,14 @@ export function normalizeProviders(values: unknown): SocialProvider[] {
 export function zonedTimestampToUtc(timestamp: string, timeZone: string): string {
   const wallTime = sqliteTimestamp(timestamp)
   if (!isValidTimeZone(timeZone))
-    throw new UserFacingError(`"${timeZone}" is not a time zone Postline knows. Pick the campaign's time zone again.`)
+    throw new UserFacingError(workspaceText('workspace.campaignErrors.unknownTimeZone', { timezone: timeZone }))
   const utc = instantFromWallTime(wallTime, timeZone)
-  if (!utc) throw new UserFacingError("That clock time does not exist in the campaign's time zone.")
+  if (!utc) throw new UserFacingError(campaignErrors.clockTimeMissing)
   return utc.toISOString().slice(0, 19).replace('T', ' ')
 }
 
 export function scheduleFromOffset(startDate: string, offsetDays: number, time = '09:00'): string {
-  const start = new Date(`${assertDate(startDate, 'Campaign start')}T00:00:00Z`)
+  const start = new Date(`${assertDate(startDate, campaignErrors.startDate)}T00:00:00Z`)
   const safeOffset = Math.max(0, Math.min(365, Math.round(Number(offsetDays) || 0)))
   start.setUTCDate(start.getUTCDate() + safeOffset)
   const safeTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : '09:00'
@@ -285,7 +287,7 @@ export class CampaignService {
 
   async get(id: number): Promise<{ campaign: CampaignView, posts: CampaignPostView[] }> {
     const row = await database.selectFrom('launch_campaigns').selectAll().where('id', '=', id).executeTakeFirst()
-    if (!row) throw new Error('Campaign not found.')
+    if (!row) throw new Error(campaignErrors.campaignMissing)
     const posts = await database
       .selectFrom('campaign_posts')
       .selectAll()
@@ -301,10 +303,10 @@ export class CampaignService {
 
   async create(input: CampaignInput): Promise<CampaignView> {
     const name = input.name.trim()
-    if (name.length < 2) throw new Error('Give the campaign a name.')
-    const startDate = assertDate(input.startDate, 'Campaign start')
-    const endDate = assertDate(input.endDate, 'Campaign end')
-    if (endDate < startDate) throw new Error('Campaign end must be on or after its start.')
+    if (name.length < 2) throw new Error(campaignErrors.nameRequired)
+    const startDate = assertDate(input.startDate, campaignErrors.startDate)
+    const endDate = assertDate(input.endDate, campaignErrors.endDate)
+    if (endDate < startDate) throw new Error(campaignErrors.dateOrder)
     const accountId = await ensureAccount()
     const campaignUuid = uuid()
     const timestamp = now()
@@ -331,9 +333,9 @@ export class CampaignService {
 
   async update(id: number, input: Partial<CampaignInput> & { status?: string }): Promise<CampaignView> {
     const current = (await this.get(id)).campaign
-    const startDate = input.startDate ? assertDate(input.startDate, 'Campaign start') : current.startDate
-    const endDate = input.endDate ? assertDate(input.endDate, 'Campaign end') : current.endDate
-    if (endDate < startDate) throw new Error('Campaign end must be on or after its start.')
+    const startDate = input.startDate ? assertDate(input.startDate, campaignErrors.startDate) : current.startDate
+    const endDate = input.endDate ? assertDate(input.endDate, campaignErrors.endDate) : current.endDate
+    if (endDate < startDate) throw new Error(campaignErrors.dateOrder)
     const statuses = ['draft', 'active', 'paused', 'completed', 'archived']
     const tones = CAMPAIGN_TONES as readonly string[]
 
@@ -356,8 +358,8 @@ export class CampaignService {
     const title = input.title.trim()
     const body = input.body.trim()
     const providers = normalizeProviders(input.providers)
-    if (!title || !body) throw new Error('Post title and copy are required.')
-    if (!providers.length) throw new Error('Select at least one social channel.')
+    if (!title || !body) throw new Error(campaignErrors.postRequired)
+    if (!providers.length) throw new Error(campaignErrors.channelRequired)
     const pillar = input.pillar && CAMPAIGN_PILLARS.includes(input.pillar) ? input.pillar : 'story'
     const status = input.status && ['idea', 'ready', 'skipped'].includes(input.status) ? input.status : 'idea'
     const timestamp = now()
@@ -374,8 +376,8 @@ export class CampaignService {
 
     if (input.id) {
       const existing = await database.selectFrom('campaign_posts').selectAll().where('id', '=', input.id).where('launch_campaign_id', '=', input.campaignId).executeTakeFirst()
-      if (!existing) throw new Error('Campaign post not found.')
-      if (existing.post_id) throw new Error('Queued posts must be edited from the publishing queue.')
+      if (!existing) throw new Error(campaignErrors.postMissing)
+      if (existing.post_id) throw new Error(campaignErrors.editQueued)
       await database.updateTable('campaign_posts').set(values).where('id', '=', input.id).execute()
       const updated = await database.selectFrom('campaign_posts').selectAll().where('id', '=', input.id).executeTakeFirstOrThrow()
       return postRow(updated)
@@ -395,8 +397,8 @@ export class CampaignService {
 
   async movePost(campaignId: number, id: number, scheduledAt: string, position = 0): Promise<CampaignPostView> {
     const existing = await database.selectFrom('campaign_posts').selectAll().where('id', '=', id).where('launch_campaign_id', '=', campaignId).executeTakeFirst()
-    if (!existing) throw new Error('Campaign post not found.')
-    if (existing.post_id) throw new Error('Queued posts must be rescheduled from the publishing queue.')
+    if (!existing) throw new Error(campaignErrors.postMissing)
+    if (existing.post_id) throw new Error(campaignErrors.moveQueued)
     await database.updateTable('campaign_posts').set({ scheduled_at: sqliteTimestamp(scheduledAt), position: Math.max(0, Math.round(position)), updated_at: now() }).where('id', '=', id).execute()
     const updated = await database.selectFrom('campaign_posts').selectAll().where('id', '=', id).executeTakeFirstOrThrow()
     return postRow(updated)
@@ -404,8 +406,8 @@ export class CampaignService {
 
   async removePost(campaignId: number, id: number): Promise<void> {
     const existing = await database.selectFrom('campaign_posts').select(['id', 'post_id']).where('id', '=', id).where('launch_campaign_id', '=', campaignId).executeTakeFirst()
-    if (!existing) throw new Error('Campaign post not found.')
-    if (existing.post_id) throw new Error('Queued posts must be removed from the publishing queue.')
+    if (!existing) throw new Error(campaignErrors.postMissing)
+    if (existing.post_id) throw new Error(campaignErrors.removeQueued)
     await database.deleteFrom('campaign_posts').where('id', '=', id).execute()
     await database.updateTable('launch_campaigns').set({ updated_at: now() }).where('id', '=', campaignId).execute()
   }
@@ -422,7 +424,7 @@ export class CampaignService {
     const { campaign, posts: existingPosts } = await this.get(id)
     const count = Math.max(3, Math.min(18, Math.round(input.count || 8)))
     const providers = normalizeProviders(input.providers)
-    if (!providers.length) throw new Error('Select at least one social channel.')
+    if (!providers.length) throw new Error(campaignErrors.channelRequired)
 
     const fallback = buildCampaignFallbackPlan(campaign, count, providers, input.strategy, existingPosts)
     const plan = await campaignAI.plan({
@@ -480,7 +482,7 @@ export class CampaignService {
       created_at: timestamp,
       updated_at: timestamp,
     }))
-    if (!rows.length) throw new Error('The campaign planner did not return any usable posts.')
+    if (!rows.length) throw new Error(campaignErrors.noDrafts)
 
     await database.insertInto('campaign_posts').values(rows).execute()
     const created = await database
@@ -524,14 +526,14 @@ export class CampaignService {
       }
       const problems: string[] = []
       if (item.status !== 'ready')
-        problems.push('still an idea; mark it ready to queue it')
+        problems.push(campaignErrors.idea)
       const schedule = zonedTimestampToUtc(sqliteTimestamp(item.scheduledAt), campaign.timezone)
       if (schedule <= now())
-        problems.push('its time has already passed')
+        problems.push(campaignErrors.past)
       // Instagram rejects a post without an image, and a planned post cannot
       // carry one yet. Queued, it would sit there until its time and then fail.
       if (item.providers.some(provider => String(provider).split(':')[0] === 'instagram'))
-        problems.push('Instagram needs an image, which a planned post cannot have yet; remove Instagram from it, or schedule it from the composer')
+        problems.push(campaignErrors.instagramImage)
       if (problems.length)
         errors.push(`${item.title}: ${problems.join('; ')}`)
       else
@@ -554,8 +556,8 @@ export class CampaignService {
         await postQueue.remove(entry.postId).catch(() => {})
         await database.updateTable('campaign_posts').set({ post_id: null, status: 'ready', updated_at: now() }).where('id', '=', entry.campaignPostId).execute().catch(() => {})
       }
-      const message = error instanceof Error ? error.message : String(error)
-      return { queued: 0, skipped, errors: [`Nothing was queued: ${message}`] }
+      const message = publicMessage(error)
+      return { queued: 0, skipped, errors: [workspaceText('workspace.campaignErrors.nothingQueued', { message })] }
     }
 
     await this.update(id, { status: 'active' })

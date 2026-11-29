@@ -5622,6 +5622,21 @@ async function checkSpanishCampaigns(cdp: Cdp): Promise<void> {
     [...${plan}.querySelectorAll('article')].some(item => item.innerText.includes('Anuncio de prueba')
       && item.innerText.includes('Historia') && item.innerText.includes('idea'))
   `), 5_000)
+
+  const campaignId = await evaluate<string>(cdp, `${page}.querySelector('#campaign-picker').value`)
+  await checkSpanishRejectedPosts(cdp, [
+    { path: '/campaigns', fields: { name: 'Campaña sin fecha' }, message: 'El inicio de la campaña debe ser una fecha válida.' },
+    { path: '/campaigns/post', fields: { campaign_id: campaignId }, message: 'Escribe el título y el texto de la publicación.' },
+    { path: '/campaigns/post', fields: { campaign_id: campaignId, title: 'Prueba', body: 'Texto', providers: 'blog', scheduled_at: '2099-02-30 09:00' }, message: 'Esa fecha u hora no existe. Comprueba el día y la hora.' },
+  ])
+  const schedule = `[...${page}.querySelectorAll('button')].find(button => button.innerText.trim() === 'Programar 1 publicación')`
+  await waitUntil('The saved campaign offers scheduling', () => evaluate<boolean>(cdp, `Boolean(${schedule}?.getClientRects().length)`), 5_000)
+  await evaluate(cdp, `${schedule}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Spanish Campaigns explains why the idea was not queued', () => evaluate<boolean>(cdp, `
+    document.querySelector('#stx-toast-container')?.textContent.includes('No se programaron publicaciones')
+      && document.querySelector('#stx-toast-container')?.textContent.includes('Anuncio de prueba: sigue siendo una idea. Márcala como lista para programarla')
+  `), 5_000)
 }
 
 async function checkSpanishSettings(cdp: Cdp): Promise<void> {

@@ -472,6 +472,28 @@
       "confirmWiderDeletion": "This change deletes more posts than before. Confirm that they will be permanently deleted.",
       "confirmAutomaticDeletion": "Confirm that posts will be permanently deleted before turning automatic deletion on."
     },
+    "campaignErrors": {
+      "startDate": "Campaign start must be a valid date.",
+      "endDate": "Campaign end must be a valid date.",
+      "dateOrder": "Campaign end must be on or after its start.",
+      "nameRequired": "Give the campaign a name.",
+      "campaignMissing": "Campaign not found.",
+      "postRequired": "Post title and copy are required.",
+      "channelRequired": "Select at least one social channel.",
+      "postMissing": "Campaign post not found.",
+      "editQueued": "Queued posts must be edited from the publishing queue.",
+      "moveQueued": "Queued posts must be rescheduled from the publishing queue.",
+      "removeQueued": "Queued posts must be removed from the publishing queue.",
+      "dateTimeRequired": "Post time must include a date and time.",
+      "invalidDateTime": "That date or time does not exist. Check the day and the hour.",
+      "unknownTimeZone": "\"{timezone}\" is not a time zone Postline knows. Pick the campaign's time zone again.",
+      "clockTimeMissing": "That clock time does not exist in the campaign's time zone.",
+      "noDrafts": "The campaign planner did not return any usable posts.",
+      "idea": "still an idea; mark it ready to queue it",
+      "past": "its time has already passed",
+      "instagramImage": "Instagram needs an image, which a planned post cannot have yet; remove Instagram from it, or schedule it from the composer",
+      "nothingQueued": "Nothing was queued: {message}"
+    },
     "actionErrors": {
       "internal": "Something went wrong on our side. Try again."
     },

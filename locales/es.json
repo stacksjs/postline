@@ -472,6 +472,28 @@
       "confirmWiderDeletion": "Este cambio eliminará más publicaciones. Confirma que quieres eliminarlas definitivamente.",
       "confirmAutomaticDeletion": "Confirma que quieres eliminar publicaciones definitivamente antes de activar la eliminación automática."
     },
+    "campaignErrors": {
+      "startDate": "El inicio de la campaña debe ser una fecha válida.",
+      "endDate": "El fin de la campaña debe ser una fecha válida.",
+      "dateOrder": "La campaña debe terminar en la fecha de inicio o después.",
+      "nameRequired": "Dale un nombre a la campaña.",
+      "campaignMissing": "No se encontró la campaña.",
+      "postRequired": "Escribe el título y el texto de la publicación.",
+      "channelRequired": "Selecciona al menos un canal.",
+      "postMissing": "No se encontró la publicación de la campaña.",
+      "editQueued": "Edita las publicaciones programadas desde la Cola.",
+      "moveQueued": "Cambia la fecha de las publicaciones programadas desde la Cola.",
+      "removeQueued": "Retira las publicaciones programadas desde la Cola.",
+      "dateTimeRequired": "Indica la fecha y la hora de la publicación.",
+      "invalidDateTime": "Esa fecha u hora no existe. Comprueba el día y la hora.",
+      "unknownTimeZone": "Postline no reconoce la zona horaria «{timezone}». Vuelve a elegir la zona horaria de la campaña.",
+      "clockTimeMissing": "Esa hora no existe en la zona horaria de la campaña.",
+      "noDrafts": "El planificador no devolvió publicaciones que se puedan usar.",
+      "idea": "sigue siendo una idea. Márcala como lista para programarla",
+      "past": "su hora ya pasó",
+      "instagramImage": "Instagram necesita una imagen. Quita ese canal de esta publicación planificada o prográmala desde el editor",
+      "nothingQueued": "No se programó ninguna publicación. {message}"
+    },
     "actionErrors": {
       "internal": "Se produjo un error en Postline. Vuelve a intentarlo."
     },

@@ -77,6 +77,7 @@ export const workspaceInstagramPagePickerText = workspaceI18n.tm('workspace.inst
 export const workspaceXBrowserSessionText = workspaceI18n.tm('workspace.xBrowserSession') as typeof en.workspace.xBrowserSession
 export const workspaceXBrowserErrors = workspaceI18n.tm('workspace.xBrowserErrors') as typeof en.workspace.xBrowserErrors
 export const workspacePostOptionsErrors = workspaceI18n.tm('workspace.postOptionsErrors') as typeof en.workspace.postOptionsErrors
+export const workspaceCampaignErrors = workspaceI18n.tm('workspace.campaignErrors') as typeof en.workspace.campaignErrors
 export const workspaceCampaignText = workspaceI18n.tm('workspace.campaigns') as typeof en.workspace.campaigns
 export const workspaceArchiveErrors = workspaceI18n.tm('workspace.archiveErrors') as typeof en.workspace.archiveErrors
 export const workspaceSettingsText = workspaceI18n.tm('workspace.settings') as typeof en.workspace.settings
