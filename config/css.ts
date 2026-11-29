@@ -1,4 +1,3 @@
-import { defaultConfig } from '@cwcss/crosswind'
 import type { CssOptions } from '@stacksjs/ts-css/engine'
 
 /**
@@ -534,6 +533,7 @@ export default {
   ],
 
   shortcuts: {
+    'workspace-toolbar-button': 'inline-flex items-center justify-center font-semibold rounded-control transition-colors duration-[var(--duration)] disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none',
     'workspace-sidebar-link': 'flex gap-2.5 items-center px-2 font-medium text-ui rounded-xl transition-colors',
     'workspace-sidebar-key': 'px-1.5 min-w-5 font-mono text-center text-xs rounded-md',
   },
@@ -648,14 +648,7 @@ export default {
   },
 
   preflights: [
-    // The base reset MUST be re-spread here. stx builds the generator config as
-    // `{ ...baseConfig, ...userConfig }` (dev-server/crosswind.js:305) and gives
-    // `preflights` none of the special merge handling it gives `theme` and
-    // `safelist` — so declaring this key at all replaces crosswind's built-in
-    // Tailwind reset outright. Omitting this line silently drops
-    // `box-sizing: border-box`, the margin reset and the form normalisation
-    // from every page.
-    ...(defaultConfig.preflights ?? []),
+    // STX includes the ts-css base reset before these application preflights.
     { getCSS: (): string => TOKENS },
     { getCSS: (): string => MOTION },
     { getCSS: (): string => APP_SHELL },
