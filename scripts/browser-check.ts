@@ -1408,8 +1408,9 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
   })()`)
   await pressKey(cdp, 'Enter', 13)
   const orderedAlts = ['Description 1', 'Description 2', 'Description 4', 'Description 3']
-  await waitUntil('Keyboard reordering moves images with their alt text', () => evaluate<boolean>(cdp, `
-    JSON.stringify([...${alts}].map(input => input.value)) === ${JSON.stringify(JSON.stringify(orderedAlts))}
+  await waitUntil('Keyboard reordering keeps focus on the moved image and preserves its alt text', () => evaluate<boolean>(cdp, `
+    document.activeElement === ${moveFourth}
+      && JSON.stringify([...${alts}].map(input => input.value)) === ${JSON.stringify(JSON.stringify(orderedAlts))}
       && JSON.stringify([...document.querySelectorAll('[data-network-preview=blog] [data-preview-images] img')].map(image => image.alt))
         === ${JSON.stringify(JSON.stringify(orderedAlts))}`), 5_000)
   await evaluate(cdp, `(() => {
@@ -5205,18 +5206,25 @@ async function checkSpanishComposerAttachments(cdp: Cdp): Promise<void> {
   await waitUntil('The Spanish Move up control reorders images and updates their position controls', () => evaluate<boolean>(cdp, `
     ${rows}[0]?.querySelector('[data-image-name]')?.textContent === 'segunda.png'
       && ${move}?.disabled === true && ${moveBack}?.disabled === false
+      && document.activeElement === ${rows}[0]?.querySelector('[data-image-alt]')
   `), 5_000)
   await evaluate(cdp, `${moveBack}.focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The Spanish Move down control restores the image order', () => evaluate<boolean>(cdp, `
     ${rows}[0]?.querySelector('[data-image-name]')?.textContent === 'primera.png'
       && ${rows}[1]?.querySelector('[data-image-name]')?.textContent === 'segunda.png'
+      && document.activeElement === ${rows}[1]?.querySelector('[data-image-alt]')
   `), 5_000)
   const remove = "document.querySelector('button[aria-label=\"Quitar segunda.png\"]')"
   await evaluate(cdp, `${remove}.focus()`)
   await pressKey(cdp, 'Enter', 13)
-  await waitUntil('The Spanish Remove control preserves the other image', () => evaluate<boolean>(cdp, `
+  await waitUntil('Removing an image keeps keyboard focus on the remaining image', () => evaluate<boolean>(cdp, `
     ${rows}.length === 1 && ${rows}[0].querySelector('[data-image-name]')?.textContent === 'primera.png'
+      && document.activeElement === ${rows}[0].querySelector('button[aria-label="Quitar primera.png"]')
+  `), 5_000)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Removing the last image returns focus to Attach', () => evaluate<boolean>(cdp, `
+    ${rows}.length === 0 && document.activeElement?.matches('[data-attach-button] button')
   `), 5_000)
 
   await files(['prueba.mp4'], clip, 'video/mp4')

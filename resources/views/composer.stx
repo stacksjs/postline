@@ -137,12 +137,12 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
                   <div class="flex gap-0.5">
                     <template :if="image.editable && imageRows().length > 1">
                       <WorkspaceIconButton label="{{ composerText.attachmentUp }}" :label="image.earlierLabel" icon="i-hugeicons-arrow-up-01" size="sm"
-                        :disabled="!image.canMoveEarlier || submitting()" @activate="moveImage(image.id, -1)" />
+                        :disabled="!image.canMoveEarlier || submitting()" @activate="moveImage(image.id, -1, $event)" />
                       <WorkspaceIconButton label="{{ composerText.attachmentDown }}" :label="image.laterLabel" icon="i-hugeicons-arrow-down-01" size="sm"
-                        :disabled="!image.canMoveLater || submitting()" @activate="moveImage(image.id, 1)" />
+                        :disabled="!image.canMoveLater || submitting()" @activate="moveImage(image.id, 1, $event)" />
                     </template>
                     <WorkspaceIconButton label="{{ composerText.attachmentRemove }}" :label="image.removeLabel" icon="i-hugeicons-cancel-01" size="sm"
-                      :disabled="submitting()" @activate="removeImage(image.id)" />
+                      :disabled="submitting()" @activate="removeImage(image.id, $event)" data-image-remove />
                   </div>
                   <video :if="image.video" class="block col-span-2 max-h-72 w-full bg-panel rounded-lg" :src="image.preview" :aria-label="image.videoLabel" controls preload="metadata" playsinline data-attached-video></video>
                   <input class="col-span-2 px-2.5 h-8 min-w-0 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" type="text" maxlength="1000" placeholder="{{ composerText.attachmentDescription }}" x-show="image.editable" :disabled="submitting()" :value="image.alt" :aria-label="image.altLabel" @input="setImageAlt(image.id, $event)" data-image-alt>
@@ -539,27 +539,50 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       }
     }
 
-    function removeImage(id: string) {
+    function focusedImageButton(event: Event) {
+      const button = event.target instanceof Element ? event.target.closest('button') : null
+      return button?.ownerDocument.activeElement === button ? button : null
+    }
+
+    function restoreImageFocus(button: HTMLButtonElement, target: HTMLElement | null | undefined) {
+      if (!target) return
+      void nextTick(() => {
+        const owner = button.ownerDocument
+        if (owner.activeElement === button || owner.activeElement === owner.body) target.focus()
+      })
+    }
+
+    function removeImage(id: string, event: Event) {
       if (submitting()) return
       const removed = attachedImages().find(image => image.id === id)
       if (!removed) return
+      const button = focusedImageButton(event)
+      const row = button?.closest('[data-attached-image]')
+      const neighbor = row?.nextElementSibling ?? row?.previousElementSibling
+      const nextButton = neighbor?.querySelector<HTMLButtonElement>('[data-image-remove] button')
+        ?? attachInput.current?.parentElement?.querySelector<HTMLButtonElement>('[data-attach-button] button')
       if (removed.file && removed.preview) URL.revokeObjectURL(removed.preview)
       if (removed.kept && editingId()) editRemoveImage = true
       attachedImages.set(attachedImages().filter(image => image.id !== id))
       imageError.set('')
       markEdited()
+      if (button) restoreImageFocus(button, nextButton)
     }
 
-    function moveImage(id: string, offset: -1 | 1) {
+    function moveImage(id: string, offset: -1 | 1, event: Event) {
       if (submitting()) return
       const images = [...attachedImages()]
       const index = images.findIndex(image => image.id === id)
       const next = index + offset
       if (index < 0 || next < 0 || next >= images.length) return
+      const button = focusedImageButton(event)
+      const atEdge = next === (offset === -1 ? 0 : images.length - 1)
+      const nextFocus = atEdge ? button?.closest('[data-attached-image]')?.querySelector<HTMLInputElement>('[data-image-alt]') : button
       const [moved] = images.splice(index, 1)
       images.splice(next, 0, moved)
       attachedImages.set(images)
       markEdited()
+      if (button) restoreImageFocus(button, nextFocus)
     }
 
     async function addAttachments(files: FileList | null | undefined) {
