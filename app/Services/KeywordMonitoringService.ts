@@ -3,6 +3,7 @@ import { UserFacingError } from '../Support/Http/user-error'
 import { workspaceListeningErrors, workspacePlural, workspaceText, workspaceXBrowserErrors } from '../Support/Localization/workspace'
 import { alerts } from './AlertService'
 import { isUsableIdentity } from '../Support/Social/accounts'
+import { LISTENING_PROVIDERS } from '../Support/Social/listening'
 import { stripHtml } from '../Support/Social/text'
 import { findIdentityRow } from './Social/identities'
 import { ensureAccount, now, uuid } from './Social/support'
@@ -12,7 +13,6 @@ import { pauseTwitterBrowserReads } from './Social/TwitterBrowserSession'
 
 const database = db as any
 
-export const LISTENING_PROVIDERS = ['bluesky', 'twitter', 'mastodon'] as const
 export const LISTENING_MATCH_MODES = ['any', 'all', 'phrase'] as const
 
 type ListeningProvider = typeof LISTENING_PROVIDERS[number]

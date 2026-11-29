@@ -2077,8 +2077,14 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
     const provider = `Array.from(${form}?.querySelectorAll('fieldset button') ?? []).find(button => button.textContent.trim() === 'X')`
     const source = `${form}?.querySelector('select:has(option[value=browser])')`
     const optIn = `Array.from(${form}?.querySelectorAll('label') ?? []).find(label => label.textContent.includes('Check X in the background'))`
-    await waitUntil('The Listening watch network buttons are available', () => evaluate<boolean>(cdp, `Boolean(${provider})`), 5_000)
-    await evaluate(cdp, `${provider}.click()`)
+    await waitUntil('Listening offers Bluesky by default', () => evaluate<boolean>(cdp, `
+      ${provider}?.getAttribute('aria-pressed') === 'false'
+        && ${form}?.querySelector('fieldset button[aria-pressed="true"]')?.textContent.trim() === 'Bluesky'`), 5_000)
+    if (production && !await evaluate<boolean>(cdp, `
+      ${form}?.querySelector('[data-stx-fragment="request:listening-x-read-options"]')?.childNodes.length === 0
+        && !${source}`)) fail('listening', 'X browser session', 'the X source controls loaded before X was selected')
+    await evaluate(cdp, `${provider}.focus()`)
+    await pressKey(cdp, ' ', 32)
     await waitUntil('Choosing X defaults to API and keeps browser checks hidden', () => evaluate<boolean>(cdp, `
       ${source}?.value === 'api' && Boolean(${source}?.getClientRects().length) && !${optIn}?.getClientRects().length`), 5_000)
     await evaluate(cdp, `(() => {
