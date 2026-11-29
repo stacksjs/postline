@@ -12,7 +12,8 @@ const styles = {
   'toolbar-danger': `${toolbarClasses} bg-danger-solid hover:bg-danger-solid-hover text-danger-ink shadow-md hover:shadow-lg`,
 }
 export const optionClasses = [styles[$props.variant] || styles.list, $props.className].filter(Boolean).join(' ')
+export const type = $props.type === 'submit' ? 'submit' : 'button'
 export const initiallyDisabled = $bool($props.disabled)
 </script>
 
-<button class="{{ optionClasses }}" type="button" @if(initiallyDisabled)disabled@endif><slot /></button>
+<button class="{{ optionClasses }}" type="{{ type }}" @if(initiallyDisabled)disabled@endif><slot /></button>

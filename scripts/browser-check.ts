@@ -3465,8 +3465,15 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
     document.querySelector('[data-stx-fragment="request:queue-selection-schedule"]'))`))
     fail('queue', 'rescheduling', 'the initial list shipped unopened bulk scheduling controls')
   await waitUntil('Five scheduled posts with the selection control', () => evaluate<boolean>(cdp, `
-    ${checkboxes}.length === 5 && ${select}.getClientRects().length > 0`), 5_000)
-  await evaluate(cdp, `${select}.click(); ${checkboxes}.forEach(checkbox => checkbox.click())`)
+    ${checkboxes}.length === 5 && ${select}.getClientRects().length > 0
+      && ${select}.getAttribute('aria-pressed') === 'false'`), 5_000)
+  await evaluate(cdp, `${select}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Keyboard selection exposes its pressed state and row checkboxes', () => evaluate<boolean>(cdp, `
+    document.activeElement === ${select}
+      && ${select}.getAttribute('aria-pressed') === 'true'
+      && ${checkboxes}.every(checkbox => checkbox.getClientRects().length > 0)`), 5_000)
+  await evaluate(cdp, `${checkboxes}.forEach(checkbox => checkbox.click())`)
   const clearSelection = `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Clear selection')`
   await waitUntil('Selected posts can be cleared', () => evaluate<boolean>(cdp, `Boolean(${clearSelection} && !${clearSelection}.disabled)`), 5_000)
   await evaluate(cdp, `${clearSelection}.focus()`)

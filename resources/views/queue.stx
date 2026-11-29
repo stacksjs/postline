@@ -9,6 +9,7 @@ export const queuePanels = workspaceQueuePanelsText
 export const queueDescription = workspaceText('workspace.pages.queue.description')
 export const queueActivity = workspaceText('workspace.navigation.activity')
 export const queueAlertSize = workspaceText('workspace.queue.alertCount', { count: 999999 })
+export const queueActionClass = 'gap-1.5 px-3 py-1.5 text-sm'
 export const queueRowActionClass = 'gap-1 px-2.5 py-1.5 text-xs'
 export const queueClient = { locale: workspaceLocale, messages: workspaceQueueText, activity: queueActivity }
 </script>
@@ -65,8 +66,8 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
     <form class="flex flex-wrap gap-2 items-center" role="search" aria-label="{{ queueText.posts }}" @submit.prevent="searchPosts">
       <label class="sr-only" for="queue-search">{{ queueText.searchField }}</label>
       <input class="px-3 h-9 w-full sm:max-w-xs text-ink text-ui bg-panel border border-field-line rounded-lg" id="queue-search" ref="searchField" type="search" placeholder="{{ queueText.searchPlaceholder }}" maxlength="200" x-model="searchText">
-      <Button size="sm" className="min-h-9" type="submit">{{ queueText.search }}</Button>
-      <Button variant="ghost" size="sm" className="min-h-9" :show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</Button>
+      <WorkspaceActionButton variant="toolbar-primary" className="{{ queueActionClass }} min-h-9" type="submit">{{ queueText.search }}</WorkspaceActionButton>
+      <WorkspaceActionButton variant="toolbar" className="{{ queueActionClass }} min-h-9" :show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</WorkspaceActionButton>
     </form>
 
     {{-- x-cloak on both views: neither paints before the stored choice is
@@ -85,7 +86,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
         <div class="flex gap-2 items-center">
           <span class="pr-1 min-w-24 text-muted text-xs" aria-live="polite" :text="metaText()">{{ queueText.loading }}</span>
           <span :class="{ 'invisible': !hasSelectableRows() && !selectionOpen() }">
-            <Button variant="secondary" size="xs" className="min-h-8" :ariaPressed="selectionOpen()" :disabled="queueChanging() || (!hasSelectableRows() && !selectionOpen())" @click="toggleSelection">{{ queueText.selectPosts }}</Button>
+            <WorkspaceActionButton variant="toolbar-secondary" className="{{ queueRowActionClass }} min-h-8" aria-pressed="false" :aria-pressed="selectionOpen() ? 'true' : 'false'" :disabled="queueChanging() || (!hasSelectableRows() && !selectionOpen())" @click="toggleSelection">{{ queueText.selectPosts }}</WorkspaceActionButton>
           </span>
         </div>
       </header>
@@ -94,31 +95,31 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
         <div class="contents" x-show="hasScheduledRows()">
           <WorkspaceDeferredContent name="queue-selection-schedule" :active="selectionOpen() && hasScheduledRows()">
             <div class="flex flex-wrap gap-2 items-end" data-queue-selection-schedule>
-              <Button size="sm" className="min-h-9" disabled="true" :disabled="!canReschedule() || queueChanging()" @click="rescheduleSelection({ days: 7 })">
+              <WorkspaceActionButton variant="toolbar-primary" className="{{ queueActionClass }} min-h-9" disabled="true" :disabled="!canReschedule() || queueChanging()" @click="rescheduleSelection({ days: 7 })">
                 {{ queueText.moveWeek }}
-              </Button>
+              </WorkspaceActionButton>
               <form class="flex flex-wrap gap-2 items-end" @submit.prevent="rescheduleSelection({ date: rescheduleDate() })">
                 <PostlineDatePicker :value="rescheduleDate" :timeZone="zone" @change="selectRescheduleDate" />
-                <Button variant="secondary" size="sm" className="min-h-9" type="submit" disabled="true" :disabled="!canReschedule() || !rescheduleDate() || queueChanging()">
+                <WorkspaceActionButton variant="toolbar-secondary" className="{{ queueActionClass }} min-h-9" type="submit" disabled="true" :disabled="!canReschedule() || !rescheduleDate() || queueChanging()">
                   {{ queueText.moveDate }}
-                </Button>
+                </WorkspaceActionButton>
               </form>
             </div>
           </WorkspaceDeferredContent>
         </div>
-        <Button variant="danger" size="sm" className="min-h-9" :disabled="!selectedPosts().length || queueChanging()" @click="deleteSelected">
+        <WorkspaceActionButton variant="toolbar-danger" className="{{ queueActionClass }} min-h-9" :disabled="!selectedPosts().length || queueChanging()" @click="deleteSelected">
           {{ queueText.deleteSelected }}
-        </Button>
-        <Button variant="ghost" size="sm" className="min-h-9" :disabled="!selectedPosts().length || queueChanging()" @click="clearSelection">
+        </WorkspaceActionButton>
+        <WorkspaceActionButton variant="toolbar" className="{{ queueActionClass }} min-h-9" :disabled="!selectedPosts().length || queueChanging()" @click="clearSelection">
           {{ queueText.clearSelection }}
-        </Button>
+        </WorkspaceActionButton>
       </div>
       <div class="grid gap-2.5 p-3" id="queue-results" :role="activeSearch() ? 'region' : 'tabpanel'" :aria-label="activeSearch() ? queueCopy.matchingPosts : null" :aria-labelledby="activeSearch() ? null : 'queue-tab-' + tab()">
         <WorkspaceListSkeleton :show="!loaded() && !loadError()" label="{{ queueText.loadingPosts }}" />
         <ErrorState retryLabel="{{ queueText.retry }}" busyLabel="{{ queueText.retrying }}" :show="loadError()" title="{{ queueText.couldNotLoadPosts }}" :message="loadError()" :busy="readingQueue()" @retry="refresh()" />
         <EmptyState :show="showEmpty()" variant="bare" :title="emptyQueue().title" :description="emptyQueue().description">
           <StxLink class="text-info text-ui underline" to="/composer" :show="!activeSearch() && tab() !== 'attention'">{{ queueText.writePost }}</StxLink>
-          <Button variant="ghost" size="sm" :show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</Button>
+          <WorkspaceActionButton variant="toolbar" className="{{ queueActionClass }}" :show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</WorkspaceActionButton>
         </EmptyState>
         <div x-show="hasListResults()">
           <WorkspaceDeferredContent name="queue-list-results" revealAfterLoad :active="listVisible() && hasListResults()">
@@ -200,7 +201,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
               </article>
               {{-- The list is paged; this fetches the page of older posts. --}}
               <div class="flex justify-center p-3" x-show="showMorePosts()">
-                <WorkspaceActionButton variant="toolbar-secondary" className="gap-1.5 px-3 py-1.5 text-sm" :disabled="loadingMore()" aria-busy="false" :aria-busy="loadingMore() ? 'true' : 'false'" @click="loadMore">
+                <WorkspaceActionButton variant="toolbar-secondary" className="{{ queueActionClass }}" :disabled="loadingMore()" aria-busy="false" :aria-busy="loadingMore() ? 'true' : 'false'" @click="loadMore">
                   <span class="size-4 animate-spin i-hugeicons-refresh" aria-hidden="true" x-cloak x-show="loadingMore()"></span>
                   <span :text="loadingMore() ? queueCopy.loading : (activeSearch() ? queueCopy.moreResults : queueCopy.olderPosts)">{{ queueText.olderPosts }}</span>
                 </WorkspaceActionButton>
@@ -217,7 +218,7 @@ export const queueClient = { locale: workspaceLocale, messages: workspaceQueueTe
           <header class="flex flex-wrap gap-3 items-center justify-between p-3.5 border-b border-line">
             <div class="flex gap-2 items-center">
               <WorkspaceIconButton label="{{ queueText.previousMonth }}" :label="calendarPeriod() === 'week' ? queueCopy.previousWeek : queueCopy.previousMonth" icon="i-hugeicons-arrow-left-02" variant="secondary" @activate="shiftCalendar(-1)" />
-              <Button variant="secondary" size="sm" @click="goToday">{{ queueText.today }}</Button>
+              <WorkspaceActionButton variant="toolbar-secondary" className="{{ queueActionClass }}" @click="goToday">{{ queueText.today }}</WorkspaceActionButton>
               <WorkspaceIconButton label="{{ queueText.nextMonth }}" :label="calendarPeriod() === 'week' ? queueCopy.nextWeek : queueCopy.nextMonth" icon="i-hugeicons-arrow-right-02" variant="secondary" @activate="shiftCalendar(1)" />
             </div>
             <strong class="text-ui" aria-live="polite" :text="calTitle()">{{ queueText.calendar }}</strong>
