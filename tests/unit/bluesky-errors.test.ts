@@ -106,6 +106,18 @@ describe('renewing a Bluesky session', () => {
     expect(create).toHaveBeenCalledWith({ identifier: 'fixture@example.com', password: 'fixture-password' })
   })
 
+  test('sign-in stays on the server selected for the account when the provider refuses it', async () => {
+    const connectUrl = blueskyServer.DEFAULT_BLUESKY_SERVER + '/xrpc/com.atproto.server.createSession'
+    const request = spyOn(globalThis, 'fetch').mockImplementation((async (input) => {
+      const url = String(input)
+      const status = url === connectUrl ? 401 : 404
+      return Response.json({ error: 'AuthenticationRequired' }, { status })
+    }) as typeof fetch)
+
+    await expect(service.connect(handle, 'fixture-password')).rejects.toMatchObject({ status: 401 })
+    expect(request.mock.calls.map(([url]) => String(url))).toEqual([connectUrl])
+  })
+
   test('a rejected refresh asks the owner to reconnect in the workspace language', async () => {
     spyOn(BlueskyDriver.prototype, 'refreshSession').mockRejectedValue(expired)
     await expect(read()).rejects.toThrow(workspaceLocale === 'es'
@@ -123,6 +135,32 @@ describe('renewing a Bluesky session', () => {
     expect(await read()).toBe('current-access')
     expect((await findIdentityRow('bluesky', identityId))?.refresh_token).toBe('current-refresh')
     expect(alerts.raise).not.toHaveBeenCalled()
+  })
+
+  test('a timeline retry uses the reconnected account server', async () => {
+    const firstServer = 'https://first.example.org'
+    const newServer = 'https://current.example.org'
+    let server = firstServer
+    spyOn(blueskyServer, 'resolveBlueskyServer').mockImplementation(async () => server)
+    spyOn(BlueskyDriver.prototype, 'refreshSession').mockImplementation(async () => {
+      await saveConnection('current-access', 'current-refresh')
+      server = newServer
+      throw expired
+    })
+
+    const requests: Array<[string, string | null]> = []
+    spyOn(globalThis, 'fetch').mockImplementation((async (input, init) => {
+      const url = new URL(String(input))
+      requests.push([url.origin, new Headers(init?.headers).get('authorization')])
+      if (requests.length === 1) return Response.json({ error: 'ExpiredToken' }, { status: 400 })
+      return Response.json({ feed: [] })
+    }) as typeof fetch)
+
+    await expect(service.syncTimeline(10, identityId)).resolves.toMatchObject({ saved: 0 })
+    expect(requests).toEqual([
+      [firstServer, 'Bearer expired-access'],
+      [newServer, 'Bearer current-access'],
+    ])
   })
 
   test('a renewal that finishes after disconnect does not revive the account', async () => {

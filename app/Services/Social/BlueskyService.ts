@@ -90,7 +90,7 @@ function hasSession(row: SocialIdentityRow): boolean {
 
 export class BlueskyService {
   /** The driver for the default server; `driverFor` hands out the others. */
-  private driver = new BlueskyDriver()
+  private readonly driver = new BlueskyDriver({ service: DEFAULT_BLUESKY_SERVER })
   private readonly drivers = new Map<string, BlueskyDriver>([[DEFAULT_BLUESKY_SERVER, this.driver]])
 
   /** One driver per account server, made the first time that server is needed. */
@@ -315,12 +315,12 @@ export class BlueskyService {
       .executeTakeFirstOrThrow()
 
     try {
-      const accountDriver = await this.driverFor(identity)
       // The same key on every attempt, so a retry after a publish that did
       // land reads it back instead of posting twice (#132).
       const rkey = blueskyRecordKey(Number(post.id), Number(identity.id))
       const bluesky = content?.options?.bluesky
       const published = await this.withFreshSession(identity, async (freshIdentity) => {
+        const accountDriver = await this.driverFor(freshIdentity)
         const credentials = {
           handle: freshIdentity.handle,
           did: freshIdentity.external_id || undefined,
@@ -434,14 +434,15 @@ export class BlueskyService {
     let synced = 0
     for (let offset = 0; offset < targets.length; offset += 25) {
       const chunk = targets.slice(offset, offset + 25)
-      const accountDriver = await this.driverFor(current)
-      const metrics = await this.withFreshSession(current, freshIdentity =>
-        accountDriver.postMetrics({
+      const metrics = await this.withFreshSession(current, async (freshIdentity) => {
+        const accountDriver = await this.driverFor(freshIdentity)
+        return accountDriver.postMetrics({
           handle: freshIdentity.handle,
           did: freshIdentity.external_id || undefined,
           accessToken: freshIdentity.access_token || undefined,
           refreshToken: freshIdentity.refresh_token || undefined,
-        }, chunk.map((target: any) => String(target.remote_uri))), (refreshed) => { current = refreshed })
+        }, chunk.map((target: any) => String(target.remote_uri)))
+      }, (refreshed) => { current = refreshed })
 
       const byUri = new Map(metrics.map(item => [item.uri, item]))
       for (const target of chunk) {
@@ -471,15 +472,15 @@ export class BlueskyService {
   async syncTimeline(limit = 30, identityId?: number | null): Promise<TimelineResult & { saved: number }> {
     const identity = await this.requireIdentity(identityId)
     const driver = await this.ensureDriver()
-    const accountDriver = await this.driverFor(identity)
-    const timeline = await this.withFreshSession(identity, freshIdentity =>
-      accountDriver.timeline({
+    const timeline = await this.withFreshSession(identity, async (freshIdentity) => {
+      const accountDriver = await this.driverFor(freshIdentity)
+      return accountDriver.timeline({
         handle: freshIdentity.handle,
         did: freshIdentity.external_id || undefined,
         accessToken: freshIdentity.access_token || undefined,
         refreshToken: freshIdentity.refresh_token || undefined,
-      }, { limit }),
-    )
+      }, { limit })
+    })
 
     let saved = 0
     for (const item of timeline.items) {
