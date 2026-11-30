@@ -1851,6 +1851,8 @@
       "keepDraftFormat": "Keep the draft’s post format to add it to the queue.",
       "draftChanged": "This draft changed while you were editing. Reopen it from the queue.",
       "weeklySlot": "Add a weekly posting slot for {provider} under Queue → Posting slots.",
+      "threadMissing": "That thread is no longer in the queue.",
+      "threadHeldBack": "Post {segment} of {total} failed on this account. Postline held back the remaining posts.",
       "notThread": "This post is not a thread.",
       "chooseFuture": "Pick a time in the future.",
       "threadChanged": "This thread changed. Reopen it from the queue before saving.",

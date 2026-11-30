@@ -10,6 +10,7 @@ import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
+import { ActivityService } from '../../app/Services/ActivityService'
 import { CrosspostService } from '../../app/Services/Social/CrosspostService'
 import { workspaceLocale } from '../../app/Support/Localization/workspace'
 import { MEDIA_DIR } from '../../app/Support/Social/uploads'
@@ -56,7 +57,7 @@ describe('a thread whose post fails', () => {
 
     expect(blog.sent).toEqual(['one', 'two', 'three'])
     expect(results.map(result => result.ok)).toEqual([true, true, false, false, false])
-    expect(results[3]?.error).toContain('post 3 of 5')
+    expect(results[3]?.error).toContain(workspaceLocale === 'es' ? 'publicación 3 de 5' : 'Post 3 of 5')
     expect((await rows(postIds)).map(row => row.status)).toEqual(['published', 'published', 'failed', 'failed', 'failed'])
   })
 
@@ -68,7 +69,31 @@ describe('a thread whose post fails', () => {
 
     expect(blog.sent).toEqual(['first'])
     const [, heldBack] = await rows(postIds)
-    expect(heldBack?.failure_reason).toContain('held back')
+    const english = 'Post 1 of 2 failed on this account. Postline held back the remaining posts.'
+    const spanish = 'La publicación 1 de 2 falló en esta cuenta. Postline dejó pendientes las publicaciones restantes.'
+    const expected = workspaceLocale === 'es' ? spanish : english
+    expect(heldBack?.failure_reason).toBe(expected)
+
+    const { QueueService } = await import('../../app/Services/Social/QueueService')
+    const queue = new QueueService(service)
+    const activity = new ActivityService()
+    const postId = postIds[1]!
+    const legacy = 'Not sent: post 1 of 2 in this thread failed here, so the rest were held back.'
+    for (const savedReason of [legacy, workspaceLocale === 'es' ? english : spanish]) {
+      await database.updateTable('post_targets').set({ failure_reason: savedReason }).where('post_id', '=', postId).execute()
+      const queued = (await queue.list()).find(post => post.id === postId)
+      const { events } = await activity.feed({ kind: 'failed' })
+      expect(queued?.providers[0]?.failureReason).toBe(expected)
+      expect(events.find(event => event.postId === postId)?.reason).toBe(expected)
+      expect(events.find(event => event.postId === postIds[0])?.reason).toBe('The network said no.')
+    }
+  })
+
+  test('explains when a thread is no longer in the queue', async () => {
+    const service = new CrosspostService()
+    await expect(service.resumeThread(crypto.randomUUID())).rejects.toThrow(workspaceLocale === 'es'
+      ? 'El hilo ya no está en la cola.'
+      : 'That thread is no longer in the queue.')
   })
 
   test('carries on with the networks that did not fail', async () => {

@@ -1851,6 +1851,8 @@
       "keepDraftFormat": "Conserva el formato del borrador para añadirlo a la Cola.",
       "draftChanged": "Este borrador cambió mientras lo editabas. Vuelve a abrirlo desde la Cola.",
       "weeklySlot": "Añade un horario semanal para {provider} en Cola → Horarios de publicación.",
+      "threadMissing": "El hilo ya no está en la cola.",
+      "threadHeldBack": "La publicación {segment} de {total} falló en esta cuenta. Postline dejó pendientes las publicaciones restantes.",
       "notThread": "Esta publicación no es un hilo.",
       "chooseFuture": "Elige una hora futura.",
       "threadChanged": "Este hilo cambió. Vuelve a abrirlo desde la Cola antes de guardar.",

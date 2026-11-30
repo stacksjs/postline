@@ -357,7 +357,7 @@ export class CrosspostService {
         throw new ThreadRemovalPendingError()
       const posts: Array<{ id: number, status: string, body: string, content: string | null, scheduled_at: string | null }> = tx
         .selectFrom('posts').selectAll().where('thread_key', '=', threadKey).where('status', '!=', 'archived').orderBy('id', 'asc').execute()
-      if (!posts.length) throw new UserFacingError('That thread is not in the queue any more.')
+      if (!posts.length) throw new UserFacingError(workspaceQueueErrors.threadMissing)
       if (posts.some(post => post.status === 'publishing')) throw new AlreadyPublishingError()
       if (expected && !posts.some(post => Number(post.id) === expected.postId && post.status === 'scheduled' && post.scheduled_at === expected.scheduledAt))
         throw new AlreadyPublishingError()
@@ -521,7 +521,7 @@ export class CrosspostService {
     failedIndex: number,
     total: number,
   ): Promise<CrosspostTargetResult> {
-    return this.recordTargetFailure(target, postId, `Not sent: post ${failedIndex + 1} of ${total} in this thread failed here, so the rest were held back.`)
+    return this.recordTargetFailure(target, postId, workspaceText('workspace.queueErrors.threadHeldBack', { segment: failedIndex + 1, total }))
   }
 
   private async recordTargetFailure(target: PublishTarget, postId: number, error: string): Promise<CrosspostTargetResult> {
