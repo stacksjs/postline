@@ -119,13 +119,20 @@ html.marketing .product-frame {
 
 /* Networks marquee: the track holds two identical halves, so -50% loops seamlessly. */
 @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-html.marketing .marquee-track { animation: marquee 36s linear infinite; }
+html.marketing .marquee-track {
+  gap: 3.5rem;
+  padding: 0;
+  width: max-content;
+  animation: marquee 36s linear infinite;
+}
+html.marketing .marquee-track > li { display: flex; }
 html.marketing .marquee:hover .marquee-track,
 html.marketing .marquee:focus-within .marquee-track,
 html.marketing .marquee:has(.marquee-toggle input:checked) .marquee-track { animation-play-state: paused; }
 html.marketing .marquee-when-paused,
 html.marketing .marquee:has(.marquee-toggle input:checked) .marquee-when-playing { display: none; }
 html.marketing .marquee:has(.marquee-toggle input:checked) .marquee-when-paused { display: block; }
+html.marketing .marquee-toggle { display: flex; }
 html.marketing .marquee-toggle:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 html.marketing .marquee-mask {
   mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
@@ -149,9 +156,24 @@ html.marketing .marquee-mask {
   }
 }
 
+@media (width < 640px), (prefers-reduced-motion: reduce) {
+  html.marketing .marquee-track {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem 1.5rem;
+    padding-inline: 1.25rem;
+    width: auto;
+    animation: none;
+  }
+  html.marketing .marquee-track > li[aria-hidden="true"],
+  html.marketing .marquee-toggle { display: none; }
+  html.marketing .marquee-mask {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html.marketing { scroll-behavior: auto; }
-  html.marketing .marquee-track { animation: none; }
-  html.marketing .marquee-toggle { display: none; }
 }
 }
