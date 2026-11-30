@@ -43,7 +43,8 @@ try {
     slug: 'postline',
     proxies: [{ id: 'postline', to: hostname, static: { dir: dist, spa: false, pathRewriteStyle: 'flat' }, cleanUrls: true }],
   }))
-  server = spawnOwnedProcess(['bun', 'x', '--bun', '--no-install', 'rpx', 'gateway', '--sites-dir', sites, '--no-https', '--http-port', port], {
+  const rpx = join(root, 'node_modules', '.bin', 'rpx')
+  server = spawnOwnedProcess([process.execPath, rpx, 'gateway', '--sites-dir', sites, '--no-https', '--http-port', port], {
     cwd: root,
     env: { ...process.env, RPX_BIND_HOSTNAME: '127.0.0.1', RPX_VERBOSE: 'false' },
     stdout: 'inherit',
