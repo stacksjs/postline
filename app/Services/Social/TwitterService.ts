@@ -12,20 +12,14 @@ import { ensureAccount, expiresAt, now, uuid } from './support'
 import { explainNetworkError } from '../../Support/Social/network-errors'
 import { networkApps } from '../NetworkAppService'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { workspaceInboxErrors, workspaceNetworkConsentText, workspaceText } from '../../Support/Localization/workspace'
+import { workspaceInboxErrors, workspaceNetworkConsentText, workspaceText, workspaceXBrowserErrors } from '../../Support/Localization/workspace'
 import { classifyFailure } from '../../Support/Social/retry'
 import { TWITTER_READ_PRICE, withTwitterReadBudget } from './TwitterReadBudget'
 import { syncConnectedMetrics } from './sync-connected-metrics'
 import { supportsLocalTwitterBrowser, twitterBrowserPublishingAccounts } from './TwitterBrowserSession'
 import { twitterBrowserDispatch } from './TwitterBrowserDispatchService'
 
-const browserErrors = {
-  attention: 'Open X in Channels and check sign-in with the original account before publishing.',
-  layout: 'Postline could not verify the X Composer controls. Check sign-in in Channels to run another health check.',
-  refused: 'X declined the post in its Composer.',
-  uncertain: 'X did not confirm whether the post went out. Retries are paused. Open the original X profile to check the result.',
-  unavailable: 'The X browser could not prepare this post. Keep Postline open on this Mac and check the browser in Channels.',
-}
+const browserErrors = workspaceXBrowserErrors.publishResult
 
 const database = db as any
 
@@ -226,7 +220,7 @@ export class TwitterService {
       const chosen = identityId ? await findIdentityRow<SocialIdentityRow>('twitter', identityId) : null
       if (chosen?.auth_transport === 'browser') {
         if (!supportsLocalTwitterBrowser() || chosen.auth_status === 'revoked')
-          throw new UserFacingError('Publish through this X browser account in the Postline Mac app.')
+          throw new UserFacingError(workspaceXBrowserErrors.publishInMacApp)
         identity = chosen
       }
       else {
@@ -306,7 +300,7 @@ export class TwitterService {
       // treating it as signed out disconnected accounts that were working.
       const browser = identity.auth_transport === 'browser'
       const explained = browser
-        ? { kind: 'browser', message: error instanceof UserFacingError ? error.message : 'Postline could not send the post through the X browser.' }
+        ? { kind: 'browser', message: error instanceof UserFacingError ? error.message : workspaceXBrowserErrors.publishFailed }
         : explainNetworkError('twitter', error)
       const message = explained.message
       if (explained.kind === 'expired')
@@ -331,13 +325,13 @@ export class TwitterService {
     const failure = (message: string): CrosspostTargetResult => ({ ...target, ok: false, error: message })
     const identity = await findIdentityRow<SocialIdentityRow>('twitter', identityId)
     if (!supportsLocalTwitterBrowser() || identity?.auth_transport !== 'browser' || identity.handle !== handle || identity.auth_status === 'revoked')
-      return posts.map(() => failure('Connect the original X browser account in the Postline Mac app.'))
+      return posts.map(() => failure(workspaceXBrowserErrors.originalBrowserAccount))
     if (posts.some(post => exceedsLimit('twitter', post.body, this.driver.characterLimit)))
-      return posts.map(() => failure(`Every X thread segment must be ${this.driver.characterLimit} characters or fewer.`))
+      return posts.map(() => failure(workspaceText('workspace.xBrowserErrors.threadSegmentLength', { limit: this.driver.characterLimit })))
     try {
       const delivered = await twitterBrowserDispatch.dispatchThread(posts, handle, async () => {
         const lead = await content()
-        if (lead?.video) throw new UserFacingError('Choose the X API account to attach a video.')
+        if (lead?.video) throw new UserFacingError(workspaceXBrowserErrors.videoNeedsApi)
         return this.browserImages(lead)
       }, allowNewBatch)
       return posts.map((_, index) => {
@@ -347,24 +341,24 @@ export class TwitterService {
       })
     }
     catch (error) {
-      return posts.map(() => failure(error instanceof UserFacingError ? error.message : 'Postline could not prepare this X browser thread.'))
+      return posts.map(() => failure(error instanceof UserFacingError ? error.message : workspaceXBrowserErrors.threadPreparationFailed))
     }
   }
 
   private browserImages(content: PublishContent | undefined) {
     return (content?.media ?? []).map((image) => {
       if (!image.bytes?.length || !image.mimeType || !/^image\/(jpeg|png|webp|gif)$/.test(image.mimeType))
-        throw new UserFacingError('Attach an image file before publishing through the X browser.')
+        throw new UserFacingError(workspaceXBrowserErrors.imageFileRequired)
       const altText = image.altText?.trim()
       if (altText && altText.length > 1000)
-        throw new UserFacingError('X image descriptions can use up to 1,000 characters.')
+        throw new UserFacingError(workspaceXBrowserErrors.imageDescriptionLength)
       return { type: image.mimeType, base64: Buffer.from(image.bytes).toString('base64'), ...(altText && { altText }) }
     })
   }
 
   private async publishThroughBrowser(post: { id: number, body: string }, identity: SocialIdentityRow, content?: PublishContent): Promise<{ uri: string, url: string, cid?: string }> {
     if (content?.reply || content?.video)
-      throw new UserFacingError('Choose the X API account for replies or videos.')
+      throw new UserFacingError(workspaceXBrowserErrors.replyOrVideoNeedsApi)
     const result = await twitterBrowserDispatch.dispatch({
       postId: post.id, handle: identity.handle, text: post.body, images: this.browserImages(content),
     })

@@ -199,12 +199,22 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
         layout: 'Abre una página de búsqueda o menciones de X que se pueda leer y selecciona Verificar sesión para reanudar las lecturas.',
         signInAlert: 'El inicio de sesión de X requiere atención',
         layoutAlert: 'Lecturas de X en pausa',
+        invalidPublishResult: 'Postline no pudo leer el resultado de la publicación en el navegador de X.',
+        publishUnconfirmed: 'X no confirmó si se publicó el contenido. Los reintentos están en pausa. Abre el perfil original de X para comprobar el resultado.',
+        publishLayout: 'Postline no pudo comprobar los controles del editor de X. Selecciona Verificar sesión en Canales para volver a comprobarlos.',
+        deletePostChanged: 'Esta publicación de X cambió. Revísala de nuevo antes de eliminarla.',
+        deleteUnconfirmed: 'X no confirmó la eliminación anterior. Revisa la publicación en X.',
       }
     : {
         signIn: 'Check the X browser sign-in before reading its data.',
         layout: 'Open a readable X Search or Mentions page and select Check sign-in to resume browser reads.',
         signInAlert: 'X browser sign-in needs attention',
         layoutAlert: 'X browser reads paused',
+        invalidPublishResult: 'Postline could not read the X browser publish result.',
+        publishUnconfirmed: 'X did not confirm whether the post went out. Retries are paused. Open the original X profile to check the result.',
+        publishLayout: 'Postline could not verify the X Composer controls. Check sign-in in Channels to run another health check.',
+        deletePostChanged: 'This X post changed. Check the post again before deleting it.',
+        deleteUnconfirmed: 'X did not confirm the previous deletion. Check the post on X.',
       }
   const guidePath = spanish ? '/docs/es/networks/x.md' : '/docs/networks/x.md'
   const guideStep = spanish ? 'Abre developer.x.com' : 'Open developer.x.com'
@@ -684,6 +694,9 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     const path = `${browserSessionPath}/publish`
     const submit = (operation: string, token?: string, result?: { state: string, id?: string, ids?: string[] }) =>
       call('POST', path, JSON.stringify({ operation, token, result }))
+    const malformedResult = await submit('result', 'fixture', { state: 'published' })
+    check('an invalid X browser publish receipt is explained in the workspace language',
+      malformedResult.status === 422 && JSON.parse(malformedResult.text)?.error === xBrowser.invalidPublishResult)
     const startup = await call('POST', '/api/postline/queue', {
       text: 'A fixture waiting for the browser to start.',
       providers: `twitter:${selected?.id}`,
@@ -747,7 +760,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     const retry = await call('POST', '/api/postline/queue/publish-now', { id: String(uncertain?.postId) })
     const waitingAgain = await submit('claim')
     check('the durable X receipt prevents an uncertain target from clicking again', retry.status < 500
-      && JSON.parse(retry.text)?.data?.results?.[0]?.error?.includes('X did not confirm')
+      && JSON.parse(retry.text)?.data?.results?.[0]?.error === xBrowser.publishUnconfirmed
       && JSON.parse(waitingAgain.text)?.data === null, retry.text)
     const reviewQueue = JSON.parse((await call('GET', '/api/postline/queue')).text)?.data?.items ?? []
     const uncertainRow = reviewQueue.find((row: { id: number }) => row.id === uncertain?.postId)
@@ -820,7 +833,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     const interrupted = await browserThread(['Interrupted X root', 'Interrupted X reply', 'Interrupted X ending'], ['346820'], false)
     check('the immediate X thread records the confirmed root and holds both uncertain replies',
       interrupted.data?.postIds?.length === 3 && interrupted.data?.results?.[0]?.uri === '346820'
-      && interrupted.data?.results?.slice(1).every((result: { ok: boolean, error?: string }) => !result.ok && result.error?.includes('did not confirm')))
+      && interrupted.data?.results?.slice(1).every((result: { ok: boolean, error?: string }) => !result.ok && result.error === xBrowser.publishUnconfirmed))
     const firstResume = await call('POST', '/api/postline/queue/publish-now', { id: String(interrupted.data?.postIds?.[1]) })
     check('a resumed X thread cannot resubmit its uncertain replies', JSON.parse(firstResume.text)?.data?.results?.length === 2
       && JSON.parse((await submit('claim')).text)?.data === null)
@@ -864,8 +877,10 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     const heldDelete = (JSON.parse((await call('GET', '/api/postline/queue')).text)?.data?.items ?? [])
       .find((row: { id: number }) => row.id === delivered?.postId)?.providers?.[0]
     check('an unconfirmed delete keeps the post link, persists its hold, and cannot be authorized again',
-      stale.status === 422 && typeof token === 'string' && JSON.parse(uncertainDelete.text)?.data === true
+      stale.status === 422 && JSON.parse(stale.text)?.error === xBrowser.deletePostChanged
+      && typeof token === 'string' && JSON.parse(uncertainDelete.text)?.data === true
       && blockedDelete.status === 422 && heldDelete?.xBrowserDeletionPending === true && !heldDelete?.xBrowserDelete
+      && JSON.parse(blockedDelete.text)?.error === xBrowser.deleteUnconfirmed
       && heldDelete?.remoteUrl === 'https://x.com/postline_test/status/246810')
     const confirmedDelete = await deleteOperation('result', { token, state: 'deleted' })
     const repeatedDelete = await deleteOperation('result', { token, state: 'deleted' })
@@ -878,7 +893,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     const held = await sendThroughBrowser('A scheduled X layout fixture.', 'layout', true)
     const heldState = await call('GET', browserSessionPath)
     check('a changed Composer layout holds the selected X target in the queue', Boolean(held?.postId)
-      && held.results?.[0]?.ok === false && held.results?.[0]?.error?.includes('could not verify the X Composer')
+      && held.results?.[0]?.ok === false && held.results?.[0]?.error === xBrowser.publishLayout
       && JSON.parse(heldState.text)?.data?.composerHealth === 'layout')
   }
 

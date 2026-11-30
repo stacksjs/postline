@@ -3,6 +3,7 @@ import type { CrosspostTargetResult, PublishContent, SocialProvider } from '../.
 import { describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { CrosspostService } from '../../app/Services/Social/CrosspostService'
+import { workspaceXBrowserErrors } from '../../app/Support/Localization/workspace'
 import { matchArchivedTargetAccount, matchIdentity, pickDefaultIdentity, toPublicAccount } from '../../app/Support/Social/accounts'
 import { dedupeTargets, parseTarget, parseTargets, resolveTargets, targetKey, targetProviders } from '../../app/Support/Social/targets'
 import { composerKeyForSpec, composerSelection, composerTargets } from '../../resources/functions/composer-targets'
@@ -250,7 +251,7 @@ describe('crossposting to several accounts on one network', () => {
       postId = result.postId
       expect(publisher.calls).toEqual([])
       expect(result.results.map(row => row.identityId)).toEqual([api, browser])
-      expect(result.results.every(row => !row.ok && row.error?.includes('Choose one connection'))).toBe(true)
+      expect(result.results.every(row => !row.ok && row.error === workspaceXBrowserErrors.conflictingConnections)).toBe(true)
     }
     finally {
       if (postId) {

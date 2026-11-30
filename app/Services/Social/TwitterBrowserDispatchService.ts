@@ -1,6 +1,7 @@
 import type { XBrowserImage, XBrowserWrite, XBrowserWriteResult } from '../../Support/Social/x-browser-write'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { UserFacingError } from '../../Support/Http/user-error'
+import { workspaceXBrowserErrors } from '../../Support/Localization/workspace'
 import { xBrowserPostId } from '../../Support/Social/x-browser-write'
 import { now, uuid } from './support'
 import { pauseTwitterBrowserReads, recordTwitterBrowserComposerMismatch, twitterBrowserSession } from './TwitterBrowserSession'
@@ -59,7 +60,7 @@ export class TwitterBrowserDispatchService {
   ): Promise<XBrowserWriteResult> {
     const [first, ...replies] = posts
     if (!first || !replies.length || replies.some((post, i) => post.id <= posts[i]!.id))
-      throw new UserFacingError('Postline could not order the X browser thread.')
+      throw new UserFacingError(workspaceXBrowserErrors.invalidThreadOrder)
     const ids = posts.map(post => post.id)
     const previous = await this.threadReceipt(ids, handle)
     if (previous) return previous
@@ -176,7 +177,7 @@ export class TwitterBrowserDispatchService {
 
   async settle(token: unknown, result: unknown): Promise<boolean> {
     if (typeof token !== 'string' || !validResult(result))
-      throw new UserFacingError('Postline could not read the X browser publish result.')
+      throw new UserFacingError(workspaceXBrowserErrors.invalidPublishResult)
 
     if (result.state === 'thread') return await this.settleThread(token, result)
 

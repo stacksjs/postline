@@ -1,5 +1,6 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { UserFacingError } from '../../Support/Http/user-error'
+import { workspaceXBrowserErrors } from '../../Support/Localization/workspace'
 import { xBrowserPostId } from '../../Support/Social/x-browser-write'
 import { ensureAccount, now, uuid } from './support'
 import { pauseTwitterBrowserReads } from './TwitterBrowserSession'
@@ -10,7 +11,7 @@ function connectedAccount(tx: typeof database, accountId: number) {
   const account = tx.selectFrom('accounts').select(['uuid', 'twitter_browser_handle', 'twitter_browser_needs_check', 'twitter_browser_needs_layout_check'])
     .where('id', '=', accountId).executeTakeFirst()
   if (!account?.twitter_browser_handle || account.twitter_browser_needs_check || account.twitter_browser_needs_layout_check)
-    throw new UserFacingError('Check sign-in with the original X browser account in Channels.')
+    throw new UserFacingError(workspaceXBrowserErrors.deleteCheckSignIn)
   return { handle: String(account.twitter_browser_handle).toLowerCase(), profile: `postline-x-${account.uuid}` }
 }
 
@@ -21,7 +22,7 @@ function publishedTarget(tx: typeof database, targetId: number, accountId: numbe
     .where('post_targets.id', '=', targetId).where('post_targets.provider', '=', 'twitter')
     .where('post_targets.status', '=', 'published').where('posts.account_id', '=', accountId)
     .where('posts.status', '=', 'published').executeTakeFirst()
-  if (!xBrowserPostId(target?.remote_uri)) throw new UserFacingError('This target has no published X post to delete.')
+  if (!xBrowserPostId(target?.remote_uri)) throw new UserFacingError(workspaceXBrowserErrors.deleteMissingPost)
   const identity = target.social_identity_id
     ? tx.selectFrom('social_identities').select(['handle', 'auth_transport']).where('id', '=', target.social_identity_id)
       .where('provider', '=', 'twitter').where('auth_status', '!=', 'revoked').executeTakeFirst()
@@ -31,15 +32,15 @@ function publishedTarget(tx: typeof database, targetId: number, accountId: numbe
     ? identity?.auth_transport === 'browser' ? identity.handle : null
     : archived?.provider === 'twitter' && archived.transport === 'browser' ? archived.handle : null
   if (typeof browserHandle !== 'string' || browserHandle.toLowerCase() !== session.handle)
-    throw new UserFacingError('Check sign-in with the original X browser account in Channels.')
+    throw new UserFacingError(workspaceXBrowserErrors.deleteCheckSignIn)
   if (target.thread_key && tx.selectFrom('thread_publish_claims').select('id').where('thread_key', '=', target.thread_key).executeTakeFirst())
-    throw new UserFacingError('Wait for the thread to finish publishing before deleting this X post.')
+    throw new UserFacingError(workspaceXBrowserErrors.deleteThreadPublishing)
 
   const receipt = tx.selectFrom('twitter_browser_dispatches').select(['uuid', 'delete_token', 'deleted_at'])
     .where('post_id', '=', target.post_id).where('handle', '=', session.handle)
     .where('state', '=', 'published').where('remote_id', '=', target.remote_uri).executeTakeFirst()
-  if (!receipt || receipt.deleted_at) throw new UserFacingError('This X post is unavailable or already deleted.')
-  if (receipt.delete_token) throw new UserFacingError('X did not confirm the previous deletion. Check the post on X.')
+  if (!receipt || receipt.deleted_at) throw new UserFacingError(workspaceXBrowserErrors.deleteUnavailable)
+  if (receipt.delete_token) throw new UserFacingError(workspaceXBrowserErrors.deleteUnconfirmed)
   return { ...session, id: target.remote_uri, receipt: String(receipt.uuid) }
 }
 
@@ -53,7 +54,7 @@ export const twitterBrowserDelete = {
     const accountId = await ensureAccount()
     return await database.transaction((tx: typeof database) => {
       const target = publishedTarget(tx, targetId, accountId)
-      if (target.receipt !== receipt) throw new UserFacingError('This X post changed. Check the post again before deleting it.')
+      if (target.receipt !== receipt) throw new UserFacingError(workspaceXBrowserErrors.deletePostChanged)
       const token = uuid()
       const granted = tx.updateTable('twitter_browser_dispatches').set({ delete_token: token, updated_at: now() })
         .where('uuid', '=', target.receipt).where('delete_token', 'is', null).where('deleted_at', 'is', null)
@@ -72,7 +73,7 @@ export const twitterBrowserDelete = {
   async result(token: unknown, state: unknown) {
     if (typeof token !== 'string' || !/^[0-9a-f-]{36}$/.test(token)
       || (state !== 'deleted' && state !== 'refused' && state !== 'attention' && state !== 'uncertain'))
-      throw new UserFacingError('Postline could not read the X deletion result.')
+      throw new UserFacingError(workspaceXBrowserErrors.invalidDeleteResult)
     const accountId = await ensureAccount()
     const recorded = await database.transaction((tx: typeof database) => {
       const attempt = tx.selectFrom('twitter_browser_dispatches').innerJoin('posts', 'posts.id', '=', 'twitter_browser_dispatches.post_id')

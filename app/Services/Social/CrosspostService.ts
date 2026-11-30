@@ -19,6 +19,7 @@ import { twitter } from './TwitterService'
 import { workspace } from '../WorkspaceService'
 import { postWebhooks } from '../PostWebhookService'
 import { UserFacingError } from '../../Support/Http/user-error'
+import { workspaceXBrowserErrors } from '../../Support/Localization/workspace'
 import { fitImage, suits } from '../../Support/Social/image-fit'
 import { persistTempMedia, removeTempMedia } from '../../Support/Social/uploads'
 import type { MediaShare } from '../../Support/Social/media-share'
@@ -576,7 +577,7 @@ export class CrosspostService {
     }
     for (const target of selected) {
       if (target.provider === 'twitter' && target.identityId && conflicting.has(target.identityId)) {
-        results.push(await this.recordTargetFailure(target, post.id, 'Choose one connection for this X account. Both its API and browser connections are selected.'))
+        results.push(await this.recordTargetFailure(target, post.id, workspaceXBrowserErrors.conflictingConnections))
         continue
       }
       const body = resolveVariantBody(post.body, target.provider, content)

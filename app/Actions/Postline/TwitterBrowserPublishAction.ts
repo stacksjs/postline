@@ -22,7 +22,7 @@ export default new Action({
         case 'claim': data = twitterBrowserDispatch.claim(); break
         case 'authorize': data = await twitterBrowserDispatch.authorizeSubmit(token); break
         case 'result': data = await twitterBrowserDispatch.settle(token, request.get('result')); break
-        default: throw new UserFacingError('Postline could not read the X browser publish operation.')
+        default: throw new UserFacingError(workspaceXBrowserErrors.invalidPublishOperation)
       }
       return response.json({ ok: true, data }, { headers: { 'Cache-Control': 'private, no-store' } })
     }

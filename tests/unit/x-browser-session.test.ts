@@ -5,7 +5,7 @@ import { postQueue } from '../../app/Services/Social/QueueService'
 import { rememberTwitterBrowserHandle, saveTwitterBrowserMetrics, twitterBrowserSession } from '../../app/Services/Social/TwitterBrowserSession'
 import { browserThreadAccounts, upsertIdentityRow } from '../../app/Services/Social/identities'
 import { ensureAccount } from '../../app/Services/Social/support'
-import { workspaceLocale } from '../../app/Support/Localization/workspace'
+import { workspaceLocale, workspaceXBrowserErrors } from '../../app/Support/Localization/workspace'
 import { inspectXPage, removeXBrowserProfile } from '../../resources/functions/x-browser-session'
 import { inspectXComposer } from '../../resources/assets/scripts/x-composer-health'
 
@@ -391,7 +391,7 @@ describe('X session browser reads', () => {
         ids.push(Number(identity.id))
       }
       expect(() => browserThreadAccounts(ids.map(identityId => ({ provider: 'twitter', identityId }))))
-        .toThrow('Choose one connection for this X account')
+        .toThrow(workspaceXBrowserErrors.conflictingConnections)
       const post = await db.insertInto('posts').values({
         uuid: crypto.randomUUID(), status: 'failed', body: 'Shared text',
         content: JSON.stringify({ variants: { twitter: 'The X-specific text' } }), account_id: accountId, created_at: stamp,

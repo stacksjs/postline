@@ -19,7 +19,7 @@ import type { PublishTarget } from '../../Support/Social/targets'
 import { db } from '@stacksjs/database'
 import { UserFacingError } from '../../Support/Http/user-error'
 import { providerLabel } from '../../../resources/functions/networks'
-import { workspaceAccountErrors, workspaceText } from '../../Support/Localization/workspace'
+import { workspaceAccountErrors, workspaceText, workspaceXBrowserErrors } from '../../Support/Localization/workspace'
 import { CHANNELS_PATH } from '../../Support/settings-paths'
 import { alerts } from '../AlertService'
 import { matchArchivedTargetAccount, matchIdentity, normalizeIdentityHandle, pickDefaultIdentity, reconnectArchivedTargetMessage } from '../../Support/Social/accounts'
@@ -35,10 +35,10 @@ export function browserThreadAccounts(targets: readonly PublishTarget[], tx = da
     : []
   const browser = accounts.filter(row => row.auth_transport === 'browser')
   if (browser.length && targets.some(target => target.provider === 'twitter' && !target.identityId))
-    throw new UserFacingError('Select the named X API account when you also select the X browser connection.')
+    throw new UserFacingError(workspaceXBrowserErrors.selectNamedApiAccount)
   if (browser.some(row => accounts.some(account => account.auth_transport !== 'browser'
     && normalizeIdentityHandle(row.handle) === normalizeIdentityHandle(account.handle))))
-    throw new UserFacingError('Choose one connection for this X account. Both its API and browser connections are selected.')
+    throw new UserFacingError(workspaceXBrowserErrors.conflictingConnections)
   return new Map(browser.map(row => [Number(row.id), row.handle]))
 }
 
