@@ -4,6 +4,9 @@ import { marked } from 'marked'
 import { isEmptyHtml, toMarkdown } from 'ts-medium-editor'
 import { mountMediumEditor } from 'ts-medium-editor/stx'
 import { safeMarkdown } from '../../../app/Support/Social/safe-markdown'
+import en from '../../../locales/blog-editor/en.json'
+import es from '../../../locales/blog-editor/es.json'
+import { blogToolbarIcons } from '../../components/blog-toolbar-icons'
 
 /** Seed or refresh an editor from the Markdown stored in a draft. */
 function renderDraft(surface: HTMLElement, markdown: string): void {
@@ -12,22 +15,18 @@ function renderDraft(surface: HTMLElement, markdown: string): void {
   surface.innerHTML = sanitize(html, 'markdown').trim()
 }
 
-/** The toolbar, in order. Each of these survives the trip to Markdown and back. */
-const TOOLBAR = ['bold', 'italic', 'anchor', 'h2', 'h3', 'quote', 'unorderedlist', 'orderedlist'] as const
+const toolbarLabels = {
+  en: en satisfies Record<keyof typeof blogToolbarIcons, string>,
+  es: es satisfies typeof en,
+}
 
-/**
- * Each toolbar button's icon and translated name, from the hidden set the
- * composer renders (`[data-richtext-icons]`). The icons live in the template
- * because the CSS engine generates an icon class only where it reads one
- * there. A button with no entry keeps the editor's own label.
- */
-function toolbarButtons(root: ParentNode): Array<string | { name: string, aria: string, contentDefault: string }> {
-  const icons = root.querySelector<HTMLElement>('[data-richtext-icons]')
-  return TOOLBAR.map((name) => {
-    const icon = icons?.querySelector<HTMLElement>(`[data-icon="${name}"]`)
-    if (!icon) return name
-    return { name, aria: icon.dataset.label || name, contentDefault: icon.outerHTML }
-  })
+function toolbarButtons(root: HTMLElement) {
+  const labels = toolbarLabels[root.lang === 'es' ? 'es' : 'en']
+  return (Object.keys(blogToolbarIcons) as Array<keyof typeof blogToolbarIcons>).map(name => ({
+    name,
+    aria: labels[name],
+    contentDefault: `<span class="block size-4 ${blogToolbarIcons[name]}" data-icon="${name}" aria-hidden="true"></span>`,
+  }))
 }
 
 const boundComposers = new WeakSet<HTMLElement>()

@@ -1,4 +1,5 @@
 import type { CssOptions } from '@stacksjs/ts-css/engine'
+import { blogToolbarIcons } from '../resources/components/blog-toolbar-icons'
 
 /**
  * Crosswind config — the single source of truth for Postline's design tokens
@@ -586,6 +587,8 @@ export default {
     './resources/functions/**/*.ts',
     './resources/assets/scripts/**/*.{ts,js}',
   ],
+
+  safelist: Object.values(blogToolbarIcons),
 
   shortcuts: {
     'workspace-toolbar-button': 'inline-flex items-center justify-center font-semibold rounded-control transition-colors duration-[var(--duration)] disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none',

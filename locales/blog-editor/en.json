@@ -1,0 +1,10 @@
+{
+  "bold": "Bold",
+  "italic": "Italic",
+  "anchor": "Link",
+  "h2": "Heading",
+  "h3": "Subheading",
+  "quote": "Quote",
+  "unorderedlist": "Bulleted list",
+  "orderedlist": "Numbered list"
+}

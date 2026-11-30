@@ -1265,13 +1265,16 @@ async function checkComposerPreferences(cdp: Cdp): Promise<void> {
     await waitUntil('A fresh Composer opens without an autosaved draft', () => evaluate<boolean>(cdp, `
       ${thread}?.getAttribute('aria-pressed') === 'true' && ${editor}?.value === ''`), 5_000)
     if (await evaluate<boolean>(cdp, editorRequested)) fail('composer', 'Thread', 'downloaded the Blog editor before it was needed')
+    if (production && await evaluate<boolean>(cdp, "Boolean(document.querySelector('[data-icon=bold]'))"))
+      fail('composer', 'Thread', 'rendered the Blog toolbar markup before it was needed')
     await evaluate(cdp, `(() => {
       const blog = document.querySelector('[data-provider-toggle=blog]')
       if (blog.getAttribute('aria-pressed') !== 'true') blog.click()
       document.querySelector('[data-stx-segmented-control][aria-label="Post format"] [aria-label=Single]').click()
     })()`)
     await waitUntil('Switching from Thread to Blog loads the long-form editor', () => evaluate<boolean>(cdp, `
-      ${editorRequested} && Boolean(document.querySelector('[data-richtext-host] [contenteditable=true]'))`), 5_000)
+      ${editorRequested} && Boolean(document.querySelector('[data-richtext-host] [contenteditable=true]'))
+        && Boolean(document.querySelector('[data-richtext-toolbar] [data-action="bold"] [data-icon="bold"]'))`), 5_000)
   }
   finally {
     await auditPage(`${site}/settings`, { cdp })
@@ -6683,6 +6686,7 @@ async function checkSpanishComposerEditing(cdp: Cdp): Promise<void> {
   await waitUntil('The Spanish Composer shows the queued post heading and count', () => evaluate<boolean>(cdp, `
     document.querySelector('[data-composer-heading]')?.textContent === 'Editando la publicación #${draftId}'
       && ${editor}?.textContent === 'Borrador para revisar'
+      && Boolean(document.querySelector('[data-richtext-toolbar] [aria-label="Negrita"] [data-icon=bold]'))
       && ${count}?.textContent.includes('21 / 10000 caracteres')
       && ${count}.textContent.includes('1 publicación')
   `), 5_000)

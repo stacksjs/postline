@@ -1,0 +1,10 @@
+{
+  "bold": "Negrita",
+  "italic": "Cursiva",
+  "anchor": "Enlace",
+  "h2": "Título",
+  "h3": "Subtítulo",
+  "quote": "Cita",
+  "unorderedlist": "Lista con viñetas",
+  "orderedlist": "Lista numerada"
+}
