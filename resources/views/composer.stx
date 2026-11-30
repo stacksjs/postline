@@ -1249,7 +1249,8 @@
 
           if (targets.length > 1) {
             // Threads go up in one request so the server can reply-chain the
-            // segments on providers that support it (Bluesky).
+            // segments on any provider whose driver identifies the post it just
+            // made — Bluesky and Mastodon today.
             const social = window.opentimesSocial
             if (!social) throw new Error('Publishing is still loading. Try again in a moment.')
             const first = targets[0]

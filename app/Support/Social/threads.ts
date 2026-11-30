@@ -22,12 +22,18 @@ export interface ThreadChain {
  * Advance one target's chain with the segment that just published.
  *
  * A result without both `uri` and `cid` leaves the chain untouched, and that
- * absence is the whole signal: `cid` is an AT-protocol content hash, so
- * Bluesky returns one and the other networks do not. A provider that cannot
- * identify the post it just made cannot be replied to, so its segments go out
- * as independent posts. No provider list is consulted and none has to be kept
- * up to date — a network that gains native threading starts chaining as soon
- * as its driver returns a cid.
+ * absence is the whole signal: a provider that cannot identify the post it just
+ * made cannot be replied to, so its segments go out as independent posts. No
+ * provider list is consulted and none has to be kept up to date — a network
+ * that gains native threading starts chaining as soon as its driver returns
+ * both refs.
+ *
+ * Bluesky and Mastodon both do today, by different routes. Bluesky returns an
+ * AT-protocol uri plus a content hash, which is what `cid` was named for.
+ * Mastodon has no equivalent and returns its numeric status id as both, which
+ * is also what it wants back as `in_reply_to_id` — so the same two fields
+ * carry it. An earlier version of this comment said only Bluesky chained; that
+ * stopped being true when the Mastodon driver moved upstream.
  *
  * `root` is pinned on the first chained segment and never moves; `parent`
  * follows the most recent one. That is what makes segment 3 reply to segment 2

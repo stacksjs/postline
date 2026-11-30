@@ -49,7 +49,10 @@ export default new Action({
       media.push({ url: imageUrl, altText: imageAlt || undefined })
 
     // Optional multi-segment thread: JSON array of post texts. Segments are
-    // reply-chained on providers that support it (Bluesky).
+    // reply-chained per account on any provider whose driver returns both a
+    // uri and a cid for the post it just made — Bluesky and Mastodon today.
+    // Anywhere else the segments publish as independent posts; see
+    // `advanceChain` for why that is decided by the result and not a list.
     let thread: string[] = []
     try {
       const parsed = JSON.parse(String(request.get('thread') || '[]'))
