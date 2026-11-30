@@ -457,18 +457,12 @@ const QUEUE_STATUS: string = `
 [data-cal-dot][data-status="scheduled"] { background: var(--info); }
 
 [data-cal-cell] { background: var(--panel); }
-[data-cal-cell][data-blank]:not([data-blank="false"]) { background: var(--panel-2); }
-[data-cal-cell][data-today]:not([data-today="false"]) { background: var(--info-soft); }
+[data-cal-cell][data-blank="true"] { background: var(--panel-2); }
+[data-cal-cell][data-today="true"] { background: var(--info-soft); }
 [data-cal-day] { color: var(--muted); }
-[data-cal-cell][data-today]:not([data-today="false"]) [data-cal-day] { color: var(--info); }
+[data-cal-cell][data-today="true"] [data-cal-day] { color: var(--info); }
 `
 
-/**
- * State attributes are matched as `[data-x]:not([data-x="false"])`, not bare
- * `[data-x]`. stx renders a bound `:data-x="false"` as the string "false", the
- * way it does for any data attribute, so a presence selector matched every
- * element and painted them all as selected, active or today.
- */
 /**
  * Composer provider chips.
  *
@@ -484,13 +478,13 @@ const QUEUE_STATUS: string = `
 const COMPOSER_CHIPS: string = `
 [data-provider-toggle] { border-color: var(--line); background: var(--panel-2); color: var(--muted); }
 [data-provider-toggle]:not([disabled]):hover { background: var(--raised); }
-[data-provider-toggle][data-selected]:not([data-selected="false"]) { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+[data-provider-toggle][data-selected="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 [data-provider-toggle][disabled] { color: var(--muted); cursor: not-allowed; }
 [data-provider-toggle][data-connect="true"] { border-style: dashed; color: var(--body); }
 
 [data-provider-toggle] [data-provider-dot] { background: var(--line-strong); }
-[data-provider-toggle][data-selected]:not([data-selected="false"]) [data-provider-dot] { background: var(--success-solid); }
-[data-provider-toggle][data-over]:not([data-over="false"]) [data-provider-dot] { background: var(--danger-solid); }
+[data-provider-toggle][data-selected="true"] [data-provider-dot] { background: var(--success-solid); }
+[data-provider-toggle][data-over="true"] [data-provider-dot] { background: var(--danger-solid); }
 
 [data-preview-count-ring] {
   border-radius: 50%;
