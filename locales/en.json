@@ -2070,8 +2070,7 @@
         "passkey": "Sign in with a passkey",
         "otherAccount": "Use a different account",
         "setup": "Set up a new workspace",
-        "passwordHelp": "Lost the password? Reset it on the machine Postline runs on:",
-        "authenticatorLost": "Lost the authenticator too?"
+        "accountRecovery": "Recover your account"
       },
       "client": {
         "heading": "Sign in to Postline",

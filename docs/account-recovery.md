@@ -1,5 +1,7 @@
 # Recover the owner account
 
+[Leer en español](./es/account-recovery.md)
+
 Use a registered passkey to sign in if you still have it. To reset the
 password from the server, use the same email address you entered during
 first-run setup.

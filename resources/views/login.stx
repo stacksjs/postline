@@ -9,6 +9,7 @@ useHead({ htmlAttrs: { lang: workspaceLocale } })
 export const loginLocale = workspaceLocale
 export const loginText = workspaceLoginText.labels
 export const loginMessages = workspaceLoginText.client
+export const accountRecoveryGuide = `https://github.com/stacksjs/postline/blob/main/docs/${workspaceLocale === 'es' ? 'es/' : ''}account-recovery.md`
 
 const allowsFirstRun = !isMarketingSite()
 </script>
@@ -57,11 +58,7 @@ const allowsFirstRun = !isMarketingSite()
       @if(allowsFirstRun)
         <a :if="setupAvailable() && !challenge()" class="justify-self-center text-info text-sm underline" href="/setup" data-no-router>{{ loginText.setup }}</a>
       @endif
-      <p class="text-center text-muted text-xs">
-        {{ loginText.passwordHelp }}
-        <code class="block mt-1 text-body whitespace-nowrap">./buddy user:add you@example.com --update</code>
-        <a class="inline-block mt-1.5 underline hover:text-body" href="https://github.com/stacksjs/postline/blob/main/docs/first-run.md#if-you-lose-the-password" target="_blank" rel="noopener noreferrer">{{ loginText.authenticatorLost }}</a>
-      </p>
+      <a class="justify-self-center text-muted text-xs underline hover:text-body" href="{{ accountRecoveryGuide }}" target="_blank" rel="noopener noreferrer">{{ loginText.accountRecovery }}</a>
     </section>
   </main>
 

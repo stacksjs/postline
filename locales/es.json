@@ -2070,8 +2070,7 @@
         "passkey": "Iniciar sesión con una llave de acceso",
         "otherAccount": "Usar otra cuenta",
         "setup": "Configurar un espacio de trabajo nuevo",
-        "passwordHelp": "¿Olvidaste la contraseña? Restablécela en el equipo donde se ejecuta Postline:",
-        "authenticatorLost": "¿También perdiste el autenticador?"
+        "accountRecovery": "Recuperar mi cuenta"
       },
       "client": {
         "heading": "Inicia sesión en Postline",

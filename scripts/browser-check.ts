@@ -5007,6 +5007,11 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
   await auditPage(`${site}/login`, { cdp })
   const login = `document.querySelector('[data-testid="login-page"]')`
   const setupLink = `document.querySelector('a[href="/setup"]')`
+  const recoveryGuide = `https://github.com/stacksjs/postline/blob/main/docs/${spanishWorkspace ? 'es/' : ''}account-recovery.md`
+  const recoveryLabel = spanishWorkspace ? 'Recuperar mi cuenta' : 'Recover your account'
+  await waitUntil('Sign-in opens the owner recovery guide in the workspace language', () => evaluate<boolean>(cdp, `
+    ${login}?.querySelector(${JSON.stringify(`a[href="${recoveryGuide}"]`)})?.textContent.trim() === ${JSON.stringify(recoveryLabel)}
+  `), 5_000)
   await waitUntil('Sign-in offers setup in the workspace language', () => evaluate<boolean>(cdp, `
     document.documentElement.lang === ${language} && ${login}?.lang === ${language}
       && ${login}.querySelector('h1')?.textContent === ${JSON.stringify(copy.login)}

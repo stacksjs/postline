@@ -48,7 +48,7 @@ for (const path of ['account-recovery', 'compose', 'planning', 'monitoring', 'wo
   if (!overviewLinks.has(path)) throw new Error(`The docs overview does not link to ${path}.`)
 }
 
-for (const path of ['es/networks', 'es/networks/bluesky', 'es/networks/mastodon', 'es/networks/linkedin', 'es/networks/instagram', 'es/networks/threads', 'es/networks/x']) {
+for (const path of ['es/account-recovery', 'es/networks', 'es/networks/bluesky', 'es/networks/mastodon', 'es/networks/linkedin', 'es/networks/instagram', 'es/networks/threads', 'es/networks/x']) {
   const html = pages.get(path)
   if (!html) throw new Error(`The docs sitemap is missing /docs/${path}.`)
   let hasSpanishHeading = false
