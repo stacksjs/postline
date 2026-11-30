@@ -108,6 +108,30 @@ async function evaluate<T>(cdp: Cdp, expression: string): Promise<T> {
   return result.result.value
 }
 
+// The observer can deliver entries after the fetch gate opens, even when
+// the shift happened earlier. Filter by the time of the shift itself.
+const layoutShiftMeasurement = `
+  let layoutShiftStart = Infinity
+  let layoutShiftScore = 0
+  function recordLayoutShifts(entries) {
+    for (const entry of entries) {
+      if (entry.startTime >= layoutShiftStart && !entry.hadRecentInput)
+        layoutShiftScore += entry.value
+    }
+  }
+  const layoutShiftObserver = new PerformanceObserver(list => recordLayoutShifts(list.getEntries()))
+  layoutShiftObserver.observe({ type: 'layout-shift' })
+  function startLayoutShiftMeasurement() {
+    layoutShiftStart = performance.now()
+  }
+  window.readLayoutShiftScore = () => new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      recordLayoutShifts(layoutShiftObserver.takeRecords())
+      resolve(layoutShiftScore)
+    }))
+  })
+`
+
 async function pressKey(cdp: Cdp, key: string, keyCode: number, modifiers = 0): Promise<void> {
   const event = { key, code: key, windowsVirtualKeyCode: keyCode, modifiers }
   await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...event, text: key === 'Enter' ? '\r' : undefined })
@@ -2926,17 +2950,10 @@ async function checkSettingsChannels(cdp: Cdp): Promise<void> {
 
 async function checkChannels(cdp: Cdp): Promise<void> {
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
+    ${layoutShiftMeasurement}
     const send = window.fetch.bind(window)
-    window.channelShift = 0
-    let measuringChannels = false
-    new PerformanceObserver(list => {
-      if (!measuringChannels) return
-      for (const entry of list.getEntries()) {
-        if (!entry.hadRecentInput) window.channelShift += entry.value
-      }
-    }).observe({ type: 'layout-shift' })
     const gate = new Promise(resolve => {
-      window.releaseChannels = () => { measuringChannels = true; resolve() }
+      window.releaseChannels = () => { startLayoutShiftMeasurement(); resolve() }
     })
     const status = { provider: 'bluesky', connected: true, canPublish: true, authStatus: 'connected' }
     let channelNeedsReconnect = false
@@ -2990,6 +3007,7 @@ async function checkChannels(cdp: Cdp): Promise<void> {
           && placeholders.length === 3 && placeholders.every(card => card.getClientRects().length > 0)
           && !document.querySelector('[data-channel]')
       })()`), 5_000)
+    await evaluate(cdp, 'document.fonts.ready.then(() => true)')
     await evaluate(cdp, 'window.releaseChannels()')
     const card = "document.querySelector('[data-channel=bluesky]')"
     await waitUntil('The shared channel cards and account health', () => evaluate<boolean>(cdp, `
@@ -3011,7 +3029,7 @@ async function checkChannels(cdp: Cdp): Promise<void> {
           && badge('@news.example')?.getClientRects().length > 0 && badge('@news.example').innerText.includes('Expires in')
           && badge('@radio.example') && !badge('@radio.example').getClientRects().length
       })()`), 5_000)
-    const channelShift = await evaluate<number>(cdp, 'window.channelShift')
+    const channelShift = await evaluate<number>(cdp, 'window.readLayoutShiftScore()')
     if (channelShift > 0) fail('accounts', 'channels', `applying the channel response shifted the layout by ${channelShift.toFixed(3)}`)
     const requests = await evaluate<string[]>(cdp, 'window.channelReads')
     if (requests.length !== 1 || requests[0] !== '/api/postline/bootstrap')
@@ -3796,20 +3814,13 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
     .find(row => row.textContent.includes('Keyboard scheduling fixture'))
     ?.querySelector('button.workspace-toolbar-ghost')`
   const gate = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
+    ${layoutShiftMeasurement}
     localStorage.setItem('postline.queue.view.v2', JSON.stringify('list'))
     localStorage.setItem('postline.queue.tab', JSON.stringify('scheduled'))
-    window.queueShift = 0
     window.queueListRequests = 0
     window.queueInitialRequests = 0
-    let measuring = false
-    const gate = new Promise(resolve => { window.releaseQueue = () => { measuring = true; resolve() } })
+    const gate = new Promise(resolve => { window.releaseQueue = () => { startLayoutShiftMeasurement(); resolve() } })
     const listGate = new Promise(resolve => { window.releaseQueueList = resolve })
-    new PerformanceObserver(list => {
-      if (!measuring) return
-      for (const entry of list.getEntries()) {
-        if (!entry.hadRecentInput) window.queueShift += entry.value
-      }
-    }).observe({ type: 'layout-shift' })
     const read = window.fetch.bind(window)
     window.fetch = async (input, options) => {
       if (new Headers(options?.headers).get('X-STX-Deferred-Fragment') === 'queue-list-results') {
@@ -3869,7 +3880,7 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
       document.querySelector('[data-scheduler-warning]')?.innerText.includes('the scheduler has not run yet')
         && document.querySelector('[data-attention-link]')?.innerText.includes('2 things need your attention')
     `), 5_000)
-    const queueShift = await evaluate<number>(cdp, 'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.queueShift))))')
+    const queueShift = await evaluate<number>(cdp, 'window.readLayoutShiftScore()')
     const after = await evaluate<number>(cdp, queueTop)
     if (queueShift > 0 || before !== after)
       fail('queue', 'startup', `applying the queued posts and notices shifted the layout by ${queueShift.toFixed(6)} and moved the list from ${before} to ${after}px`)
