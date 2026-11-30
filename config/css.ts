@@ -509,33 +509,63 @@ ${Array.from({ length: 20 }, (_, index) => {
  * `prose` utility: its reset leaves headings at body size, lists without
  * markers, links looking like text and paragraphs with no space between them.
  *
+ * The long-form editor's surface (`.medium-editor-element`) shares the rules,
+ * so a heading in the composer is the heading a reader gets.
+ *
  * A link is underlined because `--accent` is the text colour, so colour alone
  * would not mark it. Headings take the heaviest weight in the type scale (600).
  * Every colour is a token, so dark mode follows. No comments inside the string:
  * the engine drops whatever follows one.
  */
 const PROSE: string = `
-.prose > :first-child { margin-top: 0; }
-.prose > :last-child { margin-bottom: 0; }
-.prose p { margin: 0 0 0.85em; }
-.prose h1, .prose h2, .prose h3, .prose h4 { margin: 1.4em 0 0.45em; font-family: var(--font-display); font-weight: 600; line-height: 1.2; color: var(--ink); }
-.prose h1 { font-size: 1.6em; }
-.prose h2 { font-size: 1.35em; }
-.prose h3 { font-size: 1.15em; }
-.prose h4 { font-size: 1em; }
-.prose blockquote { margin: 1.2em 0; padding-left: 0.9em; border-left: 3px solid var(--line-strong); color: var(--muted); }
-.prose ul, .prose ol { margin: 0 0 0.85em; padding-left: 1.4em; }
-.prose ul { list-style: disc; }
-.prose ol { list-style: decimal; }
-.prose li { margin: 0 0 0.3em; }
-.prose li > ul, .prose li > ol { margin: 0.3em 0 0; }
-.prose a { color: inherit; text-decoration: underline; text-underline-offset: 0.18em; }
-.prose strong { font-weight: 600; }
-.prose code { padding: 0.1em 0.3em; font-family: var(--font-mono); font-size: 0.9em; background: var(--panel-2); border-radius: 0.25rem; }
-.prose pre { margin: 0 0 0.85em; padding: 0.75em 1em; overflow-x: auto; font-family: var(--font-mono); font-size: 0.9em; background: var(--panel-2); border-radius: 0.5rem; }
-.prose pre code { padding: 0; font-size: inherit; background: none; }
-.prose hr { margin: 1.6em 0; border: 0; border-top: 1px solid var(--line); }
-.prose img { max-width: 100%; height: auto; border-radius: 0.5rem; }
+.prose > :first-child, .medium-editor-element > :first-child { margin-top: 0; }
+.prose > :last-child, .medium-editor-element > :last-child { margin-bottom: 0; }
+.prose p, .medium-editor-element p { margin: 0 0 0.85em; }
+.prose h1, .prose h2, .prose h3, .prose h4, .medium-editor-element h1, .medium-editor-element h2, .medium-editor-element h3, .medium-editor-element h4 { margin: 1.4em 0 0.45em; font-family: var(--font-display); font-weight: 600; line-height: 1.2; color: var(--ink); }
+.prose h1, .medium-editor-element h1 { font-size: 1.6em; }
+.prose h2, .medium-editor-element h2 { font-size: 1.35em; }
+.prose h3, .medium-editor-element h3 { font-size: 1.15em; }
+.prose h4, .medium-editor-element h4 { font-size: 1em; }
+.prose blockquote, .medium-editor-element blockquote { margin: 1.2em 0; padding-left: 0.9em; border-left: 3px solid var(--line-strong); color: var(--muted); }
+.prose ul, .prose ol, .medium-editor-element ul, .medium-editor-element ol { margin: 0 0 0.85em; padding-left: 1.4em; }
+.prose ul, .medium-editor-element ul { list-style: disc; }
+.prose ol, .medium-editor-element ol { list-style: decimal; }
+.prose li, .medium-editor-element li { margin: 0 0 0.3em; }
+.prose li > ul, .prose li > ol, .medium-editor-element li > ul, .medium-editor-element li > ol { margin: 0.3em 0 0; }
+.prose a, .medium-editor-element a { color: inherit; text-decoration: underline; text-underline-offset: 0.18em; }
+.prose strong, .medium-editor-element strong { font-weight: 600; }
+.prose code, .medium-editor-element code { padding: 0.1em 0.3em; font-family: var(--font-mono); font-size: 0.9em; background: var(--panel-2); border-radius: 0.25rem; }
+.prose pre, .medium-editor-element pre { margin: 0 0 0.85em; padding: 0.75em 1em; overflow-x: auto; font-family: var(--font-mono); font-size: 0.9em; background: var(--panel-2); border-radius: 0.5rem; }
+.prose pre code, .medium-editor-element pre code { padding: 0; font-size: inherit; background: none; }
+.prose hr, .medium-editor-element hr { margin: 1.6em 0; border: 0; border-top: 1px solid var(--line); }
+.prose img, .medium-editor-element img { max-width: 100%; height: auto; border-radius: 0.5rem; }
+`
+
+/**
+ * The long-form editor's chrome, in the app's tokens. ts-medium-editor ships a
+ * stylesheet that is not loaded: it restyles the writing surface itself.
+ *
+ * The toolbar is static, in its own bar above the writing. The editor sets the
+ * toolbar's display, visibility and position inline, so these rules do not.
+ * The placeholder is drawn as `::after` on the empty surface; without a rule
+ * for it, the prompt never shows.
+ */
+const RICHTEXT: string = `
+[data-richtext-toolbar] { margin-bottom: 0.625rem; }
+.medium-editor-toolbar { padding: 0.1875rem; line-height: 0; background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.625rem; }
+.medium-editor-toolbar .medium-editor-action { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; min-height: 2rem; padding: 0 0.5rem; font-size: 0.8125rem; line-height: 1; color: var(--muted); vertical-align: middle; background: transparent; border: 0; border-radius: 0.4375rem; cursor: pointer; transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease; }
+.medium-editor-toolbar .medium-editor-action:hover { color: var(--ink); background: var(--panel-3); }
+.medium-editor-toolbar .medium-editor-action:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.medium-editor-toolbar .medium-editor-button-active { color: var(--on-accent); background: var(--accent); }
+.medium-editor-toolbar-form { align-items: center; gap: 0.375rem; min-height: 2rem; }
+.medium-editor-toolbar-form .medium-editor-toolbar-input { flex: 1; min-width: 0; padding: 0.25rem 0.5rem; font-size: 0.8125rem; color: var(--ink); background: var(--panel); border: 1px solid var(--field-line); border-radius: 0.4375rem; outline: none; }
+.medium-editor-toolbar-form .medium-editor-toolbar-input:focus { border-color: var(--focus); }
+.medium-editor-toolbar-form a { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; min-height: 1.75rem; color: var(--muted); text-decoration: none; border-radius: 0.4375rem; }
+.medium-editor-toolbar-form a:hover { color: var(--ink); background: var(--panel-3); }
+.medium-editor-anchor-preview { max-width: 20rem; font-size: 0.75rem; }
+.medium-editor-anchor-preview a { display: block; padding: 0.3125rem 0.5rem; overflow: hidden; color: var(--panel); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; background: var(--ink); border-radius: 0.375rem; }
+.medium-editor-placeholder { position: relative; }
+.medium-editor-placeholder::after { position: absolute; top: 0; left: 0; content: attr(data-placeholder); color: var(--muted); white-space: pre; pointer-events: none; }
 `
 
 /**
@@ -698,5 +728,6 @@ export default {
     { getCSS: (): string => SETTINGS_STATUS },
     { getCSS: (): string => COMPOSER_CHIPS },
     { getCSS: (): string => PROSE },
+    { getCSS: (): string => RICHTEXT },
   ],
 } satisfies CssOptions

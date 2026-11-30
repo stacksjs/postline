@@ -51,6 +51,15 @@ describe('Markdown blocks in a published post and its preview', () => {
     expect(rule('.prose hr')).toMatch(/border-top:/)
   })
 
+  test('the long-form editor shares them, so a heading in the composer is the one a reader gets', () => {
+    expect(rule('.medium-editor-element h2')).toMatch(/font-size:\s*1\.35em/)
+    expect(rule('.medium-editor-element ul')).toMatch(/list-style:\s*disc/)
+  })
+
+  test('the empty editor draws its prompt', () => {
+    expect(rule('.medium-editor-placeholder::after')).toMatch(/content:\s*attr\(data-placeholder\)/)
+  })
+
   test('colours come from tokens, so dark mode follows', () => {
     const prose = [...sheet.matchAll(/\.prose[^{]*\{([^}]*)\}/g)].map(match => match[1]).join(';')
     expect(prose).not.toMatch(/#[\da-f]{3,8}\b|rgb\(/i)
