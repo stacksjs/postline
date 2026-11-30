@@ -4962,6 +4962,8 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
       && Boolean(${setupLink}?.getClientRects().length)
       && ${setupLink}.textContent.trim() === ${JSON.stringify(copy.setup)}
   `), 10_000)
+  if (production && !await evaluate<boolean>(cdp, `!document.querySelector('script[data-stx-router]')`))
+    throw new Error('Sign-in loaded a workspace router script.')
   const loginEmail = `${login}.querySelector('input[name=email]')`
   const loginPassword = `${login}.querySelector('input[name=password]')`
   const loginSubmit = `${login}.querySelector('button[type=submit]')`
@@ -5020,6 +5022,10 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
   await heading(copy.account)
   await waitUntil('Setup declares the workspace language', () => evaluate<boolean>(cdp, `
     document.documentElement.lang === ${language} && ${setup}?.lang === ${language}`), 5_000)
+  if (production && !await evaluate<boolean>(cdp, `
+    !document.querySelector('script[data-stx-router]')
+      && new URL(performance.getEntriesByType('navigation')[0].name).pathname === '/setup'
+  `)) throw new Error('Sign-in should open Setup as a document without loading the workspace router.')
   const workspaceName = marketingScreenshots ? 'Northstar Studio' : 'Browser Workspace'
   await type(input('name'), marketingScreenshots ? 'Alex Rivera' : 'Browser Check')
   await type(input('email'), marketingScreenshots ? 'alex@northstar.example' : 'check@postline.test')

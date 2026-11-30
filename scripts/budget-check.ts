@@ -30,6 +30,7 @@ const SCRIPT_TYPES = new Set(['module', 'text/javascript', 'application/javascri
 /** The workspace pages, which carry the app's scripts. */
 const WORKSPACE_PAGES = ['composer', 'queue', 'timeline', 'analytics', 'campaigns', 'listening', 'inbox', 'activity', 'writing', 'settings']
 const APP_PAGES = [...WORKSPACE_PAGES, 'login', 'setup']
+const DOCUMENT_NAVIGATION_PAGES = new Set(['login', 'setup', 'settings'])
 
 const gz = (text: string | Uint8Array): number => gzipSync(typeof text === 'string' ? Buffer.from(text) : text).length
 function local(path: string): string | null {
@@ -52,6 +53,8 @@ for (const page of APP_PAGES) {
   const htmlBytes = Buffer.byteLength(html)
   if (page === 'settings' && htmlBytes >= 30_000)
     failures.push(`settings: HTML is ${htmlBytes} bytes, must be smaller than 30,000 bytes`)
+  if (DOCUMENT_NAVIGATION_PAGES.has(page) && /<script\b[^>]*\sdata-stx-router(?:\s|=|>)/i.test(html))
+    failures.push(`${page}: document navigation should not load the workspace router`)
   if (locale !== undefined) {
     const language = html.match(/<html\b[^>]*\s+lang\s*=\s*["']([^"']+)["']/i)?.[1]
     if (language !== locale) failures.push(`${page}: expected document language ${locale}, found ${language ?? 'none'}`)

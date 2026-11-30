@@ -15,6 +15,7 @@ const availableHere = !isMarketingSite()
 @section('title'){{ setupText.documentTitle }}@endsection
 
 @section('pageHead')
+  <meta name="stx-router" content="off">
   <meta name="stx-css-group" content="postline-workspace" data-stx-bundle-styles>
 @endsection
 
@@ -35,8 +36,8 @@ const availableHere = !isMarketingSite()
 
       <p class="m-0 text-danger text-xs" role="alert" :class="{ 'sr-only': !errorMessage() }" :text="errorMessage()"></p>
       <Button :if="stage() === 'unavailable'" variant="secondary" size="sm" className="justify-self-start" @click="loadSetup">{{ setupText.retry }}</Button>
-      <a :if="stage() === 'sign-in'" class="inline-flex items-center justify-center px-4 h-10 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl" href="/login?return=setup" data-stx-link>{{ setupText.signIn }}</a>
-      <a :if="stage() === 'marketing'" class="text-info text-sm underline" href="/download" data-stx-link>{{ setupText.download }}</a>
+      <a :if="stage() === 'sign-in'" class="inline-flex items-center justify-center px-4 h-10 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl" href="/login?return=setup">{{ setupText.signIn }}</a>
+      <a :if="stage() === 'marketing'" class="text-info text-sm underline" href="/download">{{ setupText.download }}</a>
 
       <form :if="stage() === 'account'" class="grid gap-3" @submit.prevent="createOwner">
         <label class="grid gap-1.5 font-semibold text-muted text-xs">
@@ -78,14 +79,14 @@ const availableHere = !isMarketingSite()
             <option x-for="channel in channels()" :key="channel.key" :value="channel.key" :text="channel.label"></option>
           </select>
         </label>
-        <a class="justify-self-start text-info text-sm underline" href="/settings?pane=channels&setup=1" data-stx-link data-no-router @click="continueThroughChannels">{{ setupText.connect }}</a>
-        <a :if="composerLink()" class="inline-flex items-center justify-center px-4 h-10 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl" :href="composerLink()" data-stx-link @click="continueThroughChannels">{{ setupText.compose }}</a>
-        <a class="text-muted text-xs underline" href="/setup?step=workspace" data-stx-link>{{ setupText.back }}</a>
+        <a class="justify-self-start text-info text-sm underline" href="/settings?pane=channels&setup=1" @click="continueThroughChannels">{{ setupText.connect }}</a>
+        <a :if="composerLink()" class="inline-flex items-center justify-center px-4 h-10 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl" :href="composerLink()" @click="continueThroughChannels">{{ setupText.compose }}</a>
+        <a class="text-muted text-xs underline" href="/setup?step=workspace">{{ setupText.back }}</a>
       </div>
 
       <div :if="stage() === 'complete'" class="grid gap-2">
-        <a class="inline-flex items-center justify-center px-4 h-10 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl" href="/queue" data-stx-link>{{ setupText.openQueue }}</a>
-        <a class="justify-self-center text-info text-sm underline" href="/composer" data-stx-link>{{ setupText.composeAnother }}</a>
+        <a class="inline-flex items-center justify-center px-4 h-10 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl" href="/queue">{{ setupText.openQueue }}</a>
+        <a class="justify-self-center text-info text-sm underline" href="/composer">{{ setupText.composeAnother }}</a>
       </div>
     </section>
   </main>
