@@ -47,10 +47,11 @@ jobs:
         with:
           version: 0.11.207
           install: 'false'
-          packages: bun.sh@${{ env.BUN_VERSION }} git-scm.org@2.53.0
+          packages: bun.sh@${{ env.BUN_VERSION }}
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Lint
+        # Buddy uses the runner's system Git to list files in the checkout.
         run: bun run lint
       # The stx conformance checks against config/lint.ts baselines: a new
       # document.querySelector or inline style in a view fails here (#77).
