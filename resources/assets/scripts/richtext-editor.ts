@@ -12,6 +12,24 @@ function renderDraft(surface: HTMLElement, markdown: string): void {
   surface.innerHTML = sanitize(html, 'markdown').trim()
 }
 
+/** The toolbar, in order. Each of these survives the trip to Markdown and back. */
+const TOOLBAR = ['bold', 'italic', 'anchor', 'h2', 'h3', 'quote', 'unorderedlist', 'orderedlist'] as const
+
+/**
+ * Each toolbar button's icon and translated name, from the hidden set the
+ * composer renders (`[data-richtext-icons]`). The icons live in the template
+ * because the CSS engine generates an icon class only where it reads one
+ * there. A button with no entry keeps the editor's own label.
+ */
+function toolbarButtons(root: ParentNode): Array<string | { name: string, aria: string, contentDefault: string }> {
+  const icons = root.querySelector<HTMLElement>('[data-richtext-icons]')
+  return TOOLBAR.map((name) => {
+    const icon = icons?.querySelector<HTMLElement>(`[data-icon="${name}"]`)
+    if (!icon) return name
+    return { name, aria: icon.dataset.label || name, contentDefault: icon.outerHTML }
+  })
+}
+
 const boundComposers = new WeakSet<HTMLElement>()
 
 export function setupRichText(root: HTMLElement): void {
@@ -33,7 +51,12 @@ export function setupRichText(root: HTMLElement): void {
     surface.setAttribute('aria-label', field.getAttribute('aria-label') || host.dataset.editorLabel || '')
     surface.setAttribute('data-focus-outline', '')
     renderDraft(surface, field.value)
-    host.replaceChildren(surface)
+    // The toolbar sits in its own bar above the writing and never hides. A
+    // toolbar that appears only on a selection leaves nothing on screen to
+    // tell this editor from a plain text box.
+    const bar = document.createElement('div')
+    bar.setAttribute('data-richtext-toolbar', '')
+    host.replaceChildren(bar, surface)
     host.classList.remove('hidden')
     field.classList.add('hidden')
     mountedField = field
@@ -42,7 +65,17 @@ export function setupRichText(root: HTMLElement): void {
     const teardown = mountMediumEditor({
       element: surface,
       storageKey: false,
-      editorOptions: { placeholder: { text: host.dataset.editorPlaceholder } },
+      editorOptions: {
+        placeholder: { text: host.dataset.editorPlaceholder },
+        anchor: { placeholderText: host.dataset.linkPlaceholder },
+        toolbar: {
+          static: true,
+          relativeContainer: bar,
+          updateOnEmptySelection: true,
+          ariaLabel: host.dataset.toolbarLabel,
+          buttons: toolbarButtons(root),
+        },
+      },
       onChange(html: string) {
         if (applyingModel || field.readOnly) return
         field.value = isEmptyHtml(html) ? '' : toMarkdown(html)

@@ -103,7 +103,21 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
             <input class="px-3 h-9 w-full text-ink text-sm bg-panel border border-field-line outline-none rounded-xl focus:border-info-solid focus:ring-2 focus:ring-info-soft" type="url" inputmode="url" placeholder="{{ composerText.imageUrl }}" aria-label="{{ composerText.imageUrl }}" x-model="postImageUrl" data-compose-image>
           </label>
           <input class="hidden mb-2 w-full font-semibold leading-snug text-2xl text-ink placeholder:text-muted bg-transparent border-0 outline-none rounded-md" :class="{ 'hidden': !showTitle(), 'block': showTitle() }" data-focus-outline type="text" maxlength="200" placeholder="{{ composerText.postTitle }}" aria-label="{{ composerText.blogTitle }}" x-model="postTitle" data-compose-title>
-          <div class="grid overflow-y-auto content-start gap-4 pr-1 max-h-72" data-composer-posts>
+          {{-- The long-form editor's toolbar icons and names. The editor builds its
+              buttons in the browser from these, because the CSS engine only
+              generates an icon class it reads in a template. --}}
+          <div class="hidden" aria-hidden="true" data-richtext-icons>
+            <span class="block size-4 i-hugeicons-text-bold" data-icon="bold" data-label="{{ composerText.editorBold }}"></span>
+            <span class="block size-4 i-hugeicons-text-italic" data-icon="italic" data-label="{{ composerText.editorItalic }}"></span>
+            <span class="block size-4 i-hugeicons-link-02" data-icon="anchor" data-label="{{ composerText.editorLink }}"></span>
+            <span class="block size-4 i-hugeicons-heading-02" data-icon="h2" data-label="{{ composerText.editorHeading }}"></span>
+            <span class="block size-4 i-hugeicons-heading-03" data-icon="h3" data-label="{{ composerText.editorSubheading }}"></span>
+            <span class="block size-4 i-hugeicons-text-quote" data-icon="quote" data-label="{{ composerText.editorQuote }}"></span>
+            <span class="block size-4 i-hugeicons-left-to-right-list-bullet" data-icon="unorderedlist" data-label="{{ composerText.editorBulletList }}"></span>
+            <span class="block size-4 i-hugeicons-left-to-right-list-number" data-icon="orderedlist" data-label="{{ composerText.editorNumberList }}"></span>
+          </div>
+          {{-- A Blog post is a long piece, so its writing area gets more of the window. --}}
+          <div class="grid overflow-y-auto content-start gap-4 pr-1 max-h-72" :class="{ 'max-h-72': !showTitle(), 'max-h-[55vh]': showTitle() }" data-composer-posts>
             <article class="gap-2 pb-3 last:pb-0 border-b border-line last:border-b-0" x-for="row in postRows()" :key="row.id" :class="composerFormat() === 'thread' || row.number === 1 ? 'grid' : 'hidden'" data-composer-post :data-active="row.id === activeSegmentId()">
               <header class="flex gap-3 items-center justify-between" x-show="composerFormat() === 'thread'">
                 <WorkspaceActionButton variant="toolbar-secondary" className="gap-1 px-2.5 py-1.5 text-xs aria-pressed:text-on-accent aria-pressed:bg-accent" data-select-post :aria-pressed="row.id === activeSegmentId()" @click="activateSegment(row.id)">
@@ -114,7 +128,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
                   variant="secondary" className="!p-0 size-7" :disabled="submitting()" @activate="removeSegment(row.id)" />
               </header>
               <ComposerSegmentField :text="row.text" :label="numberedPost(copy.postBody, row.number)" :placeholder="row.number === 1 ? copy.writePrompt : ''" :focusRequest="segmentFocus().id === row.id ? segmentFocus().revision : 0" :readonly="submitting()" @activate="activateSegment(row.id)" @edit="editSegment(row.id, $event)" />
-              <div :if="row.number === 1" class="hidden" data-richtext-host data-editor-label="{{ composerText.blogBody }}" data-editor-placeholder="{{ composerText.blogPrompt }}"></div>
+              <div :if="row.number === 1" class="hidden" data-richtext-host data-editor-label="{{ composerText.blogBody }}" data-editor-placeholder="{{ composerText.blogPrompt }}" data-toolbar-label="{{ composerText.editorToolbar }}" data-link-placeholder="{{ composerText.editorLinkPlaceholder }}"></div>
             </article>
           </div>
           {{-- Bluesky shows images or a link card, never both (#132). --}}

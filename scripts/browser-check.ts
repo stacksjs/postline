@@ -1483,6 +1483,19 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
   await waitUntil('The Blog editor is named and multiline', () => evaluate<boolean>(cdp, `
     ${rich}?.matches('[role=textbox][aria-multiline=true][aria-label="Post body 1"]')`), 5_000)
   await checkAccessibleControls(cdp, 'composer (Blog)')
+  await waitUntil('The Blog editor shows its formatting toolbar before anything is selected', () => evaluate<boolean>(cdp, `(() => {
+    const bar = document.querySelector('[data-richtext-toolbar] .medium-editor-toolbar')
+    const buttons = [...(bar?.querySelectorAll('[data-action]') ?? [])]
+    const drawn = icon => {
+      const style = icon && getComputedStyle(icon)
+      return Boolean(style) && icon.getBoundingClientRect().width === 16
+        && [style.maskImage, style.webkitMaskImage, style.backgroundImage].some(value => value && value !== 'none')
+    }
+    return bar?.getClientRects().length > 0 && bar.getAttribute('aria-label') === 'Formatting'
+      && buttons.map(button => button.getAttribute('aria-label')).join() === 'Bold,Italic,Link,Heading,Subheading,Quote,Bulleted list,Numbered list'
+      && buttons.every(button => drawn(button.querySelector('[data-icon]')))
+      && parseFloat(getComputedStyle(document.querySelector('[data-composer-posts]')).maxHeight) > 288
+  })()`), 5_000)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Keyboard selection of Thread opens two editors', () => evaluate<boolean>(cdp, `
     ${format}.getAttribute('aria-pressed') === 'true' && ${editors}.length === 2`), 5_000)
@@ -5144,6 +5157,12 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
   const body = 'My first post is ready to publish.'
   try {
     await waitUntil('The Blog editor is ready', () => evaluate<boolean>(cdp, `Boolean(${richEditor}?.getClientRects().length)`), 10_000)
+    await waitUntil('The empty Blog editor shows its prompt', () => evaluate<boolean>(cdp, `(() => {
+      const prompt = getComputedStyle(${richEditor}, '::after')
+      return ${richEditor}.classList.contains('medium-editor-placeholder')
+        && Boolean(${richEditor}.dataset.placeholder) && !['none', 'normal'].includes(prompt.content)
+        && prompt.color !== getComputedStyle(${richEditor}).color
+    })()`), 5_000)
     await evaluate(cdp, `(() => {
       const editor = ${richEditor}
       editor.focus()
