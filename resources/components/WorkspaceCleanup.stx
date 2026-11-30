@@ -4,14 +4,22 @@ import { workspaceChannelsText } from '../../app/Support/Localization/workspace'
 export const channelsText = workspaceChannelsText
 </script>
 
+<script client>
+const cleanupDetails = useRef<HTMLDetailsElement>('cleanupDetails')
+
+function openActiveCleanup() {
+  if (cleanupDetails.current) cleanupDetails.current.open = true
+}
+</script>
+
 <template>
   <SettingsGroup>
-    <details data-purge-card>
+    <details ref="cleanupDetails" data-purge-card>
       <summary class="px-3 py-2 text-ink text-ui cursor-pointer">
         <strong>{{ channelsText.cleanup }}</strong>
         <span class="block mt-1 text-muted text-xs">{{ channelsText.cleanupDescription }}</span>
       </summary>
-      <WorkspaceCleanupControls />
+      <WorkspaceCleanupControls @resumed="openActiveCleanup" />
     </details>
   </SettingsGroup>
 </template>

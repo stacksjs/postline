@@ -229,14 +229,17 @@ describe('a run in the background', () => {
 
   test('answers at once, reports progress, and finishes with the result', async () => {
     const { service, deleted } = fakeNetwork(3)
+    expect(service.activeProgress()).toBeNull()
     const preview = await service.preview({ providers: ['bluesky'], scope: 'all' })
 
     const started = service.start({ providers: ['bluesky'], scope: 'all', confirmation: preview.confirmation, previewToken: preview.previewToken })
     expect(started.status).toBe('running')
     expect(started.limit).toBe(3)
+    expect(service.activeProgress()?.runId).toBe(started.runId)
 
     const done = await settle(service, started.runId)
     expect(done.status).toBe('completed')
+    expect(service.activeProgress()).toBeNull()
     expect(done.deleted).toBe(3)
     expect(done.result!.deleted).toBe(3)
     expect(deleted).toHaveLength(3)

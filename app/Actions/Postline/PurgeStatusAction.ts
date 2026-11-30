@@ -10,9 +10,10 @@ export default new Action({
   method: 'GET',
 
   async handle(request: RequestInstance) {
-    const progress = postPurge.progress(String(request.get('run') || ''))
-    if (!progress)
+    const run = request.get('run')
+    const progress = run == null ? postPurge.activeProgress() : postPurge.progress(String(run))
+    if (run != null && !progress)
       return response.json({ ok: false, error: workspaceCleanupErrors.unknownRun }, { status: 404 })
-    return response.json({ ok: true, data: progress })
+    return response.json({ ok: true, data: progress }, { headers: { 'Cache-Control': 'private, no-store' } })
   },
 })

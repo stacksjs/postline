@@ -10,8 +10,10 @@ import type { PurgeProgress, PurgeProviderResult, PurgeResult, PurgeScope } from
 import type { AccountStatus } from '../functions/social-client'
 import { createI18n } from '@stacksjs/i18n/client'
 import { providerIcon, providerLabel } from '../functions/networks'
-import { requestJson } from '../functions/postline-client'
+import { requestJson, WorkspaceResponseError } from '../functions/postline-client'
 import { formatHandle } from '../functions/social-client'
+
+const emit = defineEmits(['resumed'])
 
 const { locale, messages: copy } = {{ channelsClient }}
 const words = createI18n({ locale, messages: { [locale]: copy } })
@@ -46,12 +48,16 @@ const runId = state('')
 const runProgress = state<PurgeProgress | null>(null)
 const hasRemainingBatch = state(false)
 const cancelling = state(false)
+const statusError = state('')
 const selectionLocked = derived(() => Boolean(startStage() || runId()))
 let previewRequest: AbortController | undefined
 let statusRequest: AbortController | undefined
 let disposed = false
 
-onMount(() => void bootstrap.load())
+onMount(() => {
+  void bootstrap.load()
+  void readProgress(true)
+})
 
 const connectedPurgeAccounts = derived<AccountStatus[]>(() =>
   (bootstrap.data()?.accounts ?? []).filter(account =>
@@ -266,7 +272,10 @@ async function startPurge() {
     showProgress(run)
   }
   catch (error) {
-    if (!disposed) reportFailure(error)
+    if (!disposed) {
+      reportFailure(error)
+      await readProgress(true)
+    }
   }
   finally {
     startStage.set(null)
@@ -297,28 +306,46 @@ function showProgress(run: PurgeProgress) {
   feedback.set({ text: completed + errors + stopped, error: Boolean(run.failed) })
 }
 
-async function readProgress() {
+async function readProgress(discover = false) {
   const id = runId()
-  if (!id || statusRequest) return
+  if ((!id && !discover) || statusRequest) return
 
   const request = new AbortController()
   statusRequest = request
   try {
-    const { data: run } = await requestJson(`/api/postline/purge/status?run=${encodeURIComponent(id)}`, { signal: request.signal }, copy.lostRun)
-    if (!request.signal.aborted && runId() === id) showProgress(run)
+    const endpoint = '/api/postline/purge/status'
+    const url = id ? endpoint + '?run=' + encodeURIComponent(id) : endpoint
+    const { data: run } = await requestJson(url, { cache: 'no-store', signal: request.signal }, copy.lostRun)
+    if (request.signal.aborted || runId() !== id) return
+    statusError.set('')
+    if (!run) return
+    if (!id) {
+      invalidatePreview()
+      runId.set(run.runId)
+      emit('resumed')
+    }
+    showProgress(run)
   }
   catch (error) {
     if (request.signal.aborted || runId() !== id) return
-    runId.set('')
-    cancelling.set(false)
-    reportFailure(error)
+    if (id && error instanceof WorkspaceResponseError && error.status === 404) {
+      runId.set('')
+      cancelling.set(false)
+      statusError.set('')
+      runProgress.set(null)
+      summary.set(copy.lostRun)
+      reportFailure(error)
+    }
+    else if (id) {
+      statusError.set(copy.reconnectingRun)
+    }
   }
   finally {
     statusRequest = undefined
   }
 }
 
-useInterval(readProgress, 1000, { enabled: () => Boolean(runId()) })
+useInterval(() => void readProgress(), 1000, { enabled: () => Boolean(runId()) })
 
 async function cancelPurge() {
   const id = runId()
@@ -423,11 +450,12 @@ async function cancelPurge() {
     </div>
 
     <div class="grid gap-1.5" x-show="Boolean(runId())" data-purge-progress>
-      <progress class="h-2 w-full accent-danger-solid" max="100" :value="progressPercent()"></progress>
+      <progress class="h-2 w-full accent-danger-solid" max="100" aria-label="{{ channelsText.deletionProgressLabel }}" :value="progressPercent()"></progress>
     </div>
 
     <p class="m-0 text-success text-xs" role="status" data-purge-feedback :show="feedback().text && !feedback().error" :text="feedback().error ? '' : feedback().text"></p>
-    <p class="m-0 text-danger text-xs" role="alert" data-purge-feedback :show="feedback().error" :text="feedback().error ? feedback().text : ''"></p>
+    <p class="m-0 text-danger text-xs" role="alert" data-purge-feedback
+      :show="feedback().error || statusError()" :text="feedback().error ? feedback().text : statusError()"></p>
 
     <div class="flex flex-wrap gap-2 items-center p-3 text-ui bg-panel-2 border border-line rounded-xl" x-show="hasRemainingBatch() && !runId()">
       <span class="flex-1 text-body text-xs">{{ channelsText.morePostsRemain }}</span>

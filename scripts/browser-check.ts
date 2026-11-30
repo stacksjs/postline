@@ -3145,7 +3145,8 @@ async function checkChannels(cdp: Cdp): Promise<void> {
 async function checkCleanupPreview(cdp: Cdp): Promise<void> {
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     const send = window.fetch.bind(window)
-    const cleanup = { previews: [], cancelled: false, cancels: 0 }
+    const activeRunKey = 'postline-test-cleanup-active'
+    const cleanup = { previews: [], cancelled: false, cancels: 0, statusUnavailable: false, failedStatusReads: 0 }
     window.cleanupTest = cleanup
     const response = data => Response.json({ ok: true, data })
     const progress = () => ({ runId: 'cleanup-fixture', status: cleanup.cancelled ? 'cancelled' : 'running',
@@ -3167,14 +3168,28 @@ async function checkCleanupPreview(cdp: Cdp): Promise<void> {
       }
       if (url.pathname === '/api/postline/purge') {
         cleanup.submitted = Object.fromEntries(options.body)
+        sessionStorage.setItem(activeRunKey, 'true')
         return response(progress())
       }
-      if (url.pathname === '/api/postline/purge/status') return response(progress())
+      if (url.pathname === '/api/postline/purge/status') {
+        if (!url.searchParams.has('run')) {
+          if (sessionStorage.getItem(activeRunKey)) return response(progress())
+          const reply = await send(input, options)
+          cleanup.idleStatus = { status: reply.status, cache: reply.headers.get('Cache-Control'), data: (await reply.clone().json()).data }
+          return reply
+        }
+        if (cleanup.statusUnavailable) {
+          cleanup.failedStatusReads++
+          return Response.json({ ok: false, error: 'Temporarily unavailable.' }, { status: 503 })
+        }
+        return response(progress())
+      }
       if (url.pathname === '/api/postline/purge/cancel') {
         cleanup.cancelRun = options.body.get('run')
         if (++cleanup.cancels === 1)
           return Response.json({ ok: false, error: 'The stop request was not accepted. Try again.' }, { status: 503 })
         cleanup.cancelled = true
+        sessionStorage.removeItem(activeRunKey)
         return response(progress())
       }
       return send(input, options)
@@ -3191,6 +3206,10 @@ async function checkCleanupPreview(cdp: Cdp): Promise<void> {
   try {
     await auditPage(`${site}${CLEANUP_PATH}`, { cdp })
     await waitUntil('Cleanup becomes available', () => evaluate<boolean>(cdp, `Boolean(${card}?.getClientRects().length)`), 5_000)
+    await waitUntil('Idle cleanup is discovered through the signed-in status route', () => evaluate<boolean>(cdp, `
+      window.cleanupTest.idleStatus?.status === 200 && window.cleanupTest.idleStatus.data === null
+        && window.cleanupTest.idleStatus.cache.includes('no-store')
+    `), 5_000)
     await evaluate(cdp, `${card}.querySelector('summary').focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('The cleanup preview control is ready', () => evaluate<boolean>(cdp, `Boolean(${preview}?.getClientRects().length)`), 5_000)
@@ -3250,6 +3269,21 @@ async function checkCleanupPreview(cdp: Cdp): Promise<void> {
         && window.cleanupTest.submitted?.confirmation === 'DELETE 2 POSTS'
         && Boolean(${cancel}?.getClientRects().length) && ${run}.getAttribute('aria-busy') === 'true'
     `), 5_000)
+    await evaluate(cdp, 'window.cleanupTest.statusUnavailable = true')
+    await waitUntil('An unavailable status request leaves Stop available', () => evaluate<boolean>(cdp, `
+      window.cleanupTest.failedStatusReads > 0 && ${cancel}?.disabled === false
+        && ${card}.querySelector('[data-purge-feedback][role=alert]')?.innerText.includes('Retrying')
+    `), 5_000)
+    await evaluate(cdp, 'window.cleanupTest.statusUnavailable = false')
+    await waitUntil('A successful retry clears the status error', () => evaluate<boolean>(cdp, `
+      ${cancel}?.disabled === false && !${card}.querySelector('[data-purge-feedback][role=alert]')?.innerText
+    `), 5_000)
+    await auditPage(`${site}${CLEANUP_PATH}`, { cdp })
+    await waitUntil('Reload opens the cleanup card and resumes the confirmed run', () => evaluate<boolean>(cdp, `
+      ${card}?.open && Boolean(${cancel}?.getClientRects().length)
+        && ${card}.querySelector('progress[aria-label="Deletion progress"]')?.checkVisibility()
+        && ${run}.disabled && ${confirmation}.value === ''
+    `), 5_000)
     await evaluate(cdp, `${cancel}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('A refused stop request can be retried while cleanup is running', () => evaluate<boolean>(cdp, `
@@ -3265,6 +3299,7 @@ async function checkCleanupPreview(cdp: Cdp): Promise<void> {
   }
   finally {
     await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier })
+    await evaluate(cdp, "sessionStorage.removeItem('postline-test-cleanup-active')")
   }
 }
 

@@ -845,6 +845,8 @@
       "deletionFailed": "Deletion failed.",
       "deletionFailedTitle": "Deletion failed",
       "lostRun": "Lost track of the deletion run.",
+      "reconnectingRun": "Could not check deletion progress. Retrying…",
+      "deletionProgressLabel": "Deletion progress",
       "deleteProgress": "{deleted} of {limit} deleted",
       "deleteProgressFailed": ", {failed} failed",
       "stopped": " Stopped before the end.",

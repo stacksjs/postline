@@ -25,6 +25,8 @@ On a server, use the online snapshot procedure. [Back up and restore a server](.
 
 Open **Settings > Cleanup**. Choose the networks and whether to include all posts on those accounts or only posts made through Postline. Review the preview and enter its confirmation phrase to delete those posts. Run a fresh preview for each cleanup. Supported deletion networks are Bluesky, X, Mastodon, LinkedIn, and Threads. Remote deletion is permanent.
 
+While cleanup is running, choose **Stop deleting** to stop after the current post. If you reload the page or leave Settings, return to **Cleanup** to see the active run and stop it.
+
 For age-based cleanup, use **Settings > Automatic Cleanup**. Select the cutoff in days, the scope, and the networks. Preview the rule before saving it. The scheduler checks it daily and preserves posts whose dates it cannot read.
 
 ## Remove the local workspace or uninstall

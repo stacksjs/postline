@@ -429,6 +429,14 @@ export class PurgeService {
     return this.runs.get(runId) ?? null
   }
 
+  /** The workspace's confirmed background run, including after a page reload. */
+  activeProgress(): PurgeProgress | null {
+    for (const run of this.runs.values()) {
+      if (run.status === 'running') return run
+    }
+    return null
+  }
+
   /** Stop a background run after the deletion in hand. Returns false when it is not running. */
   cancel(runId: string): boolean {
     const run = this.runs.get(runId)

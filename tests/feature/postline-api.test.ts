@@ -50,6 +50,7 @@ describe('postline api — auth', () => {
     ['/api/postline/posting-slots'],
     ['/api/postline/recurring-posts'],
     ['/api/postline/queue'],
+    ['/api/postline/purge/status'],
     ['/api/postline/setup/post-status?id=1'],
     ['/api/postline/queue/image?id=1&index=0'],
     ['/api/postline/queue/video?id=1'],

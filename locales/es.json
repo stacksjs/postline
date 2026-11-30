@@ -845,6 +845,8 @@
       "deletionFailed": "No se pudo completar la eliminación.",
       "deletionFailedTitle": "Error de eliminación",
       "lostRun": "Se perdió el seguimiento de la eliminación.",
+      "reconnectingRun": "No se pudo consultar el progreso de la eliminación. Reintentando…",
+      "deletionProgressLabel": "Progreso de la eliminación",
       "deleteProgress": "{deleted} de {limit} eliminadas",
       "deleteProgressFailed": ", {failed} con errores",
       "stopped": " Se detuvo antes de terminar.",
