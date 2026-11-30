@@ -50,7 +50,7 @@ async function prepareSource(spec: typeof sources[keyof typeof sources], stage: 
   return directory
 }
 
-function verifyDeploymentTarget(file: string, supported: string, command: string[]): void {
+export function verifyDeploymentTarget(file: string, supported: string, command: string[]): void {
   const result = Bun.spawnSync(command)
   const versions = Array.from(result.stdout.toString().matchAll(/^\s+minos ([0-9.]+)$/gm), match => match[1]!)
   if (result.exitCode !== 0 || !versions.length) throw new Error(`Could not verify the macOS deployment target for ${file}.`)

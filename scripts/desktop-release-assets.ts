@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
+import { verifyDeploymentTarget } from './bundle-mac-scanner'
 
 const root = process.cwd()
 const [mode, tag, output] = process.argv.slice(2)
@@ -71,11 +72,21 @@ await run('Build the app', [process.execPath, 'scripts/build-desktop-release.ts'
 })
 
 const app = join(root, 'storage/framework/desktop/webview/darwin-arm64/Postline.app')
+const plist = join(app, 'Contents/Info.plist')
+const plistMinimum = Bun.spawnSync(['/usr/libexec/PlistBuddy', '-c', 'Print :LSMinimumSystemVersion', plist])
+const minimum = plistMinimum.stdout.toString().trim()
+if (plistMinimum.exitCode !== 0 || !/^\d+(?:\.\d+){0,2}$/.test(minimum))
+  throw new Error('The built app needs a valid minimum macOS version.')
+for (const name of ['Postline', 'craft-runtime']) {
+  const executable = join(app, 'Contents', 'MacOS', name)
+  verifyDeploymentTarget(executable, minimum, ['/usr/bin/vtool', '-show-build', executable])
+}
+
 await run('Verify the app signature', ['codesign', '--verify', '--deep', '--strict', app])
 const signature = Bun.spawnSync(['codesign', '--display', '--verbose=4', app], { cwd: root })
 if (signature.exitCode !== 0 || !/^Authority=Developer ID Application:/m.test(signature.stderr.toString() + '\n' + signature.stdout.toString()))
   throw new Error('The app needs a Developer ID Application signature.')
-const plistVersion = Bun.spawnSync(['/usr/libexec/PlistBuddy', '-c', 'Print :CFBundleShortVersionString', join(app, 'Contents/Info.plist')])
+const plistVersion = Bun.spawnSync(['/usr/libexec/PlistBuddy', '-c', 'Print :CFBundleShortVersionString', plist])
 if (plistVersion.exitCode !== 0 || plistVersion.stdout.toString().trim() !== version)
   throw new Error('The built app version must match the release tag.')
 
