@@ -31,8 +31,25 @@ describe('draft feed formats', () => {
     expect(json.map(({ title, link }) => [title, link])).toEqual([['New from the blog', 'https://example.com/post'], ['No private address', null]])
   })
 
+  test('preserves namespaced Atom text, lexical IDs, and link attributes', () => {
+    const entries = parse(`<?xml version="1.0"?>
+      <atom:feed xmlns:atom="http://www.w3.org/2005/Atom" xml:base="https://example.com/releases/">
+        <atom:entry xml:base="2026/"><atom:id>0001</atom:id>
+          <atom:title type="xhtml">A <b xmlns="http://www.w3.org/1999/xhtml">bold</b><![CDATA[ & B]]></atom:title>
+          <atom:link rel="" href="skip"/><atom:link xml:base="public/" href="v1"/>
+        </atom:entry>
+        <atom:entry><atom:id>1</atom:id><atom:title>Second</atom:title></atom:entry>
+      </atom:feed>`)
+    expect(entries.map(({ title, link }) => [title, link])).toEqual([
+      ['A bold & B', 'https://example.com/releases/2026/public/v1'],
+      ['Second', null],
+    ])
+  })
+
   test('refuses malformed XML, XML document types, and pages that are not feeds', () => {
     expect(() => parse('<rss><channel></rss>')).toThrow('invalid XML')
+    expect(() => parse('<rss><channel><title>&undefined;</title></channel></rss>')).toThrow('invalid XML')
+    expect(() => parse('<rss/><rss/>')).toThrow('invalid XML')
     expect(() => parse('<!DOCTYPE rss><rss><channel/></rss>')).toThrow('XML document types')
     expect(() => parse('<html><body>Not a feed</body></html>')).toThrow('RSS, Atom, or JSON feed')
   })

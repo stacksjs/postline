@@ -1,6 +1,5 @@
-import type { Element } from '@xmldom/xmldom'
 import { createHash } from 'node:crypto'
-import { DOMParser, onWarningStopParsing } from '@xmldom/xmldom'
+import { XMLParser, XMLValidator } from '@stacksjs/ts-xml'
 import { UserFacingError } from '../Http/user-error'
 import { workspaceQueueValidation } from '../Localization/workspace'
 import { stripHtml } from './text'
@@ -35,43 +34,84 @@ function item(id: string, title: string, link: string | null): DraftFeedItem | n
   return { key: createHash('sha256').update(identity).digest('hex'), title: name || 'New feed item', link }
 }
 
-function children(node: Element | undefined, name: string): Element[] {
-  return node ? Array.from(node.childNodes).filter((child): child is Element => child.nodeType === 1 && (child as Element).localName === name) : []
+type XmlNode = Record<string, XmlNode[] | Record<string, string> | string>
+
+interface FeedElement {
+  name: string
+  attributes: Record<string, string>
+  children: XmlNode[]
 }
 
-function text(node: Element | undefined, name: string): string {
-  return children(node, name)[0]?.textContent?.trim() || ''
+const xmlParser = new XMLParser({
+  preserveOrder: true,
+  ignoreAttributes: false,
+  attributeNamePrefix: '',
+  parseTagValue: false,
+  trimValues: false,
+  cdataPropName: '#cdata',
+})
+
+function elements(nodes: XmlNode[], name?: string): FeedElement[] {
+  return nodes.flatMap((node) => {
+    const entry = Object.entries(node)[0]
+    if (!entry || entry[0].startsWith('#') || entry[0].startsWith('?') || !Array.isArray(entry[1])) return []
+    const localName = entry[0].slice(entry[0].lastIndexOf(':') + 1)
+    if (name !== undefined && name !== localName) return []
+    return [{ name: localName, attributes: (node[':@'] as Record<string, string> | undefined) ?? {}, children: entry[1] }]
+  })
 }
 
-function baseOf(el: Element | undefined, base: URL): URL {
-  return URL.parse(el?.getAttribute('xml:base') || '', base) || base
+function elementText(nodes: XmlNode[]): string {
+  return nodes.map((node) => {
+    const entry = Object.entries(node)[0]
+    if (!entry) return ''
+    const [name, value] = entry
+    if (name === '#text' && typeof value === 'string') return value
+    return Array.isArray(value) ? elementText(value) : ''
+  }).join('')
+}
+
+function text(node: FeedElement | undefined, name?: string): string {
+  if (!node) return ''
+  if (name !== undefined) return text(elements(node.children, name)[0])
+  return elementText(node.children).trim()
+}
+
+function baseOf(element: FeedElement | undefined, base: URL): URL {
+  return URL.parse(element?.attributes['xml:base'] || '', base) || base
 }
 
 function xmlItems(source: string, base: URL): Array<DraftFeedItem | null> {
-  // These feeds have no reason to carry a DTD. Refuse entity definitions and
-  // external references before giving the document to the XML parser.
-  if (/<!DOCTYPE\b/i.test(source)) throw new UserFacingError(workspaceQueueValidation.feedDocumentType)
-  let root: Element | null
-  try { root = new DOMParser({ onError: onWarningStopParsing }).parseFromString(source, 'text/xml').documentElement }
+  const validation = XMLValidator(source, { allowDoctype: false })
+  if (validation !== true) {
+    throw new UserFacingError(validation.err.code === 'DisallowedDoctype'
+      ? workspaceQueueValidation.feedDocumentType
+      : workspaceQueueValidation.feedXml)
+  }
+  let roots: FeedElement[]
+  try { roots = elements(xmlParser.parse(source)) }
   catch { throw new UserFacingError(workspaceQueueValidation.feedXml) }
+  const root = roots[0]
   if (!root) throw new UserFacingError(workspaceQueueValidation.feedEmpty)
+  if (roots.length !== 1) throw new UserFacingError(workspaceQueueValidation.feedXml)
   const rootBase = baseOf(root, base)
-  if (root.localName === 'feed') {
-    return children(root, 'entry').map((entry) => {
-      const link = children(entry, 'link').find(node => node.hasAttribute('href') && (!node.hasAttribute('rel') || node.getAttribute('rel') === 'alternate'))
-      return item(text(entry, 'id'), text(entry, 'title') || text(entry, 'summary'), cleanLink(link?.getAttribute('href') || '', baseOf(link, baseOf(entry, rootBase))))
+  if (root.name === 'feed') {
+    return elements(root.children, 'entry').map((entry) => {
+      const link = elements(entry.children, 'link').find(node => Object.hasOwn(node.attributes, 'href')
+        && (node.attributes.rel === undefined || node.attributes.rel === 'alternate'))
+      return item(text(entry, 'id'), text(entry, 'title') || text(entry, 'summary'), cleanLink(link?.attributes.href || '', baseOf(link, baseOf(entry, rootBase))))
     })
   }
-  const channel = root.localName === 'rss' ? children(root, 'channel')[0] : root.localName === 'RDF' ? root : undefined
+  const channel = root.name === 'rss' ? elements(root.children, 'channel')[0] : root.name === 'RDF' ? root : undefined
   if (!channel) throw new UserFacingError(workspaceQueueValidation.feedFormat)
   const channelBase = channel === root ? rootBase : baseOf(channel, rootBase)
-  return children(channel, 'item').map((entry) => {
-    const guid = children(entry, 'guid')[0]
-    const anchor = children(entry, 'link')[0]
-    const guidUrl = guid?.textContent?.trim() || ''
-    const permalink = guid?.getAttribute('isPermaLink') !== 'false' && /^https?:\/\//i.test(guidUrl) ? guidUrl : ''
-    const href = anchor?.textContent?.trim() || permalink
-    return item(guid?.textContent || '', text(entry, 'title') || text(entry, 'description'), cleanLink(href, baseOf(anchor, baseOf(entry, channelBase))))
+  return elements(channel.children, 'item').map((entry) => {
+    const guid = elements(entry.children, 'guid')[0]
+    const anchor = elements(entry.children, 'link')[0]
+    const guidUrl = text(guid)
+    const permalink = guid?.attributes.isPermaLink !== 'false' && /^https?:\/\//i.test(guidUrl) ? guidUrl : ''
+    const href = text(anchor) || permalink
+    return item(guidUrl, text(entry, 'title') || text(entry, 'description'), cleanLink(href, baseOf(anchor, baseOf(entry, channelBase))))
   })
 }
 
