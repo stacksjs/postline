@@ -88,10 +88,19 @@ export async function bundleMacScanner(root: string, app: string, stage: string,
 
   const prefix = join(stage, 'scanner-dependencies')
   const build = join(stage, 'clamav-build')
-  const env = { ...process.env, MACOSX_DEPLOYMENT_TARGET: minimum, OPENSSL_STATIC: '1', CARGO_BUILD_JOBS: '2' }
+  const env = {
+    ...process.env,
+    MACOSX_DEPLOYMENT_TARGET: minimum,
+    OPENSSL_STATIC: '1',
+    CARGO_BUILD_JOBS: '2',
+    CC: '/usr/bin/clang',
+    CXX: '/usr/bin/clang++',
+    AR: '/usr/bin/ar',
+    RANLIB: '/usr/bin/ranlib',
+  }
   const cmakeOptions = [
     '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_OSX_ARCHITECTURES=arm64',
-    '-DCMAKE_POSITION_INDEPENDENT_CODE=ON',
+    '-DCMAKE_POSITION_INDEPENDENT_CODE=ON', '-DCMAKE_AR=/usr/bin/ar', '-DCMAKE_RANLIB=/usr/bin/ranlib',
     `-DCMAKE_OSX_DEPLOYMENT_TARGET=${minimum}`, `-DCMAKE_INSTALL_PREFIX=${prefix}`,
     '-DCMAKE_C_FLAGS=-Werror=unguarded-availability-new', '-DCMAKE_CXX_FLAGS=-Werror=unguarded-availability-new',
   ]
