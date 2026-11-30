@@ -3880,6 +3880,85 @@ async function checkQueueCalendar(cdp: Cdp): Promise<void> {
   `), 5_000)
 }
 
+async function checkQueueTargetStatuses(cdp: Cdp): Promise<void> {
+  const subject = 'Queue per-destination status fixture'
+  const rejection = 'The destination refused the post.'
+  const expected = spanishWorkspace
+    ? { sent: 'Bluesky · enviado', failed: 'Mastodon @failed@example.test · error', waiting: 'Mastodon @pending@example.test · sin enviar' }
+    : { sent: 'Bluesky · sent', failed: 'Mastodon @failed@example.test · failed', waiting: 'Mastodon @pending@example.test · not sent' }
+  const queueSettings = { 'postline.queue.view.v2': 'list', 'postline.queue.tab': 'attention' }
+  const savedSettings = await evaluate<Array<[string, string | null]>>(cdp, `
+    ${JSON.stringify(Object.keys(queueSettings))}.map(key => [key, localStorage.getItem(key)])
+  `)
+  const id = await evaluate<number>(cdp, `(async () => {
+    const response = await fetch('/api/postline/queue', { method: 'POST', body: new URLSearchParams({
+      text: ${JSON.stringify(subject)}, providers: 'bluesky',
+    }) })
+    if (!response.ok) throw new Error('Could not create the per-destination Queue fixture.')
+    return (await response.json()).data.postId
+  })()`)
+  using fixture = new Database(database)
+  const identityIds: number[] = []
+  try {
+    fixture.transaction(() => {
+      fixture.query("UPDATE posts SET status = 'published', published_at = CURRENT_TIMESTAMP WHERE id = ?").run(id)
+      fixture.query("UPDATE post_targets SET status = 'published' WHERE post_id = ?").run(id)
+      const identity = fixture.query<{ id: number }, [string, string, string]>(`
+        INSERT INTO social_identities (uuid, provider, handle, external_id, auth_status, access_token)
+        VALUES (?, 'mastodon', ?, ?, 'connected', 'fixture-token') RETURNING id
+      `)
+      const failedAccount = identity.get(crypto.randomUUID(), '@failed@example.test', 'https://failed.example.test')!
+      const pendingAccount = identity.get(crypto.randomUUID(), '@pending@example.test', 'https://pending.example.test')!
+      identityIds.push(failedAccount.id, pendingAccount.id)
+      const target = fixture.query(`
+        INSERT INTO post_targets (uuid, post_id, provider, status, created_at, failure_reason, social_identity_id)
+        VALUES (?, ?, 'mastodon', ?, CURRENT_TIMESTAMP, ?, ?)
+      `)
+      target.run(crypto.randomUUID(), id, 'failed', rejection, failedAccount.id)
+      target.run(crypto.randomUUID(), id, 'draft', null, pendingAccount.id)
+    })()
+    await evaluate(cdp, `Object.entries(${JSON.stringify(queueSettings)}).forEach(([key, value]) => {
+      localStorage.setItem(key, JSON.stringify(value))
+    })`)
+    await auditPage(`${site}/queue`, { cdp })
+    const row = `[...document.querySelectorAll('#queue-results article')].find(row => row.textContent.includes(${JSON.stringify(subject)}))`
+    try {
+      await waitUntil('Queue shows a status in text for each destination', () => evaluate<boolean>(cdp, `(() => {
+        const row = ${row}
+        return ['sent', 'failed', 'waiting'].every(state => {
+          const chip = row?.querySelector('[data-target-chip][data-state="' + state + '"]')
+          return chip?.getClientRects().length && chip.textContent.trim() === ${JSON.stringify(expected)}[state]
+        }) && row.textContent.includes(${JSON.stringify(`Mastodon @failed@example.test: ${rejection}`)})
+      })()`), 5_000)
+    }
+    catch (error) {
+      const observed = await evaluate(cdp, `(() => {
+        const row = ${row}
+        return {
+          tab: document.querySelector('[data-queue-tab][aria-selected=true]')?.id,
+          row: row?.innerText,
+          chips: [...(row?.querySelectorAll('[data-target-chip]') ?? [])].map(chip => [chip.dataset.state, chip.textContent.trim()]),
+        }
+      })()`)
+      throw new Error(`${String(error)}. Queue state: ${JSON.stringify(observed)}`)
+    }
+    const { nodes } = await cdp.send<{ nodes: AccessibleControl[] }>('Accessibility.getFullAXTree')
+    for (const label of Object.values(expected)) {
+      if (!nodes.some(node => !node.ignored && node.role?.value === 'StaticText' && node.name?.value === label))
+        fail('queue', 'accessibility', `the status text “${label}” was absent from the accessibility tree`)
+    }
+  }
+  finally {
+    fixture.query('DELETE FROM post_targets WHERE post_id = ?').run(id)
+    fixture.query('DELETE FROM posts WHERE id = ?').run(id)
+    for (const identityId of identityIds) fixture.query('DELETE FROM social_identities WHERE id = ?').run(identityId)
+    await evaluate(cdp, `${JSON.stringify(savedSettings)}.forEach(([key, value]) => {
+      if (value === null) localStorage.removeItem(key)
+      else localStorage.setItem(key, value)
+    })`)
+  }
+}
+
 async function checkPostingSlots(cdp: Cdp): Promise<void> {
   await auditPage(`${site}/queue`, { cdp })
   const panel = "document.querySelector('[data-posting-slots]')"
@@ -6877,6 +6956,7 @@ async function checkWorkspace(cdp: Cdp): Promise<void> {
   await checkPhoneNavigation(cdp)
   await checkQueueRescheduling(cdp)
   await checkQueueCalendar(cdp)
+  await checkQueueTargetStatuses(cdp)
   await checkPostingSlots(cdp)
   await checkRecurringPosts(cdp)
   await checkDraftFeeds(cdp)
@@ -6943,6 +7023,7 @@ ${migration.stderr.toString()}`)
       await checkSelectedXPostMetrics(cdp)
       await checkUnreadableNetworkApp(cdp)
       await checkListStates(cdp)
+      await checkQueueTargetStatuses(cdp)
       await checkXBrowserSession(cdp)
       await checkDesktopNetworkConsent(cdp)
       await checkBrowserShare(cdp)

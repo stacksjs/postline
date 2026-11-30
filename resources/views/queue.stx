@@ -143,7 +143,7 @@ export const errorStateText = workspaceErrorStateText
                     <div class="flex flex-wrap gap-1.5 items-center">
                       <span class="inline-flex gap-1 items-center px-2 py-0.5 text-xs border rounded-full" x-for="target in row.targets" data-target-chip :data-state="target.state" :title="target.title">
                         <span class="h-1.5 w-1.5 rounded-full" data-target-dot aria-hidden="true"></span>
-                        <span :text="target.label"></span>
+                        <span :text="target.display"></span>
                       </span>
                       <span class="text-muted text-xs" x-show="row.meta" :text="row.meta"></span>
                     </div>
@@ -345,7 +345,7 @@ export const errorStateText = workspaceErrorStateText
       body: string
       when: string
       /** One chip per network the post went to, or will go to. */
-      targets: Array<{ label: string, state: 'sent' | 'failed' | 'waiting' | 'deleted', title: string }>
+      targets: Array<{ label: string, display: string, state: 'sent' | 'failed' | 'waiting' | 'deleted', title: string }>
       /** "image · link card · thread · post 2 of 3", or ''. */
       meta: string
       /** Failed outright or on some networks: the "Needs attention" tab. */
@@ -500,10 +500,11 @@ export const errorStateText = workspaceErrorStateText
       return queueWords.t('retryAt', { time: at.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' }) })
     }
 
-    const failureText = (item: QueueApiItem): string => {
-      const failed = item.providers.filter(target => target.status === 'failed' || target.failureReason)
-      const lines = failed.map(target => `${channelLabels([target])[0] || target.provider}: ${target.failureReason || queueCopy.failed}${retryNote(target)}`)
-      const errors = lines.length && item.partial ? queueWords.t('sentToOthers', { errors: lines.join(' ') }) : lines.join(' ')
+    const failureText = (item: QueueApiItem, labels: string[]): string => {
+      const lines = item.providers.flatMap((target, index) => target.status === 'failed' || target.failureReason
+        ? [`${labels[index] || target.provider}: ${target.failureReason || queueCopy.failed}${retryNote(target)}`]
+        : [])
+      const errors = lines.length && item.partial ? queueWords.t('partialDeliveryErrors', { errors: lines.join(' ') }) : lines.join(' ')
       const deletion = item.providers.some(target => target.xBrowserDeletionPending) ? queueCopy.xDeletePending : ''
       return [errors, deletion].filter(Boolean).join(' ')
     }
@@ -528,9 +529,10 @@ export const errorStateText = workspaceErrorStateText
         const failed = target.status === 'failed' || Boolean(target.failureReason)
         const sent = !failed && (target.status === 'published' || Boolean(target.remoteUri))
         const label = labels[index] || target.provider
-        if (target.xBrowserDeleted) return { label: queueCopy.deletedFromX, state: 'deleted' as const, title: label }
+        if (target.xBrowserDeleted) return { label: queueCopy.deletedFromX, display: queueCopy.deletedFromX, state: 'deleted' as const, title: label }
         return {
           label,
+          display: queueWords.t('targetWithStatus', { network: label, status: failed ? queueCopy.failed : sent ? queueCopy.sent : queueCopy.unsent }),
           state: failed ? 'failed' as const : sent ? 'sent' as const : 'waiting' as const,
           title: failed ? `${label}: ${target.failureReason || queueCopy.failed}${retryNote(target)}` : sent ? queueWords.t('sentTo', { network: label }) : queueWords.t('waitingFor', { network: label }),
         }
@@ -557,7 +559,7 @@ export const errorStateText = workspaceErrorStateText
         attention: item.status === 'failed' || Boolean(item.partial) || comments.some(comment => comment.needsAttention)
           || item.providers.some(target => target.xBrowserDeletionPending),
         comments,
-        failure: failureText(item),
+        failure: failureText(item, labels),
         liveUrl: item.providers.map(target => target.xBrowserDeleted ? '' : liveUrlFor(target.remoteUrl || target.remoteUri)).find(Boolean) || '',
         editUrl: `/composer?edit=${item.id}`,
         actionable: ACTIONABLE.has(item.status),
