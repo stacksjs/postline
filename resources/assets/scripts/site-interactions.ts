@@ -1,5 +1,34 @@
 import './lib/site-waitlist'
 
+const marquee = document.querySelector('[data-network-marquee]')
+const track = marquee?.querySelector('.marquee-track')
+if (marquee && track) {
+  const desktopMotion = matchMedia('(width >= 640px) and (prefers-reduced-motion: no-preference)')
+  const networks = [...track.children]
+
+  const sync = () => {
+    const enabled = desktopMotion.matches
+    marquee.toggleAttribute('data-marquee-animated', enabled)
+    if (enabled && track.children.length === networks.length) {
+      const copies = document.createDocumentFragment()
+      for (let repeat = 0; repeat < 3; repeat++) {
+        for (const network of networks) {
+          const copy = network.cloneNode(true) as Element
+          copy.setAttribute('aria-hidden', 'true')
+          copies.append(copy)
+        }
+      }
+      track.append(copies)
+    }
+    if (!enabled) {
+      for (const copy of [...track.children].slice(networks.length)) copy.remove()
+    }
+  }
+
+  sync()
+  desktopMotion.addEventListener('change', sync)
+}
+
 // Document navigation does not update the current-page semantics of a link.
 const currentPath = location.pathname.replace(/\/$/, '')
 for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-marketing-link][href]')) {

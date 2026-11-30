@@ -106,9 +106,8 @@ useHead({
   </section>
 
   {{-- Networks --}}
-  <section class="relative py-8 border-line border-y marquee" aria-label="Supported networks">
-    {{-- The desktop marquee can be paused without JavaScript. Narrow and
-        reduced-motion layouts show the complete list without animation. --}}
+  <section class="relative py-8 border-line border-y marquee" aria-label="Supported networks" data-network-marquee>
+    {{-- The list works statically. Desktop animation adds an optional pause control. --}}
     <label class="absolute right-3 top-1/2 z-10 items-center justify-center h-8 w-8 text-muted hover:text-ink bg-panel border border-line rounded-full cursor-pointer -translate-y-1/2 marquee-toggle">
       <input class="sr-only" type="checkbox">
       {{-- The swap is on plain wrappers: an icon class sets its own display,
@@ -119,19 +118,8 @@ useHead({
     </label>
     <div class="overflow-hidden marquee-mask">
       <ul class="flex items-center m-0 list-none marquee-track">
-        {{-- The extra copies fill the desktop track and stay hidden from
-            assistive technology. --}}
         @foreach (networks as network)
           <li class="gap-2.5 items-center text-body"><span class="h-5 w-5 i-simple-icons-{{ network.icon }}" aria-hidden="true"></span><span class="font-medium text-[15px]">{{ network.name }}</span></li>
-        @endforeach
-        @foreach (networks as network)
-          <li class="gap-2.5 items-center text-body" aria-hidden="true"><span class="h-5 w-5 i-simple-icons-{{ network.icon }}"></span><span class="font-medium text-[15px]">{{ network.name }}</span></li>
-        @endforeach
-        @foreach (networks as network)
-          <li class="gap-2.5 items-center text-body" aria-hidden="true"><span class="h-5 w-5 i-simple-icons-{{ network.icon }}"></span><span class="font-medium text-[15px]">{{ network.name }}</span></li>
-        @endforeach
-        @foreach (networks as network)
-          <li class="gap-2.5 items-center text-body" aria-hidden="true"><span class="h-5 w-5 i-simple-icons-{{ network.icon }}"></span><span class="font-medium text-[15px]">{{ network.name }}</span></li>
         @endforeach
       </ul>
     </div>

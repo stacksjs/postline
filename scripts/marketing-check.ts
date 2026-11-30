@@ -45,6 +45,17 @@ for (const path of paths) {
     }).transform(html)
     if (!hasDownloadLink) throw new Error('The home page must retain its Download link.')
 
+    let networkRows = 0
+    let hiddenNetworkRows = 0
+    new HTMLRewriter().on('[data-network-marquee] li', {
+      element(element) {
+        networkRows++
+        if (element.hasAttribute('aria-hidden')) hiddenNetworkRows++
+      },
+    }).transform(html)
+    if (networkRows !== 6 || hiddenNetworkRows)
+      throw new Error('The initial homepage must include each supported network once.')
+
     for (const view of ['composer', 'queue']) {
       const picture = `picture[data-product-screenshot="${view}"]`
       const photo = `${picture} img`
