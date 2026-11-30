@@ -15,7 +15,7 @@ import type { SocialIdentityCredentials } from '../../../Support/Social/types'
 import type { DmConversationCandidate, DmMessageCandidate, DmTransport } from '../../../Support/Social/direct-messages'
 import { safeFetch } from '../../../Support/Http/safe-fetch'
 import { UserFacingError } from '../../../Support/Http/user-error'
-import { workspaceInboxErrors } from '../../../Support/Localization/workspace'
+import { workspaceInboxErrors, workspaceText } from '../../../Support/Localization/workspace'
 import { resolveBlueskyServer } from '../../../Support/Social/bluesky-server'
 import { bluesky } from '../BlueskyService'
 import { BlueskyApiError } from '../Drivers/BlueskyDriver'
@@ -68,11 +68,14 @@ async function chat<T>(credentials: SocialIdentityCredentials, method: string, i
     ? await safeFetch(url.href, options)
     : await safeFetch(url.href, { ...options, method: 'POST', body })
 
-  if (response.truncated) throw new UserFacingError(workspaceInboxErrors.blueskyChatTooManyBytes)
+  const succeeded = response.status >= 200 && response.status < 300
+  const sent = succeeded && method === 'chat.bsky.convo.sendMessage'
+  if (response.truncated)
+    throw new UserFacingError(sent ? workspaceInboxErrors.blueskyChatUnconfirmed : workspaceInboxErrors.blueskyChatTooManyBytes)
 
   const text = new TextDecoder().decode(response.bytes)
-  if (response.status < 200 || response.status >= 300) {
-    let message = `Bluesky chat returned HTTP ${response.status}.`
+  if (!succeeded) {
+    let message = workspaceText('workspace.inboxErrors.blueskyChatRequestFailed', { status: response.status })
     try {
       const parsed = JSON.parse(text)
       // The scope failure is the one people actually hit, and its raw wording
@@ -88,7 +91,13 @@ async function chat<T>(credentials: SocialIdentityCredentials, method: string, i
     throw new BlueskyApiError(message, response.status, text)
   }
 
-  return text ? JSON.parse(text) as T : {} as T
+  try {
+    return text ? JSON.parse(text) as T : {} as T
+  }
+  catch (error) {
+    if (sent) throw new UserFacingError(workspaceInboxErrors.blueskyChatUnconfirmed)
+    throw error
+  }
 }
 
 function messageFrom(convoId: string, message: ConvoMessage, members: ConvoMember[], selfDid: string): DmMessageCandidate | null {
@@ -183,12 +192,19 @@ export class BlueskyDmTransport implements DmTransport {
       const sent = await chat<ConvoMessage>(credentials, 'chat.bsky.convo.sendMessage', {
         body: { convoId: conversationRemoteId, message: { text: body } },
       })
-      const members = await convoMembers(credentials, conversationRemoteId, this.members)
-      const selfDid = String(credentials.did || '')
-      const candidate = messageFrom(conversationRemoteId, { ...sent, sender: sent.sender || { did: selfDid } }, members, selfDid)
-      if (!candidate) throw new Error('Bluesky accepted the message but returned no id.')
+      if (typeof sent?.id !== 'string' || !sent.id.trim())
+        throw new UserFacingError(workspaceInboxErrors.blueskyChatUnconfirmed)
 
-      return candidate
+      // The accepted message is complete without a second remote lookup.
+      return {
+        remoteId: sent.id,
+        conversationRemoteId,
+        direction: 'outgoing',
+        authorRemoteId: sent.sender?.did || credentials.did || credentials.handle,
+        authorHandle: credentials.handle,
+        body: typeof sent.text === 'string' ? sent.text : body,
+        sentAt: sent.sentAt || new Date().toISOString(),
+      }
     }, identityId)
   }
 

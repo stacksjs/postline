@@ -118,6 +118,64 @@ test('Bluesky DMs send the session only to the selected account server', async (
 })
 
 
+test('an accepted Bluesky reply is saved from its receipt without fetching the conversation again', async () => {
+  const handle = 'reply.bsky.social'
+  const did = 'did:plc:abcdefghijklmnopqrstuvwx'
+  const identityId = await connect(handle, did)
+  transport.listConversations = async () => [{
+    remoteId: 'reply-conversation',
+    participants: [{ remoteId: 'did:plc:friend', handle: 'friend.bsky.social' }],
+    unreadCount: 0,
+  }]
+  transport.listMessages = async () => []
+  await directMessages.sync({ provider: 'bluesky' })
+  const { conversations } = await directMessages.list({ provider: 'bluesky', identityId })
+  const conversationId = conversations[0]!.id
+  const server = 'https://pds.example.org'
+  const resolve = spyOn(blueskyServers, 'resolveBlueskyServer').mockResolvedValue(server)
+  const request = spyOn(safeRequest, 'safeFetch')
+  const sentAt = '2026-11-30T12:00:00.000Z'
+
+  try {
+    request.mockImplementation(async (url) => {
+      if (!url.endsWith('/xrpc/chat.bsky.convo.sendMessage'))
+        throw new Error('Unexpected request after sending a message')
+
+      return {
+        url: new URL(url), status: 200, contentType: 'application/json', truncated: false,
+        bytes: new TextEncoder().encode(JSON.stringify({ id: 'confirmed-reply', rev: 'receipt-revision', text: 'Delivered', sender: { did }, sentAt })),
+      }
+    })
+
+    await expect(directMessages.reply(conversationId, 'Delivered')).resolves.toMatchObject({
+      remoteId: 'confirmed-reply', authorHandle: handle, body: 'Delivered', direction: 'outgoing',
+    })
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(request).toHaveBeenCalledWith(server + '/xrpc/chat.bsky.convo.sendMessage', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ convoId: 'reply-conversation', message: { text: 'Delivered' } }),
+    }))
+
+    const guidance = workspaceLocale === 'es'
+      ? 'Comprueba la conversación en Bluesky antes de volver a enviarlo.'
+      : 'Check the conversation in Bluesky before sending it again.'
+    for (const [receipt, truncated] of [['{}', false], ['invalid-json', false], ['{', true]] as const) {
+      request.mockResolvedValueOnce({
+        url: new URL(server), status: 200, contentType: 'application/json', truncated,
+        bytes: new TextEncoder().encode(receipt),
+      })
+      await expect(directMessages.reply(conversationId, 'Unconfirmed')).rejects.toThrow(guidance)
+    }
+    expect(request).toHaveBeenCalledTimes(4)
+    const { messages } = await directMessages.thread(conversationId, { markRead: false })
+    expect(messages).toHaveLength(1)
+    expect(messages[0]?.remoteId).toBe('confirmed-reply')
+  }
+  finally {
+    request.mockRestore()
+    resolve.mockRestore()
+  }
+})
+
 test('Mastodon Inbox reads and writes through the selected account’s guarded connection', async () => {
   const server = 'https://mastodon.example.org'
   const handle = '@inbox@mastodon.example.org'
