@@ -13,8 +13,7 @@ export default {
       // Direct DOM access in Composer and Settings.
       'dom-guard': 11,
       'style-block': 1,
-      // Marketing links that are plain anchors.
-      'plain-internal-anchor': 3,
+      'plain-internal-anchor': 0,
       'unmanaged-timer': 0,
     },
   },

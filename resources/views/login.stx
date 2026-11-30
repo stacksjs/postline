@@ -55,7 +55,7 @@ const allowsFirstRun = !isMarketingSite()
       <Button variant="secondary" size="md" fullWidth="true" :show="passkeysOffered()" :disabled="busy()" :loading="pending() === 'passkey'" leftIcon="<span class='i-hugeicons-key-01' aria-hidden='true'></span>" @click="signInWithPasskey">{{ loginText.passkey }}</Button>
       <Button variant="ghost" size="sm" :show="Boolean(challenge())" :disabled="busy()" @click="cancelChallenge">{{ loginText.otherAccount }}</Button>
       @if(allowsFirstRun)
-        <a :if="setupAvailable() && !challenge()" class="justify-self-center text-info text-sm underline" href="/setup">{{ loginText.setup }}</a>
+        <a :if="setupAvailable() && !challenge()" class="justify-self-center text-info text-sm underline" href="/setup" data-no-router>{{ loginText.setup }}</a>
       @endif
       <p class="text-center text-muted text-xs">
         {{ loginText.passwordHelp }}
