@@ -77,6 +77,35 @@ describe('renewing a Bluesky session', () => {
     expect(alerts.raise).not.toHaveBeenCalled()
   })
 
+  test('server discovery failure prevents the refresh request and leaves saved credentials intact', async () => {
+    const unavailable = apiError(503)
+    spyOn(blueskyServer, 'resolveBlueskyServer').mockRejectedValue(unavailable)
+    const refresh = spyOn(BlueskyDriver.prototype, 'refreshSession')
+
+    await expect(read()).rejects.toBe(unavailable)
+    expect(blueskyServer.resolveBlueskyServer).toHaveBeenCalledWith(did)
+    expect(refresh).not.toHaveBeenCalled()
+    expect((await findIdentityRow('bluesky', identityId))?.auth_status).toBe('connected')
+    expect(alerts.raise).not.toHaveBeenCalled()
+  })
+
+  test('connect sends credentials only after discovering the account server', async () => {
+    const unavailable = apiError(503)
+    const resolve = spyOn(blueskyServer, 'resolveBlueskyServer').mockRejectedValue(unavailable)
+    const create = spyOn(BlueskyDriver.prototype, 'createSession').mockResolvedValue({
+      did, handle, accessJwt: 'fresh-access', refreshJwt: 'fresh-refresh',
+    })
+
+    await expect(service.connect(handle, 'fixture-password')).rejects.toBe(unavailable)
+    expect(resolve).toHaveBeenCalledWith(handle)
+    expect(create).not.toHaveBeenCalled()
+
+    // Supported Bluesky-hosted accounts can also sign in by email.
+    await expect(service.connect('fixture@example.com', 'fixture-password')).resolves.toMatchObject({ id: identityId })
+    expect(resolve).toHaveBeenCalledTimes(1)
+    expect(create).toHaveBeenCalledWith({ identifier: 'fixture@example.com', password: 'fixture-password' })
+  })
+
   test('a rejected refresh asks the owner to reconnect in the workspace language', async () => {
     spyOn(BlueskyDriver.prototype, 'refreshSession').mockRejectedValue(expired)
     await expect(read()).rejects.toThrow(workspaceLocale === 'es'

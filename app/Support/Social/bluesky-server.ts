@@ -12,6 +12,8 @@
  * stored: the answer is remembered for an hour and looked up again.
  */
 import { safeFetch } from '../Http/safe-fetch'
+import { UserFacingError } from '../Http/user-error'
+import { workspaceText } from '../Localization/workspace'
 
 export const DEFAULT_BLUESKY_SERVER = 'https://bsky.social'
 
@@ -88,27 +90,34 @@ export async function resolvePdsOfDid(did: string, get: TextGetter = guardedGet)
   return endpoint.origin
 }
 
-const remembered = new Map<string, { server: string, expiresAt: number }>()
+const remembered = new Map<string, { server: string | null, expiresAt: number }>()
 const SERVICE_TTL_MS = 60 * 60 * 1000
-const FALLBACK_TTL_MS = 60 * 1000
+const UNAVAILABLE_TTL_MS = 60 * 1000
 
-/**
- * The server to talk to for a handle or DID. Falls back to the default when
- * it cannot be worked out: for nearly every account that is the right
- * answer, and for the rest the sign-in then fails with the server's own
- * message instead of with a lookup error.
- */
+class BlueskyServerUnavailableError extends UserFacingError {
+  readonly status = 503
+
+  constructor() {
+    super(workspaceText('workspace.networkErrors.blueskyServerUnavailable'), 'bluesky_server_unavailable')
+  }
+}
+
+/** Resolve an account's PDS before sending credentials. */
 export async function resolveBlueskyServer(identifier: string | null | undefined, get: TextGetter = guardedGet): Promise<string> {
   const value = String(identifier || '').trim().replace(/^@/, '')
   const key = value.startsWith('did:') ? value : value.toLowerCase()
-  if (!key) return DEFAULT_BLUESKY_SERVER
+  if (!key) throw new BlueskyServerUnavailableError()
+
   const known = remembered.get(key)
-  if (known && Date.now() < known.expiresAt) return known.server
+  if (known && Date.now() < known.expiresAt) {
+    if (!known.server) throw new BlueskyServerUnavailableError()
+    return known.server
+  }
 
   const did = await resolveBlueskyDid(key, get)
-  const pds = did ? await resolvePdsOfDid(did, get) : null
-  const server = pds ?? DEFAULT_BLUESKY_SERVER
-  remembered.set(key, { server, expiresAt: Date.now() + (pds ? SERVICE_TTL_MS : FALLBACK_TTL_MS) })
+  const server = did ? await resolvePdsOfDid(did, get) : null
+  remembered.set(key, { server, expiresAt: Date.now() + (server ? SERVICE_TTL_MS : UNAVAILABLE_TTL_MS) })
+  if (!server) throw new BlueskyServerUnavailableError()
   return server
 }
 

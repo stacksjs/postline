@@ -225,6 +225,7 @@
       "failed": "{provider} no pudo {thing}{status}.{detail}",
       "connectFirst": "Conecta {provider} en Canales primero.",
       "connectBeforePublishing": "Conecta {provider} antes de publicar.",
+      "blueskyServerUnavailable": "Postline no pudo encontrar el servidor de esta cuenta de Bluesky. Vuelve a intentarlo en unos instantes.",
       "instagramMetricsAccess": "Vuelve a conectar Instagram en Canales para permitir el acceso a las métricas de interacción.",
       "postTextRequired": "Escribe el texto de la publicación.",
       "publishTargetRequired": "Selecciona al menos una red conectada para publicar.",

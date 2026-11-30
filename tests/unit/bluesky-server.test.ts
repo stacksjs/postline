@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { BlueskyApiError, BlueskyDriver, isBlueskySessionError } from '../../app/Services/Social/Drivers/BlueskyDriver'
-import { DEFAULT_BLUESKY_SERVER, forgetBlueskyServers, resolveBlueskyDid, resolveBlueskyServer, resolvePdsOfDid } from '../../app/Support/Social/bluesky-server'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
+import { forgetBlueskyServers, resolveBlueskyDid, resolveBlueskyServer, resolvePdsOfDid } from '../../app/Support/Social/bluesky-server'
 import { parseLinkPreview } from '../../app/Support/Social/link-preview'
 
 /** A tiny network: a map of address to the text it answers with. */
@@ -43,13 +44,17 @@ describe('finding the server an account lives on', () => {
     expect(await resolvePdsOfDid('did:web:id.example.org', get)).toBe('https://pds.example.org')
   })
 
-  test('an email, an unknown handle or a broken document falls back to the default', async () => {
+  test('an unknown handle or an unusable document has no account server to contact', async () => {
     const { get, asked } = network({ 'https://plc.directory/did:plc:bad': pdsDocument('did:plc:bad', 'http://insecure.example.com') })
-    expect(await resolveBlueskyServer('sam@example.com', get)).toBe(DEFAULT_BLUESKY_SERVER)
-    expect(asked).toEqual([])
-    expect(await resolveBlueskyServer('nobody.example.com', get)).toBe(DEFAULT_BLUESKY_SERVER)
-    expect(await resolveBlueskyServer('did:plc:bad', get)).toBe(DEFAULT_BLUESKY_SERVER)
-    expect(await resolveBlueskyServer('', get)).toBe(DEFAULT_BLUESKY_SERVER)
+    await expect(resolveBlueskyServer('nobody.example.com', get)).rejects.toMatchObject({
+      status: 503,
+      message: workspaceLocale === 'es'
+        ? 'Postline no pudo encontrar el servidor de esta cuenta de Bluesky. Vuelve a intentarlo en unos instantes.'
+        : 'Postline could not find the server for this Bluesky account. Try again shortly.',
+    })
+    await expect(resolveBlueskyServer('did:plc:bad', get)).rejects.toMatchObject({ status: 503 })
+    await expect(resolveBlueskyServer('', get)).rejects.toMatchObject({ status: 503 })
+    expect(asked).toContain('https://plc.directory/did:plc:bad')
   })
 
   test('does not use a service from a DID document for another identity', async () => {
@@ -68,17 +73,17 @@ describe('finding the server an account lives on', () => {
     expect(await resolvePdsOfDid('did:plc:abc123', get)).toBeNull()
   })
 
-  test('retries a DID document lookup a minute after the fallback', async () => {
+  test('retries a DID document lookup a minute after a failed lookup', async () => {
     const address = 'https://plc.directory/did:plc:abc123'
     const pages: Record<string, unknown> = {}
     const { get, asked } = network(pages)
     const timestamp = Date.now()
     const clock = spyOn(Date, 'now').mockReturnValue(timestamp)
     try {
-      expect(await resolveBlueskyServer('did:plc:abc123', get)).toBe(DEFAULT_BLUESKY_SERVER)
+      await expect(resolveBlueskyServer('did:plc:abc123', get)).rejects.toMatchObject({ status: 503 })
       pages[address] = pdsDocument('did:plc:abc123', 'https://pds.example.com')
       clock.mockReturnValue(timestamp + 59_000)
-      expect(await resolveBlueskyServer('did:plc:abc123', get)).toBe(DEFAULT_BLUESKY_SERVER)
+      await expect(resolveBlueskyServer('did:plc:abc123', get)).rejects.toMatchObject({ status: 503 })
       clock.mockReturnValue(timestamp + 60_000)
       expect(await resolveBlueskyServer('did:plc:abc123', get)).toBe('https://pds.example.com')
       expect(asked).toEqual([address, address])

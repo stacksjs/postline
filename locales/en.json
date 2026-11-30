@@ -225,6 +225,7 @@
       "failed": "{provider} could not {thing}{status}.{detail}",
       "connectFirst": "Connect {provider} in Channels first.",
       "connectBeforePublishing": "Connect {provider} before publishing.",
+      "blueskyServerUnavailable": "Postline could not find the server for this Bluesky account. Try again shortly.",
       "instagramMetricsAccess": "Reconnect Instagram in Channels to grant access to engagement metrics.",
       "postTextRequired": "Post text is required.",
       "publishTargetRequired": "Select at least one connected provider to publish.",

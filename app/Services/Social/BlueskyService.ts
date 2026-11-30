@@ -145,12 +145,10 @@ export class BlueskyService {
    */
   async connect(identifier: string, password: string, options: { revive?: boolean } = {}) {
     const driver = await this.ensureDriver()
-    // Sign in at the account's own server, which need not be bsky.social.
-    const server = await resolveBlueskyServer(normalizeHandle(identifier))
-    const session = await this.driverAt(server).createSession({
-      identifier: normalizeHandle(identifier),
-      password,
-    })
+    const login = normalizeHandle(identifier)
+    // A handle or DID identifies a server. Email sign-in belongs to bsky.social.
+    const server = /^[^\s@]+@[^\s@]+$/.test(login) ? DEFAULT_BLUESKY_SERVER : await resolveBlueskyServer(login)
+    const session = await this.driverAt(server).createSession({ identifier: login, password })
 
     const identity = await this.saveSession(session, driver, { revive: options.revive ?? true })
     return publicIdentity(identity)
@@ -586,9 +584,10 @@ export class BlueskyService {
         throw error
       }
 
+      const driver = await this.driverFor(identity)
       let session: BlueskySession | undefined
       try {
-        session = await (await this.driverFor(identity)).refreshSession(identity.refresh_token)
+        session = await driver.refreshSession(identity.refresh_token)
       }
       catch (refreshError) {
         if (!isBlueskySessionError(refreshError)) throw refreshError
