@@ -1964,6 +1964,7 @@ async function checkWorkspaceErasure(cdp: Cdp): Promise<void> {
 
 async function checkXBrowserSession(cdp: Cdp): Promise<void> {
   const endpoint = '/api/postline/twitter/browser-session'
+  const profile = 'postline-x-12345678-1234-5678-9012-123456789012'
   await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
   await waitUntil('The hosted Channels pane is ready', () => evaluate<boolean>(cdp, `
     Boolean(document.querySelector('[data-workspace-channels]')?.getClientRects().length)
@@ -1977,7 +1978,7 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
   if (hostedStatus !== 404) fail('accounts', 'X browser session', 'the hosted process exposed the desktop session')
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     const send = window.fetch.bind(window)
-    const profile = 'postline-x-12345678-1234-5678-9012-123456789012'
+    const profile = ${JSON.stringify(profile)}
     window.xSessionWrites = 0
     window.xSessionImports = 0
     window.xSessionOpens = []
@@ -2083,20 +2084,20 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
           localStorage.setItem('test-x-session-handle', handle)
         }
       }
-      return Promise.resolve(Response.json({ ok: true, data: {
-        profile, handle: localStorage.getItem('test-x-session-handle'), needsCheck: localStorage.getItem('test-x-session-needs-check') === '1',
+      const session = {
+        profile, isPrimary: true, handle: localStorage.getItem('test-x-session-handle'), needsCheck: localStorage.getItem('test-x-session-needs-check') === '1',
         needsLayoutCheck: localStorage.getItem('test-x-session-needs-layout-check') === '1',
         listeningNeedsAttention: localStorage.getItem('test-x-session-listening-attention') === '1',
-      } }))
+      }
+      return Promise.resolve(Response.json({ ok: true, data: { ...session, sessions: [session] } }))
     }
   ` })
 
-  const section = `document.querySelector('[aria-labelledby="x-browser-session-title"]')`
+  const section = `document.querySelector('[data-x-browser-profile="${profile}"]')`
   const open = `${section}?.querySelector('button')`
   const check = `${section}?.querySelectorAll('button')[1]`
   const readyHint = spanishWorkspace ? 'Abre X y espera' : 'Open X and wait'
   const windowTitle = spanishWorkspace ? 'Sesión de X en el navegador' : 'X browser session'
-  const confirmedHandle = spanishWorkspace ? 'Última sesión confirmada como @postline_test' : 'Last confirmed as @postline_test'
   const queuePrefs = await evaluate<Array<[string, string | null]>>(cdp, `
     ['postline.queue.view.v2', 'postline.queue.tab'].map(key => [key, localStorage.getItem(key)])`)
   try {
@@ -2115,7 +2116,7 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
     await evaluate(cdp, `${check}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('The checked X handle is saved', () => evaluate<boolean>(cdp, `
-      ${section}.textContent.includes(${JSON.stringify(confirmedHandle)}) && window.xSessionWrites === 1`), 5_000)
+      ${section}.textContent.includes('@postline_test') && window.xSessionWrites === 1`), 5_000)
     if (spanishWorkspace) return
     await evaluate(cdp, `${section}.querySelectorAll('button')[4].focus()`)
     await pressKey(cdp, 'Enter', 13)
@@ -2163,7 +2164,7 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('A sign-in page leaves the layout hold and last account in place', () => evaluate<boolean>(cdp, `
       ${section}.textContent.includes('Sign in to X, then select Check sign-in')
-        && ${section}.textContent.includes('Last confirmed as @postline_test')
+        && ${section}.textContent.includes('@postline_test')
         && ${section}.querySelectorAll('button')[3].disabled
         && localStorage.getItem('test-x-session-needs-layout-check') === '1'
         && window.xSessionWrites === 1 && window.xSessionOpens.length === 1`), 5_000)
@@ -2182,7 +2183,7 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
       ${section}.textContent.includes('Saved 1 new X mention in Listening.')`), 5_000)
     await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
     await waitUntil('The confirmed handle survives a reload', () => evaluate<boolean>(cdp, `
-      ${section}?.textContent.includes('Last confirmed as @postline_test')`), 5_000)
+      ${section}?.textContent.includes('@postline_test')`), 5_000)
 
     await evaluate(cdp, `window.xSessionState = { state: 'needs-attention' }; ${section}.querySelectorAll('button')[5].focus()`)
     await pressKey(cdp, 'Enter', 13)
@@ -2216,7 +2217,7 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Checking while signed out keeps both reads paused and shows the sign-in page', () => evaluate<boolean>(cdp, `
       ${section}.textContent.includes('Sign in to X, then select Check sign-in')
-        && ${section}.textContent.includes('Last confirmed as @postline_test')
+        && ${section}.textContent.includes('@postline_test')
         && ${section}.querySelectorAll('button')[2].disabled && ${section}.querySelectorAll('button')[3].disabled
         && window.xSessionWrites === 3 && window.xSessionOpens.length === 2`), 5_000)
 

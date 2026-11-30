@@ -152,6 +152,7 @@ async function pauseReads(profile: string, message: string, layout = false) {
       body: JSON.stringify({ profile, needs_check: true, needs_layout_check: layout }),
     }, copy.saveFailed)
     applyPayload(data)
+    setSessionFeedback(profile, message)
   }
   catch {
     setSessionFeedback(profile, `${message} ${copy.saveFailed}`)
