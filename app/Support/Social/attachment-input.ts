@@ -1,3 +1,4 @@
+import { settledConfigSource } from '@stacksjs/config'
 import { assertClean, isMalwareRefusal } from '@stacksjs/malware'
 import { workspaceLocale } from '../Localization/workspace'
 import { composerMediaText } from './media-messages'
@@ -25,6 +26,9 @@ export async function readPostAttachments(request: Parameters<typeof readImagesI
     ...images.images.flatMap(image => image.bytes ? [image.bytes] : []),
     ...(video.video?.bytes ? [video.video.bytes] : []),
   ]
+  // The scanner reads asynchronous Stacks config. Wait before the first
+  // upload so an explicitly configured daemon cannot be skipped at startup.
+  if (uploads.length) await settledConfigSource()
   for (const bytes of uploads) {
     try {
       await assertClean(bytes, { surface: 'storage', context: { source: 'post-attachment' } })

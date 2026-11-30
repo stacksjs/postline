@@ -64,6 +64,18 @@ POSTLINE_WORKSPACE_CSS_DIR=storage/framework/dist-workspace-css ./buddy serve
 Route public traffic to the web server on port `3000` and keep the API port
 private. The Queue and Activity pages report whether the scheduler is running.
 
+## Scan uploaded media
+
+Run a Guardian or ClamAV daemon on the host with signatures kept up to date.
+Set `ZAVD_SOCKET` for Guardian or `CLAMD_SOCKET` for ClamAV to the daemon's
+private Unix socket. Postline uses Guardian when both are set. Give the
+Postline service account permission to connect to that socket. For Docker, bind
+mount the socket's directory read-only and use its path inside the container.
+
+Postline refuses new attachments if the configured daemon cannot answer.
+With neither socket set, Stacks discovers local scanners automatically and
+can accept uploads without scanning if no daemon answers.
+
 ## The address it answers on
 
 Set `APP_URL` to the address people type, for example
