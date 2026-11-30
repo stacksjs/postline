@@ -155,8 +155,13 @@ html.marketing .marquee:has(.marquee-toggle input:checked) .marquee-when-paused 
 html.marketing .marquee-toggle { display: none; }
 html.marketing .marquee-toggle:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 @media (width >= 640px) and (prefers-reduced-motion: no-preference) {
-  html.marketing .marquee[data-marquee-animated] .marquee-track {
+  /* The static row reserves the same height while the animation module loads. */
+  html.marketing .marquee-track {
     flex-wrap: nowrap;
+    gap: 1rem;
+    padding-inline: 0.75rem;
+  }
+  html.marketing .marquee[data-marquee-animated] .marquee-track {
     justify-content: flex-start;
     gap: 3.5rem;
     padding: 0;
