@@ -4498,6 +4498,8 @@ async function checkSelectedXPostMetrics(cdp: Cdp): Promise<void> {
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     const send = window.fetch.bind(window)
     const profile = 'postline-x-metrics-fixture'
+    const primarySession = { profile: 'postline-x-primary-fixture', handle: 'primary_test', needsCheck: false, isPrimary: true }
+    const selectedSession = { profile, handle: 'postline_test', needsCheck: false, needsLayoutCheck: false }
     window.xPostMeasures = []
     window.craft = { app: { nativePlatformControls: false }, capabilities: { nativePlatformControls: false }, window: {
       async openExternal(options) {
@@ -4519,7 +4521,7 @@ async function checkSelectedXPostMetrics(cdp: Cdp): Promise<void> {
     window.fetch = (input, options) => {
       const url = new URL(input instanceof Request ? input.url : input, location.href)
       if (url.pathname === '${endpoint}')
-        return Promise.resolve(Response.json({ ok: true, data: { profile, handle: 'postline_test', needsCheck: false } }))
+        return Promise.resolve(Response.json({ ok: true, data: { ...primarySession, sessions: [primarySession, selectedSession] } }))
       if (url.pathname === '${endpoint}/metrics') {
         window.xPostMeasures.push(JSON.parse(options.body))
         return Promise.resolve(Response.json({ ok: true, data: { synced: 1 } }))
@@ -4545,13 +4547,14 @@ async function checkSelectedXPostMetrics(cdp: Cdp): Promise<void> {
     await evaluate(cdp, `${button}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('The selected post opens in the existing profile and the action stays focused while reading', () => evaluate<boolean>(cdp, `
-      window.releaseXPostMetrics && window.xPostWindow.name === window.xPostWindow.dataStore
+      window.releaseXPostMetrics && window.xPostWindow.name === 'postline-x-metrics-fixture'
+        && window.xPostWindow.dataStore === window.xPostWindow.name
         && window.xPostUrl === 'https://x.com/postline_test/status/246811'
         && ${button}?.getAttribute('aria-busy') === 'true' && document.activeElement === ${button}`), 5_000)
     await evaluate(cdp, 'window.releaseXPostMetrics()')
     await waitUntil('Analytics saves the selected counts and displays the completion feedback', () => evaluate<boolean>(cdp, `
       ${button}?.getAttribute('aria-busy') === 'false'
-        && JSON.stringify(window.xPostMeasures) === JSON.stringify([{ handle: 'postline_test', measurements: [{ id: '246811', counts: { likes: 3 } }] }])
+        && JSON.stringify(window.xPostMeasures) === JSON.stringify([{ handle: 'postline_test', profile: 'postline-x-metrics-fixture', measurements: [{ id: '246811', counts: { likes: 3 } }] }])
         && [...document.querySelectorAll('[data-postline-page=analytics] [role=status]')].some(node => node.textContent === ${JSON.stringify(statusLabel)})`), 5_000)
   }
   finally {
