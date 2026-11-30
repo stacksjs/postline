@@ -72,6 +72,14 @@ private Unix socket. Postline uses Guardian when both are set. Give the
 Postline service account permission to connect to that socket. For Docker, bind
 mount the socket's directory read-only and use its path inside the container.
 
+For ClamAV, keep `StreamMaxLength`, `MaxFileSize`, and `MaxScanSize` at or
+above Postline's 40 MiB maximum attachment size. Set `AlertExceedsMax yes`
+in `clamd.conf` so Postline refuses files that exceed the daemon's file,
+scan, or recursion limits.
+
+See [ClamAV's configuration guide](https://docs.clamav.net/manual/Usage/Configuration.html)
+for the daemon and signature updater setup.
+
 Postline refuses new attachments if the configured daemon cannot answer.
 With neither socket set, Stacks discovers local scanners automatically and
 can accept uploads without scanning if no daemon answers.
