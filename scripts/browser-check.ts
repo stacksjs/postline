@@ -1496,6 +1496,43 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
       && buttons.every(button => drawn(button.querySelector('[data-icon]')))
       && parseFloat(getComputedStyle(document.querySelector('[data-composer-posts]')).maxHeight) > 288
   })()`), 5_000)
+  // Real mouse clicks: the toolbar keeps the editor's selection through them, a synthetic click() does not.
+  // The toolbar ignores a click within 100ms of the one before, so each waits as a person would.
+  const clickToolbar = async (action: string): Promise<void> => {
+    await Bun.sleep(150)
+    const at = await evaluate<{ x: number, y: number }>(cdp, `(() => {
+      const box = document.querySelector('[data-richtext-toolbar] [data-action="${action}"]').getBoundingClientRect()
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+    })()`)
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased'] as const)
+      await cdp.send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 })
+  }
+  const selectBlock = (index: number) => evaluate(cdp, `(() => {
+    ${rich}.focus()
+    const range = new Range()
+    range.selectNodeContents(${rich}.children[${index}])
+    getSelection().removeAllRanges()
+    getSelection().addRange(range)
+  })()`)
+  const blogText = "document.querySelector('[data-richtext-host]').closest('[data-composer-post]').querySelector('[data-bluesky-text]')"
+  await evaluate(cdp, `${rich}.innerHTML = '<p>Heading line</p><p>List line</p>'; ${rich}.dispatchEvent(new Event('input', { bubbles: true }))`)
+  await selectBlock(0)
+  await clickToolbar('h2')
+  await waitUntil('The Heading button turns the line into a heading', () => evaluate<boolean>(cdp, `
+    ${rich}.firstElementChild?.tagName === 'H2' && ${blogText}.value.startsWith('## Heading line')`), 5_000)
+  await selectBlock(1)
+  await clickToolbar('unorderedlist')
+  await waitUntil('The list button makes a list that is not inside a paragraph', () => evaluate<boolean>(cdp, `
+    Boolean(${rich}.querySelector(':scope > ul > li')) && !${rich}.querySelector('p > ul, p > ol')
+      && ${blogText}.value.includes('- List line')`), 5_000)
+  await selectBlock(0)
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'u', code: 'KeyU', windowsVirtualKeyCode: 85, modifiers: 4 })
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'u', code: 'KeyU', windowsVirtualKeyCode: 85, modifiers: 4 })
+  await Bun.sleep(200)
+  if (await evaluate<boolean>(cdp, `Boolean(${rich}.querySelector('u'))`))
+    fail('composer', 'Blog editor', 'Cmd+U added an underline, which Markdown cannot keep')
+  await evaluate(cdp, `${rich}.innerHTML = ''; ${rich}.dispatchEvent(new Event('input', { bubbles: true })); ${format}.focus()`)
+  await waitUntil('The Blog editor is empty again', () => evaluate<boolean>(cdp, `${blogText}.value === '' && document.activeElement === ${format}`), 5_000)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Keyboard selection of Thread opens two editors', () => evaluate<boolean>(cdp, `
     ${format}.getAttribute('aria-pressed') === 'true' && ${editors}.length === 2`), 5_000)

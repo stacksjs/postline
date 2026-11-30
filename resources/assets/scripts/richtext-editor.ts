@@ -68,6 +68,15 @@ export function setupRichText(root: HTMLElement): void {
       editorOptions: {
         placeholder: { text: host.dataset.editorPlaceholder },
         anchor: { placeholderText: host.dataset.linkPlaceholder },
+        // Underline has no Markdown spelling, so the browser's own Cmd+U would
+        // add one that disappears on the next save. The chord is swallowed.
+        keyboardCommands: {
+          commands: [
+            { command: 'bold', key: 'b', meta: true },
+            { command: 'italic', key: 'i', meta: true },
+            { command: false, key: 'u', meta: true },
+          ],
+        },
         toolbar: {
           static: true,
           relativeContainer: bar,
