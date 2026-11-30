@@ -20,7 +20,7 @@ import type { Cdp } from '@stacksjs/testing/browser'
 import { Database } from 'bun:sqlite'
 import { randomBytes } from 'node:crypto'
 import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { availableParallelism, loadavg, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { spawnOwnedProcess } from '@stacksjs/cli/owned-process'
@@ -73,13 +73,25 @@ const env = {
   PASSKEY_ORIGIN: site,
 }
 
+/**
+ * How many times slower than normal this machine runs right now. The CI Macs
+ * share their cores with other builds, and a page that renders in 1s idle
+ * can take 20s at a load of four times the core count. Waits only fail on
+ * timeout, so stretching them never hides a real failure, it only reports it
+ * later.
+ */
+function slowdown(): number {
+  const busy = loadavg()[0]! / availableParallelism()
+  return Math.min(8, Math.max(1, busy))
+}
+
 async function waitUntil(what: string, ready: () => Promise<boolean>, timeoutMs = 300_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
+  const started = Date.now()
+  while (Date.now() - started < timeoutMs * slowdown()) {
     if (await ready().catch(() => false)) return
     await Bun.sleep(500)
   }
-  throw new Error(`${what} did not start within ${timeoutMs / 1000}s`)
+  throw new Error(`${what} did not happen within ${Math.round((Date.now() - started) / 1000)}s`)
 }
 
 const failures: string[] = []
