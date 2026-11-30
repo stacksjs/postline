@@ -182,7 +182,8 @@ describe('replying to public activity', () => {
     expect(() => mastodonReplyParent({ ...notification, status: { ...status, visibility: 'private' } }, '1234', status.url)).toThrow(workspaceInboxErrors.mastodonMissingPost)
   })
 
-  test('scheduled replies with missing conversation data or a changed account need attention once', async () => {
+  test.each(['scheduled publishing', 'automatic retry'] as const)('holds unusable replies once during %s', async (phase) => {
+    const retry = phase === 'automatic retry'
     const identity = await account()
     const otherIdentity = await account()
     const sends: number[] = []
@@ -204,19 +205,28 @@ describe('replying to public activity', () => {
         posts.push(postId)
         await db.updateTable('posts').set({ scheduled_at: due }).where('id', '=', postId).execute()
       }
+      if (retry) {
+        await db.updateTable('posts').set({ status: 'failed' }).where('id', 'in', posts).execute()
+        await db.updateTable('post_targets').set({
+          status: 'failed', attempts: 1, next_attempt_at: due, failure_reason: 'Temporary provider failure',
+        }).where('post_id', 'in', posts).execute()
+      }
       await db.updateTable('posts').set({ content: JSON.stringify({ reply: { root, target: reply.target } }) })
         .where('id', '=', posts[0]!).execute()
       await db.updateTable('post_targets').set({ social_identity_id: otherIdentity, next_attempt_at: due })
         .where('post_id', '=', posts[1]!).execute()
 
-      expect(await queue.publishDue()).toEqual({ published: 0, failed: 2, missed: 0 })
+      expect(await queue.publishDue()).toEqual({ published: 0, failed: retry ? 0 : 2, missed: 0 })
       expect(await queue.publishDue()).toEqual({ published: 0, failed: 0, missed: 0 })
       expect(sends).toEqual([])
       const saved = await db.selectFrom('posts').select('status').where('id', 'in', posts).orderBy('id').execute()
       expect(saved.map(row => row.status)).toEqual(['failed', 'failed'])
-      const targets = await db.selectFrom('post_targets').select(['status', 'failure_reason', 'next_attempt_at'])
+      const targets = await db.selectFrom('post_targets').select(['status', 'failure_reason', 'next_attempt_at', 'attempts'])
         .where('post_id', 'in', posts).orderBy('post_id').execute()
-      for (const target of targets) expect(target.next_attempt_at).toBeNull()
+      for (const target of targets) {
+        expect(target.next_attempt_at).toBeNull()
+        expect(Number(target.attempts)).toBe(retry ? 1 : 0)
+      }
       expect(targets).toMatchObject([
         {
           status: 'failed',

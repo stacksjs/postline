@@ -505,6 +505,39 @@ describe('a queued post whose image has gone missing', () => {
     expect(await status(postId)).toBe('failed')
     expect((await targets(postId))[0]?.failure_reason).toContain('image attached to this post is missing')
   })
+
+  test.each(['missing image', 'unreadable options'] as const)('automatic retries stop when the saved post has %s', async (problem) => {
+    const blog = fakeNetwork('blog')
+    const queue = queueWith({ blog })
+    const postId = problem === 'missing image'
+      ? await saveWithLostImage(queue, false)
+      : (await queue.save({ text: 'Had options', providers: ['blog'] })).postId
+    await database.updateTable('posts').set({
+      status: 'failed',
+      ...(problem === 'unreadable options' ? { content: JSON.stringify({ options: 'unreadable' }) } : {}),
+    }).where('id', '=', postId).execute()
+    await database.updateTable('post_targets').set({
+      status: 'failed', attempts: 1, next_attempt_at: stamp(-60_000), failure_reason: 'Temporary provider failure',
+    }).where('post_id', '=', postId).execute()
+    try {
+      await queue.publishDue()
+
+      const target = await database.selectFrom('post_targets').selectAll().where('post_id', '=', postId).executeTakeFirstOrThrow()
+      expect(target.status).toBe('failed')
+      expect(target.attempts).toBe(1)
+      expect(target.next_attempt_at).toBeNull()
+      const optionsReason = workspaceLocale === 'es'
+        ? 'No se pudieron leer las opciones guardadas'
+        : 'The saved post options could not be read.'
+      expect(target.failure_reason).toContain(problem === 'missing image'
+        ? 'image attached to this post is missing'
+        : optionsReason)
+      expect(blog.sends).toEqual([])
+    }
+    finally {
+      await database.updateTable('post_targets').set({ next_attempt_at: null }).where('post_id', '=', postId).execute()
+    }
+  })
 })
 
 describe('a network that fails for a reason sending again can fix', () => {

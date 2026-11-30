@@ -295,6 +295,10 @@ function assertReplyTarget(target: string | undefined, targets: readonly Publish
     throw new InvalidQueuedReplyError(workspaceQueueErrors.replyAccount)
 }
 
+function isUnavailableStoredContent(error: unknown): error is MissingMediaError | InvalidStoredPostOptionsError | InvalidQueuedReplyError {
+  return error instanceof MissingMediaError || error instanceof InvalidStoredPostOptionsError || error instanceof InvalidQueuedReplyError
+}
+
 export function findPostSubmission(submission: PostSubmission, tx = database): QueueReceipt | null {
   const previous = tx.selectFrom('post_submissions').select(['fingerprint', 'receipt'])
     .where('request_key', '=', submission.requestKey).executeTakeFirst()
@@ -1315,15 +1319,32 @@ export class QueueService {
     const wasPublished = String(post.status) === 'published'
     // Read before the claim: a post whose image is gone is refused here, with
     // nothing changed, instead of being claimed and then failing halfway.
-    const content = await hydrateStoredContent(await storedContentOf(post))
-    const { placeholders, targets, attemptsBefore } = await database.transaction((tx: typeof database) => {
+    const hydrated = await hydrateStoredContent(await storedContentOf(post)).catch((error: unknown) => {
+      if (!options.retriesOnly || !isUnavailableStoredContent(error)) throw error
+      return error
+    })
+    const prepared = await database.transaction((tx: typeof database) => {
       const pending: any[] = tx.selectFrom('post_targets').selectAll().where('post_id', '=', post.id)
         .where('status', 'in', ['draft', 'scheduled', 'failed']).execute()
       // Automatic retries only consider failed targets whose wait is over.
       const selected = options.retriesOnly ? pending.filter(row => row.status === 'failed' && isDue(row.next_attempt_at)) : pending
+      if (options.retriesOnly && !selected.length) return null
+      if (isUnavailableStoredContent(hydrated)) {
+        this.holdUnavailableRetries(tx, post, selected, hydrated.message)
+        return null
+      }
+
+      const content = hydrated
       const placeholders = bindRestoredTargets(tx, selected)
       const targets = targetsOf(placeholders)
-      if (content?.replyTarget) assertReplyTarget(content.replyTarget, targets)
+      try {
+        if (content?.replyTarget) assertReplyTarget(content.replyTarget, targets)
+      }
+      catch (error) {
+        if (!options.retriesOnly || !(error instanceof InvalidQueuedReplyError)) throw error
+        this.holdUnavailableRetries(tx, post, selected, error.message)
+        return null
+      }
       if (!targets.length) throw new UserFacingError(workspaceQueueErrors.noPendingTargets)
       if (content?.video) assertVideoAllowed(targetProviders(targets), Boolean(content.media?.length), content.options)
 
@@ -1332,8 +1353,10 @@ export class QueueService {
         placeholders.map(row => [recordKey(row.provider, row.social_identity_id), Number(row.attempts) || 0]),
       )
       this.claim(tx, post, expected)
-      return { placeholders, targets, attemptsBefore }
+      return { placeholders, targets, attemptsBefore, content }
     }, sqliteWriteOptions())
+    if (!prepared) return { postId: id, results: [] }
+    const { placeholders, targets, attemptsBefore, content } = prepared
 
     // The placeholders are kept, marked `publishing`, until the results are
     // in. They used to be deleted here, which meant a process that stopped
@@ -1677,7 +1700,7 @@ export class QueueService {
           if (held) failed += 1
           continue
         }
-        if (error instanceof MissingMediaError || error instanceof InvalidStoredPostOptionsError || error instanceof InvalidQueuedReplyError) {
+        if (isUnavailableStoredContent(error)) {
           failed += await this.setAside(Number(post.id), { kind: 'unavailable', reason: error.message }, scheduledAt)
           continue
         }
@@ -1713,6 +1736,22 @@ export class QueueService {
 
     await postFirstComments.recoverPending()
     return { published, failed, missed }
+  }
+
+  private holdUnavailableRetries(
+    tx: typeof database,
+    post: { id: number, status: string, content: string | null },
+    targets: readonly { id: number }[],
+    reason: string,
+  ): void {
+    // Hold sends only for the saved content that failed validation. The owner
+    // may have edited or moved the post while its content was being read.
+    const current = tx.selectFrom('posts').select(['status', 'content', 'thread_key']).where('id', '=', post.id).executeTakeFirst()
+    if ((current?.status !== 'failed' && current?.status !== 'published')
+      || current.status !== post.status || current.content !== post.content || current.thread_key)
+      throw new AlreadyPublishingError()
+    tx.updateTable('post_targets').set({ failure_reason: reason, next_attempt_at: null, updated_at: now() })
+      .where('id', 'in', targets.map(target => target.id)).where('status', '=', 'failed').execute()
   }
 
   /**
