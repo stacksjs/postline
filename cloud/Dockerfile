@@ -30,6 +30,7 @@ RUN bun install --production --frozen-lockfile
 
 ENV APP_ENV=production NODE_ENV=production APP_URL=http://localhost:3000 \
     PORT=3000 PORT_API=3008 DB_CONNECTION=sqlite DB_DATABASE_PATH=/var/lib/postline/postline.sqlite \
+    CLAMD_SOCKET=/run/postline-scanner/clamd.sock \
     POSTLINE_MEDIA_DIR=/var/lib/postline/media POSTLINE_WORKSPACE_CSS_DIR=/app/storage/framework/dist-workspace-css
 
 EXPOSE 3000

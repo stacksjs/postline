@@ -1,0 +1,43 @@
+name: postline
+
+services:
+  postline:
+    build:
+      context: ..
+      dockerfile: cloud/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      clamav:
+        condition: service_healthy
+    environment:
+      APP_URL: ${APP_URL:-http://localhost:${POSTLINE_PORT:-3000}}
+    ports:
+      - '127.0.0.1:${POSTLINE_PORT:-3000}:3000'
+    volumes:
+      - workspace:/var/lib/postline
+      - scanner-socket:/run/postline-scanner:ro
+  clamav:
+    build:
+      context: .
+      dockerfile: Dockerfile.clamav
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, clamdscan, --ping=1]
+      interval: 5s
+      timeout: 3s
+      start_period: 120s
+      retries: 6
+    networks:
+      - scanner
+    volumes:
+      - scanner-socket:/run/clamav
+      - scanner-database:/var/lib/clamav
+
+networks:
+  scanner:
+
+volumes:
+  workspace:
+    name: ${POSTLINE_DATA_VOLUME:-postline-data}
+  scanner-socket:
+  scanner-database:

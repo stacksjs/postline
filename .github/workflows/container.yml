@@ -45,6 +45,51 @@ jobs:
             }
           '
 
+      - name: Verify the default ClamAV scanner and fail-closed uploads
+        run: |
+          set -euo pipefail
+          export POSTLINE_DATA_VOLUME="postline-scanner-check-$$"
+          export POSTLINE_PORT=13000
+          compose=(docker compose --project-name "$POSTLINE_DATA_VOLUME" --file cloud/compose.yml)
+          cleanup() {
+            "${compose[@]}" down --volumes >/dev/null
+          }
+          trap cleanup EXIT
+          set -E
+          trap '"${compose[@]}" logs --tail 60 >&2' ERR
+
+          check_upload() {
+            "${compose[@]}" exec -T -e EXPECT_SCANNER="$1" postline bun -e '
+              import { eicarBytes, health, scan } from "@stacksjs/malware"
+              import { readPostAttachments } from "./app/Support/Social/attachment-input"
+              const png = Uint8Array.fromBase64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2kAAAAASUVORK5CYII=")
+              const input = {
+                get: () => undefined,
+                getFiles: key => key === "images" ? [new File([png], "clean.png", { type: "image/png" })] : [],
+              }
+              const attachment = await readPostAttachments(input)
+              const status = await health()
+              if (process.env.EXPECT_SCANNER === "ready") {
+                const result = await scan(eicarBytes())
+                if (status.driver !== "clamd" || !status.ok || !attachment.ok
+                  || attachment.images.length !== 1 || result.verdict !== "infected"
+                  || result.signature !== "Eicar-Test-Signature")
+                  throw new Error(`The bundled scanner failed: ${JSON.stringify({ status, attachment: attachment.ok, result })}`)
+              }
+              else if (status.driver !== "clamd" || status.ok || attachment.ok
+                || attachment.error !== "That file could not be checked for malware. Try again shortly.") {
+                throw new Error(`An upload was not refused during a scanner outage: ${JSON.stringify({ status, attachment })}`)
+              }
+            '
+          }
+
+          "${compose[@]}" up --build --wait --wait-timeout 240
+          check_upload ready
+          "${compose[@]}" stop clamav
+          check_upload offline
+          "${compose[@]}" up --wait --wait-timeout 120 clamav
+          check_upload ready
+
       - name: Verify first run, data persistence, and owner recovery
         run: |
           set -euo pipefail

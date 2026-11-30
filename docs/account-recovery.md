@@ -6,12 +6,14 @@ first-run setup.
 
 ## Docker
 
-Run the command inside the running container. Substitute your container name
-if you used a name other than `postline`.
+Run the command from the Postline checkout used to start Docker Compose.
 
 ```bash
-docker exec postline bun scripts/serve-container.ts buddy user:add owner@example.com --update
+docker compose -f cloud/compose.yml exec postline bun scripts/serve-container.ts buddy user:add owner@example.com --update
 ```
+
+If you started a standalone container, run the same Bun command with
+`docker exec postline`. Use its actual name if it differs.
 
 ## Source install
 

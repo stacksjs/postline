@@ -6,28 +6,32 @@ more than one machine, or running while your Mac sleeps.
 
 ## Run with Docker
 
-From a Postline checkout, build the image and start a container with one named
-volume.
+From a Postline checkout, start the workspace and its ClamAV scanner with
+Docker Compose. Allow at least 3 GiB of memory for ClamAV in addition to
+Postline's needs.
 
 ```bash
-docker build --file cloud/Dockerfile --tag postline .
-docker run --detach --name postline --restart unless-stopped \
-  --publish 127.0.0.1:3000:3000 \
-  --volume postline-data:/var/lib/postline postline
+docker compose -f cloud/compose.yml up --build --detach
 ```
 
-Open <http://localhost:3000> to create the workspace account. The image runs
-the web server, API and scheduler together, and applies migrations on startup.
-The volume holds SQLite, media, published Blog Markdown, and the application
-key. Reuse that volume when replacing the container. For a restored workspace,
-put the original key in the volume as `app-key` before the first start. If you
-supply `APP_KEY`, it must match the stored key when the volume already has one.
+Open <http://localhost:3000> to create the workspace account. The Postline
+container runs the web server, API and scheduler and applies migrations on
+startup. ClamAV loads signed definitions, updates them in its own volume and
+scans attachments through a shared Unix socket. Postline refuses new attachments
+while the scanner is unavailable.
 
-For remote access, add `--env APP_URL=https://postline.example.com` to `docker run`,
-using your public HTTPS address. Keep the port bound to `127.0.0.1` and use a
-reverse proxy for TLS. Run one Postline container per volume so one scheduler
-owns the queue. Use the [owner recovery guide](./account-recovery.md) if you lose
-access to the account.
+The `postline-data` volume holds SQLite, media, published Blog Markdown, and
+the application key. If you already run the standalone `postline` container,
+stop it before starting Compose, which uses the same volume. Set
+`POSTLINE_DATA_VOLUME` to reuse a volume with a different name. For a restored
+workspace, put the original key in the volume as `app-key` before the first
+start. Run one Postline container per workspace volume so one scheduler owns
+the queue.
+
+For remote access, set `APP_URL` to your public HTTPS address when running
+Compose. The port binds to loopback for a local reverse proxy that handles TLS.
+Set `POSTLINE_PORT` if port 3000 is already in use. Use the
+[owner recovery guide](./account-recovery.md) if you lose access to the account.
 
 ## Run from source
 
@@ -66,7 +70,8 @@ private. The Queue and Activity pages report whether the scheduler is running.
 
 ## Scan uploaded media
 
-Run a Guardian or ClamAV daemon on the host with signatures kept up to date.
+For a source install or an externally managed scanner, run a Guardian or
+ClamAV daemon on the host with signatures kept up to date.
 Set `ZAVD_SOCKET` for Guardian or `CLAMD_SOCKET` for ClamAV to the daemon's
 private Unix socket. Postline uses Guardian when both are set. Give the
 Postline service account permission to connect to that socket. For Docker, bind

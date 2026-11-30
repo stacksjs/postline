@@ -1,0 +1,4 @@
+FROM clamav/clamav:1.5.5-debian@sha256:85f35b3eee903dbd96c5ca250c5aa13d230d97987c0f876f7d46f001f9414239
+
+RUN install -d -o clamav -g clamav -m 0755 /run/clamav
+COPY clamd.conf /etc/clamav/clamd.conf
