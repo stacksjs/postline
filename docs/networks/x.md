@@ -70,7 +70,11 @@ In a Postline build with isolated WebKit windows, open **Settings > Channels >
 X browser session** and choose **Open X**. Sign in directly on X, then return
 to Postline and choose **Check sign-in**. This requires macOS 14 or later.
 WebKit keeps the sign-in on this Mac, and Postline remembers the confirmed
-handle. To sign out, use X's menu in that window and check the session again.
+handle. To connect another account, choose **Add X account**, sign in to the
+other account in its own window, and choose **Check sign-in** on that account’s
+card. Use each account’s card to open its window or read its engagement.
+To sign out, use X’s menu in that window and check the session again. Use
+**Remove** on the account’s card to clear its local browser profile.
 If X asks you to verify your account during an import, Postline pauses browser
 reads, records an alert in Activity, and brings the X window forward. The pause
 survives a reload. Complete the check there, then

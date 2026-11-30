@@ -34,7 +34,9 @@ Puedes responder con texto a conversaciones existentes. Cuando un mensaje contie
 
 En una versión de Postline con ventanas WebKit aisladas, abre **Configuración > Canales > Sesión de X en el navegador** y elige **Abrir X**. Inicia sesión directamente en X. Vuelve a Postline y selecciona **Verificar sesión**. Esta función requiere macOS 14 o posterior.
 
-WebKit guarda el inicio de sesión en este Mac y Postline recuerda el identificador confirmado. Para cerrar sesión, usa el menú de X en esa ventana y vuelve a verificarla en Postline. Si X te pide verificar la cuenta durante una importación, Postline pausa las lecturas, registra un aviso en **Actividad** y trae la ventana de X al frente. La pausa se conserva al recargar. Completa la verificación en X y selecciona **Verificar sesión** en Postline.
+WebKit guarda el inicio de sesión en este Mac y Postline recuerda el identificador confirmado. Para conectar otra cuenta, selecciona **Agregar cuenta de X**, inicia sesión con la otra cuenta en su propia ventana y elige **Verificar sesión** en la tarjeta de esa cuenta. Usa la tarjeta de cada cuenta para abrir su ventana o leer sus interacciones. Para cerrar sesión, usa el menú de X en esa ventana y vuelve a verificarla en Postline. Elige **Quitar** en la tarjeta de la cuenta para borrar su perfil local del navegador.
+
+Si X te pide verificar la cuenta durante una importación, Postline pausa las lecturas, registra un aviso en **Actividad** y trae la ventana de X al frente. La pausa se conserva al recargar. Completa la verificación en X y selecciona **Verificar sesión** en Postline.
 
 Si Postline encuentra resultados visibles que no puede leer, pausa las importaciones y registra el motivo en **Actividad**. Abre una página de búsqueda o menciones en X, espera a que cargue y selecciona **Verificar sesión** para volver a comprobar los controles de la página. [Reglas de automatización de X](https://help.x.com/en/rules-and-policies/x-automation).
 
