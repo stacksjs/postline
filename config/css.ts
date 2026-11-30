@@ -504,6 +504,41 @@ ${Array.from({ length: 20 }, (_, index) => {
 `
 
 /**
+ * Markdown a writer can make, as a published post and the composer's preview
+ * show it. Both render the body into a `prose` block, and ts-css has no
+ * `prose` utility: its reset leaves headings at body size, lists without
+ * markers, links looking like text and paragraphs with no space between them.
+ *
+ * A link is underlined because `--accent` is the text colour, so colour alone
+ * would not mark it. Headings take the heaviest weight in the type scale (600).
+ * Every colour is a token, so dark mode follows. No comments inside the string:
+ * the engine drops whatever follows one.
+ */
+const PROSE: string = `
+.prose > :first-child { margin-top: 0; }
+.prose > :last-child { margin-bottom: 0; }
+.prose p { margin: 0 0 0.85em; }
+.prose h1, .prose h2, .prose h3, .prose h4 { margin: 1.4em 0 0.45em; font-family: var(--font-display); font-weight: 600; line-height: 1.2; color: var(--ink); }
+.prose h1 { font-size: 1.6em; }
+.prose h2 { font-size: 1.35em; }
+.prose h3 { font-size: 1.15em; }
+.prose h4 { font-size: 1em; }
+.prose blockquote { margin: 1.2em 0; padding-left: 0.9em; border-left: 3px solid var(--line-strong); color: var(--muted); }
+.prose ul, .prose ol { margin: 0 0 0.85em; padding-left: 1.4em; }
+.prose ul { list-style: disc; }
+.prose ol { list-style: decimal; }
+.prose li { margin: 0 0 0.3em; }
+.prose li > ul, .prose li > ol { margin: 0.3em 0 0; }
+.prose a { color: inherit; text-decoration: underline; text-underline-offset: 0.18em; }
+.prose strong { font-weight: 600; }
+.prose code { padding: 0.1em 0.3em; font-family: var(--font-mono); font-size: 0.9em; background: var(--panel-2); border-radius: 0.25rem; }
+.prose pre { margin: 0 0 0.85em; padding: 0.75em 1em; overflow-x: auto; font-family: var(--font-mono); font-size: 0.9em; background: var(--panel-2); border-radius: 0.5rem; }
+.prose pre code { padding: 0; font-size: inherit; background: none; }
+.prose hr { margin: 1.6em 0; border: 0; border-top: 1px solid var(--line); }
+.prose img { max-width: 100%; height: auto; border-radius: 0.5rem; }
+`
+
+/**
  * The tone of the message under the automatic deletion settings. The rest of
  * the Settings window is stx's SettingsWindow and brings its own styles.
  */
@@ -662,5 +697,6 @@ export default {
     { getCSS: (): string => QUEUE_STATUS },
     { getCSS: (): string => SETTINGS_STATUS },
     { getCSS: (): string => COMPOSER_CHIPS },
+    { getCSS: (): string => PROSE },
   ],
 } satisfies CssOptions
