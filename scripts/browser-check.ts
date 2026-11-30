@@ -2891,6 +2891,7 @@ async function checkChannels(cdp: Cdp): Promise<void> {
         const form = await request.formData()
         window.manualChannelHandle = form.get('identifier')
         await new Promise(resolve => { window.finishManualChannel = resolve })
+        if (window.acceptManualChannel) return Response.json({ ok: true, data: {} })
         return Response.json({ ok: false, error: 'Check the app password and try again.' }, { status: 400 })
       }
       if (path === '/api/postline/accounts/default' || path === '/api/postline/accounts/disconnect') {
@@ -2939,6 +2940,15 @@ async function checkChannels(cdp: Cdp): Promise<void> {
       ${channelBadge}?.textContent.trim() === 'Connected'
         && ${channelBadge}.classList.contains('bg-success-soft')
         && !${channelBadge}.hasAttribute('aria-live')`), 5_000)
+    await waitUntil('Only an account that needs attention carries its own badge', () => evaluate<boolean>(cdp, `
+      (() => {
+        const rows = [...${card}.querySelectorAll('[data-channel-accounts] li')]
+        const badge = handle => rows.find(row => row.innerText.includes(handle))?.querySelector('[data-account-attention]')
+        const said = [...${card}.querySelectorAll('.rounded-pill')].filter(node => node.getClientRects().length && node.textContent.trim() === 'Connected')
+        return said.length === 1
+          && badge('@news.example')?.getClientRects().length > 0 && badge('@news.example').innerText.includes('Expires in')
+          && badge('@radio.example') && !badge('@radio.example').getClientRects().length
+      })()`), 5_000)
     const channelShift = await evaluate<number>(cdp, 'window.channelShift')
     if (channelShift > 0) fail('accounts', 'channels', `applying the channel response shifted the layout by ${channelShift.toFixed(3)}`)
     const requests = await evaluate<string[]>(cdp, 'window.channelReads')
@@ -2986,7 +2996,22 @@ async function checkChannels(cdp: Cdp): Promise<void> {
       ${card}.querySelector('[role=status]')?.innerText === 'Check the app password and try again.'
         && !${connect}.disabled && ${connect}.getAttribute('aria-busy') === 'false'
     `), 5_000)
-    await evaluate(cdp, `${card}.querySelector('summary').click()`)
+    await evaluate(cdp, `
+      delete window.finishManualChannel
+      window.acceptManualChannel = true
+      ${connectForm}.elements.identifier.value = 'keyboard.example'
+      ${connectForm}.elements.password.value = 'fixture-app-password'
+      ${connect}.focus()
+    `)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('The retried connection is pending', () => evaluate<boolean>(cdp, 'Boolean(window.finishManualChannel)'), 5_000)
+    await evaluate(cdp, 'window.finishManualChannel()')
+    await waitUntil('A successful connection folds its form away and keeps focus on the card', () => evaluate<boolean>(cdp, `
+      !${card}.querySelector('details').open
+        && document.activeElement === ${card}.querySelector('summary')
+        && ${card}.querySelector('[role=status]')?.innerText === 'Bluesky connected.'
+    `), 5_000)
+    await evaluate(cdp, 'window.acceptManualChannel = false')
 
     const makeDefault = `${card}.querySelector('button[aria-label="Publish to @radio.example by default"]')`
     await evaluate(cdp, `${makeDefault}.focus()`)
@@ -3024,6 +3049,8 @@ async function checkChannels(cdp: Cdp): Promise<void> {
     await evaluate(cdp, 'window.finishAccountUpdate()')
     await waitUntil('The disconnected account is removed from its card', () => evaluate<boolean>(cdp, `
       !${disconnect} && ${card}.innerText.includes('@radio.example') && !${card}.querySelector('dialog').open`), 5_000)
+    if (await evaluate<number>(cdp, `${card}.innerText.split('@radio.example').length - 1`) !== 1)
+      fail('accounts', 'channels', 'a card with one account named it twice')
     await waitUntil('A live channel status change updates the badge text and color', () => evaluate<boolean>(cdp, `
       ${channelBadge}?.textContent.trim() === 'Reconnect'
         && ${channelBadge}.classList.contains('bg-warning-soft')
