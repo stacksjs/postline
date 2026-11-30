@@ -1,7 +1,5 @@
-import type { Tokens } from 'marked'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { marked } from 'marked'
 
 const guideSlugs = {
   bluesky: 'bluesky',
@@ -18,18 +16,28 @@ export async function loadNetworkSetupGuides(locale = 'en') {
   return Object.fromEntries(await Promise.all(Object.entries(guideSlugs).map(async ([provider, slug]) => {
     const path = `${directory}/${slug}.md`
     const markdown = await readFile(join(import.meta.dir, '../../..', path), 'utf8')
-    const tokens = marked.lexer(markdown)
-    const heading = tokens.find((token): token is Tokens.Heading => token.type === 'heading' && token.depth === 1)
-    const list = tokens.find((token): token is Tokens.List => token.type === 'list' && token.ordered)
-    if (!heading || !list?.items.length) throw new Error(`The ${slug} setup guide requires a title and numbered setup steps`)
-
-    const parser = new marked.Parser()
-    const steps = list.items.map((item) => {
-      const inlineTokens = item.tokens.flatMap(token => 'tokens' in token ? token.tokens ?? [] : [])
-      return parser.parseInline(inlineTokens, parser.textRenderer).replace(/\s+/g, ' ').trim()
+    let label: string | undefined
+    let steps: string[] | undefined
+    const items: string[] = []
+    Bun.markdown.render(markdown, {
+      heading(text, { level }) {
+        if (level === 1) label ??= text
+        return text
+      },
+      listItem(text, { ordered, depth }) {
+        if (ordered && depth === 0 && !steps) items.push(text.replace(/\s+/g, ' ').trim())
+        return text
+      },
+      list(text, { ordered, depth }) {
+        if (ordered && depth === 0) steps ??= items
+        return text
+      },
+      paragraph: text => `${text} `,
+      html: () => null,
     })
+    if (!label || !steps?.length) throw new Error(`The ${slug} setup guide requires a title and numbered setup steps`)
     return [provider, {
-      label: heading.text,
+      label,
       steps,
       language,
       url: `https://github.com/stacksjs/postline/blob/main/${path}`,
