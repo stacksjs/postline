@@ -54,6 +54,17 @@ describe('network OAuth flow state', () => {
     expect(exchange).toHaveBeenCalledTimes(1)
   })
 
+  test.each(APP_NETWORKS)('%s refuses a callback whose flow is missing from storage', async (provider) => {
+    const { state, cookie } = await start(provider)
+    await db.unsafe('DELETE FROM oauth_flows WHERE state_digest = ?', [oauthFlowDigest(state)]).execute()
+    const exchange = mock(async () => {})
+
+    const reply = await finishNetworkConsent(request({ state, code: 'test-code' }, cookie), provider, exchange)
+    expect(reply.headers.get('Location')).toStartWith(`/settings?pane=channels&${provider}=error&`)
+    expect(reply.headers.get('Set-Cookie')).toContain('Max-Age=0')
+    expect(exchange).not.toHaveBeenCalled()
+  })
+
   test('keeps simultaneous PKCE flows separate in the database', async () => {
     const first = await start('twitter', 'first-verifier')
     const second = await start('twitter', 'second-verifier')

@@ -140,6 +140,16 @@ describe('public routes', () => {
     expect(routes.some(route => route.path === path)).toBe(false)
   })
 
+  test.each([
+    '/jobs/1/retry',
+    '/jobs/1/cancel',
+    '/api/buddy/jobs/1/retry',
+    '/api/buddy/jobs/1/cancel',
+  ])('%s is not reachable', async (path) => {
+    const response = await featureTest().post(path, {})
+    expect(response.status).toBe(404)
+  })
+
   test('routes/ holds one route file', () => {
     // The server loads some `routes/*.ts` files by name, outside the registry
     // this suite can list: `routes/buddy.ts` was served at the root with no
