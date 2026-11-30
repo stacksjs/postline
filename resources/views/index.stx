@@ -93,10 +93,15 @@ useHead({
     </div>
 
     <div class="relative mx-auto pb-20 px-5 sm:px-8 max-w-[1040px]">
-      <picture class="block overflow-hidden product-frame">
-        <source srcset="/images/product/composer-dark.webp" media="(prefers-color-scheme: dark)">
-        <img class="block h-auto w-full" src="/images/product/composer-light.webp" width="1280" height="685" alt="Postline Composer showing one draft and live previews for Bluesky and LinkedIn" fetchpriority="high" decoding="async">
-      </picture>
+      <ProductScreenshot
+        shot="composer"
+        lightSrc="/images/product/composer-light.webp"
+        darkSrc="/images/product/composer-dark.webp"
+        sizes="(min-width: 1040px) 976px, (min-width: 640px) calc(100vw - 64px), calc(100vw - 40px)"
+        width="1280"
+        height="685"
+        alt="Postline Composer showing one draft and live previews for Bluesky and LinkedIn"
+      />
     </div>
   </section>
 
@@ -178,10 +183,17 @@ useHead({
         </ol>
       </div>
 
-      <picture class="block overflow-hidden product-frame reveal">
-        <source srcset="/images/product/queue-dark.webp" media="(prefers-color-scheme: dark)">
-        <img class="block h-auto w-full" src="/images/product/queue-light.webp" width="985" height="680" alt="Postline Queue showing three scheduled posts, their dates, and their publishing channels" loading="lazy" decoding="async">
-      </picture>
+      <ProductScreenshot
+        shot="queue"
+        class="reveal"
+        lightSrc="/images/product/queue-light.webp"
+        darkSrc="/images/product/queue-dark.webp"
+        sizes="(min-width: 1200px) 536px, (min-width: 1024px) calc(50vw - 64px), (min-width: 640px) calc(100vw - 64px), calc(100vw - 40px)"
+        width="985"
+        height="680"
+        alt="Postline Queue showing three scheduled posts, their dates, and their publishing channels"
+        lazy
+      />
     </div>
   </section>
 

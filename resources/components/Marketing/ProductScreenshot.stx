@@ -1,0 +1,27 @@
+<script server>
+import { deliveredImage } from '@stacksjs/stx'
+
+const light = deliveredImage($props.lightSrc)
+const dark = deliveredImage($props.darkSrc)
+
+export const shot = $props.shot
+export const pictureClass = ['block overflow-hidden product-frame', $props.class].filter(Boolean).join(' ')
+export const lightSrc = light?.src || $props.lightSrc
+export const lightSrcset = light?.srcset || lightSrc
+export const darkSrcset = dark?.srcset || dark?.src || $props.darkSrc
+export const lightSources = light?.sources ?? []
+export const darkSources = dark?.sources ?? []
+export const { sizes, width, height, alt } = $props
+export const lazy = $bool($props.lazy, false)
+</script>
+
+<picture class="{{ pictureClass }}" data-product-screenshot="{{ shot }}">
+  @foreach (darkSources as source)
+    <source media="(prefers-color-scheme: dark)" type="{{ source.type }}" srcset="{{ source.srcset }}" sizes="{{ sizes }}">
+  @endforeach
+  <source media="(prefers-color-scheme: dark)" srcset="{{ darkSrcset }}" sizes="{{ sizes }}">
+  @foreach (lightSources as source)
+    <source type="{{ source.type }}" srcset="{{ source.srcset }}" sizes="{{ sizes }}">
+  @endforeach
+  <img class="block h-auto w-full" src="{{ lightSrc }}" srcset="{{ lightSrcset }}" sizes="{{ sizes }}" width="{{ width }}" height="{{ height }}" alt="{{ alt }}" @if(lazy)loading="lazy"@else fetchpriority="high"@endif decoding="async">
+</picture>

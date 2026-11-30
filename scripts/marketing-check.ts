@@ -46,16 +46,40 @@ for (const path of paths) {
     if (!hasDownloadLink) throw new Error('The home page must retain its Download link.')
 
     for (const view of ['composer', 'queue']) {
-      const photo = `picture img[src*="/product/${view}-light"]`
-      const alternate = `picture source[srcset*="/product/${view}-dark"]`
+      const picture = `picture[data-product-screenshot="${view}"]`
+      const photo = `${picture} img`
       const alt = attribute(photo, 'alt')
-      const light = attribute(photo, 'src')
-      const dark = attribute(alternate, 'srcset')
-      if (!alt.includes('Postline') || attribute(alternate, 'media') !== '(prefers-color-scheme: dark)')
-        throw new Error(`The ${view} screenshot needs descriptive text and a dark version.`)
-      for (const image of [light, dark]) {
+      const fallback = attribute(photo, 'src')
+      const sizes = attribute(photo, 'sizes')
+      const light = attribute(photo, 'srcset')
+      const sources: Array<{ media: string | null, srcset: string, sizes: string | null }> = []
+      new HTMLRewriter().on(`${picture} source`, {
+        element(element) {
+          sources.push({
+            media: element.getAttribute('media'),
+            srcset: element.getAttribute('srcset') || '',
+            sizes: element.getAttribute('sizes'),
+          })
+        },
+      }).transform(html)
+
+      const dark = sources.filter(source => source.media === '(prefers-color-scheme: dark)')
+      if (!alt.includes('Postline') || !dark.length || dark.some((source, index) => sources[index] !== source))
+        throw new Error(`The ${view} screenshot needs descriptive text and dark sources before the light sources.`)
+      if (sources.some(source => source.sizes !== sizes))
+        throw new Error(`Every ${view} source must describe the same display widths.`)
+
+      const assets = new Set([fallback])
+      for (const srcset of [light, ...sources.map(source => source.srcset)]) {
+        const candidates = srcset.split(',').map(candidate => candidate.trim().match(/^(\/[^\s]+) (\d+)w$/))
+        const widths = candidates.flatMap(candidate => candidate ? [Number(candidate[2])] : [])
+        if (widths.length !== candidates.length || new Set(widths).size < 2)
+          throw new Error(`The ${view} screenshot needs responsive image variants for each source.`)
+        for (const candidate of candidates) assets.add(candidate![1]!)
+      }
+      for (const image of assets) {
         const file = Bun.file(join(dist, image))
-        if (!image.startsWith('/images/product/') || !await file.exists() || file.size === 0)
+        if (!image.startsWith('/_stx/images/') || !await file.exists() || file.size === 0)
           throw new Error(`Missing built product screenshot ${image}.`)
       }
     }
