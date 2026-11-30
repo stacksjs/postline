@@ -89,6 +89,7 @@ declare global {
   const TimelineItem: typeof import('../../../app/Models/TimelineItem')['default']
   const TrackedLink: typeof import('../../../app/Models/TrackedLink')['default']
   const TwitterBrowserDispatch: typeof import('../../../app/Models/TwitterBrowserDispatch')['default']
+  const TwitterBrowserSession: typeof import('../../../app/Models/TwitterBrowserSession')['default']
   const TwitterReadUsage: typeof import('../../../app/Models/TwitterReadUsage')['default']
   const Activity: typeof import('@stacksjs/defaults/app/Models/Activity.ts')['default']
   const AnalyticsEvent: typeof import('@stacksjs/defaults/app/Models/AnalyticsEvent.ts')['default']

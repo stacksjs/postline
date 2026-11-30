@@ -30,6 +30,7 @@ export { default as ThreadPublishClaim } from '../../../app/Models/ThreadPublish
 export { default as TimelineItem } from '../../../app/Models/TimelineItem'
 export { default as TrackedLink } from '../../../app/Models/TrackedLink'
 export { default as TwitterBrowserDispatch } from '../../../app/Models/TwitterBrowserDispatch'
+export { default as TwitterBrowserSession } from '../../../app/Models/TwitterBrowserSession'
 export { default as TwitterReadUsage } from '../../../app/Models/TwitterReadUsage'
 export { default as Activity } from '@stacksjs/defaults/app/Models/Activity.ts'
 export { default as AnalyticsEvent } from '@stacksjs/defaults/app/Models/AnalyticsEvent.ts'

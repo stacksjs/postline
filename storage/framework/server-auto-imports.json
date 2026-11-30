@@ -172,6 +172,7 @@
     "Transaction": true,
     "TranscodeStorageVideoJob": true,
     "TwitterBrowserDispatch": true,
+    "TwitterBrowserSession": true,
     "TwitterReadUsage": true,
     "UsageEvent": true,
     "User": true,

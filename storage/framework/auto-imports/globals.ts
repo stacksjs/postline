@@ -25,6 +25,7 @@ declare global {
   const composerTargets: typeof autoImports.composerTargets
   const uniqueComposerNetworks: typeof autoImports.uniqueComposerNetworks
   const composerSelection: typeof autoImports.composerSelection
+  const composerSelectAllKeys: typeof autoImports.composerSelectAllKeys
   const composerKeyForSpec: typeof autoImports.composerKeyForSpec
   const composerTargetRows: typeof autoImports.composerTargetRows
   const firstComposerLink: typeof autoImports.firstComposerLink

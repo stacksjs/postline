@@ -126,6 +126,7 @@ export const actions = {
   'Actions/Postline/TwitterBrowserListeningCheckAction': '../../../app/Actions/Postline/TwitterBrowserListeningCheckAction.ts',
   'Actions/Postline/TwitterBrowserMetricsAction': '../../../app/Actions/Postline/TwitterBrowserMetricsAction.ts',
   'Actions/Postline/TwitterBrowserPublishAction': '../../../app/Actions/Postline/TwitterBrowserPublishAction.ts',
+  'Actions/Postline/TwitterBrowserPurgeAction': '../../../app/Actions/Postline/TwitterBrowserPurgeAction.ts',
   'Actions/Postline/TwitterBrowserSessionAction': '../../../app/Actions/Postline/TwitterBrowserSessionAction.ts',
   'Actions/Postline/TwitterBrowserSessionSaveAction': '../../../app/Actions/Postline/TwitterBrowserSessionSaveAction.ts',
   'Actions/Postline/TwitterCallbackAction': '../../../app/Actions/Postline/TwitterCallbackAction.ts',
