@@ -16,8 +16,14 @@ import { workspaceInboxErrors, workspaceNetworkConsentText, workspaceText, works
 import { classifyFailure } from '../../Support/Social/retry'
 import { TWITTER_READ_PRICE, withTwitterReadBudget } from './TwitterReadBudget'
 import { syncConnectedMetrics } from './sync-connected-metrics'
-import { supportsLocalTwitterBrowser, twitterBrowserPublishingAccounts } from './TwitterBrowserSession'
+import {
+  removeTwitterBrowserSession,
+  resolveTwitterBrowserSessionByHandle,
+  supportsLocalTwitterBrowser,
+  twitterBrowserPublishingAccounts,
+} from './TwitterBrowserSession'
 import { twitterBrowserDispatch } from './TwitterBrowserDispatchService'
+import { twitterBrowserPurge } from './TwitterBrowserPurgeService'
 
 const browserErrors = workspaceXBrowserErrors.publishResult
 
@@ -89,24 +95,28 @@ export class TwitterService {
     const rows = await listIdentityRows<SocialIdentityRow>('twitter')
     const identity = pickDefaultIdentity(rows)
     const app = await networkApps.status('twitter')
-    const connected = identity?.auth_status === 'connected' && Boolean(identity.access_token)
+    const apiConnected = identity?.auth_status === 'connected' && Boolean(identity.access_token)
+    const browserAccounts = await twitterBrowserPublishingAccounts()
+    const accounts = [
+      ...rows.map(row => toPublicAccount(row, { isDefault: Number(row.id) === Number(identity?.id) })),
+      ...browserAccounts,
+    ]
+    const primaryBrowser = !apiConnected ? browserAccounts[0] : undefined
+    const connected = apiConnected || Boolean(primaryBrowser)
 
     return {
       connected,
       provider: 'twitter',
-      id: identity ? Number(identity.id) : null,
-      handle: identity?.handle || null,
-      displayName: identity?.display_name || null,
+      id: identity ? Number(identity.id) : (primaryBrowser?.id ?? null),
+      handle: identity?.handle || primaryBrowser?.handle || null,
+      displayName: identity?.display_name || primaryBrowser?.displayName || null,
       did: identity?.external_id || null,
       authStatus: connected ? 'connected' : (identity?.handle ? identity.auth_status : 'missing'),
       characterLimit: this.driver.characterLimit,
       canPublish: connected,
       configuredFromEnv: Boolean(String(env.TWITTER_ACCESS_TOKEN || '').trim()),
       oauthConfigured: Boolean(app.configured && app.redirectUrl),
-      accounts: [
-        ...rows.map(row => toPublicAccount(row, { isDefault: Number(row.id) === Number(identity?.id) })),
-        ...await twitterBrowserPublishingAccounts(),
-      ],
+      accounts,
     }
   }
 
@@ -122,7 +132,13 @@ export class TwitterService {
 
   /** Disconnect one account: tokens dropped, row kept for its posts' history. */
   async disconnect(identityId: number): Promise<PublicAccount> {
-    return toPublicAccount(await revokeIdentityRow('twitter', identityId))
+    const existing = await findIdentityRow<SocialIdentityRow>('twitter', identityId)
+    const revoked = toPublicAccount(await revokeIdentityRow('twitter', identityId))
+    if (existing?.auth_transport === 'browser' && existing.handle) {
+      const session = await resolveTwitterBrowserSessionByHandle(existing.handle)
+      if (session) await removeTwitterBrowserSession(session.profile)
+    }
+    return revoked
   }
 
   /**
@@ -376,7 +392,41 @@ export class TwitterService {
    * default account, as before.
    */
   async purgeAdapter(identityId?: number | null): Promise<ProviderPurgeAdapter> {
-    const identity = await this.requireIdentity(identityId)
+    const chosen = identityId ? await findIdentityRow<SocialIdentityRow>('twitter', identityId) : null
+    if (chosen?.auth_transport === 'browser') {
+      if (!supportsLocalTwitterBrowser() || chosen.auth_status === 'revoked')
+        throw new UserFacingError(workspaceXBrowserErrors.publishInMacApp)
+      return {
+        provider: 'twitter',
+        identityId: Number(chosen.id),
+        handle: chosen.handle,
+        transport: 'browser',
+        listPage: async cursor => cursor ? { posts: [] } : await twitterBrowserPurge.listAuthoredPosts(chosen.handle),
+        deletePost: ref => twitterBrowserPurge.deletePost(chosen.handle, ref.uri),
+      }
+    }
+
+    let identity: SocialIdentityRow
+    try {
+      identity = await this.requireIdentity(identityId)
+    }
+    catch (error) {
+      if (!identityId && supportsLocalTwitterBrowser()) {
+        const [browserAccount] = await twitterBrowserPublishingAccounts()
+        if (browserAccount) {
+          return {
+            provider: 'twitter',
+            identityId: browserAccount.id,
+            handle: browserAccount.handle,
+            transport: 'browser',
+            listPage: async cursor => cursor ? { posts: [] } : await twitterBrowserPurge.listAuthoredPosts(browserAccount.handle),
+            deletePost: ref => twitterBrowserPurge.deletePost(browserAccount.handle, ref.uri),
+          }
+        }
+      }
+      throw error
+    }
+
     const credentials = {
       handle: identity.handle,
       // `did` carries the numeric X user id the timeline endpoint keys on.
@@ -388,6 +438,7 @@ export class TwitterService {
       provider: 'twitter',
       identityId: Number(identity.id),
       handle: identity.handle,
+      transport: 'api',
       listPage: cursor => withTwitterReadBudget(100 * TWITTER_READ_PRICE.post, async () => {
         const value = await this.driver.listAuthoredPosts(credentials, { cursor, limit: 100 })
         return { value, estimatedMicros: value.posts.length * TWITTER_READ_PRICE.post }

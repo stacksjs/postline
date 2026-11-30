@@ -2151,6 +2151,23 @@ declare module '@stacksjs/database' {
       loyalty_points_redeemed: number
       order_id: number
     }
+    twitter_browser_sessions: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      profile: string
+      handle: string | null
+      needs_check: boolean
+      needs_layout_check: boolean
+      listening_attention: boolean
+      listening_attempted_at: string | null
+      composer_attempted_at: string | null
+      composer_claim: string | null
+      composer_status: 'ready' | 'layout' | 'unavailable' | 'attention' | null
+      account_id: number
+    }
     twitter_browser_dispatches: {
       // columns
       id: number

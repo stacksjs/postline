@@ -177,14 +177,18 @@ function cancelDisconnect(event: Event) {
       <ul class="grid gap-1.5 m-0 mt-3 p-0 list-none" x-show="accounts().length" data-channel-accounts>
         <li class="grid gap-1.5 p-2 bg-panel-2 border border-line rounded-xl" x-for="account in accounts()" :key="account.id">
           <div class="flex flex-wrap gap-1.5 items-center justify-between">
-            <span class="max-w-full min-w-0 text-ink text-xs truncate" :title="account.displayName || channelHandle(account.handle)" :text="channelHandle(account.handle)"></span>
+            <span class="flex gap-1.5 items-center max-w-full min-w-0">
+              <span class="min-w-0 text-ink text-xs truncate" :title="account.displayName || channelHandle(account.handle)" :text="channelHandle(account.handle)"></span>
+              <Badge size="sm" variant="default" :show="account.transport === 'browser'">{{ channelCardText.browserBadge }}</Badge>
+              <Badge size="sm" variant="default" :show="account.accountKind === 'organization'">{{ channelCardText.pageBadge }}</Badge>
+            </span>
             <span x-show="!account.connected || account.expiresSoon" data-account-attention>
               <Badge size="sm" variant="warning">{{ !account.connected ? copy.reconnect : expiryLabel(account.expiresAt) }}</Badge>
             </span>
           </div>
           <div class="flex flex-wrap gap-2 justify-end">
             <span class="mr-auto text-muted text-xs" x-show="account.isDefault && accounts().length > 1">{{ channelCardText.default }}</span>
-            <Button variant="ghost" size="xs" :disabled="Boolean(busyAccount())" :show="account.connected && !account.isDefault && accounts().length > 1" :loading="isAccountUpdating(account.id, 'default')" :ariaLabel="words.t('defaultLabel', { handle: channelHandle(account.handle) })" @click="updateAccount(account.id, 'default')">{{ channelCardText.makeDefault }}</Button>
+            <Button variant="ghost" size="xs" :disabled="Boolean(busyAccount())" :show="account.connected && !account.isDefault && accounts().length > 1 && account.transport !== 'browser'" :loading="isAccountUpdating(account.id, 'default')" :ariaLabel="words.t('defaultLabel', { handle: channelHandle(account.handle) })" @click="updateAccount(account.id, 'default')">{{ channelCardText.makeDefault }}</Button>
             <Button variant="ghost" size="xs" :disabled="Boolean(busyAccount())" :ariaLabel="words.t('disconnectLabel', { handle: channelHandle(account.handle) })" @click="confirmDisconnect(account.id)">{{ channelCardText.disconnect }}</Button>
           </div>
         </li>

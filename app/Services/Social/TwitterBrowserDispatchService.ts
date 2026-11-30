@@ -4,7 +4,11 @@ import { UserFacingError } from '../../Support/Http/user-error'
 import { workspaceXBrowserErrors } from '../../Support/Localization/workspace'
 import { xBrowserPostId } from '../../Support/Social/x-browser-write'
 import { now, uuid } from './support'
-import { pauseTwitterBrowserReads, recordTwitterBrowserComposerMismatch, twitterBrowserSession } from './TwitterBrowserSession'
+import {
+  pauseTwitterBrowserReads,
+  recordTwitterBrowserComposerMismatch,
+  resolveTwitterBrowserSessionByHandle,
+} from './TwitterBrowserSession'
 
 const database = db as any
 const SUBMISSION_TIMEOUT = 45_000
@@ -88,8 +92,8 @@ export class TwitterBrowserDispatchService {
   }
 
   private async send(postIds: number[], handle: string, text: string, images: XBrowserImage[], replies?: string[]): Promise<XBrowserWriteResult> {
-    const session = await twitterBrowserSession()
-    if (session.needsCheck || session.handle?.toLowerCase() !== handle.toLowerCase()) return { state: 'attention' }
+    const session = await resolveTwitterBrowserSessionByHandle(handle)
+    if (!session || session.needsCheck || session.handle?.toLowerCase() !== handle.toLowerCase()) return { state: 'attention' }
     if (session.composerHealth === 'layout') return { state: 'layout' }
     if (session.composerHealth !== 'ready' || this.pending) return { state: 'unavailable' }
 
@@ -126,8 +130,8 @@ export class TwitterBrowserDispatchService {
   async authorizeSubmit(token: unknown): Promise<boolean> {
     const pending = this.pending
     if (!pending?.claimed || pending.work.token !== token) return false
-    const session = await twitterBrowserSession()
-    if (this.pending !== pending || session.needsCheck || session.composerHealth !== 'ready'
+    const session = await resolveTwitterBrowserSessionByHandle(pending.work.handle)
+    if (this.pending !== pending || !session || session.needsCheck || session.composerHealth !== 'ready'
       || session.profile !== pending.work.profile || session.handle?.toLowerCase() !== pending.work.handle.toLowerCase()) return false
 
     const stamp = now()

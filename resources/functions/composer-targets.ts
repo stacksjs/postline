@@ -39,6 +39,19 @@ export function composerSelection(connected: readonly ComposerTarget[], selected
   return connected.filter(target => !target.multi || target.account?.isDefault).map(target => target.key)
 }
 
+const normHandle = (h?: string | null) => (h || '').trim().replace(/^@/, '').toLowerCase()
+
+/** Select every connected account while avoiding duplicate API + browser targets for the same X handle. */
+export function composerSelectAllKeys(connected: readonly ComposerTarget[]): string[] {
+  const apiX = new Set(connected
+    .filter(t => t.provider === 'twitter' && t.account?.transport !== 'browser')
+    .map(t => normHandle(t.account?.handle))
+    .filter(Boolean))
+  return connected
+    .filter(t => t.provider !== 'twitter' || t.account?.transport !== 'browser' || !apiX.has(normHandle(t.account?.handle)))
+    .map(t => t.key)
+}
+
 export function composerKeyForSpec(targets: readonly ComposerTarget[], spec: string): string | null {
   const exact = targets.find(target => target.key === spec)
   if (exact) return exact.key

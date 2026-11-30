@@ -126,6 +126,7 @@ route.group({ prefix: '/postline/twitter' }, () => {
   route.post('/browser-session', 'Actions/Postline/TwitterBrowserSessionSaveAction').middleware('auth').rateLimit(10, 'minute')
   route.post('/browser-session/composer-check', 'Actions/Postline/TwitterBrowserComposerCheckAction').middleware('auth').rateLimit(10, 'minute')
   route.post('/browser-session/publish', 'Actions/Postline/TwitterBrowserPublishAction').middleware('auth').rateLimit(60, 'minute')
+  route.post('/browser-session/purge', 'Actions/Postline/TwitterBrowserPurgeAction').middleware('auth').rateLimit(240, 'minute')
   route.post('/browser-session/listening-check', 'Actions/Postline/TwitterBrowserListeningCheckAction').middleware('auth').rateLimit(10, 'minute')
   route.post('/browser-session/listening', 'Actions/Postline/TwitterBrowserListeningAction').middleware('auth').rateLimit(10, 'minute')
   route.post('/browser-session/metrics', 'Actions/Postline/TwitterBrowserMetricsAction').middleware('auth').rateLimit(10, 'minute')
@@ -228,7 +229,7 @@ route.group({ prefix: '/postline' }, () => {
   // Bulk post deletion. Irreversible, so both halves are auth-only and rate
   // limited — the preview generously, the destructive run tightly.
   route.get('/purge/preview', 'Actions/Postline/PurgePreviewAction').middleware('auth').rateLimit(20, 'minute')
-  route.post('/purge', 'Actions/Postline/PurgeRunAction').middleware('auth').rateLimit(3, 'hour')
+  route.post('/purge', 'Actions/Postline/PurgeRunAction').middleware('auth').rateLimit(20, 'hour')
   route.get('/purge/status', 'Actions/Postline/PurgeStatusAction').middleware('auth').rateLimit(240, 'minute')
   route.post('/purge/cancel', 'Actions/Postline/PurgeCancelAction').middleware('auth').rateLimit(30, 'minute')
   // Automatic deletion of posts older than N days (Settings). The daily

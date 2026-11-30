@@ -7,6 +7,8 @@ import { checkXComposer } from './x-composer-health'
 import { scanXListening } from './x-browser-listening'
 import { bindXBrowserWrites } from './x-browser-write'
 
+const xBrowserPurgeScript = '/assets/scripts/x-browser-purge.ts'
+
 interface AlertView {
   id: number
   title: string
@@ -205,7 +207,14 @@ export function bindDesktopAlerts(host: DesktopAlertsBridge, locale: string): ()
   }
 
   window.addEventListener('craft:tray:menuAction', (event) => void onTrayAction(event), { signal })
-  if (xBrowser && sleep) bindXBrowserWrites(xBrowser, sleep, signal)
+  if (xBrowser && sleep) {
+    bindXBrowserWrites(xBrowser, sleep, signal)
+    void import(xBrowserPurgeScript)
+      .then((module: typeof import('./x-browser-purge')) => {
+        if (!signal.aborted) module.bindXBrowserPurge(xBrowser, sleep, signal)
+      })
+      .catch(() => {})
+  }
   void poll()
   return () => {
     controller.abort()

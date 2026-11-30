@@ -2,7 +2,9 @@
 
 <script server cache>
 import { workspaceComposerText, workspaceLocale, workspaceSavedText, workspaceText } from '../../app/Support/Localization/workspace'
+import { composerAttachmentTypes } from '../functions/composer-media'
 
+export const composerAccept = composerAttachmentTypes
 export const composerLocale = workspaceLocale
 export const composerText = workspaceComposerText.labels
 export const composerMessages = { ...workspaceComposerText.client, checkingAccounts: composerText.checkingAccounts }
@@ -74,6 +76,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
                 <span :text="row.label"></span>
               </WorkspaceActionButton>
             </span>
+            <button type="button" class="hidden ml-auto px-2 py-1 text-xs workspace-toolbar-button workspace-toolbar-secondary" :class="{ 'hidden': !channelBulk().show, 'inline-flex': channelBulk().show }" :text="channelBulk().label" data-channel-bulk-controls @click="toggleAllChannels"></button>
           </div>
           <div class="hidden mb-3" :class="{ 'hidden': !variantsAvailable() }" data-variant-section>
             <WorkspaceActionButton variant="toolbar-secondary" className="gap-1 px-2.5 py-1.5 text-xs" data-variant-toggle aria-expanded="false" :aria-expanded="variantsOpen()" @click="toggleVariantPanel">
@@ -258,7 +261,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
           </div>
           <div class="flex flex-wrap gap-2 items-center justify-end w-full sm:w-auto">
             <WorkspaceActionButton variant="toolbar-secondary" className="gap-1.5 px-3 py-1.5 text-sm" aria-haspopup="dialog" :disabled="submitting()" @click="savedTextOpen.set(true)" data-composer-saved-text>{{ savedTextTitle }}</WorkspaceActionButton>
-            <input class="hidden" type="file" :accept="composerAttachmentTypes" multiple aria-label="{{ composerText.attach }}" ref="attachInput" @change="chooseImages" data-attach-input>
+            <input class="hidden" type="file" accept="{{ composerAccept }}" multiple aria-label="{{ composerText.attach }}" ref="attachInput" @change="chooseImages" data-attach-input>
             <WorkspaceIconButton label="{{ composerText.attach }}" hint="{{ composerText.attachHelp }}" icon="i-hugeicons-image-01" variant="secondary" size="sm" :disabled="submitting()" @activate="openImageChooser" data-attach-button />
             <WorkspaceIconButton label="{{ composerText.addPost }}" icon="i-hugeicons-plus-sign" variant="secondary" size="sm" :disabled="submitting()" x-show="!editingQueued() || composerFormat() === 'thread'" @activate="appendSegment" data-add-post />
             <div class="inline-flex ml-auto sm:ml-0 text-on-accent bg-accent rounded-xl" ref="publishControl">
@@ -345,9 +348,8 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     import type { ComposerAction, ComposerDraft, ComposerFormat } from '../functions/composer-draft'
     import { COMPOSER_AUTOSAVE_KEY, COMPOSER_DEFAULT_FORMAT_KEY, COMPOSER_DRAFT_KEY, readComposerDraft, writeComposerDraft } from '../functions/composer-draft'
     import type { ComposerImage } from '../functions/composer-media'
-    import { composerAttachmentTypes } from '../functions/composer-media'
     import { previewImageUrl } from '../functions/composer-preview'
-    import { composerKeyForSpec, composerSelection, composerTargetRows, composerTargets, uniqueComposerNetworks } from '../functions/composer-targets'
+    import { composerKeyForSpec, composerSelectAllKeys, composerSelection, composerTargetRows, composerTargets, uniqueComposerNetworks } from '../functions/composer-targets'
     import type { ComposerVariants } from '../functions/composer-variants'
     import { composerVariantRows, composerVariantsPayload } from '../functions/composer-variants'
     import type { ComposerPreviewImage } from '../functions/composer-preview'
@@ -810,6 +812,16 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
 
     const providersPending = derived(() => !providersLoaded())
     const providersEmpty = derived(() => providersLoaded() && providers().length === 0 && !providersFailed())
+    const channelBulk = derived(() => {
+      const keys = composerSelectAllKeys(connectedProviders())
+      const all = keys.length > 0 && keys.every(k => selectedList().includes(k))
+      return { keys, show: providersLoaded() && keys.length > 1, all, label: all ? copy.clearChannels : copy.selectAllChannels }
+    })
+
+    function toggleAllChannels() {
+      selectedList.set(channelBulk().all ? [] : channelBulk().keys)
+      markEdited()
+    }
 
     function toggleProvider(key: string) {
       // A network with no account is a way to connect one, not a dead chip.

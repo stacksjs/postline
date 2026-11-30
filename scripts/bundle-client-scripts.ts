@@ -29,17 +29,23 @@ if (!existsSync(dist)) {
 
 const bundled = await bundleClientScripts(root)
 const renamed = new Map<string, string>()
-// A script imported by URL is named by its hash before the scripts that
-// import it, so their code (and so their hash) carries the final name.
-const importsAnother = (code: string): boolean => /\/assets\/scripts\/[\w.-]+\.ts/.test(code)
-const ordered = Object.entries(bundled).sort(([, a], [, b]) => Number(importsAnother(a)) - Number(importsAnother(b)))
-for (const [name, raw] of ordered) {
-  const code = raw.replace(/\/assets\/scripts\/[\w.-]+\.ts/g, path => renamed.get(path) ?? path)
-  if (/\/assets\/scripts\/[\w.-]+\.ts/.test(code)) throw new Error(`${name} imports a script that was not bundled first.`)
-  const hash = Bun.hash(code).toString(36).slice(0, 10)
-  const file = `${name.replace(/\.ts$/, '')}.${hash}.js`
-  writeFileSync(join(scriptsDir, file), code)
-  renamed.set(`/assets/scripts/${name}`, `/assets/scripts/${file}`)
+// A script imported by URL is named by its hash before any script that
+// imports it, so their code (and so their hash) carries the final name.
+const remaining = new Map(Object.entries(bundled))
+while (remaining.size) {
+  let progressed = false
+  for (const [name, raw] of [...remaining.entries()]) {
+    const code = raw.replace(/\/assets\/scripts\/[\w.-]+\.ts/g, path => renamed.get(path) ?? path)
+    if (/\/assets\/scripts\/[\w.-]+\.ts/.test(code)) continue
+    const hash = Bun.hash(code).toString(36).slice(0, 10)
+    const file = `${name.replace(/\.ts$/, '')}.${hash}.js`
+    writeFileSync(join(scriptsDir, file), code)
+    renamed.set(`/assets/scripts/${name}`, `/assets/scripts/${file}`)
+    remaining.delete(name)
+    progressed = true
+  }
+  if (!progressed)
+    throw new Error(`${[...remaining.keys()].join(', ')} imports a script that was not bundled first.`)
 }
 
 // Point every page at the bundles.

@@ -3,7 +3,7 @@ import { Action } from '@stacksjs/actions'
 import { db } from '@stacksjs/database'
 import { response } from '@stacksjs/router'
 import { networkApps } from '../../Services/NetworkAppService'
-import { supportsLocalTwitterBrowser, twitterBrowserSession } from '../../Services/Social/TwitterBrowserSession'
+import { listTwitterBrowserSessions, supportsLocalTwitterBrowser } from '../../Services/Social/TwitterBrowserSession'
 import { workspace } from '../../Services/WorkspaceService'
 import { actionFailure } from '../../Support/Http/action-error'
 import { workspaceAnalyticsText, workspaceLocale } from '../../Support/Localization/workspace'
@@ -126,8 +126,14 @@ export default new Action({
         ? await database.selectFrom('posts').select(['id', 'title', 'body']).where('id', 'in', pageIds).execute() as Array<{ id: number, title: string | null, body: string }>
         : []
       const titles = new Map(postContent.map(post => [post.id, (post.title?.trim() || post.body.trim()).slice(0, 160)]))
-      const session = pageIds.length && byProvider.has('twitter') && supportsLocalTwitterBrowser() ? await twitterBrowserSession() : null
-      const browserHandle = session && !session.needsCheck && !session.needsLayoutCheck ? session.handle?.toLowerCase() : null
+      const sessions = pageIds.length && byProvider.has('twitter') && supportsLocalTwitterBrowser()
+        ? await listTwitterBrowserSessions()
+        : []
+      const browserHandles = new Set(
+        sessions
+          .filter(session => !session.needsCheck && !session.needsLayoutCheck && session.handle)
+          .map(session => session.handle!.toLowerCase()),
+      )
       const postTargets = new Map(pageIds.map(id => [id, [] as Array<{
         id: number
         provider: string
@@ -137,7 +143,7 @@ export default new Action({
       }>]))
       for (const target of targets) {
         const browserPost = target.provider === 'twitter' && target.handle && target.remote_uri
-          && target.handle.toLowerCase() === browserHandle && /^[1-9][0-9]{0,18}$/.test(target.remote_uri)
+          && browserHandles.has(target.handle.toLowerCase()) && /^[1-9][0-9]{0,18}$/.test(target.remote_uri)
           ? { handle: target.handle, id: target.remote_uri }
           : undefined
         postTargets.get(target.post_id)?.push({

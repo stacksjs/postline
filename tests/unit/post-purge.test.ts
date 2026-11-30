@@ -293,7 +293,118 @@ describe('delete pacing per network (#136)', () => {
   test('X is paced to its 50 deletes per 15 minutes; others keep the default pause', async () => {
     const { deletePause } = await import('../../app/Services/Social/PurgeService')
     expect(deletePause('twitter')).toBe(18_000)
+    expect(deletePause('twitter', 250, 'browser')).toBe(2_000)
     expect(deletePause('bluesky')).toBe(250)
     expect(deletePause('mastodon', 400)).toBe(400)
+  })
+})
+
+describe('per-account selection, batch deletes, and rate-limit retries', () => {
+  test('filters preview and execution to selected identityIds and rejects mismatched tokens', async () => {
+    const deleted: Array<{ id: number, uri: string }> = []
+    const service = new PurgeService() as any
+    service.deleteDelayMs = 0
+    service.accountsFor = async () => [
+      { id: 10, isDefault: true },
+      { id: 20, isDefault: false },
+    ]
+    service.adapterFor = async (_provider: string, identityId: number) => ({
+      provider: 'bluesky',
+      identityId,
+      handle: identityId === 10 ? 'first.bsky.social' : 'second.bsky.social',
+      listPage: async (cursor?: string) => cursor
+        ? { posts: [] }
+        : { posts: [{ uri: `at://did:${identityId}/post/1`, postedAt: '2025-01-01T00:00:00Z' }] },
+      deletePost: async (ref: { uri: string }) => { deleted.push({ id: identityId, uri: ref.uri }) },
+    })
+
+    const preview = await service.preview({ providers: ['bluesky'], identityIds: [20], scope: 'all' })
+    expect(preview.matched).toBe(1)
+    expect(preview.providers).toHaveLength(1)
+    expect(preview.providers[0]).toMatchObject({ identityId: 20, handle: 'second.bsky.social', matched: 1 })
+
+    await expect(service.purge({
+      providers: ['bluesky'],
+      identityIds: [10],
+      scope: 'all',
+      confirmation: preview.confirmation,
+      previewToken: preview.previewToken,
+    })).rejects.toThrow('selection changed')
+
+    const result = await service.purge({
+      providers: ['bluesky'],
+      identityIds: [20],
+      scope: 'all',
+      confirmation: preview.confirmation,
+      previewToken: preview.previewToken,
+    })
+    expect(result.deleted).toBe(1)
+    expect(deleted).toEqual([{ id: 20, uri: 'at://did:20/post/1' }])
+  })
+
+  test('uses batch deletePosts when available and falls back to per-post delete on batch error', async () => {
+    const batchCalls: number[] = []
+    const singleCalls: string[] = []
+    const service = new PurgeService() as any
+    service.deleteDelayMs = 0
+    service.accountsFor = async () => [{ id: 1, isDefault: true }]
+    const posts = Array.from({ length: 105 }, (_, i) => ({
+      uri: `at://did:me/app.bsky.feed.post/${i}`,
+      postedAt: '2025-01-01T00:00:00Z',
+    }))
+    service.adapterFor = async () => ({
+      provider: 'bluesky',
+      identityId: 1,
+      handle: 'batch.bsky.social',
+      listPage: async (cursor?: string) => cursor ? { posts: [] } : { posts },
+      deletePosts: async (refs: Array<{ uri: string }>) => {
+        batchCalls.push(refs.length)
+        if (refs.length === 5) throw new Error('batch rejected')
+      },
+      deletePost: async (ref: { uri: string }) => { singleCalls.push(ref.uri) },
+    })
+
+    const preview = await service.preview({ providers: ['bluesky'], scope: 'all' })
+    expect(preview.matched).toBe(105)
+    const result = await service.purge({
+      providers: ['bluesky'],
+      scope: 'all',
+      confirmation: preview.confirmation,
+      previewToken: preview.previewToken,
+    })
+    expect(result.deleted).toBe(105)
+    expect(result.failed).toBe(0)
+    expect(batchCalls).toEqual([100, 5])
+    expect(singleCalls).toHaveLength(5)
+  })
+
+  test('retries transient 429 rate-limit errors honoring retryAfterMs', async () => {
+    let attempts = 0
+    const service = new PurgeService() as any
+    service.deleteDelayMs = 0
+    service.accountsFor = async () => [{ id: 1, isDefault: true }]
+    service.adapterFor = async () => ({
+      provider: 'linkedin',
+      identityId: 1,
+      handle: 'chris',
+      listPage: async (cursor?: string) => cursor
+        ? { posts: [] }
+        : { posts: [{ uri: 'urn:li:share:1', postedAt: '2025-01-01T00:00:00Z' }] },
+      deletePost: async () => {
+        attempts += 1
+        if (attempts < 3) throw Object.assign(new Error('Rate limited'), { status: 429, retryAfterMs: 10 })
+      },
+    })
+
+    const preview = await service.preview({ providers: ['linkedin'], scope: 'all' })
+    const result = await service.purge({
+      providers: ['linkedin'],
+      scope: 'all',
+      confirmation: preview.confirmation,
+      previewToken: preview.previewToken,
+    })
+    expect(attempts).toBe(3)
+    expect(result.deleted).toBe(1)
+    expect(result.failed).toBe(0)
   })
 })

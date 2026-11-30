@@ -47,7 +47,7 @@ function runXWrite(
   posted: typeof publishedPost,
   saveDescriptions: typeof saveXImageDescriptions,
 ): BrowserResult {
-  const view = page.defaultView as (Window & { __postlineXPublish?: PublishProbe }) | null
+  const view = page.defaultView as (Window & { XMLHttpRequest?: typeof XMLHttpRequest, __postlineXPublish?: PublishProbe }) | null
   if (!view) return { state: 'unavailable' }
   const previous = view.__postlineXPublish
   if (stage === 'result' && previous?.token === work.token && previous.result) {
@@ -178,13 +178,35 @@ function runXWrite(
   }
   const originalFetch = view.fetch
   const fetch = originalFetch.bind(view)
-  previous.restore = () => { view.fetch = originalFetch }
+  const originalOpen = view.XMLHttpRequest?.prototype?.open
+  const originalSend = view.XMLHttpRequest?.prototype?.send
+  previous.restore = () => {
+    view.fetch = originalFetch
+    if (originalOpen && view.XMLHttpRequest) view.XMLHttpRequest.prototype.open = originalOpen
+    if (originalSend && view.XMLHttpRequest) view.XMLHttpRequest.prototype.send = originalSend
+  }
   view.fetch = async (input, options) => {
     const response = await fetch(input, options)
     const url = input instanceof Request ? input.url : String(input)
     const method = options?.method ?? (input instanceof Request ? input.method : 'GET')
     void observe(url, method, response.status, () => response.clone().json())
     return response
+  }
+  if (view.XMLHttpRequest && originalOpen && originalSend) {
+    view.XMLHttpRequest.prototype.open = function (this: XMLHttpRequest & { __plUrl?: string, __plMethod?: string }, method: string, url: string | URL, ...rest: any[]) {
+      this.__plUrl = String(url)
+      this.__plMethod = method
+      return (originalOpen as any).call(this, method, url, ...rest)
+    }
+    view.XMLHttpRequest.prototype.send = function (this: XMLHttpRequest & { __plUrl?: string, __plMethod?: string }, body?: any) {
+      this.addEventListener('load', () => {
+        if (this.__plUrl && this.__plMethod) {
+          const text = typeof this.responseText === 'string' ? this.responseText : ''
+          void observe(this.__plUrl, this.__plMethod, this.status, async () => JSON.parse(text))
+        }
+      })
+      return (originalSend as any).call(this, body)
+    }
   }
   previous.submitted = true
   submit.click()

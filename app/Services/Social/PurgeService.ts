@@ -13,6 +13,7 @@ import { ensureAccount, now, uuid } from './support'
 import { UserFacingError } from '../../Support/Http/user-error'
 import { workspaceCleanupErrors, workspaceText } from '../../Support/Localization/workspace'
 import { twitter } from './TwitterService'
+import { classifySocialError } from '@stacksjs/socials'
 import { describeNetworkError } from '../../Support/Social/network-errors'
 
 const database = db as any
@@ -57,10 +58,16 @@ export const PREVIEW_TTL_MS = 15 * 60 * 1000
 interface PreviewClaims {
   scope: PurgeScope
   providers: string[]
+  identityIds?: number[]
   olderThanDays: number | null
   matched: number
   issuedAt: number
   previewId?: string
+}
+
+function normalizeIdentityIds(ids?: readonly number[]): number[] {
+  if (!ids?.length) return []
+  return [...new Set(ids.map(id => Number(id)).filter(id => Number.isSafeInteger(id) && id > 0))].sort((a, b) => a - b)
 }
 
 function previewKey(): string {
@@ -78,7 +85,7 @@ function signClaims(claims: PreviewClaims): string {
  * Read a preview token back, or say why it cannot be used. It must be signed
  * by this install, recent, and for exactly the selection being run.
  */
-export function readPreviewToken(token: unknown, expected: { scope: PurgeScope, providers: string[], olderThanDays: number | null }, nowMs: number = Date.now()): PreviewClaims {
+export function readPreviewToken(token: unknown, expected: { scope: PurgeScope, providers: string[], identityIds?: number[], olderThanDays: number | null }, nowMs: number = Date.now()): PreviewClaims {
   const [body, signature] = String(token || '').split('.')
   if (!body || !signature)
     throw new UserFacingError(workspaceCleanupErrors.previewRequired)
@@ -98,6 +105,7 @@ export function readPreviewToken(token: unknown, expected: { scope: PurgeScope, 
   const same = claims.scope === expected.scope
     && claims.olderThanDays === expected.olderThanDays
     && [...claims.providers].sort().join(',') === [...expected.providers].sort().join(',')
+    && normalizeIdentityIds(claims.identityIds).join(',') === normalizeIdentityIds(expected.identityIds).join(',')
   if (!same)
     throw new UserFacingError(workspaceCleanupErrors.selectionChanged)
   return claims
@@ -153,7 +161,8 @@ export const DELETE_PACING_MS: Partial<Record<SocialProvider, number>> = {
 }
 
 /** The pause between two deletes on `provider`: its own pacing, never less than the default. */
-export function deletePause(provider: SocialProvider, base: number = DELETE_DELAY_MS): number {
+export function deletePause(provider: SocialProvider, base: number = DELETE_DELAY_MS, transport?: 'api' | 'browser'): number {
+  if (provider === 'twitter' && transport === 'browser') return Math.max(base, 2_000)
   return Math.max(base, DELETE_PACING_MS[provider] ?? 0)
 }
 
@@ -171,6 +180,8 @@ export type PurgeScope = 'tracked' | 'all'
 
 export interface PurgeInput {
   providers?: SocialProvider[]
+  /** Optional specific connected account IDs to purge; empty means all connected accounts on the selected providers. */
+  identityIds?: number[]
   scope?: PurgeScope
   confirmation?: string
   /** The token the preview returned; a manual run needs it. */
@@ -188,7 +199,9 @@ export type PurgeTrigger = 'manual' | 'schedule'
 
 export interface PurgeProviderResult {
   provider: SocialProvider
+  identityId?: number | null
   handle: string | null
+  transport?: 'api' | 'browser'
   supported: boolean
   connected: boolean
   matched: number
@@ -231,6 +244,7 @@ const ACCOUNT_SERVICES: Partial<Record<SocialProvider, { listAccounts: () => Pro
   twitter,
   mastodon,
   linkedin,
+  threads,
 }
 
 /** Everything about a run that each provider pass needs. */
@@ -431,9 +445,11 @@ export class PurgeService {
    * another preview, and each accepted preview can be used once.
    */
   private beginConfirmedCleanup(input: PurgeInput) {
+    const identityIds = normalizeIdentityIds(input.identityIds)
     const claims = readPreviewToken(input.previewToken, {
       scope: input.scope === 'all' ? 'all' : 'tracked',
       providers: this.resolveProviders(input.providers),
+      ...(identityIds.length ? { identityIds } : {}),
       olderThanDays: cutoffFor(input.olderThanDays) ? Math.floor(Number(input.olderThanDays)) : null,
     })
     const phrase = purgeConfirmationFor(claims.matched)
@@ -482,6 +498,8 @@ export class PurgeService {
   private async runUnlocked(input: CleanupRunInput, progress?: PurgeProgress, cancelled?: () => boolean): Promise<PurgeResult> {
     const scope: PurgeScope = input.scope === 'all' ? 'all' : 'tracked'
     const providers = this.resolveProviders(input.providers)
+    const identityIds = normalizeIdentityIds(input.identityIds)
+    const allowedIds = identityIds.length ? new Set(identityIds) : null
     const cutoff = cutoffFor(input.olderThanDays)
     const context: RunContext = {
       scope,
@@ -509,9 +527,10 @@ export class PurgeService {
         }
         continue
       }
-      const accounts = await this.accountsFor(provider)
+      const allAccounts = await this.accountsFor(provider)
+      const accounts = allowedIds ? allAccounts.filter(account => allowedIds.has(account.id)) : allAccounts
       if (!accounts.length) {
-        results.push(await this.runProvider(provider, context))
+        if (!allowedIds) results.push(await this.runProvider(provider, context))
         continue
       }
       for (const account of accounts) {
@@ -527,7 +546,14 @@ export class PurgeService {
       cutoff: cutoff ? cutoff.toISOString() : null,
       confirmation: purgeConfirmationFor(matched),
       ...(context.preview ? {
-        previewToken: savePreview({ scope, providers, olderThanDays: context.olderThanDays, matched, issuedAt: Date.now() }, context.preview),
+        previewToken: savePreview({
+          scope,
+          providers,
+          ...(identityIds.length ? { identityIds } : {}),
+          olderThanDays: context.olderThanDays,
+          matched,
+          issuedAt: Date.now(),
+        }, context.preview),
       } : {}),
       matched,
       deleted: results.reduce((total, result) => total + result.deleted, 0),
@@ -599,7 +625,9 @@ export class PurgeService {
     }
 
     result.connected = true
+    result.identityId = adapter.identityId
     result.handle = adapter.handle
+    if (adapter.transport) result.transport = adapter.transport
 
     let candidates: PurgeCandidate[]
     try {
@@ -668,33 +696,98 @@ export class PurgeService {
 
     const deleted: PurgeCandidate[] = []
 
-    for (const [index, candidate] of candidates.entries()) {
-      // The same cap applies across all the approved accounts.
-      if (context.budget.left <= 0 || context.cancelled?.()) {
-        result.truncated = true
-        break
-      }
-      if (!context.lease?.renew()) {
-        result.truncated = true
-        result.skippedReason = workspaceCleanupErrors.claimExpired
-        break
-      }
-      context.budget.left -= 1
-      try {
-        await adapter.deletePost({ uri: candidate.uri, cid: candidate.cid })
-        result.deleted += 1
-        deleted.push(candidate)
-        if (context.progress) context.progress.deleted += 1
-      }
-      catch (error) {
-        result.failed += 1
-        if (context.progress) context.progress.failed += 1
-        if (result.errors.length < MAX_RECORDED_ERRORS) {
-          result.errors.push(`${candidate.uri}: ${describeNetworkError(provider, error, 'delete')}`)
+    const deleteWithRetry = async (work: () => Promise<void>) => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await work()
+          return
+        }
+        catch (error) {
+          const classified = classifySocialError(error)
+          if (classified.kind !== 'rate-limited' || attempt >= 2 || context.cancelled?.()) throw error
+          const retryMs = (error as { retryAfterMs?: number } | null)?.retryAfterMs
+          const waitMs = this.deleteDelayMs === 0 ? 0 : Math.min(Math.max(Number(retryMs) || 5_000, 1_000), 30_000)
+          if (waitMs > 0) await sleep(waitMs)
         }
       }
+    }
 
-      if (index < candidates.length - 1) await sleep(this.deleteDelayMs === 0 ? 0 : deletePause(provider, this.deleteDelayMs))
+    if (adapter.deletePosts && candidates.length > 1) {
+      const batchSize = 100
+      for (let start = 0; start < candidates.length; start += batchSize) {
+        if (context.budget.left <= 0 || context.cancelled?.()) {
+          result.truncated = true
+          break
+        }
+        if (!context.lease?.renew()) {
+          result.truncated = true
+          result.skippedReason = workspaceCleanupErrors.claimExpired
+          break
+        }
+        const batch = candidates.slice(start, Math.min(candidates.length, start + batchSize, start + context.budget.left))
+        if (!batch.length) break
+        context.budget.left -= batch.length
+        try {
+          await deleteWithRetry(() => adapter.deletePosts!(batch.map(candidate => ({ uri: candidate.uri, cid: candidate.cid }))))
+          result.deleted += batch.length
+          deleted.push(...batch)
+          if (context.progress) context.progress.deleted += batch.length
+        }
+        catch {
+          // Fall back to individual deletes for this chunk so one refused record
+          // does not block the other 99 in the batch.
+          for (const candidate of batch) {
+            if (context.cancelled?.()) {
+              result.truncated = true
+              break
+            }
+            try {
+              await deleteWithRetry(() => adapter.deletePost({ uri: candidate.uri, cid: candidate.cid }))
+              result.deleted += 1
+              deleted.push(candidate)
+              if (context.progress) context.progress.deleted += 1
+            }
+            catch (error) {
+              result.failed += 1
+              if (context.progress) context.progress.failed += 1
+              if (result.errors.length < MAX_RECORDED_ERRORS)
+                result.errors.push(`${candidate.uri}: ${describeNetworkError(provider, error, 'delete')}`)
+            }
+          }
+        }
+        if (start + batchSize < candidates.length && this.deleteDelayMs > 0)
+          await sleep(deletePause(provider, this.deleteDelayMs, adapter.transport))
+      }
+    }
+    else {
+      for (const [index, candidate] of candidates.entries()) {
+        // The same cap applies across all the approved accounts.
+        if (context.budget.left <= 0 || context.cancelled?.()) {
+          result.truncated = true
+          break
+        }
+        if (!context.lease?.renew()) {
+          result.truncated = true
+          result.skippedReason = workspaceCleanupErrors.claimExpired
+          break
+        }
+        context.budget.left -= 1
+        try {
+          await deleteWithRetry(() => adapter.deletePost({ uri: candidate.uri, cid: candidate.cid }))
+          result.deleted += 1
+          deleted.push(candidate)
+          if (context.progress) context.progress.deleted += 1
+        }
+        catch (error) {
+          result.failed += 1
+          if (context.progress) context.progress.failed += 1
+          if (result.errors.length < MAX_RECORDED_ERRORS) {
+            result.errors.push(`${candidate.uri}: ${describeNetworkError(provider, error, 'delete')}`)
+          }
+        }
+
+        if (index < candidates.length - 1) await sleep(this.deleteDelayMs === 0 ? 0 : deletePause(provider, this.deleteDelayMs, adapter.transport))
+      }
     }
 
     result.localRemoved = this.removeLocal(adapter.identityId, deleted)

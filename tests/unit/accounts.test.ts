@@ -6,7 +6,7 @@ import { CrosspostService } from '../../app/Services/Social/CrosspostService'
 import { workspaceXBrowserErrors } from '../../app/Support/Localization/workspace'
 import { matchArchivedTargetAccount, matchIdentity, pickDefaultIdentity, toPublicAccount } from '../../app/Support/Social/accounts'
 import { dedupeTargets, parseTarget, parseTargets, resolveTargets, targetKey, targetProviders } from '../../app/Support/Social/targets'
-import { composerKeyForSpec, composerSelection, composerTargets } from '../../resources/functions/composer-targets'
+import { composerKeyForSpec, composerSelectAllKeys, composerSelection, composerTargets } from '../../resources/functions/composer-targets'
 
 /**
  * Several accounts per network. Three rules carry the feature, and each is
@@ -346,5 +346,63 @@ describe('crossposting to several accounts on one network', () => {
   test('resolve drops unknown networks and malformed accounts', async () => {
     const service = new CrosspostService({ bluesky: fakePublisher('bluesky', null) })
     expect(await service.resolve(['bluesky', 'twitter:1', 'bluesky:nope'])).toEqual([{ provider: 'bluesky', identityId: null }])
+  })
+
+  test('toPublicAccount marks LinkedIn Company Pages with accountKind organization', () => {
+    const person = toPublicAccount({ id: 1, provider: 'linkedin', handle: 'chris', external_id: 'urn:li:person:ABC', auth_status: 'connected' }, { isDefault: true })
+    const org = toPublicAccount({ id: 2, provider: 'linkedin', handle: 'Stacks', external_id: 'urn:li:organization:999', auth_status: 'connected' }, { isDefault: false })
+    expect(person.accountKind).toBeUndefined()
+    expect(org.accountKind).toBe('organization')
+  })
+
+  test('composerSelectAllKeys selects multiple accounts per network and avoids X API + browser duplicates for the same handle', () => {
+    const base = { displayName: null, avatar: null, expiresAt: null, expiresSoon: false }
+    const targets = composerTargets([
+      {
+        provider: 'bluesky',
+        connected: true,
+        canPublish: true,
+        handle: 'chris.bsky.social',
+        characterLimit: 300,
+        authStatus: 'connected',
+        accounts: [
+          { ...base, id: 1, provider: 'bluesky', handle: 'chris.bsky.social', connected: true, canPublish: true, isDefault: true, authStatus: 'connected' },
+          { ...base, id: 2, provider: 'bluesky', handle: 'stacks.bsky.social', connected: true, canPublish: true, isDefault: false, authStatus: 'connected' },
+        ],
+      },
+      {
+        provider: 'twitter',
+        connected: true,
+        canPublish: true,
+        handle: 'chrisbbreuer',
+        characterLimit: 280,
+        authStatus: 'connected',
+        accounts: [
+          { ...base, id: 3, provider: 'twitter', handle: 'chrisbbreuer', connected: true, canPublish: true, isDefault: true, authStatus: 'connected' },
+          { ...base, id: 4, provider: 'twitter', handle: 'chrisbbreuer', connected: true, canPublish: true, isDefault: false, authStatus: 'connected', transport: 'browser' },
+          { ...base, id: 5, provider: 'twitter', handle: 'stacksjs', connected: true, canPublish: true, isDefault: false, authStatus: 'connected', transport: 'browser' },
+        ],
+      },
+      {
+        provider: 'linkedin',
+        connected: true,
+        canPublish: true,
+        handle: 'Chris Breuer',
+        characterLimit: 3000,
+        authStatus: 'connected',
+        accounts: [
+          { ...base, id: 6, provider: 'linkedin', handle: 'Chris Breuer', connected: true, canPublish: true, isDefault: true, authStatus: 'connected' },
+          { ...base, id: 7, provider: 'linkedin', handle: 'Stacks', connected: true, canPublish: true, isDefault: false, authStatus: 'connected', accountKind: 'organization' },
+        ],
+      },
+    ])
+    expect(composerSelectAllKeys(targets)).toEqual([
+      'bluesky:1',
+      'bluesky:2',
+      'twitter:3',
+      'twitter:5',
+      'linkedin:6',
+      'linkedin:7',
+    ])
   })
 })

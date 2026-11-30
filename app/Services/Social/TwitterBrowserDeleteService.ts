@@ -7,16 +7,27 @@ import { pauseTwitterBrowserReads } from './TwitterBrowserSession'
 
 const database = db as any
 
-function connectedAccount(tx: typeof database, accountId: number) {
+function connectedSessionForHandle(tx: typeof database, accountId: number, handle: string) {
+  const normalized = handle.toLowerCase()
+  const rows = tx.selectFrom('twitter_browser_sessions')
+    .select(['profile', 'handle', 'needs_check', 'needs_layout_check'])
+    .where('account_id', '=', accountId)
+    .execute() as Array<{ profile: string, handle: string | null, needs_check: boolean | number | null, needs_layout_check: boolean | number | null }>
+  const matched = rows.find(row => typeof row.handle === 'string' && row.handle.toLowerCase() === normalized)
+  if (matched) {
+    if (matched.needs_check || matched.needs_layout_check)
+      throw new UserFacingError(workspaceXBrowserErrors.deleteCheckSignIn)
+    return { handle: normalized, profile: matched.profile }
+  }
   const account = tx.selectFrom('accounts').select(['uuid', 'twitter_browser_handle', 'twitter_browser_needs_check', 'twitter_browser_needs_layout_check'])
     .where('id', '=', accountId).executeTakeFirst()
-  if (!account?.twitter_browser_handle || account.twitter_browser_needs_check || account.twitter_browser_needs_layout_check)
+  if (!account?.twitter_browser_handle || String(account.twitter_browser_handle).toLowerCase() !== normalized
+    || account.twitter_browser_needs_check || account.twitter_browser_needs_layout_check)
     throw new UserFacingError(workspaceXBrowserErrors.deleteCheckSignIn)
-  return { handle: String(account.twitter_browser_handle).toLowerCase(), profile: `postline-x-${account.uuid}` }
+  return { handle: normalized, profile: `postline-x-${account.uuid}` }
 }
 
 function publishedTarget(tx: typeof database, targetId: number, accountId: number) {
-  const session = connectedAccount(tx, accountId)
   const target = tx.selectFrom('post_targets').innerJoin('posts', 'posts.id', '=', 'post_targets.post_id')
     .select(['post_targets.post_id', 'post_targets.remote_uri', 'post_targets.social_identity_id', 'post_targets.archived_account', 'posts.thread_key'])
     .where('post_targets.id', '=', targetId).where('post_targets.provider', '=', 'twitter')
@@ -31,8 +42,9 @@ function publishedTarget(tx: typeof database, targetId: number, accountId: numbe
   const browserHandle = target.social_identity_id
     ? identity?.auth_transport === 'browser' ? identity.handle : null
     : archived?.provider === 'twitter' && archived.transport === 'browser' ? archived.handle : null
-  if (typeof browserHandle !== 'string' || browserHandle.toLowerCase() !== session.handle)
+  if (typeof browserHandle !== 'string' || !browserHandle.trim())
     throw new UserFacingError(workspaceXBrowserErrors.deleteCheckSignIn)
+  const session = connectedSessionForHandle(tx, accountId, browserHandle)
   if (target.thread_key && tx.selectFrom('thread_publish_claims').select('id').where('thread_key', '=', target.thread_key).executeTakeFirst())
     throw new UserFacingError(workspaceXBrowserErrors.deleteThreadPublishing)
 

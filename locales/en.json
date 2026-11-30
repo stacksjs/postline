@@ -851,7 +851,18 @@
       "deletedOne": "Deleted {count} post.",
       "deletedMany": "Deleted {count} posts.",
       "deletedFailed": " {count} failed.",
-      "stopping": "Stopping after the post in hand…"
+      "stopping": "Stopping after the post in hand…",
+      "selectAllAccounts": "Select all",
+      "clearAccounts": "Clear",
+      "ageFilter": "Post age",
+      "ageEverything": "Everything (no age limit)",
+      "ageOlderThan": "Older than",
+      "ageDaysUnit": "days",
+      "sampleHeading": "Sample posts",
+      "previewNextBatch": "Preview remaining posts",
+      "morePostsRemain": "More posts remain beyond this batch. Preview again to continue deleting.",
+      "browserBadge": "Browser",
+      "pageBadge": "Page"
     },
     "channelCard": {
       "disconnectTitle": "Disconnect {handle}?",
@@ -908,7 +919,9 @@
       "mastodonToken": "Mastodon access token",
       "connecting": "Connecting…",
       "disconnectWarning": "Scheduled posts for this account will fail until it is connected again. Published posts are kept.",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "browserBadge": "Browser",
+      "pageBadge": "Page"
     },
     "instagramPagePicker": {
       "expired": "This Instagram Page selection expired or was opened in another browser. Connect Instagram again from Channels.",
@@ -965,7 +978,18 @@
       "attentionTitle": "X browser sign-in needs attention",
       "attentionBody": "Open the X browser in Channels, finish signing in, and select Check sign-in to resume browser reads.",
       "composerLayoutTitle": "X Composer needs checking",
-      "composerLayout": "Postline could not verify the X Composer controls. Open X and select Check sign-in to run another check."
+      "composerLayout": "Postline could not verify the X Composer controls. Open X and select Check sign-in to run another check.",
+      "addAccount": "Add X account",
+      "removeAccount": "Remove",
+      "notSignedIn": "Not signed in yet",
+      "statusReady": "Ready",
+      "statusNeedsCheck": "Needs check",
+      "statusLayout": "Layout check",
+      "statusChecking": "Checking…",
+      "removed": "Removed X browser session.",
+      "removeFailed": "Could not remove this X browser session.",
+      "removeBusy": "Close the X window for this account before removing it.",
+      "addFailed": "Could not create a new X browser profile."
     },
     "xBrowserErrors": {
       "desktopOnly": "X browser sessions are available in the Postline Mac app.",
@@ -2267,6 +2291,8 @@
         "characters": "Characters"
       },
       "client": {
+        "selectAllChannels": "All",
+        "clearChannels": "None",
         "newPost": "New post",
         "connectAnAccount": "Connect an account",
         "connectNetwork": "Connect {network}",

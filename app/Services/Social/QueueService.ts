@@ -1493,10 +1493,21 @@ export class QueueService {
     await contentColumn()
 
     const settled = await database.transaction((tx: typeof database) => {
-      const account = tx.selectFrom('accounts').select(['twitter_browser_handle', 'twitter_browser_needs_check', 'twitter_browser_needs_layout_check'])
-        .where('id', '=', accountId).executeTakeFirst()
-      if (account?.twitter_browser_handle?.toLowerCase() !== handle || account.twitter_browser_needs_check || account.twitter_browser_needs_layout_check)
-        throw new UserFacingError(workspaceQueueErrors.xOriginalAccount)
+      const sessions = tx.selectFrom('twitter_browser_sessions')
+        .select(['handle', 'needs_check', 'needs_layout_check'])
+        .where('account_id', '=', accountId)
+        .execute() as Array<{ handle: string | null, needs_check: boolean | number | null, needs_layout_check: boolean | number | null }>
+      const matchedSession = sessions.find(row => row.handle?.toLowerCase() === handle)
+      if (matchedSession) {
+        if (matchedSession.needs_check || matchedSession.needs_layout_check)
+          throw new UserFacingError(workspaceQueueErrors.xOriginalAccount)
+      }
+      else {
+        const account = tx.selectFrom('accounts').select(['twitter_browser_handle', 'twitter_browser_needs_check', 'twitter_browser_needs_layout_check'])
+          .where('id', '=', accountId).executeTakeFirst()
+        if (account?.twitter_browser_handle?.toLowerCase() !== handle || account.twitter_browser_needs_check || account.twitter_browser_needs_layout_check)
+          throw new UserFacingError(workspaceQueueErrors.xOriginalAccount)
+      }
       const row = tx.selectFrom('post_targets').selectAll().where('id', '=', targetId)
         .where('provider', '=', 'twitter').where('status', '=', 'failed').executeTakeFirst()
       const [target] = row ? bindRestoredTargets(tx, [row]) : []

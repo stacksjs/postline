@@ -7,10 +7,10 @@ export const xBrowserSessionClient = { locale: workspaceLocale, messages: worksp
 
 <script client>
 import { createI18n } from '@stacksjs/i18n/client'
-import type { TwitterBrowserSessionSnapshot } from '../../app/Services/Social/TwitterBrowserSession'
+import type { TwitterBrowserSessionSnapshot, TwitterBrowserSessionsPayload } from '../../app/Services/Social/TwitterBrowserSession'
 import type { XBrowserWindow } from '../functions/x-browser-window'
 import { requestJson } from '../functions/postline-client'
-import { openXBrowser, readXBrowserSession, withXBrowserProfile, xComposerWindowName, xListeningWindowName } from '../functions/x-browser-session'
+import { openXBrowser, readXBrowserSession, removeXBrowserProfile, withXBrowserProfile, xComposerWindowName, xListeningWindowName } from '../functions/x-browser-session'
 import { xBrowserWindow } from '../functions/x-browser-window'
 
 const { locale: language, messages: copy } = {{ xBrowserSessionClient }}
@@ -18,96 +18,155 @@ const words = createI18n({ locale: language, messages: { [language]: copy } })
 const numbers = new Intl.NumberFormat(language)
 const plural = new Intl.PluralRules(language)
 
+const bootstrap = workspaceBootstrapQuery()
 const xSessionDesktop = useNativeDesktop()
 const xBrowser = state<XBrowserWindow | null>(null)
-const xSession = state<TwitterBrowserSessionSnapshot | null>(null)
+const xSessions = state<TwitterBrowserSessionSnapshot[]>([])
 const xSessionBusy = state(false)
-const xSessionNeedsCheck = state(false)
-const xSessionFeedback = state('')
+const xSessionFeedback = state<Record<string, string>>({})
+const xGlobalFeedback = state('')
 
 const xSessionEndpoint = '/api/postline/twitter/browser-session'
 
-async function loadSession() {
+function setSessionFeedback(profile: string, text: string) {
+  xSessionFeedback.update(entries => ({ ...entries, [profile]: text }))
+}
+
+function applyPayload(data: TwitterBrowserSessionsPayload) {
+  const list = Array.isArray(data.sessions) && data.sessions.length ? data.sessions : [data]
+  xSessions.set(list)
+  for (const item of list) {
+    if (item.needsCheck) setSessionFeedback(item.profile, item.needsLayoutCheck ? copy.layout : copy.attentionBody)
+  }
+}
+
+async function loadSessions() {
   try {
     const { data } = await requestJson(xSessionEndpoint, { cache: 'no-store' }, copy.loadFailed)
-    xSession.set(data)
-    xSessionNeedsCheck.set(data.needsCheck)
-    if (data.needsCheck) xSessionFeedback.set(data.needsLayoutCheck ? copy.layout : copy.attentionBody)
+    applyPayload(data)
+    xGlobalFeedback.set('')
     return true
   }
   catch (error) {
-    xSessionFeedback.set(error instanceof Error ? error.message : copy.loadFailed)
+    xGlobalFeedback.set(error instanceof Error ? error.message : copy.loadFailed)
     return false
   }
+}
+
+function syncWorkspaceChannels() {
+  bootstrap.invalidate()
+  void bootstrap.refresh()
+  announceWorkspaceChange()
 }
 
 xSessionDesktop.onReady((host) => {
   const windowApi = xBrowserWindow(host)
   if (!windowApi) return
   xBrowser.set(windowApi)
-  void loadSession()
+  void loadSessions()
 })
 
-function refreshSession() {
-  if (xBrowser() && !xSessionBusy()) void loadSession()
+function refreshSessions() {
+  if (xBrowser() && !xSessionBusy()) void loadSessions()
 }
 
-useEventListener('postline:x-composer-health', refreshSession)
-useEventListener('postline:x-listening', refreshSession)
+useEventListener('postline:x-composer-health', refreshSessions)
+useEventListener('postline:x-listening', refreshSessions)
 
 function signInWindow(current: TwitterBrowserSessionSnapshot): string {
   if (current.listeningNeedsAttention) return xListeningWindowName(current.profile)
   return current.composerHealth === 'attention' ? xComposerWindowName(current.profile) : current.profile
 }
 
-function runSessionAction(work: () => Promise<void>) {
-  return withXBrowserProfile(async () => {
-    if (await loadSession()) await work()
-  }).catch(() => xSessionFeedback.set(copy.checkFailed))
+function sessionStatusLabel(item: TwitterBrowserSessionSnapshot): string {
+  if (!item.handle) return copy.notSignedIn
+  if (item.needsLayoutCheck || item.composerHealth === 'layout') return copy.statusLayout
+  if (item.needsCheck || item.composerHealth === 'attention') return copy.statusNeedsCheck
+  if (item.composerHealth === 'ready') return copy.statusReady
+  return copy.statusChecking
 }
 
-async function openSession() {
+function sessionStatusVariant(item: TwitterBrowserSessionSnapshot): 'success' | 'warning' | 'default' {
+  if (!item.handle) return 'default'
+  if (item.needsCheck || item.needsLayoutCheck || item.composerHealth === 'layout' || item.composerHealth === 'attention') return 'warning'
+  return item.composerHealth === 'ready' ? 'success' : 'default'
+}
+
+function findSession(profile: string): TwitterBrowserSessionSnapshot | undefined {
+  return xSessions().find(item => item.profile === profile)
+}
+
+function runSessionAction(work: () => Promise<void>, profile?: string) {
+  return withXBrowserProfile(async () => {
+    if (await loadSessions()) await work()
+  }).catch(() => {
+    if (profile) setSessionFeedback(profile, copy.checkFailed)
+    else xGlobalFeedback.set(copy.checkFailed)
+  })
+}
+
+async function addSession() {
   const windowApi = xBrowser()
-  const current = xSession()
-  if (!windowApi || !current || xSessionBusy()) return
+  if (!windowApi || xSessionBusy()) return
   xSessionBusy.set(true)
+  xGlobalFeedback.set('')
   try {
-    await openXBrowser(windowApi, current.profile, undefined, signInWindow(current))
-    xSessionFeedback.set(current.needsLayoutCheck ? copy.layout : copy.openHelp)
+    const { data } = await requestJson(xSessionEndpoint, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'create' }),
+    }, copy.addFailed)
+    applyPayload(data)
+    await openXBrowser(windowApi, data.profile, 'https://x.com/home', data.profile)
+    setSessionFeedback(data.profile, copy.openHelp)
   }
-  catch {
-    xSessionFeedback.set(copy.openFailed)
+  catch (error) {
+    xGlobalFeedback.set(error instanceof Error ? error.message : copy.addFailed)
   }
   finally {
     xSessionBusy.set(false)
   }
 }
 
-async function pauseReads(message: string, layout = false) {
-  xSessionNeedsCheck.set(true)
-  xSessionFeedback.set(message)
-  const current = xSession()
-  if (layout && current) xSession.set({ ...current, needsCheck: true, needsLayoutCheck: true })
+async function openSession(profile: string) {
+  const windowApi = xBrowser()
+  const current = findSession(profile)
+  if (!windowApi || !current || xSessionBusy()) return
+  xSessionBusy.set(true)
   try {
-    const { data } = await requestJson(xSessionEndpoint, { method: 'POST', body: JSON.stringify({ needs_check: true, needs_layout_check: layout }) }, copy.saveFailed)
-    xSession.set(data)
+    await openXBrowser(windowApi, current.profile, undefined, signInWindow(current))
+    setSessionFeedback(profile, current.needsLayoutCheck ? copy.layout : copy.openHelp)
   }
   catch {
-    xSessionFeedback.set(`${message} ${copy.saveFailed}`)
+    setSessionFeedback(profile, copy.openFailed)
+  }
+  finally {
+    xSessionBusy.set(false)
+  }
+}
+
+async function pauseReads(profile: string, message: string, layout = false) {
+  setSessionFeedback(profile, message)
+  try {
+    const { data } = await requestJson(xSessionEndpoint, {
+      method: 'POST',
+      body: JSON.stringify({ profile, needs_check: true, needs_layout_check: layout }),
+    }, copy.saveFailed)
+    applyPayload(data)
+  }
+  catch {
+    setSessionFeedback(profile, `${message} ${copy.saveFailed}`)
   }
 }
 
 async function returnToX(browser: XBrowserWindow, profile: string, reason: 'needs-attention' | 'signed-out', name = profile) {
-  const paused = pauseReads(reason === 'needs-attention'
-    ? copy.attention
-    : copy.signInFirst)
+  const paused = pauseReads(profile, reason === 'needs-attention' ? copy.attention : copy.signInFirst)
   await openXBrowser(browser, profile, undefined, name).catch(() => {})
   await paused
 }
 
-async function checkSignIn() {
+async function checkSignIn(profile: string) {
   const windowApi = xBrowser()
-  const current = xSession()
+  const current = findSession(profile)
   if (!windowApi || !current || xSessionBusy()) return
   xSessionBusy.set(true)
   try {
@@ -118,30 +177,58 @@ async function checkSignIn() {
       return
     }
     if (status.state === 'unavailable') {
-      xSessionFeedback.set(copy.checkReady)
+      setSessionFeedback(profile, copy.checkReady)
       return
     }
     if (status.state === 'connected' && current.needsLayoutCheck && (!status.posts || status.readIssue)) {
-      xSessionFeedback.set(copy.layout)
+      setSessionFeedback(profile, copy.layout)
       return
     }
 
     const body = status.state === 'connected'
-      ? { handle: status.handle, checked_layout: current.needsLayoutCheck }
-      : { signed_out: true }
+      ? { profile, handle: status.handle, checked_layout: current.needsLayoutCheck }
+      : { profile, signed_out: true }
     const { data } = await requestJson(xSessionEndpoint, { method: 'POST', body: JSON.stringify(body) }, copy.saveFailed)
-    xSession.set(data)
-    xSessionNeedsCheck.set(data.needsCheck)
+    applyPayload(data)
     if (status.state === 'signed-out') {
-      xSessionFeedback.set(data.needsCheck ? copy.signInFirst : copy.signedOut)
+      setSessionFeedback(profile, data.needsCheck ? copy.signInFirst : copy.signedOut)
       if (data.needsCheck) await openXBrowser(windowApi, current.profile, undefined, name).catch(() => {})
+      syncWorkspaceChannels()
       return
     }
     if (name !== current.profile) await windowApi._call('destroy', undefined, name).catch(() => {})
-    xSessionFeedback.set(words.t('signedIn', { handle: data.handle }))
+    setSessionFeedback(profile, words.t('signedIn', { handle: data.handle }))
+    syncWorkspaceChannels()
   }
   catch (error) {
-    xSessionFeedback.set(error instanceof Error ? error.message : copy.checkFailed)
+    setSessionFeedback(profile, error instanceof Error ? error.message : copy.checkFailed)
+  }
+  finally {
+    xSessionBusy.set(false)
+  }
+}
+
+async function removeSession(profile: string) {
+  const host = xSessionDesktop()
+  const current = findSession(profile)
+  if (!host || !current || xSessionBusy()) return
+  xSessionBusy.set(true)
+  try {
+    const removed = await removeXBrowserProfile(host, profile)
+    if (removed === 'busy') {
+      setSessionFeedback(profile, copy.removeBusy)
+      return
+    }
+    const { data } = await requestJson(xSessionEndpoint, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'remove', profile }),
+    }, copy.removeFailed)
+    applyPayload(data)
+    xGlobalFeedback.set(copy.removed)
+    syncWorkspaceChannels()
+  }
+  catch (error) {
+    setSessionFeedback(profile, error instanceof Error ? error.message : copy.removeFailed)
   }
   finally {
     xSessionBusy.set(false)
@@ -156,91 +243,89 @@ async function readConfirmedSession(browser: XBrowserWindow, profile: string, ha
   }
   if (result.state === 'connected') {
     if (result.handle.toLowerCase() === handle.toLowerCase()) return result
-    await pauseReads(copy.differentAccount)
+    await pauseReads(profile, copy.differentAccount)
     return
   }
-  xSessionFeedback.set(copy.importReady)
+  setSessionFeedback(profile, copy.importReady)
 }
 
-async function openReadPage(page: 'profile' | 'mentions') {
+async function openReadPage(profile: string, page: 'profile' | 'mentions') {
   const windowApi = xBrowser()
-  const current = xSession()
-  if (!windowApi || !current?.handle || xSessionBusy() || xSessionNeedsCheck()) return
+  const current = findSession(profile)
+  if (!windowApi || !current?.handle || xSessionBusy() || current.needsCheck) return
   const url = page === 'profile'
     ? 'https://x.com/' + encodeURIComponent(current.handle)
     : 'https://x.com/notifications/mentions'
   xSessionBusy.set(true)
   try {
-    // Craft reuses a named window without replacing its page. On a cold
-    // launch it opens the destination directly in the same WebKit store.
     await openXBrowser(windowApi, current.profile, url)
     const confirmed = await readConfirmedSession(windowApi, current.profile, current.handle, 'sign-in')
     if (!confirmed) return
     await windowApi._call('loadURL', { url }, current.profile)
-    xSessionFeedback.set(page === 'profile' ? copy.profileOpened : copy.mentionsOpened)
+    setSessionFeedback(profile, page === 'profile' ? copy.profileOpened : copy.mentionsOpened)
   }
   catch {
-    xSessionFeedback.set(copy.pageOpenFailed)
+    setSessionFeedback(profile, copy.pageOpenFailed)
   }
   finally {
     xSessionBusy.set(false)
   }
 }
 
-async function captureMetrics() {
+async function captureMetrics(profile: string) {
   const windowApi = xBrowser()
-  const current = xSession()
-  if (!windowApi || !current?.handle || xSessionBusy() || xSessionNeedsCheck()) return
+  const current = findSession(profile)
+  if (!windowApi || !current?.handle || xSessionBusy() || current.needsCheck) return
   xSessionBusy.set(true)
   try {
     const result = await readConfirmedSession(windowApi, current.profile, current.handle, 'metrics')
     if (!result) return
     const { data } = await requestJson(`${xSessionEndpoint}/metrics`, {
       method: 'POST',
-      body: JSON.stringify({ handle: result.handle, measurements: result.measurements }),
+      body: JSON.stringify({ profile, handle: result.handle, measurements: result.measurements }),
     }, copy.saveEngagementFailed)
-    xSessionFeedback.set(data.synced
+    setSessionFeedback(profile, data.synced
       ? words.t(plural.select(data.synced) === 'one' ? 'metricsOne' : 'metricsMany', { count: numbers.format(data.synced) })
       : copy.noMatches)
   }
   catch (error) {
-    xSessionFeedback.set(error instanceof Error ? error.message : copy.readEngagementFailed)
+    setSessionFeedback(profile, error instanceof Error ? error.message : copy.readEngagementFailed)
   }
   finally {
     xSessionBusy.set(false)
   }
 }
 
-async function captureListening() {
+async function captureListening(profile: string) {
   const windowApi = xBrowser()
-  const current = xSession()
-  if (!windowApi || !current?.handle || xSessionBusy() || xSessionNeedsCheck()) return
+  const current = findSession(profile)
+  if (!windowApi || !current?.handle || xSessionBusy() || current.needsCheck) return
   xSessionBusy.set(true)
   try {
     const result = await readConfirmedSession(windowApi, current.profile, current.handle, 'listening')
     if (!result) return
     if (result.readIssue === 'layout') {
-      await pauseReads(copy.layout, true)
+      await pauseReads(profile, copy.layout, true)
       return
     }
     if (result.readIssue === 'loading') {
-      xSessionFeedback.set(copy.importReady)
+      setSessionFeedback(profile, copy.importReady)
       return
     }
     if (!result.posts) {
-      xSessionFeedback.set(copy.openMentions)
+      setSessionFeedback(profile, copy.openMentions)
       return
     }
     const { data } = await requestJson(`${xSessionEndpoint}/listening`, {
       method: 'POST',
-      body: JSON.stringify({ handle: result.handle, posts: result.posts }),
+      body: JSON.stringify({ profile, handle: result.handle, posts: result.posts }),
     }, copy.importFailed)
-    xSessionFeedback.set(data.watches
+    setSessionFeedback(profile, data.watches
       ? words.t(plural.select(data.created) === 'one' ? 'mentionsOne' : 'mentionsMany', { count: numbers.format(data.created) })
       : copy.createWatch)
   }
   catch (error) {
-    xSessionFeedback.set(error instanceof Error ? error.message : copy.importFailed)
+    setSessionFeedback(profile, error instanceof Error ? error.message : copy.importFailed)
   }
   finally {
     xSessionBusy.set(false)
@@ -251,21 +336,39 @@ async function captureListening() {
 <template>
   <section aria-labelledby="x-browser-session-title" :if="xBrowser()">
     <Card padding="sm" className="shadow-sm">
-      <div class="grid gap-2">
-        <h2 class="m-0 font-semibold text-ink text-sm" id="x-browser-session-title">{{ xBrowserSessionText.title }}</h2>
-        <p class="m-0 text-body text-xs">{{ xBrowserSessionText.description }}</p>
-        <p class="m-0 text-muted text-xs" :show="xSession()?.handle" :text="xSession()?.handle ? words.t('lastConfirmed', { handle: xSession().handle }) : ''"></p>
-        <div class="flex flex-wrap gap-2 items-center">
-          <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.open }}" :disabled="!xSession() || xSessionBusy()" @click="runSessionAction(openSession)" />
-          <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.check }}" :disabled="!xSession() || xSessionBusy()" @click="runSessionAction(checkSignIn)" />
-          <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.metrics }}" :show="xSession()?.handle" :disabled="xSessionBusy() || xSessionNeedsCheck()" @click="runSessionAction(captureMetrics)" />
-          <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.mentions }}" :show="xSession()?.handle" :disabled="xSessionBusy() || xSessionNeedsCheck()" @click="runSessionAction(captureListening)" />
-          <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.profile }}" :show="xSession()?.handle" :disabled="xSessionBusy() || xSessionNeedsCheck()" @click="runSessionAction(() => openReadPage('profile'))" />
-          <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.openMentionsPage }}" :show="xSession()?.handle" :disabled="xSessionBusy() || xSessionNeedsCheck()" @click="runSessionAction(() => openReadPage('mentions'))" />
-          <a class="text-info text-xs underline" href="https://help.x.com/en/rules-and-policies/x-automation" target="_blank" rel="noopener noreferrer">{{ xBrowserSessionText.rules }}</a>
+      <div class="grid gap-3">
+        <header class="flex flex-wrap gap-2 items-start justify-between">
+          <div class="grid gap-1">
+            <h2 class="m-0 font-semibold text-ink text-sm" id="x-browser-session-title">{{ xBrowserSessionText.title }}</h2>
+            <p class="m-0 text-body text-xs">{{ xBrowserSessionText.description }}</p>
+          </div>
+          <div class="flex flex-wrap gap-2 items-center">
+            <Button variant="secondary" size="xs" :disabled="xSessionBusy()" @click="runSessionAction(addSession)" data-x-browser-add>{{ xBrowserSessionText.addAccount }}</Button>
+            <a class="text-info text-xs underline" href="https://help.x.com/en/rules-and-policies/x-automation" target="_blank" rel="noopener noreferrer">{{ xBrowserSessionText.rules }}</a>
+          </div>
+        </header>
+
+        <p class="m-0 text-body text-xs" role="status" :show="xGlobalFeedback()" :text="xGlobalFeedback()"></p>
+
+        <div class="grid gap-2.5" data-x-browser-sessions>
+          <article class="grid gap-2 p-3 bg-panel-2 border border-line rounded-xl" x-for="session in xSessions()" :key="session.profile" :data-x-browser-profile="session.profile">
+            <div class="flex flex-wrap gap-2 items-center justify-between">
+              <span class="font-semibold text-ink text-xs" :text="session.handle ? '@' + session.handle : copy.notSignedIn"></span>
+              <Badge size="sm" :variant="sessionStatusVariant(session)">{{ sessionStatusLabel(session) }}</Badge>
+            </div>
+            <div class="flex flex-wrap gap-2 items-center">
+              <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.open }}" :disabled="xSessionBusy()" @click="runSessionAction(() => openSession(session.profile), session.profile)" />
+              <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.check }}" :disabled="xSessionBusy()" @click="runSessionAction(() => checkSignIn(session.profile), session.profile)" />
+              <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.metrics }}" :show="Boolean(session.handle)" :disabled="xSessionBusy() || session.needsCheck" @click="runSessionAction(() => captureMetrics(session.profile), session.profile)" />
+              <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.mentions }}" :show="Boolean(session.handle)" :disabled="xSessionBusy() || session.needsCheck" @click="runSessionAction(() => captureListening(session.profile), session.profile)" />
+              <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.profile }}" :show="Boolean(session.handle)" :disabled="xSessionBusy() || session.needsCheck" @click="runSessionAction(() => openReadPage(session.profile, 'profile'), session.profile)" />
+              <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.openMentionsPage }}" :show="Boolean(session.handle)" :disabled="xSessionBusy() || session.needsCheck" @click="runSessionAction(() => openReadPage(session.profile, 'mentions'), session.profile)" />
+              <Button variant="ghost" size="xs" label="{{ xBrowserSessionText.removeAccount }}" :show="Boolean(session.handle) || !session.isPrimary" :disabled="xSessionBusy()" @click="runSessionAction(() => removeSession(session.profile), session.profile)" />
+            </div>
+            <p class="m-0 text-body text-xs" role="status" :show="Boolean(xSessionFeedback()[session.profile])" :text="xSessionFeedback()[session.profile] || ''"></p>
+            <p class="m-0 text-warning text-xs" role="status" :show="session.composerHealth === 'layout'">{{ xBrowserSessionText.composerLayout }}</p>
+          </article>
         </div>
-        <p class="m-0 text-body text-xs" role="status" :show="xSessionFeedback()" :text="xSessionFeedback()"></p>
-        <p class="m-0 text-body text-xs" role="status" :show="xSession()?.composerHealth === 'layout'">{{ xBrowserSessionText.composerLayout }}</p>
       </div>
     </Card>
   </section>

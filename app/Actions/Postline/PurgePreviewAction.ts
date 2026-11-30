@@ -18,6 +18,14 @@ function parseOlderThanDays(value: unknown): number | undefined {
   return raw ? Number(raw) : undefined
 }
 
+/** `?accounts=1,2,3` → numeric identity IDs; empty means all connected accounts on the selected providers. */
+function parseIdentityIds(value: unknown): number[] | undefined {
+  const raw = String(value || '').trim()
+  if (!raw) return undefined
+  const ids = raw.split(',').map(part => Number(part.trim())).filter(id => Number.isSafeInteger(id) && id > 0)
+  return ids.length ? ids : undefined
+}
+
 export default new Action({
   name: 'Postline Purge Preview',
   description: 'Count what a bulk post deletion would remove, without deleting anything.',
@@ -30,6 +38,7 @@ export default new Action({
       const result = await postPurge.preview({
         scope,
         providers: parseProviders(request.get('providers')),
+        identityIds: parseIdentityIds(request.get('accounts')),
         olderThanDays: parseOlderThanDays(request.get('older_than_days')),
       })
 

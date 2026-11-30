@@ -7,22 +7,34 @@ export const channelsClient = { locale: workspaceLocale, messages: channelsText 
 
 <script client>
 import type { PurgeProgress, PurgeProviderResult, PurgeResult, PurgeScope } from '../../app/Services/Social/PurgeService'
+import type { AccountStatus } from '../functions/social-client'
 import { createI18n } from '@stacksjs/i18n/client'
+import { providerIcon, providerLabel } from '../functions/networks'
 import { requestJson } from '../functions/postline-client'
+import { formatHandle } from '../functions/social-client'
 
 const { locale, messages: copy } = {{ channelsClient }}
 const words = createI18n({ locale, messages: { [locale]: copy } })
 const numbers = new Intl.NumberFormat(locale)
 const plural = new Intl.PluralRules(locale)
 
+const PURGEABLE_NETWORKS = ['bluesky', 'twitter', 'mastodon', 'linkedin', 'threads'] as const
+
 interface CleanupPreview {
   scope: PurgeScope
   providers: string[]
+  accountIds: number[]
+  olderThanDays: number | null
   result: PurgeResult
 }
 
+const bootstrap = workspaceBootstrapQuery()
 const scope = state<PurgeScope>('tracked')
-const providers = state(['bluesky', 'twitter', 'mastodon', 'linkedin'])
+const providers = state<string[]>(['bluesky', 'twitter', 'mastodon', 'linkedin'])
+const selectedAccountIds = state<number[]>([])
+const accountSelectionTouched = state(false)
+const useAgeLimit = state(false)
+const olderThanDaysText = state('30')
 const preview = state<CleanupPreview | null>(null)
 const previewing = state(false)
 const confirmation = state('')
@@ -31,11 +43,44 @@ const feedback = state({ text: '', error: false })
 const rows = state<PurgeProviderResult[]>([])
 const startStage = state<'confirming' | 'starting' | null>(null)
 const runId = state('')
+const runProgress = state<PurgeProgress | null>(null)
+const hasRemainingBatch = state(false)
 const cancelling = state(false)
 const selectionLocked = derived(() => Boolean(startStage() || runId()))
 let previewRequest: AbortController | undefined
 let statusRequest: AbortController | undefined
 let disposed = false
+
+onMount(() => void bootstrap.load())
+
+const connectedPurgeAccounts = derived<AccountStatus[]>(() =>
+  (bootstrap.data()?.accounts ?? []).filter(account =>
+    account.connected && (PURGEABLE_NETWORKS as readonly string[]).includes(account.provider),
+  ),
+)
+
+effect(() => {
+  const accounts = connectedPurgeAccounts()
+  if (!accounts.length || accountSelectionTouched()) return
+  selectedAccountIds.set(accounts.map(account => account.id))
+})
+
+const hasSelection = derived(() => {
+  const accounts = connectedPurgeAccounts()
+  return accounts.length ? selectedAccountIds().length > 0 : providers().length > 0
+})
+
+const effectiveOlderThanDays = derived<number | null>(() => {
+  if (!useAgeLimit()) return null
+  const days = Math.floor(Number(olderThanDaysText()))
+  return Number.isFinite(days) && days >= 1 ? days : null
+})
+
+const progressPercent = derived(() => {
+  const current = runProgress()
+  if (!current || !current.limit) return 0
+  return Math.min(100, Math.round(((current.deleted + current.failed) / current.limit) * 100))
+})
 
 const mayDelete = derived(() => {
   const result = preview()?.result
@@ -44,7 +89,7 @@ const mayDelete = derived(() => {
 })
 
 const hint = derived(() => {
-  if (!providers().length) return copy.selectAccount
+  if (!hasSelection()) return copy.selectAccount
   const result = preview()?.result
   if (!result) return copy.previewSelection
   if (result.matched === 0) return copy.noMatches
@@ -55,20 +100,26 @@ const hint = derived(() => {
 function capNote(row: PurgeProviderResult): string {
   if (row.dailyLimit) {
     return words.t(row.truncated ? 'dailyTruncated' : 'dailyLimit', {
-      network: row.provider, limit: numbers.format(row.dailyLimit.limit), remaining: numbers.format(row.dailyLimit.remaining),
+      network: providerLabel(row.provider), limit: numbers.format(row.dailyLimit.limit), remaining: numbers.format(row.dailyLimit.remaining),
     })
   }
   return row.truncated ? copy.capped : ''
 }
 
 const purgeRows = derived(() => rows().map(row => ({
-  heading: row.handle ? `${row.provider} — ${row.handle}` : row.provider,
+  heading: row.handle ? `${providerLabel(row.provider)} — ${formatHandle(row.provider, row.handle)}` : providerLabel(row.provider),
+  transport: row.transport,
   detail: row.skippedReason
     || (!row.supported || !row.connected
       ? copy.unavailable
       : words.t(plural.select(row.matched) === 'one' ? 'wouldDeleteOne' : 'wouldDeleteMany', {
           count: numbers.format(row.matched), limit: capNote(row),
         })),
+  samples: (row.sample || []).slice(0, 3).map(item => ({
+    uri: item.uri,
+    text: (item.text || item.uri).trim().slice(0, 140),
+    date: item.postedAt ? new Date(item.postedAt).toLocaleDateString(locale) : '',
+  })),
 })))
 
 function reportFailure(error: unknown) {
@@ -79,6 +130,7 @@ function clearPreview() {
   preview.set(null)
   confirmation.set('')
   feedback.set({ text: '', error: false })
+  hasRemainingBatch.set(false)
 }
 
 function invalidatePreview() {
@@ -104,6 +156,40 @@ function setProvider(provider: string, event: Event) {
   invalidatePreview()
 }
 
+function toggleAccount(id: number, event: Event) {
+  if (selectionLocked()) return
+  const checked = (event.currentTarget as HTMLInputElement).checked
+  accountSelectionTouched.set(true)
+  selectedAccountIds.update(values => checked ? [...new Set([...values, id])] : values.filter(value => value !== id))
+  invalidatePreview()
+}
+
+function selectAllAccounts() {
+  if (selectionLocked()) return
+  accountSelectionTouched.set(true)
+  selectedAccountIds.set(connectedPurgeAccounts().map(account => account.id))
+  invalidatePreview()
+}
+
+function clearAllAccounts() {
+  if (selectionLocked()) return
+  accountSelectionTouched.set(true)
+  selectedAccountIds.set([])
+  invalidatePreview()
+}
+
+function setAgeMode(limited: boolean) {
+  if (selectionLocked() || useAgeLimit() === limited) return
+  useAgeLimit.set(limited)
+  invalidatePreview()
+}
+
+function setOlderThanDays(event: Event) {
+  if (selectionLocked()) return
+  olderThanDaysText.set((event.currentTarget as HTMLInputElement).value)
+  invalidatePreview()
+}
+
 onUnmounted(() => {
   disposed = true
   previewRequest?.abort()
@@ -112,7 +198,13 @@ onUnmounted(() => {
 
 async function loadPreview() {
   const selectedScope = scope()
-  const selectedProviders = [...providers()]
+  const accounts = connectedPurgeAccounts()
+  const selectedAccounts = accounts.length ? accounts.filter(account => selectedAccountIds().includes(account.id)) : []
+  const selectedProviders = accounts.length
+    ? [...new Set(selectedAccounts.map(account => account.provider))]
+    : [...providers()]
+  const accountIds = selectedAccounts.map(account => account.id)
+  const olderThanDays = effectiveOlderThanDays()
   if (!selectedProviders.length || previewing() || selectionLocked()) return
 
   clearPreview()
@@ -123,9 +215,11 @@ async function loadPreview() {
   summary.set(copy.counting)
   try {
     const query = new URLSearchParams({ scope: selectedScope, providers: selectedProviders.join(',') })
+    if (accountIds.length) query.set('accounts', accountIds.join(','))
+    if (olderThanDays) query.set('older_than_days', String(olderThanDays))
     const { data: result } = await requestJson(`/api/postline/purge/preview?${query}`, { signal: request.signal }, copy.previewFailed)
     if (request.signal.aborted) return
-    preview.set({ scope: selectedScope, providers: selectedProviders, result })
+    preview.set({ scope: selectedScope, providers: selectedProviders, accountIds, olderThanDays, result })
     rows.set(result.providers)
     summary.set(words.t(plural.select(result.matched) === 'one' ? 'matchesOne' : 'matchesMany', { count: numbers.format(result.matched) }))
   }
@@ -161,6 +255,8 @@ async function startPurge() {
     const body = new FormData()
     body.set('scope', approved.scope)
     body.set('providers', approved.providers.join(','))
+    if (approved.accountIds.length) body.set('accounts', approved.accountIds.join(','))
+    if (approved.olderThanDays) body.set('older_than_days', String(approved.olderThanDays))
     body.set('confirmation', approved.result.confirmation)
     body.set('preview_token', token)
     const { data: run } = await requestJson('/api/postline/purge', { method: 'POST', body }, copy.deletionFailed)
@@ -178,6 +274,7 @@ async function startPurge() {
 }
 
 function showProgress(run: PurgeProgress) {
+  runProgress.set(run)
   const failed = run.failed ? words.t('deleteProgressFailed', { failed: numbers.format(run.failed) }) : ''
   const progress = words.t('deleteProgress', { deleted: numbers.format(run.deleted), limit: numbers.format(run.limit) })
   summary.set(progress + failed + (run.status === 'running' ? '…' : '.'))
@@ -185,7 +282,10 @@ function showProgress(run: PurgeProgress) {
 
   runId.set('')
   cancelling.set(false)
-  if (run.result) rows.set(run.result.providers)
+  if (run.result) {
+    rows.set(run.result.providers)
+    hasRemainingBatch.set(run.result.providers.some(provider => provider.truncated))
+  }
   if (run.status === 'failed') {
     reportFailure(run.error || copy.deletionFailed)
     return
@@ -261,8 +361,43 @@ async function cancelPurge() {
     </fieldset>
 
     <fieldset class="grid gap-2 m-0 p-0 border-0" :disabled="selectionLocked()">
-      <legend class="mb-1 p-0 font-semibold text-muted text-xs">{{ channelsText.accounts }}</legend>
-      <div class="flex flex-wrap gap-3">
+      <legend class="mb-1 p-0 font-semibold text-muted text-xs">{{ channelsText.ageFilter }}</legend>
+      <div class="flex flex-wrap gap-3 items-center text-ui">
+        <label class="inline-flex gap-2 items-center cursor-pointer">
+          <input type="radio" name="purge-age" value="all" checked :checked="!useAgeLimit()" @change="setAgeMode(false)">
+          <span>{{ channelsText.ageEverything }}</span>
+        </label>
+        <label class="inline-flex gap-2 items-center cursor-pointer">
+          <input type="radio" name="purge-age" value="older" :checked="useAgeLimit()" @change="setAgeMode(true)">
+          <span>{{ channelsText.ageOlderThan }}</span>
+        </label>
+        <div class="inline-flex gap-1.5 items-center" x-show="useAgeLimit()">
+          <input class="px-2 h-8 w-20 text-ink text-ui bg-panel border border-field-line rounded-lg" type="number" min="1" max="3650" step="1" :value="olderThanDaysText()" @input="setOlderThanDays($event)" aria-label="{{ channelsText.ageOlderThan }}">
+          <span class="text-muted text-xs">{{ channelsText.ageDaysUnit }}</span>
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class="grid gap-2 m-0 p-0 border-0" :disabled="selectionLocked()">
+      <div class="flex flex-wrap gap-2 items-center justify-between">
+        <legend class="p-0 font-semibold text-muted text-xs">{{ channelsText.accounts }}</legend>
+        <div class="flex gap-2 items-center" x-show="connectedPurgeAccounts().length > 1">
+          <Button variant="ghost" size="xs" @click="selectAllAccounts">{{ channelsText.selectAllAccounts }}</Button>
+          <Button variant="ghost" size="xs" @click="clearAllAccounts">{{ channelsText.clearAccounts }}</Button>
+        </div>
+      </div>
+
+      <div class="grid gap-1.5 sm:grid-cols-2" x-show="connectedPurgeAccounts().length" data-purge-accounts>
+        <label class="flex gap-2 items-center p-2.5 text-ui bg-panel-2 border border-line rounded-xl cursor-pointer" x-for="account in connectedPurgeAccounts()" :key="account.id">
+          <input type="checkbox" :value="account.id" :checked="selectedAccountIds().includes(account.id)" @change="toggleAccount(account.id, $event)" data-purge-account>
+          <span class="shrink-0 h-4 w-4 text-ink" :class="providerIcon(account.provider)" aria-hidden="true"></span>
+          <span class="min-w-0 text-ink text-xs truncate" :text="formatHandle(account.provider, account.handle)"></span>
+          <Badge size="sm" variant="default" className="shrink-0 ml-auto" :show="account.transport === 'browser'">{{ channelsText.browserBadge }}</Badge>
+          <Badge size="sm" variant="default" className="shrink-0 ml-auto" :show="account.accountKind === 'organization'">{{ channelsText.pageBadge }}</Badge>
+        </label>
+      </div>
+
+      <div class="flex flex-wrap gap-3" x-show="!connectedPurgeAccounts().length">
         <label class="inline-flex gap-2 items-center text-ui">
           <input type="checkbox" value="bluesky" checked :checked="providers().includes('bluesky')" @change="setProvider('bluesky', $event)" data-purge-provider> Bluesky
         </label>
@@ -275,22 +410,43 @@ async function cancelPurge() {
         <label class="inline-flex gap-2 items-center text-ui">
           <input type="checkbox" value="linkedin" checked :checked="providers().includes('linkedin')" @change="setProvider('linkedin', $event)" data-purge-provider> LinkedIn
         </label>
+        <label class="inline-flex gap-2 items-center text-ui">
+          <input type="checkbox" value="threads" :checked="providers().includes('threads')" @change="setProvider('threads', $event)" data-purge-provider> Threads
+        </label>
       </div>
       <p class="m-0 text-muted text-xs">{{ channelsText.deletionLimits }}</p>
     </fieldset>
 
     <div class="flex flex-wrap gap-3 items-center" data-purge-preview-actions>
-      <Button variant="secondary" size="sm" :disabled="selectionLocked() || !providers().length" :loading="previewing()" :label="previewing() ? copy.counting : copy.preview" @click="loadPreview">{{ channelsText.preview }}</Button>
+      <Button variant="secondary" size="sm" :disabled="selectionLocked() || !hasSelection()" :loading="previewing()" :label="previewing() ? copy.counting : copy.preview" @click="loadPreview">{{ channelsText.preview }}</Button>
       <span class="text-muted text-xs" role="status" :text="summary()" data-purge-summary>{{ channelsText.noPreview }}</span>
+    </div>
+
+    <div class="grid gap-1.5" x-show="Boolean(runId())" data-purge-progress>
+      <progress class="h-2 w-full accent-danger-solid" max="100" :value="progressPercent()"></progress>
     </div>
 
     <p class="m-0 text-success text-xs" role="status" data-purge-feedback :show="feedback().text && !feedback().error" :text="feedback().error ? '' : feedback().text"></p>
     <p class="m-0 text-danger text-xs" role="alert" data-purge-feedback :show="feedback().error" :text="feedback().error ? feedback().text : ''"></p>
 
+    <div class="flex flex-wrap gap-2 items-center p-3 text-ui bg-panel-2 border border-line rounded-xl" x-show="hasRemainingBatch() && !runId()">
+      <span class="flex-1 text-body text-xs">{{ channelsText.morePostsRemain }}</span>
+      <Button variant="secondary" size="xs" @click="loadPreview">{{ channelsText.previewNextBatch }}</Button>
+    </div>
+
     <div class="grid gap-2" :show="purgeRows().length" data-purge-results>
-      <div class="p-3 text-ui border border-line rounded-xl" x-for="row in purgeRows()">
-        <strong :text="row.heading"></strong>
-        <p class="my-1 text-muted" :text="row.detail"></p>
+      <div class="grid gap-1.5 p-3 text-ui border border-line rounded-xl" x-for="row in purgeRows()">
+        <div class="flex flex-wrap gap-2 items-center justify-between">
+          <strong :text="row.heading"></strong>
+          <Badge size="sm" variant="default" :show="row.transport === 'browser'">{{ channelsText.browserBadge }}</Badge>
+        </div>
+        <p class="m-0 text-muted text-xs" :text="row.detail"></p>
+        <ul class="grid gap-1 m-0 mt-1 pl-4 text-body text-xs" x-show="row.samples.length">
+          <li x-for="sample in row.samples" :key="sample.uri">
+            <span class="text-ink" :text="sample.text"></span>
+            <span class="ml-1.5 text-muted" x-show="sample.date" :text="sample.date"></span>
+          </li>
+        </ul>
       </div>
     </div>
 

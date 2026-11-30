@@ -15,7 +15,9 @@ export default new Action({
     if (!isDesktopAgent())
       return response.json({ ok: false, error: workspaceXBrowserErrors.desktopOnly }, { status: 404 })
     try {
-      const synced = await saveTwitterBrowserMetrics(request.get('handle'), request.get('measurements'))
+      const rawProfile = request.get('profile')
+      const profile = typeof rawProfile === 'string' && rawProfile.trim() ? rawProfile.trim() : undefined
+      const synced = await saveTwitterBrowserMetrics(request.get('handle'), request.get('measurements'), profile)
       return response.json({ ok: true, data: { synced } })
     }
     catch (error) {

@@ -1,6 +1,7 @@
 import type { BlueskySession, CrosspostTargetResult, ProviderPurgeAdapter, PublishContent, PublishedPost, SocialIdentityCredentials, TimelineResult } from '../../Support/Social/types'
 import { db } from '@stacksjs/database'
 import { env } from '@stacksjs/env'
+import { log } from '@stacksjs/logging'
 import type { PublicAccount } from '../../Support/Social/accounts'
 import { pickDefaultIdentity, toPublicAccount } from '../../Support/Social/accounts'
 import { fetchRemoteImage } from '../../Support/Social/image-input'
@@ -336,6 +337,8 @@ export class BlueskyService {
       })
 
       const publishedAt = now()
+      if (published.warnings?.length)
+        log.warn(`[postline] bluesky publish warnings post=${post.id} account=${identity.handle}: ${published.warnings.join(' ')}`)
       await database.updateTable('post_targets').set({
         status: 'published',
         published_at: publishedAt,
@@ -546,6 +549,16 @@ export class BlueskyService {
       handle: current.handle,
       listPage: cursor => run(async identity => (await this.driverFor(identity)).listAuthoredPosts(credentials(identity), { cursor })),
       deletePost: ref => run(async identity => (await this.driverFor(identity)).deletePost(credentials(identity), ref)),
+      deletePosts: refs => run(async (identity) => {
+        const driver = await this.driverFor(identity) as BlueskyDriver & {
+          deletePosts?: (cred: ReturnType<typeof credentials>, items: typeof refs) => Promise<void>
+        }
+        if (typeof driver.deletePosts === 'function') {
+          await driver.deletePosts(credentials(identity), refs)
+          return
+        }
+        for (const ref of refs) await driver.deletePost(credentials(identity), ref)
+      }),
     }
   }
 
@@ -651,7 +664,7 @@ export class BlueskyService {
 
     const values = {
       handle,
-      display_name: session.displayName || null,
+      display_name: session.displayName ?? options.expected?.display_name ?? null,
       provider: 'bluesky',
       external_id: session.did,
       auth_status: 'connected',

@@ -6,6 +6,8 @@ import { db } from '@stacksjs/database'
 import { env } from '@stacksjs/env'
 import { log } from '@stacksjs/logging'
 import { isUsableIdentity, pickDefaultIdentity, toPublicAccount } from '../../Support/Social/accounts'
+import { fetchRemoteImage } from '../../Support/Social/image-input'
+import { fetchLinkPreview } from '../../Support/Social/link-preview'
 import { LinkedInDriver } from './Drivers/LinkedInDriver'
 import { findIdentityRow, listIdentityRows, markIdentityExpired, revokeIdentityRow, unavailableAccountError, upsertIdentityRow, saveIdentityTokens } from './identities'
 import { resolveLinkedInVersion } from '../../Support/Social/linkedin-text'
@@ -277,15 +279,27 @@ export class LinkedInService {
       .executeTakeFirstOrThrow()
 
     try {
+      let external: { uri: string, title: string, description?: string, thumb?: { bytes: Uint8Array, mimeType: string } } | undefined
+      if (content?.external) {
+        external = { ...content.external }
+        if (!content.media?.length) {
+          const thumb = await this.cardThumbnail(content.external.uri)
+          if (thumb) external.thumb = thumb
+        }
+      }
+
       const published = await this.driver.publish({
         handle: identity.handle,
         did: identity.external_id || undefined,
         accessToken: identity.access_token || undefined,
       }, {
         text: post.body,
-        ...(content?.external ? { external: content.external } : {}),
+        ...(external ? { external } : {}),
         ...(content?.media?.length ? { media: content.media } : {}),
       })
+
+      if (published.warnings?.length)
+        log.warn(`[postline] linkedin publish warnings post=${post.id} account=${identity.handle}: ${published.warnings.join(' ')}`)
 
       const publishedAt = now()
       await database.updateTable('post_targets').set({
@@ -420,7 +434,7 @@ export class LinkedInService {
    */
   private async refreshIfExpiring(identity: SocialIdentityRow): Promise<SocialIdentityRow | undefined> {
     const cfg = (await this.config())
-    if (!identity.refresh_token || !cfg.clientId || !cfg.clientSecret) return identity
+    if (!identity.refresh_token || !cfg.clientId || (!cfg.publicClient && !cfg.clientSecret)) return identity
 
     return await refreshOnce(identity, {
       reload: async () => {
@@ -433,7 +447,7 @@ export class LinkedInService {
         )
         const refreshed = await this.driver.refreshAccessToken({
           clientId: cfg.clientId,
-          clientSecret: cfg.clientSecret,
+          clientSecret: cfg.clientSecret || '',
           refreshToken: String(current.refresh_token),
         })
         const nextExpiry = expiresAt(refreshed.expiresIn)
@@ -495,6 +509,18 @@ export class LinkedInService {
       account_id: accountId,
       social_driver_id: driver.id,
     }, { revive: options.revive })
+  }
+
+  private async cardThumbnail(uri: string): Promise<{ bytes: Uint8Array, mimeType: string } | null> {
+    try {
+      const preview = await fetchLinkPreview(uri)
+      if (!preview.image) return null
+      const image = await fetchRemoteImage(preview.image)
+      return image && image.bytes.length <= 8 * 1024 * 1024 ? image : null
+    }
+    catch {
+      return null
+    }
   }
 
   private async ensureDriver(): Promise<SocialDriverRow> {

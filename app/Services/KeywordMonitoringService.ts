@@ -415,8 +415,41 @@ export class KeywordMonitoringService {
       const account = tx.selectFrom('accounts')
         .select(['uuid', 'twitter_browser_handle', 'twitter_browser_needs_check', 'twitter_browser_needs_layout_check', 'twitter_browser_listening_attempted_at'])
         .where('id', '=', accountId).executeTakeFirst()
-      if (!account?.twitter_browser_handle || account.twitter_browser_needs_check || account.twitter_browser_needs_layout_check
-        || account.twitter_browser_listening_attempted_at > cutoff) return null
+      if (!account) return null
+
+      const primaryProfile = `postline-x-${account.uuid}`
+      const sessions = tx.selectFrom('twitter_browser_sessions')
+        .select(['id', 'profile', 'handle', 'needs_check', 'needs_layout_check', 'listening_attempted_at'])
+        .where('account_id', '=', accountId)
+        .orderBy('id', 'asc')
+        .execute() as Array<{ id: number, profile: string, handle: string | null, needs_check: boolean | number | null, needs_layout_check: boolean | number | null, listening_attempted_at: string | null }>
+
+      // Prefer a healthy session from twitter_browser_sessions (accounting for
+      // direct resets on accounts.twitter_browser_listening_attempted_at in tests).
+      let chosenProfile: string | null = null
+      let chosenHandle: string | null = null
+      let chosenSessionId: number | null = null
+
+      if (sessions.length) {
+        for (const session of sessions) {
+          const isPrimary = session.profile === primaryProfile
+          const handle = isPrimary ? (account.twitter_browser_handle ?? session.handle) : session.handle
+          const needsCheck = isPrimary ? Boolean(account.twitter_browser_needs_check) : Boolean(session.needs_check)
+          const needsLayout = isPrimary ? Boolean(account.twitter_browser_needs_layout_check) : Boolean(session.needs_layout_check)
+          const attemptedAt = isPrimary ? account.twitter_browser_listening_attempted_at : session.listening_attempted_at
+          if (!handle || needsCheck || needsLayout || (attemptedAt && attemptedAt > cutoff)) continue
+          chosenProfile = session.profile
+          chosenHandle = handle
+          chosenSessionId = session.id
+          break
+        }
+      }
+      else if (account.twitter_browser_handle && !account.twitter_browser_needs_check && !account.twitter_browser_needs_layout_check
+        && (!account.twitter_browser_listening_attempted_at || account.twitter_browser_listening_attempted_at <= cutoff)) {
+        chosenProfile = primaryProfile
+        chosenHandle = account.twitter_browser_handle
+      }
+      if (!chosenProfile || !chosenHandle) return null
 
       const eligible = tx.selectFrom('keyword_monitors').selectAll().where('account_id', '=', accountId)
         .where('status', '=', 'active').where('twitter_read_source', '=', 'browser').where('twitter_browser_background', '=', true)
@@ -426,13 +459,16 @@ export class KeywordMonitoringService {
 
       const token = uuid()
       const at = now()
-      tx.updateTable('accounts').set({ twitter_browser_listening_attempted_at: at }).where('id', '=', accountId).execute()
+      if (chosenProfile === primaryProfile)
+        tx.updateTable('accounts').set({ twitter_browser_listening_attempted_at: at }).where('id', '=', accountId).execute()
+      if (chosenSessionId)
+        tx.updateTable('twitter_browser_sessions').set({ listening_attempted_at: at, updated_at: at }).where('id', '=', chosenSessionId).execute()
       tx.updateTable('keyword_monitors').set({ twitter_browser_attempted_at: at, twitter_browser_claim: token })
         .where('id', '=', watch.id).execute()
       return {
         token,
-        profile: `postline-x-${account.uuid}`,
-        handle: account.twitter_browser_handle,
+        profile: chosenProfile,
+        handle: chosenHandle,
         query: browserSearchTerms(normalizeKeywords(watch.keywords), watch.match_mode),
       }
     }, sqliteWriteOptions())
@@ -448,9 +484,19 @@ export class KeywordMonitoringService {
     const accountId = await ensureAccount()
     const cutoff = sqliteTimestamp(new Date(Date.now() - BROWSER_SCAN_RESULT_WINDOW))
     const result = await database.transaction((tx: typeof database) => {
-      const account = tx.selectFrom('accounts').select(['twitter_browser_needs_check', 'twitter_browser_needs_layout_check'])
-        .where('id', '=', accountId).where('twitter_browser_handle', '=', handle).executeTakeFirst()
-      if (!account || account.twitter_browser_needs_check || account.twitter_browser_needs_layout_check) return null
+      const sessions = tx.selectFrom('twitter_browser_sessions')
+        .select(['handle', 'needs_check', 'needs_layout_check'])
+        .where('account_id', '=', accountId)
+        .execute() as Array<{ handle: string | null, needs_check: boolean | number | null, needs_layout_check: boolean | number | null }>
+      const matched = sessions.find(row => row.handle?.toLowerCase() === handle.toLowerCase())
+      if (matched) {
+        if (matched.needs_check || matched.needs_layout_check) return null
+      }
+      else {
+        const account = tx.selectFrom('accounts').select(['twitter_browser_needs_check', 'twitter_browser_needs_layout_check'])
+          .where('id', '=', accountId).where('twitter_browser_handle', '=', handle).executeTakeFirst()
+        if (!account || account.twitter_browser_needs_check || account.twitter_browser_needs_layout_check) return null
+      }
       const monitor = tx.selectFrom('keyword_monitors').selectAll().where('account_id', '=', accountId)
         .where('twitter_browser_claim', '=', token).where('twitter_browser_attempted_at', '>', cutoff)
         .where('status', '=', 'active').where('twitter_read_source', '=', 'browser').where('twitter_browser_background', '=', true)

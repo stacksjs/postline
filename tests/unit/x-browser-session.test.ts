@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { keywordMonitoring } from '../../app/Services/KeywordMonitoringService'
 import { postQueue } from '../../app/Services/Social/QueueService'
-import { rememberTwitterBrowserHandle, saveTwitterBrowserMetrics, twitterBrowserSession } from '../../app/Services/Social/TwitterBrowserSession'
+import { createTwitterBrowserSession, listTwitterBrowserSessions, localTwitterProfilesForErasure, rememberTwitterBrowserHandle, removeTwitterBrowserSession, resolveTwitterBrowserSessionByHandle, saveTwitterBrowserMetrics, twitterBrowserSession } from '../../app/Services/Social/TwitterBrowserSession'
+import { TwitterBrowserPurgeService } from '../../app/Services/Social/TwitterBrowserPurgeService'
 import { browserThreadAccounts, upsertIdentityRow } from '../../app/Services/Social/identities'
 import { ensureAccount } from '../../app/Services/Social/support'
 import { workspaceLocale, workspaceXBrowserErrors } from '../../app/Support/Localization/workspace'
@@ -473,6 +474,120 @@ describe('X session browser reads', () => {
         await db.unsafe('DELETE FROM posts WHERE id = ?', [id])
       }
       for (const id of identities) await db.unsafe('DELETE FROM social_identities WHERE id = ?', [id])
+      await rememberTwitterBrowserHandle(previous.handle)
+    }
+  })
+
+  test('supports multiple isolated X browser accounts simultaneously without expiring siblings', async () => {
+    const previous = await twitterBrowserSession()
+    const savedDesktop = process.env.POSTLINE_DESKTOP_AGENT
+    process.env.POSTLINE_DESKTOP_AGENT = '1'
+    const createdProfiles: string[] = []
+    try {
+      await rememberTwitterBrowserHandle('alpha_x_acct')
+      const first = (await resolveTwitterBrowserSessionByHandle('alpha_x_acct'))!
+      const secondSlot = await createTwitterBrowserSession()
+      createdProfiles.push(secondSlot.profile)
+      expect(secondSlot.profile).not.toBe(first.profile)
+      expect(secondSlot.profile).toMatch(/^postline-x-/)
+
+      await rememberTwitterBrowserHandle('beta_x_acct', { profile: secondSlot.profile })
+      const second = (await resolveTwitterBrowserSessionByHandle('beta_x_acct'))!
+      expect(second.profile).toBe(secondSlot.profile)
+      expect(second.handle).toBe('beta_x_acct')
+
+      const all = await listTwitterBrowserSessions()
+      expect(all.map(item => item.handle)).toContain('alpha_x_acct')
+      expect(all.map(item => item.handle)).toContain('beta_x_acct')
+
+      // Both browser identities stay connected simultaneously.
+      const rows = await db.selectFrom('social_identities')
+        .select(['handle', 'auth_status', 'auth_transport'])
+        .where('provider', '=', 'twitter')
+        .where('auth_transport', '=', 'browser')
+        .where('handle', 'in', ['alpha_x_acct', 'beta_x_acct'])
+        .execute()
+      expect(rows.sort((a: any, b: any) => a.handle.localeCompare(b.handle))).toEqual([
+        { handle: 'alpha_x_acct', auth_status: 'connected', auth_transport: 'browser' },
+        { handle: 'beta_x_acct', auth_status: 'connected', auth_transport: 'browser' },
+      ])
+
+      expect((await resolveTwitterBrowserSessionByHandle('alpha_x_acct'))?.profile).toBe(first.profile)
+      expect((await resolveTwitterBrowserSessionByHandle('beta_x_acct'))?.profile).toBe(secondSlot.profile)
+
+      const profilesForErasure = await localTwitterProfilesForErasure()
+      expect(profilesForErasure).toContain(first.profile)
+      expect(profilesForErasure).toContain(secondSlot.profile)
+
+      // Removing the second profile revokes only beta_x_acct and leaves alpha_x_acct connected.
+      await removeTwitterBrowserSession(secondSlot.profile)
+      expect(await resolveTwitterBrowserSessionByHandle('beta_x_acct')).toBeNull()
+      expect((await resolveTwitterBrowserSessionByHandle('alpha_x_acct'))?.handle).toBe('alpha_x_acct')
+    }
+    finally {
+      if (savedDesktop === undefined) delete process.env.POSTLINE_DESKTOP_AGENT
+      else process.env.POSTLINE_DESKTOP_AGENT = savedDesktop
+      for (const profile of createdProfiles) await removeTwitterBrowserSession(profile).catch(() => {})
+      await db.unsafe('DELETE FROM social_identities WHERE provider = ? AND auth_transport = ? AND handle IN (?, ?)', ['twitter', 'browser', 'alpha_x_acct', 'beta_x_acct'])
+      await rememberTwitterBrowserHandle(previous.handle)
+    }
+  })
+
+  test('TwitterBrowserPurgeService claims and settles headless list and delete work per profile', async () => {
+    const previous = await twitterBrowserSession()
+    const savedDesktop = process.env.POSTLINE_DESKTOP_AGENT
+    process.env.POSTLINE_DESKTOP_AGENT = '1'
+    const service = new TwitterBrowserPurgeService(5_000, 5_000)
+    try {
+      await rememberTwitterBrowserHandle('purge_x_acct')
+      const session = (await resolveTwitterBrowserSessionByHandle('purge_x_acct'))!
+
+      const listPromise = service.listAuthoredPosts('purge_x_acct', 50)
+      let work = service.claim()
+      for (let i = 0; i < 20 && !work; i++) {
+        await Bun.sleep(10)
+        work = service.claim()
+      }
+      expect(work).toMatchObject({ operation: 'list', profile: session.profile, handle: 'purge_x_acct', maxPosts: 50 })
+      expect(await service.settle(work!.token, {
+        state: 'listed',
+        posts: [
+          { id: '1888000111222', text: 'first post', postedAt: '2025-05-01T10:00:00.000Z' },
+          { id: '1888000111223', text: 'second post' },
+        ],
+      })).toBe(true)
+
+      const listed = await listPromise
+      expect(listed.posts).toEqual([
+        { uri: '1888000111222', cid: '1888000111222', text: 'first post', postedAt: '2025-05-01T10:00:00.000Z', url: 'https://x.com/purge_x_acct/status/1888000111222' },
+        { uri: '1888000111223', cid: '1888000111223', text: 'second post', postedAt: undefined, url: 'https://x.com/purge_x_acct/status/1888000111223' },
+      ])
+
+      const delPromise = service.deletePost('purge_x_acct', '1888000111222')
+      let delWork = service.claim()
+      for (let i = 0; i < 20 && !delWork; i++) {
+        await Bun.sleep(10)
+        delWork = service.claim()
+      }
+      expect(delWork).toMatchObject({ operation: 'delete', profile: session.profile, handle: 'purge_x_acct', tweetId: '1888000111222' })
+      expect(await service.settle(delWork!.token, { state: 'deleted' })).toBe(true)
+      await delPromise
+
+      // Attention result pauses only this profile and surfaces an error.
+      const attnPromise = service.deletePost('purge_x_acct', '1888000111223')
+      let attnWork = service.claim()
+      for (let i = 0; i < 20 && !attnWork; i++) {
+        await Bun.sleep(10)
+        attnWork = service.claim()
+      }
+      expect(await service.settle(attnWork!.token, { state: 'attention' })).toBe(true)
+      await expect(attnPromise).rejects.toThrow()
+      expect((await resolveTwitterBrowserSessionByHandle('purge_x_acct'))?.needsCheck).toBe(true)
+    }
+    finally {
+      if (savedDesktop === undefined) delete process.env.POSTLINE_DESKTOP_AGENT
+      else process.env.POSTLINE_DESKTOP_AGENT = savedDesktop
+      await db.unsafe('DELETE FROM social_identities WHERE provider = ? AND auth_transport = ? AND handle = ?', ['twitter', 'browser', 'purge_x_acct'])
       await rememberTwitterBrowserHandle(previous.handle)
     }
   })

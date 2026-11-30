@@ -518,7 +518,7 @@ export class WorkspaceArchiveService {
 
       for (const table of [
         'blog_posts', 'draft_feed_entries', 'draft_feeds', 'posting_slots', 'recurring_posts',
-        'campaign_posts', 'launch_campaigns', 'post_targets', 'twitter_browser_dispatches',
+        'campaign_posts', 'launch_campaigns', 'post_targets', 'twitter_browser_dispatches', 'twitter_browser_sessions',
         'thread_publish_claims', 'social_operation_leases', 'posts', 'post_submissions',
         'post_webhook_deliveries', 'keyword_mentions', 'keyword_monitors', 'composer_presets',
         'tracked_links', 'inbox_mentions', 'dm_messages', 'dm_conversations', 'timeline_items',

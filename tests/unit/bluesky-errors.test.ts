@@ -194,4 +194,17 @@ describe('renewing a Bluesky session', () => {
     })
     expect(alerts.raise).not.toHaveBeenCalled()
   })
+
+  test('session refresh preserves saved display_name when refreshSession omits it', async () => {
+    await db.updateTable('social_identities').set({ display_name: 'Chris Breuer' }).where('id', '=', identityId).execute()
+    spyOn(BlueskyDriver.prototype, 'refreshSession').mockResolvedValue({
+      did, handle, accessJwt: 'fresh-access', refreshJwt: 'fresh-refresh',
+    })
+    expect(await read()).toBe('fresh-access')
+    expect(await findIdentityRow('bluesky', identityId)).toMatchObject({
+      display_name: 'Chris Breuer',
+      access_token: 'fresh-access',
+      refresh_token: 'fresh-refresh',
+    })
+  })
 })

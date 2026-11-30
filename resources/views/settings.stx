@@ -903,13 +903,15 @@ export const settingsAppearanceOptions = [
       if (dataBusy()) return
       await dataAction(async () => {
         const { data } = await requestJson('/api/postline/system', { cache: 'no-store' }, copy.checkLocalDataFailed)
-        const profile: string | null = data.localTwitterProfile
+        const profiles: string[] = Array.isArray(data.localTwitterProfiles) && data.localTwitterProfiles.length
+          ? data.localTwitterProfiles
+          : data.localTwitterProfile ? [data.localTwitterProfile] : []
         const path = '/assets/scripts/view-code.ts'
         const { loadWorkspaceErasure } = await import(path) as typeof import('../assets/scripts/view-code')
         const { eraseWorkspace } = await loadWorkspaceErasure()
-        await eraseWorkspace(confirmation, profile, desktop(), copy)
+        await eraseWorkspace(confirmation, profiles, desktop(), copy)
         deletePhrase.set('')
-        return profile ? copy.deleteDataAndProfileCompleted : copy.deleteDataCompleted
+        return profiles.length ? copy.deleteDataAndProfileCompleted : copy.deleteDataCompleted
       })
     }
 

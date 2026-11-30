@@ -851,7 +851,18 @@
       "deletedOne": "Se eliminó {count} publicación.",
       "deletedMany": "Se eliminaron {count} publicaciones.",
       "deletedFailed": " {count} con errores.",
-      "stopping": "La eliminación se detendrá después de la publicación actual…"
+      "stopping": "La eliminación se detendrá después de la publicación actual…",
+      "selectAllAccounts": "Seleccionar todo",
+      "clearAccounts": "Limpiar",
+      "ageFilter": "Antigüedad de publicaciones",
+      "ageEverything": "Todo (sin límite de edad)",
+      "ageOlderThan": "Más antiguas de",
+      "ageDaysUnit": "días",
+      "sampleHeading": "Publicaciones de muestra",
+      "previewNextBatch": "Previsualizar publicaciones restantes",
+      "morePostsRemain": "Quedan más publicaciones después de este lote. Previsualiza de nuevo para seguir eliminando.",
+      "browserBadge": "Navegador",
+      "pageBadge": "Página"
     },
     "channelCard": {
       "disconnectTitle": "¿Desconectar {handle}?",
@@ -908,7 +919,9 @@
       "mastodonToken": "Token de acceso de Mastodon",
       "connecting": "Conectando…",
       "disconnectWarning": "Las publicaciones programadas para esta cuenta fallarán hasta que la conectes de nuevo. Se conservan las publicaciones ya publicadas.",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "browserBadge": "Navegador",
+      "pageBadge": "Página"
     },
     "instagramPagePicker": {
       "expired": "La selección de página para Instagram caducó o se abrió en otro navegador. Vuelve a conectar Instagram desde Canales.",
@@ -965,7 +978,18 @@
       "attentionTitle": "El inicio de sesión de X requiere atención",
       "attentionBody": "Abre el navegador de X en Canales, termina de iniciar sesión y selecciona Verificar sesión para reanudar las lecturas.",
       "composerLayoutTitle": "El editor de X requiere una comprobación",
-      "composerLayout": "Postline no pudo comprobar los controles del editor de X. Abre X y selecciona Verificar sesión para comprobarlos de nuevo."
+      "composerLayout": "Postline no pudo comprobar los controles del editor de X. Abre X y selecciona Verificar sesión para comprobarlos de nuevo.",
+      "addAccount": "Agregar cuenta de X",
+      "removeAccount": "Quitar",
+      "notSignedIn": "Aún sin sesión iniciada",
+      "statusReady": "Listo",
+      "statusNeedsCheck": "Requiere revisión",
+      "statusLayout": "Revisar diseño",
+      "statusChecking": "Comprobando…",
+      "removed": "Se quitó la sesión de X en el navegador.",
+      "removeFailed": "No se pudo quitar esta sesión de X en el navegador.",
+      "removeBusy": "Cierra la ventana de X de esta cuenta antes de quitarla.",
+      "addFailed": "No se pudo crear un nuevo perfil de X en el navegador."
     },
     "xBrowserErrors": {
       "desktopOnly": "Las sesiones de X en el navegador están disponibles en la app de Postline para Mac.",
@@ -2267,6 +2291,8 @@
         "characters": "Caracteres"
       },
       "client": {
+        "selectAllChannels": "Todos",
+        "clearChannels": "Ninguno",
         "newPost": "Nueva publicación",
         "connectAnAccount": "Conecta una cuenta",
         "connectNetwork": "Conectar {network}",

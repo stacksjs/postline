@@ -1,12 +1,19 @@
+import type { TwitterBrowserSessionSnapshot, TwitterBrowserSessionsPayload } from '../../../app/Services/Social/TwitterBrowserSession'
 import type { XBrowserWindow } from '../../functions/x-browser-window'
 import { requestJson } from '../../functions/postline-client'
 import { openXBrowser, readXBrowserSession, withXBrowserProfile } from '../../functions/x-browser-session'
 
+function matchingSession(payload: TwitterBrowserSessionsPayload, expectedHandle: string): TwitterBrowserSessionSnapshot | null {
+  const list = Array.isArray(payload.sessions) && payload.sessions.length ? payload.sessions : [payload]
+  return list.find(item => item.handle?.toLowerCase() === expectedHandle) ?? null
+}
+
 export function reviewXPost(browser: XBrowserWindow, handle: string, confirmPost: boolean, copy: { checkXSignIn: string, openMatchingXPost: string }) {
   const expectedHandle = handle.toLowerCase()
   return withXBrowserProfile(async () => {
-    const { data: session } = await requestJson('/api/postline/twitter/browser-session')
-    if (session.needsCheck || session.handle?.toLowerCase() !== expectedHandle)
+    const { data } = await requestJson('/api/postline/twitter/browser-session')
+    const session = matchingSession(data, expectedHandle)
+    if (!session || session.needsCheck || session.handle?.toLowerCase() !== expectedHandle)
       throw new Error(copy.checkXSignIn)
     const profile = session.profile
     if (!confirmPost) {
@@ -35,8 +42,9 @@ export function readXPostMetrics(
 ): Promise<number> {
   return withXBrowserProfile(async () => {
     const endpoint = '/api/postline/twitter/browser-session'
-    const { data: session } = await requestJson(endpoint, { signal, cache: 'no-store' })
-    if (session.needsCheck || session.needsLayoutCheck || session.handle?.toLowerCase() !== post.handle.toLowerCase())
+    const { data } = await requestJson(endpoint, { signal, cache: 'no-store' })
+    const session = matchingSession(data, post.handle.toLowerCase())
+    if (!session || session.needsCheck || session.needsLayoutCheck || session.handle?.toLowerCase() !== post.handle.toLowerCase())
       throw new Error(copy.signIn)
 
     const url = `https://x.com/${encodeURIComponent(post.handle)}/status/${encodeURIComponent(post.id)}`
@@ -55,10 +63,10 @@ export function readXPostMetrics(
       if (result.handle.toLowerCase() !== post.handle.toLowerCase()) throw new Error(copy.signIn)
       const measurement = result.readIssue ? undefined : result.measurements.find(report => report.id === post.id)
       if (!measurement) continue
-      const { data } = await requestJson(`${endpoint}/metrics`, {
-        method: 'POST', signal, body: JSON.stringify({ handle: result.handle, measurements: [measurement] }),
+      const { data: saved } = await requestJson(`${endpoint}/metrics`, {
+        method: 'POST', signal, body: JSON.stringify({ handle: result.handle, profile, measurements: [measurement] }),
       }, copy.unavailable)
-      return Number(data.synced ?? 0)
+      return Number(saved.synced ?? 0)
     }
     throw new Error(copy.unavailable)
   }, signal)

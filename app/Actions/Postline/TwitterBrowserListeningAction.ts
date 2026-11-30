@@ -16,7 +16,9 @@ export default new Action({
     if (!isDesktopAgent())
       return response.json({ ok: false, error: workspaceXBrowserErrors.desktopOnly }, { status: 404 })
     try {
-      await requireTwitterBrowserHandle(request.get('handle'))
+      const rawProfile = request.get('profile')
+      const profile = typeof rawProfile === 'string' && rawProfile.trim() ? rawProfile.trim() : undefined
+      await requireTwitterBrowserHandle(request.get('handle'), profile)
       return response.json({ ok: true, data: await keywordMonitoring.importTwitterBrowserPosts(request.get('posts')) })
     }
     catch (error) {
