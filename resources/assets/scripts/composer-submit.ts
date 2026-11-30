@@ -185,3 +185,21 @@ export function readQueuedAttachments(item: Pick<QueueEditView, 'image' | 'image
     }),
   }
 }
+
+export function composerScheduleIso(timestamp: string | null): string | null {
+  if (!timestamp) return null
+  const date = new Date(`${timestamp.replace(' ', 'T')}Z`)
+  return Number.isFinite(date.getTime()) ? date.toISOString() : null
+}
+
+export function composerQueueTimestamp(iso: string): string {
+  return new Date(iso).toISOString().slice(0, 19).replace('T', ' ')
+}
+
+export async function fetchQueuedPost(id: string): Promise<{ item: QueueEditView, error?: never } | { item?: never, error?: string }> {
+  const response = await fetch(`/api/postline/queue/item?id=${encodeURIComponent(id)}`)
+  const payload = await response.json()
+  if (response.ok && payload?.ok) return { item: payload.data }
+  const error = payload?.code !== 'internal_error' && typeof payload?.error === 'string' ? payload.error : undefined
+  return { error }
+}

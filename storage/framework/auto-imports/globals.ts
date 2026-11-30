@@ -17,10 +17,7 @@ declare global {
   const COMPOSER_AUTOSAVE_KEY: typeof autoImports.COMPOSER_AUTOSAVE_KEY
   const composerImageFiles: typeof autoImports.composerImageFiles
   const composerAttachmentTypes: typeof autoImports.composerAttachmentTypes
-  const composerPreviewCards: typeof autoImports.composerPreviewCards
   const previewImageUrl: typeof autoImports.previewImageUrl
-  const composerScheduleIso: typeof autoImports.composerScheduleIso
-  const composerQueueTimestamp: typeof autoImports.composerQueueTimestamp
   const shareablePage: typeof autoImports.shareablePage
   const shareWorkspace: typeof autoImports.shareWorkspace
   const sharedPage: typeof autoImports.sharedPage
@@ -32,7 +29,6 @@ declare global {
   const composerKeyForSpec: typeof autoImports.composerKeyForSpec
   const composerTargetRows: typeof autoImports.composerTargetRows
   const firstComposerLink: typeof autoImports.firstComposerLink
-  const composerLinkPreview: typeof autoImports.composerLinkPreview
   const composerVariantsPayload: typeof autoImports.composerVariantsPayload
   const composerVariantRows: typeof autoImports.composerVariantRows
   const openNativeNetworkConsent: typeof autoImports.openNativeNetworkConsent
