@@ -135,7 +135,7 @@ interface SafeFetchBase {
 
 export type SafeFetchOptions = SafeFetchBase & (
   | { method?: 'GET', body?: never, redirect?: 'error' }
-  | { method: 'POST', body: string, redirect: 'error' }
+  | { method: 'POST', body?: string, redirect: 'error' }
 )
 
 export interface SafeFetchResult {

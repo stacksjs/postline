@@ -8,8 +8,10 @@ import { db } from '@stacksjs/database'
 import { directMessages } from '../../app/Services/DirectMessageService'
 import { getDmTransport } from '../../app/Services/Social/DirectMessages'
 import { BlueskyDmTransport } from '../../app/Services/Social/DirectMessages/bluesky'
+import { MastodonDmTransport } from '../../app/Services/Social/DirectMessages/mastodon'
 import { upsertIdentityRow } from '../../app/Services/Social/identities'
 import * as safeRequest from '../../app/Support/Http/safe-fetch'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
 import * as blueskyServers from '../../app/Support/Social/bluesky-server'
 
 const database = db as any
@@ -112,5 +114,66 @@ test('Bluesky DMs send the session only to the selected account server', async (
     rawFetch.mockRestore()
     request.mockRestore()
     resolve.mockRestore()
+  }
+})
+
+
+test('Mastodon Inbox reads and writes through the selected account’s guarded connection', async () => {
+  const server = 'https://mastodon.example.org'
+  const handle = '@inbox@mastodon.example.org'
+  const identity = await upsertIdentityRow('mastodon', { handle }, {
+    handle, external_id: server, auth_status: 'connected', access_token: 'inbox-token-fixture',
+  })
+  const request = spyOn(safeRequest, 'safeFetch')
+  const rawFetch = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected network request'))
+  const inbox = new MastodonDmTransport()
+  const encode = new TextEncoder()
+  const conversation = {
+    id: 'chat-1',
+    accounts: [{ id: 'other', username: 'other' }],
+    last_status: { id: 'parent-status', visibility: 'direct' },
+  }
+
+  try {
+    request.mockImplementation(async (url) => ({
+      url: new URL(url), status: 200, contentType: 'application/json', truncated: false,
+      bytes: encode.encode(JSON.stringify(url.endsWith('/statuses')
+        ? { id: 'sent', account: { id: 'inbox', username: 'inbox' } }
+        : [conversation])),
+    }))
+
+    await expect(inbox.listConversations(10, identity.id)).resolves.toMatchObject([{ remoteId: 'chat-1' }])
+    await expect(inbox.sendMessage('chat-1', 'Hello', identity.id)).resolves.toMatchObject({ remoteId: 'sent', direction: 'outgoing' })
+    await inbox.markRead('chat-1', identity.id)
+    expect(request).toHaveBeenCalledTimes(4)
+    for (const [, options] of request.mock.calls) {
+      expect(options).toMatchObject({ redirect: 'error', maxBytes: 2_000_000, headers: { authorization: 'Bearer inbox-token-fixture' } })
+    }
+    expect(request).toHaveBeenNthCalledWith(3, server + '/api/v1/statuses', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ status: '@other@mastodon.example.org Hello', in_reply_to_id: 'parent-status', visibility: 'direct' }),
+    }))
+    expect(request).toHaveBeenNthCalledWith(4, server + '/api/v1/conversations/chat-1/read', expect.objectContaining({ method: 'POST' }))
+    expect(request.mock.calls[3]?.[1].body).toBeUndefined()
+    expect(rawFetch).not.toHaveBeenCalled()
+
+    request.mockResolvedValue({
+      url: new URL(server), status: 403, contentType: 'application/json', truncated: false, bytes: encode.encode('{}'),
+    })
+    await expect(inbox.markRead('chat-1', identity.id)).rejects.toThrow(workspaceLocale === 'es'
+      ? 'Comprueba que el token de Mastodon tenga el permiso write:conversations'
+      : 'Check that your Mastodon token allows write:conversations')
+
+    await db.updateTable('social_identities').set({ external_id: 'http://mastodon.example.org' }).where('id', '=', identity.id).execute()
+    await expect(inbox.listConversations(10, identity.id)).rejects.toThrow(workspaceLocale === 'es'
+      ? 'Las conexiones de la Bandeja de entrada requieren un servidor de cuenta con HTTPS.'
+      : 'Inbox connections require an HTTPS account server.')
+    expect(request).toHaveBeenCalledTimes(5)
+    expect(rawFetch).not.toHaveBeenCalled()
+  }
+  finally {
+    rawFetch.mockRestore()
+    request.mockRestore()
+    await db.deleteFrom('social_identities').where('id', '=', identity.id).execute()
   }
 })

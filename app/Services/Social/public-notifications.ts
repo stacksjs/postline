@@ -70,7 +70,7 @@ export function mastodonNotification(entry: MastodonNotification): PublicNotific
 }
 
 async function request(url: URL, accessToken: string) {
-  if (url.protocol !== 'https:') throw new UserFacingError(workspaceInboxErrors.publicAccountHttps)
+  if (url.protocol !== 'https:') throw new UserFacingError(workspaceInboxErrors.accountHttps)
   const result = await safeFetch(url.href, {
     headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' },
     redirect: 'error',

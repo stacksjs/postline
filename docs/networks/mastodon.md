@@ -17,7 +17,9 @@
   `read`. Choose a poll, a quote, or media for each post. In threads, the poll or
   quote goes on the first post.
 - **Inbox:** direct conversations (posts with Mentioned people only visibility)
-  appear in Direct messages. Public replies and mentions use the token’s
+  appear in Direct messages. The Inbox requires an HTTPS instance address and uses `read:statuses` to read direct
+  conversations, `write:statuses` to send replies, and `write:conversations`
+  to mark them read on your instance. Public replies and mentions use the token’s
   `read:notifications` scope, which is included in `read`. Choose **Reply**
   in **Inbox > Replies and mentions** to answer from the receiving account.
   Replies to unlisted posts stay unlisted.

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { assertPublicHttpUrl, isPrivateAddress, safeFetch, UnsafeUrlError } from '../../app/Support/Http/safe-fetch'
+import { workspaceFetchErrors } from '../../app/Support/Localization/workspace'
 
 const publicResolver = async (): Promise<string[]> => ['93.184.216.34']
 
@@ -94,7 +95,7 @@ describe('safeFetch', () => {
 
   test('includes name resolution in the deadline', async () => {
     const resolve = () => new Promise<string[]>(() => {})
-    await expect(safeFetch('https://example.com/', { ...options, timeoutMs: 20, resolve })).rejects.toThrow('took too long')
+    await expect(safeFetch('https://example.com/', { ...options, timeoutMs: 20, resolve })).rejects.toThrow(workspaceFetchErrors.timeout)
   })
 
   test('stops reading at the size cap', async () => {
@@ -150,6 +151,24 @@ describe('safeFetch', () => {
     await expect(safeFetch('https://example.com/hook', {
       ...options, fetcher, method: 'POST', redirect: 'error', body: '{"event":"post.created"}',
     })).rejects.toBeInstanceOf(UnsafeUrlError)
+    expect(calls).toBe(1)
+  })
+
+  test('does not replay an authenticated POST without a body after a connection error', async () => {
+    const failure = new TypeError('fetch failed')
+    let calls = 0
+    const fetcher = (async (_url: URL, init?: RequestInit) => {
+      calls++
+      expect(init?.method).toBe('POST')
+      expect(init?.body).toBeUndefined()
+      throw failure
+    }) as unknown as typeof fetch
+
+    await expect(safeFetch('https://example.com/notification/read', {
+      ...options, fetcher, method: 'POST', redirect: 'error',
+      headers: { Authorization: 'Bearer fixture-token' },
+      resolve: async () => ['93.184.216.34', '1.1.1.1'],
+    })).rejects.toBe(failure)
     expect(calls).toBe(1)
   })
 

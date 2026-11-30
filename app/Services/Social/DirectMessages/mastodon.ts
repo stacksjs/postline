@@ -14,7 +14,11 @@
  */
 
 import type { DmConversationCandidate, DmMessageCandidate, DmTransport } from '../../../Support/Social/direct-messages'
+import { safeFetch } from '../../../Support/Http/safe-fetch'
+import { UserFacingError } from '../../../Support/Http/user-error'
+import { workspaceInboxErrors, workspaceText } from '../../../Support/Localization/workspace'
 import { stripHtml } from '../../../Support/Social/text'
+import { MastodonApiError } from '../Drivers/MastodonDriver'
 import { mastodon } from '../MastodonService'
 
 /** Mastodon's default status limit; instances may allow more, never less. */
@@ -49,29 +53,39 @@ interface Identity {
   handle: string
 }
 
-async function request<T>(identity: Identity, path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(new URL(path, identity.instance), {
-    ...init,
+type InboxScope = 'read:statuses' | 'write:statuses' | 'write:conversations'
+
+async function request<T>(identity: Identity, path: string, scope: InboxScope, init?: { method: 'POST', body?: string }): Promise<T> {
+  const url = new URL(path, identity.instance)
+  if (url.protocol !== 'https:') throw new UserFacingError(workspaceInboxErrors.accountHttps)
+
+  const options = {
     headers: {
       authorization: `Bearer ${identity.accessToken}`,
       accept: 'application/json',
-      ...(init.body ? { 'content-type': 'application/json' } : {}),
-      ...init.headers,
+      ...(init?.body !== undefined ? { 'content-type': 'application/json' } : {}),
     },
-    signal: AbortSignal.timeout(15_000),
-  })
+    redirect: 'error' as const,
+    timeoutMs: 15_000,
+    maxBytes: 2_000_000,
+  }
+  const response = init
+    ? await safeFetch(url.href, { ...options, ...init })
+    : await safeFetch(url.href, options)
+  if (response.truncated) throw new UserFacingError(workspaceInboxErrors.mastodonChatTooManyBytes)
 
-  const text = await response.text()
+  const text = new TextDecoder().decode(response.bytes)
   let payload: any = {}
   try {
     payload = text ? JSON.parse(text) : {}
   }
   catch {}
 
-  if (!response.ok) {
-    if (response.status === 403)
-      throw new Error('Your Mastodon token cannot read direct messages. Recreate it with the read:statuses and write:statuses scopes, then reconnect on Accounts.')
-    throw new Error(payload?.error_description || payload?.error || `Mastodon returned HTTP ${response.status}.`)
+  if (response.status === 403)
+    throw new UserFacingError(workspaceText('workspace.inboxErrors.mastodonChatPermission', { scope }))
+  if (response.status < 200 || response.status >= 300) {
+    const message = payload?.error_description || payload?.error || workspaceText('workspace.inboxErrors.mastodonChatRequestFailed', { status: response.status })
+    throw new MastodonApiError(message, response.status, text)
   }
 
   return payload as T
@@ -124,7 +138,7 @@ export class MastodonDmTransport implements DmTransport {
 
   async listConversations(limit: number, identityId?: number | null): Promise<DmConversationCandidate[]> {
     const identity = await mastodon.dmIdentity(identityId)
-    const conversations = await request<MastodonConversation[]>(identity, `/api/v1/conversations?limit=${Math.min(Math.max(limit, 1), 40)}`)
+    const conversations = await request<MastodonConversation[]>(identity, `/api/v1/conversations?limit=${Math.min(Math.max(limit, 1), 40)}`, 'read:statuses')
     const self = canonicalAcct(identity.handle, identity.instance)
 
     return (conversations || []).flatMap((conversation) => {
@@ -154,7 +168,7 @@ export class MastodonDmTransport implements DmTransport {
     const last = conversation.last_status
     if (!last?.id) return []
 
-    const context = await request<{ ancestors?: MastodonStatus[], descendants?: MastodonStatus[] }>(identity, `/api/v1/statuses/${encodeURIComponent(last.id)}/context`)
+    const context = await request<{ ancestors?: MastodonStatus[], descendants?: MastodonStatus[] }>(identity, `/api/v1/statuses/${encodeURIComponent(last.id)}/context`, 'read:statuses')
     const thread = [...(context.ancestors || []), last, ...(context.descendants || [])]
 
     return thread
@@ -177,7 +191,7 @@ export class MastodonDmTransport implements DmTransport {
     // Without the mentions the status is delivered to nobody, and without
     // `in_reply_to_id` it starts a second conversation next to this one.
     const status = mentions.length ? `${[...new Set(mentions)].join(' ')} ${body}` : body
-    const sent = await request<MastodonStatus>(identity, '/api/v1/statuses', {
+    const sent = await request<MastodonStatus>(identity, '/api/v1/statuses', 'write:statuses', {
       method: 'POST',
       body: JSON.stringify({
         status,
@@ -187,14 +201,14 @@ export class MastodonDmTransport implements DmTransport {
     })
 
     const candidate = messageFrom(sent, conversationRemoteId, identity)
-    if (!candidate) throw new Error('Mastodon accepted the message but returned no status.')
+    if (!candidate) throw new UserFacingError(workspaceInboxErrors.mastodonChatNoStatus)
 
     return { ...candidate, direction: 'outgoing' }
   }
 
   async markRead(conversationRemoteId: string, identityId?: number | null): Promise<void> {
     const identity = await mastodon.dmIdentity(identityId)
-    await request(identity, `/api/v1/conversations/${encodeURIComponent(conversationRemoteId)}/read`, { method: 'POST' })
+    await request(identity, `/api/v1/conversations/${encodeURIComponent(conversationRemoteId)}/read`, 'write:conversations', { method: 'POST' })
   }
 
   /**
@@ -203,9 +217,9 @@ export class MastodonDmTransport implements DmTransport {
    * it out. The list is capped at 40 by the API, which is also the sync depth.
    */
   private async findConversation(identity: Identity, conversationRemoteId: string): Promise<MastodonConversation> {
-    const conversations = await request<MastodonConversation[]>(identity, '/api/v1/conversations?limit=40')
+    const conversations = await request<MastodonConversation[]>(identity, '/api/v1/conversations?limit=40', 'read:statuses')
     const found = (conversations || []).find(conversation => String(conversation.id) === conversationRemoteId)
-    if (!found) throw new Error('That Mastodon conversation is no longer in your inbox.')
+    if (!found) throw new UserFacingError(workspaceInboxErrors.mastodonChatMissing)
 
     return found
   }
