@@ -23,13 +23,14 @@ on:
     branches: [main]
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
-# A newer push to a branch replaces its older run. Main finishes every run, so
-# each commit there has a verdict of its own.
+# Main and each release tag have separate queues. A newer main push can replace
+# a waiting main run while the release tag retains its exact CI run.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   BUN_VERSION: 1.4.4

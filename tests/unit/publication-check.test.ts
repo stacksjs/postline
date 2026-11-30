@@ -7,6 +7,7 @@ import { ciState } from '../../scripts/publication-check'
 
 const root = join(import.meta.dir, '../..')
 const workflow = Bun.YAML.parse(readFileSync(join(root, '.reviewos/workflows/release.yml'), 'utf8')) as {
+  on: Record<string, unknown>
   jobs: { desktop: { steps: Array<{ name: string, run?: string }> } }
 }
 
@@ -96,6 +97,17 @@ describe('the release gate (#234)', () => {
   test('buddy release runs it before bumping', () => {
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
     expect(pkg.scripts['publication:check']).toBe('bun scripts/publication-check.ts')
+  })
+
+  test('release tags keep full CI in their own queue and publishing stays manual', () => {
+    const ci = Bun.YAML.parse(readFileSync(join(root, '.reviewos/workflows/ci.yml'), 'utf8')) as {
+      on: { push: { branches: string[], tags: string[] } }
+      concurrency: { group: string, 'cancel-in-progress': string }
+    }
+    expect(ci.on.push).toEqual({ branches: ['main'], tags: ['v*'] })
+    expect(ci.concurrency.group).toBe('ci-${{ github.ref }}')
+    expect(ci.concurrency['cancel-in-progress']).toBe("${{ github.event_name == 'pull_request' }}")
+    expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch'])
   })
 
   test('the workflow writes outputs only for a valid tag on the checked main revision', () => {

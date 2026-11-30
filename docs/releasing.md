@@ -33,8 +33,9 @@ Used for every release. Each step either passes or stops the release.
    ```
 
    Use `release:minor` or `release:major` for the corresponding version change.
-   Wait for ReviewOS CI to pass on the new tag's commit, then dispatch the
-   release workflow with that tag. Substitute the approved version for `vX.Y.Z`.
+   The version tag starts the full ReviewOS CI workflow in its own queue.
+   Wait for CI to pass on the tag's commit, then dispatch the release workflow
+   with the approved version in place of `vX.Y.Z`.
 
    ```bash
    reviewos run release.yml --repo stacks/postline --ref main --input tag=vX.Y.Z --watch
