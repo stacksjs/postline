@@ -1,10 +1,10 @@
-# CI on ReviewOS
+# CI and release checks
 
-Postline's CI and its desktop release run on [ReviewOS](https://reviewos.org),
-not on GitHub Actions. The code stays on GitHub: ReviewOS mirrors the
-repository, runs `.reviewos/workflows` on every commit and tag the mirror
-fetches, and posts the verdict back to the commit as the status
-"ReviewOS / CI".
+Postline's CI and its desktop release run on [ReviewOS](https://reviewos.org).
+ReviewOS mirrors the GitHub repository, runs `.reviewos/workflows` on every
+commit and tag it fetches, and posts the verdict as the "ReviewOS / CI" commit
+status. GitHub Actions runs the Linux container and marketing Lighthouse
+checks.
 
 | File | Runs |
 |---|---|
@@ -12,7 +12,7 @@ fetches, and posts the verdict back to the commit as the status
 | `.reviewos/workflows/release.yml` | builds and publishes the DMG for an approved `v*` tag with passing CI, on manual dispatch |
 | `.reviewos/workflows/deploy.yml` | deploys a passing `main` commit or rolls back Postline's server, on manual dispatch |
 
-Every job runs on Postline's own Mac runner, labelled
+Every ReviewOS job runs on Postline's own Mac runner, labelled
 `[self-hosted, macos-arm64, postline]`. A runner takes a job only when it
 carries every label the job asks for.
 
@@ -96,11 +96,16 @@ app, and runs both scanner helpers. A cache miss builds from the pinned
 sources. Developer ID packaging builds the scanner from source in its own
 staging directory.
 
-## Linux container check
+## GitHub-hosted checks
 
-GitHub Actions runs the [container workflow](https://github.com/stacksjs/postline/actions/workflows/container.yml)
-on Linux. It builds the self-hosting image and verifies first run, scheduler
-health, and data retention after replacing the container.
+The [container workflow](https://github.com/stacksjs/postline/actions/workflows/container.yml)
+builds the self-hosting image on Linux and verifies first run, scheduler health,
+and data retention after replacing the container.
+
+The [Marketing Lighthouse workflow](https://github.com/stacksjs/postline/actions/workflows/marketing-lighthouse.yml)
+builds the English site and runs the same production gateway and 95-point
+desktop and mobile audits as the ReviewOS site job. Each hosted run retains its
+reports for 14 days so you can compare results across runner environments.
 
 ## Checking on the runner
 
