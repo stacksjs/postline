@@ -143,15 +143,18 @@ export async function bundleMacScanner(root: string, app: string, stage: string,
     `-DPCRE2_LIBRARY=${join(nativeLibraries, 'libpcre2-8.a')}`,
     `-DPCRE2_LIBRARY_RELEASE=${join(nativeLibraries, 'libpcre2-8.a')}`,
   ], stage, env)
-  run(['cmake', '--build', build, '--target', 'clamd', 'freshclam-bin', '--parallel', '4'], stage, env)
+  // ClamAV loads archive support at runtime, so the helper targets do not build it.
+  run(['cmake', '--build', build, '--target', 'clamd', 'freshclam-bin', 'clamunrar_iface', '--parallel', '4'], stage, env)
 
   await mkdir(join(resources, 'certs'), { recursive: true })
   await cp(join(clamav, 'certs', 'clamav.crt'), join(resources, 'certs', 'clamav.crt'))
+  await cp(join(clamav, 'libclamunrar', 'license.txt'), join(resources, 'unrar-license.txt'))
   const libraries = new Set<string>()
   const binaries: string[] = []
   for (const directory of ['libclamav', 'libclammspack', 'libclamunrar', 'libclamunrar_iface', 'libfreshclam']) {
-    for (const file of await readdir(join(build, directory), { withFileTypes: true })) {
-      if (!file.name.endsWith('.dylib')) continue
+    const files = (await readdir(join(build, directory), { withFileTypes: true })).filter(file => file.name.endsWith('.dylib'))
+    if (!files.some(file => file.isFile())) throw new Error(`The Mac scanner build is missing the ${directory} dynamic library.`)
+    for (const file of files) {
       const target = join(frameworks, file.name)
       await cp(join(build, directory, file.name), target, { verbatimSymlinks: true })
       libraries.add(file.name)
