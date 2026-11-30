@@ -7,6 +7,9 @@
 .env.keys
 *.local
 .env.keys
+# Timestamped backups written before .env is rewritten. Same secrets as .env
+# itself, and one `git add -A` away from being committed.
+.env.bak*
 
 # Encrypted, safe to commit
 !.env.production
