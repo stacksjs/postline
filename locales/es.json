@@ -673,6 +673,8 @@
       "internal": "Se produjo un error en Postline. Vuelve a intentarlo."
     },
     "accountErrors": {
+      "encryptionKeyMissing": "Postline necesita una clave de cifrado para usar las credenciales guardadas. Si es una instalación nueva, ejecuta `./buddy key:generate` en el equipo donde se ejecuta Postline. Si ya usabas esta instalación, restaura su clave original.",
+      "savedCredentialUnreadable": "Postline no pudo leer una credencial guardada. Vuelve a conectar la cuenta afectada en Canales o introduce de nuevo la credencial en Configuración.",
       "idRequired": "Se necesita el identificador de la cuenta.",
       "notConnected": "Esa cuenta no está conectada.",
       "cannotDisconnect": "Las cuentas de {provider} no se pueden desconectar aquí.",

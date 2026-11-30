@@ -4,8 +4,10 @@ import type { IdentityAuthStatus } from '../../app/Support/Social/accounts'
  * module still sees them plain.
  */
 import { beforeEach, describe, expect, test } from 'bun:test'
+import process from 'node:process'
 import { db } from '@stacksjs/database'
 import { findIdentityRow, listIdentityRows, markIdentityExpired, resetTokenSealing, revokeIdentityRow, saveIdentityTokens, sealStoredTokens, upsertIdentityRow } from '../../app/Services/Social/identities'
+import { workspaceAccountErrors } from '../../app/Support/Localization/workspace'
 import { isSealed, openToken, sealToken } from '../../app/Support/Social/token-vault'
 
 const database = db as any
@@ -55,7 +57,19 @@ describe('sealToken / openToken', () => {
   })
 
   test('a sealed value that cannot be read is an error, never returned as a token', async () => {
-    await expect(openToken('enc:v1:not-real-ciphertext')).rejects.toThrow(/Reconnect/)
+    await expect(openToken('enc:v1:not-real-ciphertext')).rejects.toThrow(workspaceAccountErrors.savedCredentialUnreadable)
+  })
+
+  test('missing encryption key has recovery guidance for both saving and reading', async () => {
+    const key = process.env.APP_KEY
+    try {
+      delete process.env.APP_KEY
+      await expect(sealToken('new-token')).rejects.toThrow(workspaceAccountErrors.encryptionKeyMissing)
+      await expect(openToken('enc:v1:existing-token')).rejects.toThrow(workspaceAccountErrors.encryptionKeyMissing)
+    }
+    finally {
+      if (key !== undefined) process.env.APP_KEY = key
+    }
   })
 })
 

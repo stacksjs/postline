@@ -673,6 +673,8 @@
       "internal": "Something went wrong on our side. Try again."
     },
     "accountErrors": {
+      "encryptionKeyMissing": "Postline needs an encryption key to use saved credentials. If this is a new install, run `./buddy key:generate` on the machine running Postline. For an existing install, restore its original key.",
+      "savedCredentialUnreadable": "Postline could not read a saved credential. Reconnect the affected account in Channels or enter the credential again in Settings.",
       "idRequired": "Account id is required.",
       "notConnected": "That account is not connected.",
       "cannotDisconnect": "{provider} accounts cannot be disconnected here.",

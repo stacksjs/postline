@@ -14,6 +14,7 @@
  */
 import process from 'node:process'
 import { decrypt, encrypt } from '@stacksjs/security'
+import { workspaceAccountErrors } from '../Localization/workspace'
 
 const MARKER = 'enc:v1:'
 
@@ -22,11 +23,8 @@ export function isSealed(value: unknown): value is string {
 }
 
 function requireKey(): void {
-  if (!String(process.env.APP_KEY || '').trim()) {
-    // Shown in Channels, so it names the fix rather than the variable; the
-    // key itself is described in docs/self-hosting.md.
-    throw new Error('This Postline has no encryption key yet, so it cannot save network sign-ins. On the machine it runs on, run `./buddy key:generate`, then connect again.')
-  }
+  if (!String(process.env.APP_KEY || '').trim())
+    throw new Error(workspaceAccountErrors.encryptionKeyMissing)
 }
 
 /** Seal a token for storage. Empty stays empty; an already sealed value is left as it is. */
@@ -52,9 +50,7 @@ export async function openToken(value: string | null | undefined): Promise<strin
     return await decrypt(value.slice(MARKER.length))
   }
   catch {
-    // Sealed with a key this install no longer has. The account has to be
-    // reconnected; returning the ciphertext as if it were a token would send
-    // it to a network.
-    throw new Error('A saved sign-in for this account could not be read: the encryption key changed after it was saved. Reconnect the account in Channels.')
+    // Returning unreadable ciphertext as a credential would send it to the provider.
+    throw new Error(workspaceAccountErrors.savedCredentialUnreadable)
   }
 }
