@@ -52,6 +52,39 @@ function releaseFixture(run: (fixture: {
   }
 }
 
+function artifactFixture(run: (fixture: {
+  output: string
+  runArtifact: (tag?: string) => string
+  git: (...args: string[]) => string
+}) => void): void {
+  releaseFixture(({ directory, checkout, env, git }) => {
+    const script = join(checkout, 'scripts/desktop-release-assets.ts')
+    const output = join(directory, 'artifacts')
+    mkdirSync(join(checkout, 'scripts'))
+    writeFileSync(script, readFileSync(join(root, 'scripts/desktop-release-assets.ts')))
+    writeFileSync(join(checkout, 'scripts/macos-deployment-target.ts'), readFileSync(join(root, 'scripts/macos-deployment-target.ts')))
+    writeFileSync(join(checkout, 'scripts/publication-check.ts'), "throw new Error('ReviewOS verdict fixture')\n")
+    writeFileSync(join(checkout, 'package.json'), '{"version":"1.0.0"}\n')
+    git('add', 'scripts', 'package.json')
+    git('commit', '-m', 'Add the artifact command')
+    const remote = join(directory, 'remote.git')
+    git('init', '--bare', '--initial-branch=main', remote)
+    git('remote', 'add', 'origin', remote)
+    git('config', `url.${remote}.insteadOf`, 'https://github.com/stacksjs/postline.git')
+    git('push', 'origin', 'main')
+    git('tag', '-a', 'v1.0.0', '-m', 'Approved fixture tag')
+
+    const runArtifact = (tag = 'v1.0.0'): string => {
+      const result = Bun.spawnSync([
+        process.execPath, '--no-env-file', script, 'release', tag, output,
+      ], { cwd: checkout, env })
+      expect(result.exitCode).not.toBe(0)
+      return result.stderr.toString()
+    }
+    run({ git, output, runArtifact })
+  })
+}
+
 describe('the release gate (#234)', () => {
   test('reads the latest ReviewOS verdict, which GitHub lists first', () => {
     expect(ciState([{ context: 'ReviewOS / CI', state: 'failure' }, { context: 'ReviewOS / CI', state: 'success' }])).toBe('failure')
@@ -133,40 +166,39 @@ describe('the release gate (#234)', () => {
     })
   })
 
-  test('the shared artifact command checks the remote tag and main before building', () => {
-    releaseFixture(({ directory, checkout, env, git }) => {
-      const script = join(checkout, 'scripts/desktop-release-assets.ts')
-      const output = join(directory, 'artifacts')
-      mkdirSync(join(checkout, 'scripts'))
-      writeFileSync(script, readFileSync(join(root, 'scripts/desktop-release-assets.ts')))
-      writeFileSync(join(checkout, 'scripts/macos-deployment-target.ts'), readFileSync(join(root, 'scripts/macos-deployment-target.ts')))
-      writeFileSync(join(checkout, 'scripts/publication-check.ts'), "throw new Error('ReviewOS verdict fixture')\n")
-      writeFileSync(join(checkout, 'package.json'), '{"version":"1.0.0"}\n')
-      git('add', 'scripts', 'package.json')
-      git('commit', '-m', 'Add the artifact command')
-      const main = git('rev-parse', 'HEAD')
-      const remote = join(directory, 'remote.git')
-      git('init', '--bare', '--initial-branch=main', remote)
-      git('remote', 'add', 'origin', remote)
-      git('config', `url.${remote}.insteadOf`, 'https://github.com/stacksjs/postline.git')
-      git('push', 'origin', 'main')
-      git('tag', '-a', 'v1.0.0', '-m', 'Approved fixture tag')
+  test('the artifact command rejects a mismatched version or a tag missing on GitHub', () => {
+    artifactFixture(({ output, runArtifact }) => {
+      expect(runArtifact('v1.0.1')).toContain('must match package.json')
+      expect(runArtifact()).toContain('Git ls-remote failed')
+      expect(existsSync(output)).toBe(false)
+    })
+  })
 
-      const run = (tag = 'v1.0.0') => Bun.spawnSync([
-        process.execPath, '--no-env-file', script, 'release', tag, output,
-      ], { cwd: checkout, env })
-
-      expect(run('v1.0.1').stderr.toString()).toContain('must match package.json')
-      expect(run().stderr.toString()).toContain('Git ls-remote failed')
+  test('the artifact command checks ReviewOS after verifying an approved tag on main', () => {
+    artifactFixture(({ git, output, runArtifact }) => {
       git('push', 'origin', 'refs/tags/v1.0.0')
-      expect(run().stderr.toString()).toContain('ReviewOS verdict fixture')
+      expect(runArtifact()).toContain('ReviewOS verdict fixture')
+      expect(existsSync(output)).toBe(false)
+    })
+  })
 
-      const unmerged = git('commit-tree', 'HEAD^{tree}', '-p', main, '-m', 'Unmerged fixture')
+  test('the artifact command rejects a checkout that differs from the approved tag', () => {
+    artifactFixture(({ git, output, runArtifact }) => {
+      git('push', 'origin', 'refs/tags/v1.0.0')
+      const unmerged = git('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'Unmerged fixture')
       git('switch', '--detach', unmerged)
-      expect(run().stderr.toString()).toContain('Check out the approved tag from GitHub')
+      expect(runArtifact()).toContain('Check out the approved tag from GitHub')
+      expect(existsSync(output)).toBe(false)
+    })
+  })
+
+  test('the artifact command rejects a GitHub tag outside main', () => {
+    artifactFixture(({ git, output, runArtifact }) => {
+      const unmerged = git('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'Unmerged fixture')
+      git('switch', '--detach', unmerged)
       git('tag', '-f', 'v1.0.0')
-      git('push', '--force', 'origin', 'refs/tags/v1.0.0')
-      expect(run().stderr.toString()).toContain('Git merge-base failed')
+      git('push', 'origin', 'refs/tags/v1.0.0')
+      expect(runArtifact()).toContain('Git merge-base failed')
       expect(existsSync(output)).toBe(false)
     })
   })
