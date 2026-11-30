@@ -232,6 +232,11 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   const alertsScript = await call('GET', '/assets/scripts/desktop-alerts.ts')
   check('the compiled workspace can load native alerts on demand', alertsScript.status === 200
     && alertsScript.type === 'text/javascript' && alertsScript.text.includes('bindDesktopAlerts'))
+  const xPurgeScript = await call('GET', '/assets/scripts/x-browser-purge.ts')
+  check('compiled desktop alerts can load the X cleanup module on demand',
+    alertsScript.text.includes('/assets/scripts/x-browser-purge.ts') && xPurgeScript.status === 200
+    && xPurgeScript.type === 'text/javascript' && xPurgeScript.text.includes('bindXBrowserPurge'),
+  `${xPurgeScript.status} ${xPurgeScript.type}`)
   const chartScript = await call('GET', '/assets/scripts/analytics-chart.ts')
   check('the compiled Analytics view can load its chart on demand', analyticsResults.includes('data-view-code="/assets/scripts/view-code.ts"')
     && chartScript.status === 200 && chartScript.type === 'text/javascript' && chartScript.text.includes('drawPublishingChart'))
@@ -553,8 +558,11 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   check('the native session remembers its X handle, profile and confirmation state', connectedBrowser.status === 200
     && savedBrowser.status === 200 && savedProfile?.handle === 'postline_test' && savedProfile?.profile === initialProfile?.profile
     && savedProfile.needsCheck === false && savedProfile.needsLayoutCheck === false
-    && savedProfile.composerHealth === null && savedProfile.listeningNeedsAttention === false
-    && Object.keys(savedProfile).sort().join(',') === 'composerHealth,handle,listeningNeedsAttention,needsCheck,needsLayoutCheck,profile')
+    && savedProfile.composerHealth === null && savedProfile.listeningNeedsAttention === false && savedProfile.isPrimary === true
+    && Object.keys(savedProfile).sort().join(',') === 'composerHealth,handle,isPrimary,listeningNeedsAttention,needsCheck,needsLayoutCheck,profile,sessions'
+    && Array.isArray(savedProfile.sessions) && savedProfile.sessions.length === 1
+    && savedProfile.sessions[0]?.profile === savedProfile.profile
+    && savedProfile.sessions[0]?.handle === savedProfile.handle)
   const attemptedChecks = await Promise.all([
     call('POST', composerCheckPath, beginComposerCheck),
     call('POST', composerCheckPath, beginComposerCheck),

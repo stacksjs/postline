@@ -30,11 +30,13 @@ describe('code loads only where it is used', () => {
     'composer-previews.ts', 'composer-saved-text.ts', 'composer-submit.ts',
   ]
 
-  it('bundles optional Composer features for the compiled Mac app', async () => {
+  const xBrowserPurge = 'x-browser-purge.ts'
+
+  it('bundles optional Composer and X cleanup features for the compiled Mac app', async () => {
     const out = mkdtempSync(join(tmpdir(), 'postline-desktop-scripts-'))
     try {
       const scripts = await appClientScripts(root, out)
-      for (const filename of composerScripts) {
+      for (const filename of [...composerScripts, xBrowserPurge]) {
         expect(Object.hasOwn(scripts, `/assets/scripts/${filename}`)).toBe(true)
         expect(layout).not.toContain(filename)
       }
@@ -49,8 +51,9 @@ describe('code loads only where it is used', () => {
     expect(referenced).not.toContain('richtext-editor.ts')
     expect(referenced).not.toContain('desktop-alerts.ts')
     expect(referenced).not.toContain('analytics-chart.ts')
+    expect(referenced).not.toContain(xBrowserPurge)
     expect(lazyClientScripts(root, referenced)).toEqual([
-      'analytics-chart.ts', 'browser-share.ts', ...composerScripts, 'desktop-alerts.ts', 'richtext-editor.ts', 'workspace-erasure.ts', 'x-browser-delete.ts', 'x-browser-review.ts',
+      'analytics-chart.ts', 'browser-share.ts', ...composerScripts, 'desktop-alerts.ts', 'richtext-editor.ts', 'workspace-erasure.ts', 'x-browser-delete.ts', xBrowserPurge, 'x-browser-review.ts',
     ])
   })
 })
