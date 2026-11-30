@@ -62,6 +62,13 @@ export default defineModel({
       validation: { rule: schema.string().required().max(10000) },
       factory: faker => faker.lorem.sentences(2),
     },
+    attachmentOnly: {
+      required: false,
+      fillable: true,
+      default: false,
+      validation: { rule: schema.boolean() },
+      factory: () => false,
+    },
     status: {
       required: true,
       fillable: true,

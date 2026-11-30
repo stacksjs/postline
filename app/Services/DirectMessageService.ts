@@ -26,7 +26,7 @@ import { listIdentityRows } from './Social/identities'
 import { now, uuid } from './Social/support'
 import { describeNetworkError } from '../Support/Social/network-errors'
 import { UserFacingError } from '../Support/Http/user-error'
-import { workspaceInboxErrors, workspaceText } from '../Support/Localization/workspace'
+import { workspaceInboxErrors, workspaceInboxText, workspaceText } from '../Support/Localization/workspace'
 import { replyToTwitterDm, syncTwitterDmPage, TWITTER_DM_CHARACTER_LIMIT, twitterDmOptions } from './Social/TwitterDmInbox'
 
 const database = db as any
@@ -70,7 +70,7 @@ function conversationRow(row: any) {
     participantName: row.participant_name || null,
     participantAvatar: row.participant_avatar || null,
     lastMessageAt: row.last_message_at || null,
-    lastMessagePreview: row.last_message_preview || null,
+    lastMessagePreview: row.last_message_attachment_only ? workspaceInboxText.xAttachment : row.last_message_preview || null,
     lastMessageOutgoing: Boolean(Number(row.last_message_outgoing || 0)),
     unreadCount: Number(row.unread_count || 0),
     status: row.status === 'archived' ? 'archived' : 'open',
@@ -93,7 +93,7 @@ function messageRow(row: any) {
     direction: row.direction === 'outgoing' ? 'outgoing' : 'incoming',
     authorHandle: String(row.author_handle),
     authorName: row.author_name || null,
-    body: String(row.body),
+    body: row.attachment_only ? workspaceInboxText.xAttachment : String(row.body),
     status: String(row.status || 'received'),
     failureReason: row.failure_reason || null,
     sentAt: row.sent_at,
@@ -528,6 +528,7 @@ export class DirectMessageService {
         author_handle: candidate.authorHandle,
         author_name: candidate.authorName || null,
         body: candidate.body.slice(0, 10000),
+        attachment_only: candidate.attachmentOnly ? 1 : 0,
         status: candidate.direction === 'outgoing' ? 'sent' : 'received',
         failure_reason: null,
         sent_at: sqliteTimestamp(candidate.sentAt),
@@ -570,6 +571,7 @@ export class DirectMessageService {
     store.updateTable('dm_conversations').set({
       last_message_at: latest.sent_at,
       last_message_preview: String(latest.body || '').slice(0, 500),
+      last_message_attachment_only: latest.attachment_only ? 1 : 0,
       last_message_outgoing: latest.direction === 'outgoing' ? 1 : 0,
       updated_at: now(),
     }).where('id', '=', conversationId).execute()

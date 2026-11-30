@@ -62,6 +62,7 @@ export interface DmMessageCandidate {
   authorHandle: string
   authorName?: string | null
   body: string
+  attachmentOnly?: boolean
   /** ISO-8601. Normalized to a SQLite timestamp on the way into the database. */
   sentAt: string
 }

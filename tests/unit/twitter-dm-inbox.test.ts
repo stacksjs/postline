@@ -5,6 +5,7 @@ import { networkApps } from '../../app/Services/NetworkAppService'
 import { upsertIdentityRow } from '../../app/Services/Social/identities'
 import { twitterReadUsage } from '../../app/Services/Social/TwitterReadBudget'
 import { twitter } from '../../app/Services/Social/TwitterService'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
 
 const previousLimit = Bun.env.TWITTER_DAILY_READ_BUDGET_USD
 const realFetch = globalThis.fetch
@@ -110,6 +111,42 @@ test('resumes recent pages after the budget stops a request and loads older hist
   expect(thread.conversation.participantName).toBe('Friend')
   expect(thread.messages.map((message: { remoteId: string }) => message.remoteId)).toEqual(['102', '103', '104', '106', '107', '108'])
   expect((await directMessages.providers()).twitter.accounts[0]?.older).toBe(false)
+})
+
+test('localizes X attachment-only messages and previews without translating sender text', async () => {
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = new URL(String(input))
+    if (url.pathname !== '/2/dm_events') {
+      expect(url.pathname).toBe(`/2/dm_conversations/${remote}/messages`)
+      return Response.json({ data: { dm_conversation_id: remote, dm_event_id: '105' } }, { status: 201 })
+    }
+    const event = { dm_conversation_id: remote, sender_id: '222', created_at: '2026-11-24T10:00:00Z' }
+    return Response.json({
+      data: [
+        { ...event, id: '104', attachments: { media_keys: ['3_100'] } },
+        { ...event, id: '103', text: 'A caption', attachments: { card_ids: ['card'] } },
+        { ...event, id: '102', text: 'Attachment on X' },
+      ],
+      includes: { users: [{ id: '222', username: 'friend', name: 'Friend' }] },
+    })
+  }) as typeof fetch
+
+  expect((await directMessages.syncTwitter(identityId, false)).messages).toBe(3)
+  const id = await threadId()
+  const label = workspaceLocale === 'es' ? 'Archivo adjunto en X' : 'Attachment on X'
+  const thread = await directMessages.thread(id, { markRead: false })
+  expect(thread.messages.map((message: { body: string }) => message.body)).toEqual(['Attachment on X', 'A caption', label])
+  expect(thread.conversation.lastMessagePreview).toBe(label)
+  expect((await directMessages.list({ provider: 'twitter', identityId })).conversations[0]?.lastMessagePreview).toBe(label)
+  const rows = await db.unsafe('SELECT body, attachment_only FROM dm_messages WHERE dm_conversation_id = ? ORDER BY remote_id', [id])
+  expect(rows).toMatchObject([
+    { body: 'Attachment on X', attachment_only: 0 },
+    { body: 'A caption', attachment_only: 0 },
+    { body: '', attachment_only: 1 },
+  ])
+
+  await directMessages.reply(id, 'Thanks')
+  expect((await directMessages.list({ provider: 'twitter', identityId })).conversations[0]?.lastMessagePreview).toBe('Thanks')
 })
 
 test('keeps automatic refreshes local and stores a reply only when X confirms it', async () => {

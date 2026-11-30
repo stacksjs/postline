@@ -34,6 +34,7 @@ interface MessagePart {
   conversationId: string
   senderId: string
   text: string
+  attachmentOnly: boolean
   sentAt: string
 }
 
@@ -64,13 +65,15 @@ function readMessages(page: TwitterDirectMessagePage): MessagePart[] {
       || !event.sender_id || !event.created_at || !Number.isFinite(Date.parse(event.created_at))) {
       throw new UserFacingError(workspaceInboxErrors.xPartialPage)
     }
+    const text = event.text || ''
     return {
       id: event.id,
       index: BigInt(event.id),
       conversationId: event.dm_conversation_id,
       senderId: event.sender_id,
       sentAt: event.created_at,
-      text: event.text || (event.attachments ? 'Attachment on X' : ''),
+      text,
+      attachmentOnly: !text && Boolean(event.attachments?.media_keys?.length || event.attachments?.card_ids?.length),
     }
   }).sort((one, other) => one.index < other.index ? -1 : Number(one.index > other.index))
 }
@@ -90,6 +93,7 @@ function groupMessages(messages: MessagePart[], users: TwitterDirectMessagePage[
       authorName: author?.name ?? null,
       direction: outgoing ? 'outgoing' : 'incoming',
       body: message.text,
+      attachmentOnly: message.attachmentOnly,
       sentAt: message.sentAt,
     })
     grouped.set(message.conversationId, thread)

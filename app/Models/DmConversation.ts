@@ -83,6 +83,13 @@ export default defineModel({
       validation: { rule: schema.boolean() },
       factory: () => false,
     },
+    lastMessageAttachmentOnly: {
+      required: false,
+      fillable: true,
+      default: false,
+      validation: { rule: schema.boolean() },
+      factory: () => false,
+    },
     unreadCount: {
       required: true,
       fillable: true,

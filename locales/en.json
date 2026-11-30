@@ -1122,6 +1122,7 @@
       "sync": "Sync now",
       "conversations": "Conversations",
       "xMessages": "X API messages",
+      "xAttachment": "Attachment on X",
       "xAccountMessages": "X messages for @{handle}",
       "syncX": "Sync X messages",
       "olderX": "Load older from X",
