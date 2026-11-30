@@ -237,7 +237,7 @@ export const errorStateText = workspaceErrorStateText
             <article class="grid gap-2 px-3 py-2" role="listitem" x-for="day in calDays()" :key="day.key">
               <header class="flex gap-3 items-center justify-between">
                 <time class="font-semibold text-ui" :datetime="day.key" :aria-current="day.isToday ? 'date' : null" :text="day.label"></time>
-                <a class="grid place-items-center shrink-0 h-11 w-11 text-ink bg-panel-2 hover:bg-raised rounded-xl" :href="day.scheduleUrl" :aria-label="queueWords.t('scheduleOn', { day: day.label })" data-stx-link>
+                <a class="grid place-items-center shrink-0 h-11 w-11 text-ink bg-panel-2 hover:bg-raised rounded-xl" :href="day.scheduleUrl" :aria-label="day.scheduleLabel" data-stx-link>
                   <span class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></span>
                 </a>
               </header>
@@ -259,7 +259,7 @@ export const errorStateText = workspaceErrorStateText
               </div>
               <div class="grid grid-cols-7">
                 <div class="grid content-start gap-1 p-1.5 min-h-24 border-b border-line border-r data-[drop-target=true]:ring-2 data-[drop-target=true]:ring-focus data-[drop-target=true]:ring-inset" data-cal-cell :data-blank="cell.blank" :data-today="cell.isToday" :data-calendar-date="cell.blank ? null : cell.key" :data-drop-target="!cell.blank && dropDay() === cell.key" x-for="cell in calCells()" :key="cell.key" @dragover="allowCalendarDrop($event, cell)" @drop="dropOnCalendar($event, cell)">
-                  <a class="font-semibold text-xs hover:text-ink transition-colors" data-cal-day x-show="!cell.blank" :href="cell.scheduleUrl" data-stx-link title="{{ queueText.scheduleThisDay }}">{{ cell.day }}</a>
+                  <a class="font-semibold text-xs hover:text-ink transition-colors" data-cal-day x-show="!cell.blank" :href="cell.scheduleUrl" :aria-label="cell.scheduleLabel" :aria-current="cell.isToday ? 'date' : null" data-stx-link title="{{ queueText.scheduleThisDay }}">{{ cell.day }}</a>
                   <a class="flex gap-1 items-center px-1 py-0.5 text-body text-xs bg-panel-2 hover:bg-panel-2 rounded transition-colors" x-for="chip in cell.chips" :key="chip.id" :href="chip.href" :draggable="chip.schedule ? 'true' : 'false'" @dragstart="startCalendarDrag($event, chip.schedule)" @dragend="endCalendarDrag" data-stx-link>
                     <span class="shrink-0 h-1.5 w-1.5 rounded-full" data-cal-dot :data-status="chip.status" aria-hidden="true"></span>
                     <span class="truncate">{{ chip.time }} {{ chip.label }}</span>
@@ -647,6 +647,7 @@ export const errorStateText = workspaceErrorStateText
       return { start: new Date(Date.UTC(year, month, 1)), days: new Date(Date.UTC(year, month + 1, 0)).getUTCDate() }
     })
     const agendaDateFormat = new Intl.DateTimeFormat(dateLocale, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
+    const scheduleDateFormat = new Intl.DateTimeFormat(dateLocale, { dateStyle: 'full', timeZone: 'UTC' })
     const weekDateFormat = new Intl.DateTimeFormat(dateLocale, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
     const calTitle = derived(() => {
       const { start, days } = calRange()
@@ -677,6 +678,7 @@ export const errorStateText = workspaceErrorStateText
           day: at.getUTCDate(),
           key,
           label: agendaDateFormat.format(at),
+          scheduleLabel: queueWords.t('scheduleOn', { day: scheduleDateFormat.format(at) }),
           isToday: key === todayKey,
           scheduleUrl: `/composer?schedule=${key}`,
           chips: dayItems.map(({ row, date }) => ({

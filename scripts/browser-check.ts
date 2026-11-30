@@ -3852,12 +3852,32 @@ async function checkQueueCalendar(cdp: Cdp): Promise<void> {
     Boolean(document.querySelector('[data-calendar-date="${today}"]')?.getClientRects().length)
   `), 5_000)
 
+  const fullDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(`${today}T00:00:00Z`))
+  const checkTodayLinkName = async (layout: string): Promise<void> => {
+    const { nodes } = await cdp.send<{ nodes: AccessibleControl[] }>('Accessibility.getFullAXTree')
+    const links = nodes.filter(node => !node.ignored && node.role?.value === 'link'
+      && node.name?.value === `Schedule a post on ${fullDate}`)
+    if (links.length !== 1)
+      fail('queue', layout, 'the schedule link did not expose the full date exactly once')
+  }
+  const calendarToday = `document.querySelector('[data-calendar-date="${today}"] [data-cal-day]')`
+  await waitUntil('The calendar link marks the current date', () => evaluate<boolean>(cdp, `
+    ${calendarToday}?.getAttribute('aria-current') === 'date'`), 5_000)
+  await checkTodayLinkName('calendar')
+
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true })
   await waitUntil('The weekly agenda on a phone', () => evaluate<boolean>(cdp, `(() => {
     const agenda = document.querySelector('[aria-label="Weekly agenda"]')
     return agenda?.getClientRects().length && agenda.querySelectorAll('[role=listitem]').length === 7
       && document.documentElement.scrollWidth - innerWidth <= 1
   })()`), 5_000)
+  await checkTodayLinkName('agenda')
+  const agendaToday = `document.querySelector('[aria-label="Weekly agenda"] time[datetime="${today}"] + a')`
+  await evaluate(cdp, `${agendaToday}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('The agenda link opens Composer for the named date', () => evaluate<boolean>(cdp, `
+    location.pathname === '/composer' && new URLSearchParams(location.search).get('schedule') === ${JSON.stringify(today)}
+  `), 5_000)
 }
 
 async function checkPostingSlots(cdp: Cdp): Promise<void> {
