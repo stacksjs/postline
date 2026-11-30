@@ -374,7 +374,8 @@ ${collapsedWorkspaceShell}[data-shell-native="true"] [data-workspace-toolbar] {
 
 /* A focus ring every control shows, at 3:1 against the panels (#142). The
    writing surfaces with no border of their own opt in with data-focus-outline. */
-[data-postline-app] :is(a, button, summary, [role='button'], [data-focus-outline]):focus-visible {
+[data-postline-app] :is(a, button, summary, [role='button'], [data-focus-outline]):focus-visible,
+[data-postline-app] label:has(> input[type='file'].sr-only:focus-visible) {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }

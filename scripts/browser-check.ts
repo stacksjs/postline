@@ -277,6 +277,17 @@ async function hasFocusOutline(cdp: Cdp, control: string): Promise<boolean> {
   })()`)
 }
 
+async function checkFilePickerFocus(cdp: Cdp, input: string, name: string): Promise<void> {
+  await evaluate(cdp, `${input}.focus()`)
+  await pressKey(cdp, 'Tab', 9, 8)
+  await pressKey(cdp, 'Tab', 9)
+  await waitUntil('The file picker exposes its name and visible keyboard focus', async () => {
+    return await evaluate<boolean>(cdp, `
+      document.activeElement === ${input} && ${input}.getAttribute('aria-label') === ${JSON.stringify(name)}
+    `) && await hasFocusOutline(cdp, `${input}.closest('label')`)
+  }, 5_000)
+}
+
 async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
   const shell = "document.querySelector('[data-postline-shell]')"
   const toggle = "document.querySelector('button[aria-controls=workspace-sidebar]')"
@@ -6333,6 +6344,7 @@ async function checkSpanishSettings(cdp: Cdp): Promise<void> {
       && ${phrase}?.placeholder === 'BORRAR TODO'
       && (${deleteButton})?.disabled === true
   `), 5_000)
+  await checkFilePickerFocus(cdp, `${data}.querySelector('input[type=file]')`, 'Elegir un archivo…')
   const archiveMessage = `${data}.querySelector('[data-workspace-data-message]')`
   for (const [content, message] of [
     ['{', 'Ese archivo no es una exportación de Postline.'],
@@ -6817,6 +6829,9 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     await waitUntil('Saving a Blog edit updates the title and restores focus to Edit', () => evaluate<boolean>(cdp, `
       ${blogRow}.querySelector('h3')?.textContent === 'Título revisado' && document.activeElement === ${editBlog}
     `), 5_000)
+    const importPanel = "document.querySelector('[aria-labelledby=import-heading]')"
+    const importInput = `${importPanel}.querySelector('input[type=file]')`
+    await checkFilePickerFocus(cdp, importInput, 'Elegir un archivo')
     await evaluate(cdp, `(() => {
       const fetchImport = window.fetch.bind(window)
       window.fetch = async (input, options) => {
@@ -6845,10 +6860,10 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     })()`)
     await waitUntil('The first Blog import preview is pending', () => evaluate<boolean>(cdp, 'Boolean(window.finishFirstBlogPreview)'), 5_000)
     await evaluate(cdp, `window.chooseBlogArchive('entradas.csv', 'title,body,date\\nOtra entrada,Texto de prueba,\\nFecha inválida,Texto de prueba,martes pasado\\n')`)
-    const importPanel = "document.querySelector('[aria-labelledby=import-heading]')"
     const importStatus = `${importPanel}.querySelector('[role=status]')`
     const hasCurrentPreview = `
       ${importStatus}?.innerText === 'Vista previa: crear 1, actualizar 0, omitir 1.'
+        && ${importInput}.getAttribute('aria-label') === 'Elegir un archivo'
         && ${importPanel}.querySelector('li')?.innerText === 'Fila 2: Postline no reconoce «martes pasado» como fecha'
     `
     await waitUntil('Spanish Blog import preview translates the server report and skipped row', () => evaluate<boolean>(cdp, hasCurrentPreview), 5_000)

@@ -231,7 +231,7 @@ export const settingsAppearanceOptions = [
           <SettingsRow label="{{ settingsText.importArchive }}" description="{{ settingsText.importHelp }}" setting="import" keywords="{{ settingsText.importKeywords }}">
             <label class="inline-flex items-center px-3 h-7 text-ui bg-panel border border-line rounded-md cursor-pointer">
               <span :text="dataBusy() ? copy.archiveBusy : copy.chooseArchive">{{ settingsText.chooseArchive }}</span>
-              <input class="sr-only" type="file" accept=".json,application/json" @change="importWorkspace($event)">
+              <input class="sr-only" type="file" aria-label="{{ settingsText.chooseArchive }}" accept=".json,application/json" @change="importWorkspace($event)">
             </label>
           </SettingsRow>
         </SettingsGroup>
