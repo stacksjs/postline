@@ -1,4 +1,4 @@
-import { workspaceComposerErrors, workspaceLocale, workspaceQueueErrors, workspaceQueueValidation, workspaceText } from '../../Support/Localization/workspace'
+import { workspaceComposerErrors, workspaceFirstCommentErrors, workspaceLocale, workspaceQueueErrors, workspaceQueueValidation, workspaceText } from '../../Support/Localization/workspace'
 import { composerMediaText } from '../../Support/Social/media-messages'
 import { log } from '@stacksjs/logging'
 import { MAX_POST_IMAGES, mediaObjections } from '../../Support/Social/media-rules'
@@ -893,7 +893,7 @@ export class QueueService {
               ...(target.first_comment_status && { firstComment: {
                 targetId: Number(target.id),
                 status: target.first_comment_status,
-                error: target.first_comment_error || null,
+                error: target.first_comment_status === 'uncertain' ? workspaceFirstCommentErrors.unconfirmed : target.first_comment_error || null,
               } }),
               nextAttemptAt: target.status === 'failed' && target.next_attempt_at ? `${String(target.next_attempt_at).replace(' ', 'T')}Z` : null,
             }

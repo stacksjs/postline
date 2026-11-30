@@ -1749,6 +1749,13 @@
         "deleteDataAndProfileCompleted": "Workspace data and the X browser profile on this Mac were deleted."
       }
     },
+    "firstCommentErrors": {
+      "missingPostOrAccount": "The published post or its account could not be found.",
+      "unconfirmed": "The network did not confirm the first comment. Open the published post and check its comments.",
+      "reconnectAccount": "Reconnect the {network} account that published this post.",
+      "instagramDisabled": "Enable Instagram first comments in Channels, then reconnect the account.",
+      "instagramPermission": "Reconnect Instagram in Channels to allow first comments."
+    },
     "queueErrors": {
       "postIdRequired": "Post id is required.",
       "nothingPublished": "Nothing was published.",

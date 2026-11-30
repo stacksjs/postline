@@ -3,6 +3,7 @@ import { db } from '@stacksjs/database'
 import { log } from '@stacksjs/logging'
 import { SocialApiError } from '@stacksjs/socials'
 import { UserFacingError } from '../../Support/Http/user-error'
+import { workspaceFirstCommentErrors } from '../../Support/Localization/workspace'
 import { explainNetworkError } from '../../Support/Social/network-errors'
 import { FIRST_COMMENT_PROVIDERS } from '../../Support/Social/post-options'
 import { instagram } from './InstagramService'
@@ -10,7 +11,6 @@ import { linkedin } from './LinkedInService'
 import { now } from './support'
 
 const database = db as any
-const UNCERTAIN = 'The network did not confirm the first comment. Open the published post and check its comments.'
 const STALE_ATTEMPT_MS = 2 * 60_000
 
 export class PostFirstCommentService {
@@ -28,7 +28,7 @@ export class PostFirstCommentService {
     let outcome: FirstCommentOutcome
     try {
       if (!target.social_identity_id || !target.remote_uri || !target.first_comment_body)
-        throw new UserFacingError('The published post or its account could not be found.')
+        throw new UserFacingError(workspaceFirstCommentErrors.missingPostOrAccount)
 
       const remoteId = await provider.publishFirstComment(Number(target.social_identity_id), target.remote_uri, target.first_comment_body)
       // A 2xx response records delivery even if the network omitted the ID.
@@ -39,7 +39,7 @@ export class PostFirstCommentService {
         || (error instanceof SocialApiError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 409)
       outcome = refused
         ? { status: 'failed', error: error instanceof UserFacingError ? error.message : explainNetworkError(target.provider, error, 'comment').message }
-        : { status: 'uncertain', error: UNCERTAIN }
+        : { status: 'uncertain', error: workspaceFirstCommentErrors.unconfirmed }
     }
 
     await database.updateTable('post_targets').set({
@@ -55,7 +55,7 @@ export class PostFirstCommentService {
    * requires review because neither comments API offers an idempotency key. */
   async recoverPending(): Promise<void> {
     const cutoff = new Date(Date.now() - STALE_ATTEMPT_MS).toISOString().slice(0, 19).replace('T', ' ')
-    await database.updateTable('post_targets').set({ first_comment_status: 'uncertain', first_comment_error: UNCERTAIN })
+    await database.updateTable('post_targets').set({ first_comment_status: 'uncertain', first_comment_error: workspaceFirstCommentErrors.unconfirmed })
       .where('first_comment_status', '=', 'sending').where('first_comment_started_at', '<=', cutoff).execute()
 
     const pending: Array<{ id: number }> = await database.selectFrom('post_targets').select(['id'])

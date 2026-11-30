@@ -13,7 +13,7 @@ import { ensureAccount, now, uuid } from './support'
 import { explainNetworkError } from '../../Support/Social/network-errors'
 import { networkApps } from '../NetworkAppService'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { workspaceNetworkConsentText, workspaceText } from '../../Support/Localization/workspace'
+import { workspaceFirstCommentErrors, workspaceNetworkConsentText, workspaceText } from '../../Support/Localization/workspace'
 import { classifyFailure } from '../../Support/Social/retry'
 import { pendingFirstComment } from '../../Support/Social/post-options'
 
@@ -350,12 +350,12 @@ export class InstagramService {
   async publishFirstComment(identityId: number, uri: string, message: string): Promise<string | null> {
     const cfg = await this.config()
     if (!cfg.firstComments)
-      throw new UserFacingError('Enable Instagram first comments in Channels, then reconnect the account.')
+      throw new UserFacingError(workspaceFirstCommentErrors.instagramDisabled)
     const identity = await this.requireIdentity(identityId).catch(() => {
-      throw new UserFacingError('Reconnect the Instagram account that published this post.')
+      throw new UserFacingError(workspaceText('workspace.firstCommentErrors.reconnectAccount', { network: 'Instagram' }))
     })
     if (!identity.instagram_comments_access_token)
-      throw new UserFacingError('Reconnect Instagram in Channels to allow first comments.')
+      throw new UserFacingError(workspaceFirstCommentErrors.instagramPermission)
 
     // This uses Facebook's User token. Its expiry does not invalidate the Page
     // token that posted the media and can still publish later posts.

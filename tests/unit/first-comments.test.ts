@@ -2,9 +2,12 @@ import { afterEach, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { networkApps } from '../../app/Services/NetworkAppService'
 import { crosspost } from '../../app/Services/Social/CrosspostService'
+import { instagram } from '../../app/Services/Social/InstagramService'
+import { linkedin } from '../../app/Services/Social/LinkedInService'
 import { postFirstComments } from '../../app/Services/Social/PostFirstCommentService'
 import { postQueue } from '../../app/Services/Social/QueueService'
 import { upsertIdentityRow } from '../../app/Services/Social/identities'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
 
 const database = db as any
 const realFetch = globalThis.fetch
@@ -105,10 +108,41 @@ test('recovery sends an unattempted comment and leaves a lost acknowledgement fo
     .where('id', '=', targetId).execute()
 
   await postFirstComments.recoverPending()
-  const target = await database.selectFrom('post_targets').select(['status', 'first_comment_status']).where('id', '=', targetId).executeTakeFirst()
-  expect(target).toEqual({ status: 'published', first_comment_status: 'uncertain' })
+  const legacyMessage = 'The network did not confirm the first comment. Open the published post and check its comments.'
+  const message = workspaceLocale === 'es' ? 'La red no confirmó el primer comentario. Abre la publicación y revisa sus comentarios.' : legacyMessage
+  const readTarget = () => database.selectFrom('post_targets').select(['status', 'first_comment_status', 'first_comment_error']).where('id', '=', targetId).executeTakeFirst()
+  expect(await readTarget()).toEqual({ status: 'published', first_comment_status: 'uncertain', first_comment_error: message })
   expect(await postFirstComments.send(targetId, true)).toBeUndefined()
+
+  await database.updateTable('post_targets').set({ first_comment_error: legacyMessage }).where('id', '=', targetId).execute()
+  expect((await postQueue.list()).find(item => item.id === postId)?.providers[0]?.firstComment).toMatchObject({
+    status: 'uncertain', error: message,
+  })
+
+  await database.updateTable('post_targets').set({ first_comment_status: 'sending', first_comment_started_at: '2000-01-01 00:00:00' })
+    .where('id', '=', targetId).execute()
+  await postFirstComments.recoverPending()
+  expect(await readTarget()).toEqual({ status: 'published', first_comment_status: 'uncertain', first_comment_error: message })
   expect(comments).toHaveLength(1)
+})
+
+test('first-comment connection errors use the workspace language', async () => {
+  const spanish = workspaceLocale === 'es'
+  const missingIdentity = Number.MAX_SAFE_INTEGER
+  await expect(linkedin.publishFirstComment(missingIdentity, 'urn:li:share:988', 'Links')).rejects.toThrow(spanish
+    ? 'Vuelve a conectar la cuenta de LinkedIn que hizo esta publicación.'
+    : 'Reconnect the LinkedIn account that published this post.')
+
+  await networkApps.save('instagram', { clientId: 'meta-app-id', clientSecret: 'meta-app-secret', firstComments: false })
+  await expect(instagram.publishFirstComment(missingIdentity, '783', 'Credits')).rejects.toThrow(spanish
+    ? 'Activa los primeros comentarios de Instagram en Canales y vuelve a conectar la cuenta.'
+    : 'Enable Instagram first comments in Channels, then reconnect the account.')
+
+  await networkApps.save('instagram', { clientId: 'meta-app-id', clientSecret: 'meta-app-secret', firstComments: true })
+  const [, identityId] = (await connect('instagram', '842', { access_token: 'page-token' })).split(':')
+  await expect(instagram.publishFirstComment(Number(identityId), '783', 'Credits')).rejects.toThrow(spanish
+    ? 'Vuelve a conectar Instagram en Canales para permitir los primeros comentarios.'
+    : 'Reconnect Instagram in Channels to allow first comments.')
 })
 
 test('Instagram publishes with the Page token and comments with the Facebook User token', async () => {

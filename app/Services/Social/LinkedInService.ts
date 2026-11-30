@@ -328,7 +328,7 @@ export class LinkedInService {
 
   async publishFirstComment(identityId: number, uri: string, message: string): Promise<string | null> {
     const identity = await this.requireIdentity(identityId).catch(() => {
-      throw new UserFacingError('Reconnect the LinkedIn account that published this post.')
+      throw new UserFacingError(workspaceText('workspace.firstCommentErrors.reconnectAccount', { network: 'LinkedIn' }))
     })
     try {
       return await this.driver.createComment({

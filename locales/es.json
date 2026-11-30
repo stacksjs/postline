@@ -1749,6 +1749,13 @@
         "deleteDataAndProfileCompleted": "Se borraron los datos del espacio de trabajo y el perfil de X de este Mac."
       }
     },
+    "firstCommentErrors": {
+      "missingPostOrAccount": "No se encontró la publicación o su cuenta.",
+      "unconfirmed": "La red no confirmó el primer comentario. Abre la publicación y revisa sus comentarios.",
+      "reconnectAccount": "Vuelve a conectar la cuenta de {network} que hizo esta publicación.",
+      "instagramDisabled": "Activa los primeros comentarios de Instagram en Canales y vuelve a conectar la cuenta.",
+      "instagramPermission": "Vuelve a conectar Instagram en Canales para permitir los primeros comentarios."
+    },
     "queueErrors": {
       "postIdRequired": "Indica el identificador de la publicación.",
       "nothingPublished": "No se publicó nada.",
