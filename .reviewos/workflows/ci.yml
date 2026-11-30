@@ -105,7 +105,7 @@ jobs:
     reviewos:
       secrets: []
     runs-on: [self-hosted, macos-arm64, postline]
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Set up Pantry and Bun
         uses: pantry-pm/pantry/packages/action@be9f7a5b0af91351f5c0b7ea3b2fa98e267753a8 # v0.11.207
