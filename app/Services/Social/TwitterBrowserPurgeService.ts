@@ -65,13 +65,13 @@ export class TwitterBrowserPurgeService {
   private async enqueue(work: XBrowserPurgeWork, timeoutMs: number): Promise<XBrowserPurgeResult> {
     if (!supportsLocalTwitterBrowser())
       throw new UserFacingError(workspaceXBrowserErrors.publishInMacApp)
-    if (this.pending)
-      throw new UserFacingError(workspaceXBrowserErrors.deleteUnavailable)
 
     const session = await resolveTwitterBrowserSessionByHandle(work.handle)
     if (!session || session.needsCheck || session.needsLayoutCheck || session.profile !== work.profile)
       throw new UserFacingError(workspaceXBrowserErrors.deleteCheckSignIn)
 
+    if (this.pending)
+      throw new UserFacingError(workspaceXBrowserErrors.deleteUnavailable)
     const deferred = Promise.withResolvers<XBrowserPurgeResult>()
     const entry: PendingPurge = { work, claimed: false, resolve: deferred.resolve }
     this.pending = entry
@@ -85,7 +85,7 @@ export class TwitterBrowserPurgeService {
     }
   }
 
-  async listAuthoredPosts(handle: string, maxPosts = 2000): Promise<{ posts: AuthoredPost[], cursor?: string }> {
+  async listAuthoredPosts(handle: string, maxPosts = 2000): Promise<{ posts: AuthoredPost[], truncated: boolean }> {
     const session = await resolveTwitterBrowserSessionByHandle(handle)
     if (!session || !session.handle || session.needsCheck || session.needsLayoutCheck)
       throw new UserFacingError(workspaceXBrowserErrors.checkSignIn)
@@ -113,7 +113,7 @@ export class TwitterBrowserPurgeService {
           url: `https://x.com/${normalized}/status/${item.id}`,
         })
       }
-      return { posts }
+      return { posts, truncated: result.truncated === true }
     }
     if (result.state === 'attention')
       throw new UserFacingError(workspaceXBrowserErrors.checkSignIn)

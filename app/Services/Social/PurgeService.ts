@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { timingSafeEqual } from 'node:crypto'
 import process from 'node:process'
-import type { AuthoredPost, ProviderPurgeAdapter, SocialProvider } from '../../Support/Social/types'
+import type { ProviderPurgeAdapter, SocialProvider } from '../../Support/Social/types'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import type { SocialOperationLease } from '../../Support/Database/operation-lease'
 import { acquireSocialOperationLease } from '../../Support/Database/operation-lease'
@@ -208,7 +208,7 @@ export interface PurgeProviderResult {
   deleted: number
   failed: number
   localRemoved: number
-  /** True when the run hit MAX_DELETIONS_PER_RUN and more posts remain. */
+  /** True when a provider listing or cleanup run stopped at a limit. */
   truncated: boolean
   sample: Array<{ uri: string, text?: string, postedAt?: string }>
   errors: string[]
@@ -864,7 +864,8 @@ export class PurgeService {
     // a cursor can never spin forever. With an age limit only old posts count
     // toward the cap, so the scan itself is bounded separately.
     while (collected.length <= MAX_DELETIONS_PER_RUN && seen.size < MAX_SCANNED_PER_RUN) {
-      const page: { cursor?: string, posts: AuthoredPost[] } = await adapter.listPage(cursor)
+      const page = await adapter.listPage(cursor)
+      if (page.truncated) result.truncated = true
       const fresh = page.posts.filter(post => post.uri && !seen.has(post.uri))
       if (!fresh.length) break
 

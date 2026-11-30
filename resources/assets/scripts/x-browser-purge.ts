@@ -163,7 +163,7 @@ function runXList(
 
   if (stage === 'finish') {
     probe.restore?.()
-    return { state: 'done', posts: [...probe.posts.values()].slice(0, maxPosts), truncated: probe.posts.size > maxPosts }
+    return { state: 'done', posts: [...probe.posts.values()].slice(0, maxPosts), truncated: true }
   }
 
   if (stage === 'init') return { state: 'waiting' }

@@ -543,14 +543,21 @@ describe('X session browser reads', () => {
       const session = (await resolveTwitterBrowserSessionByHandle('purge_x_acct'))!
 
       const listPromise = service.listAuthoredPosts('purge_x_acct', 50)
+      void listPromise.catch(() => {})
+      const concurrent = service.deletePost('purge_x_acct', '1888000111222').then(
+        () => 'deleted',
+        error => error instanceof Error ? error.message : String(error),
+      )
       let work = service.claim()
       for (let i = 0; i < 20 && !work; i++) {
         await Bun.sleep(10)
         work = service.claim()
       }
       expect(work).toMatchObject({ operation: 'list', profile: session.profile, handle: 'purge_x_acct', maxPosts: 50 })
+      expect(await concurrent).toBe(workspaceXBrowserErrors.deleteUnavailable)
       expect(await service.settle(work!.token, {
         state: 'listed',
+        truncated: true,
         posts: [
           { id: '1888000111222', text: 'first post', postedAt: '2025-05-01T10:00:00.000Z' },
           { id: '1888000111223', text: 'second post' },
@@ -558,6 +565,7 @@ describe('X session browser reads', () => {
       })).toBe(true)
 
       const listed = await listPromise
+      expect(listed.truncated).toBe(true)
       expect(listed.posts).toEqual([
         { uri: '1888000111222', cid: '1888000111222', text: 'first post', postedAt: '2025-05-01T10:00:00.000Z', url: 'https://x.com/purge_x_acct/status/1888000111222' },
         { uri: '1888000111223', cid: '1888000111223', text: 'second post', postedAt: undefined, url: 'https://x.com/purge_x_acct/status/1888000111223' },

@@ -177,8 +177,8 @@ export interface ProviderPurgeAdapter {
   identityId: number
   handle: string
   transport?: 'api' | 'browser'
-  /** One page of the account's own posts; omit the cursor for the first page. */
-  listPage: (cursor?: string) => Promise<import('@stacksjs/socials').AuthoredPostPage>
+  /** One page of the account's own posts. Browser adapters can stop without a cursor. */
+  listPage: (cursor?: string) => Promise<import('@stacksjs/socials').AuthoredPostPage & { truncated?: boolean }>
   deletePost: (ref: import('@stacksjs/socials').RemotePostRef) => Promise<void>
   /** Optional native bulk-delete batch endpoint (e.g. Bluesky applyWrites). */
   deletePosts?: (refs: import('@stacksjs/socials').RemotePostRef[]) => Promise<void>

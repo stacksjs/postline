@@ -73,6 +73,30 @@ function fakeNetwork(count: number, provider = 'bluesky') {
 }
 
 describe('a run acts on the preview the owner saw', () => {
+  test('a partial provider listing stays marked as partial in the preview and run', async () => {
+    const { service, deleted } = fakeNetwork(2, 'twitter')
+    const internal = service as any
+    const adapter = await internal.adapterFor()
+    internal.adapterFor = async () => ({
+      ...adapter,
+      transport: 'browser',
+      listPage: async () => ({ posts: (await adapter.listPage()).posts, truncated: true }),
+    })
+
+    const preview = await service.preview({ providers: ['twitter'], scope: 'all' })
+    expect(preview.matched).toBe(2)
+    expect(preview.providers[0]?.truncated).toBe(true)
+
+    const result = await service.purge({
+      providers: ['twitter'],
+      scope: 'all',
+      confirmation: preview.confirmation,
+      previewToken: preview.previewToken,
+    })
+    expect(result.providers[0]?.truncated).toBe(true)
+    expect(deleted).toHaveLength(2)
+  })
+
   test('the phrase is the previewed count, and the run sends the preview back', async () => {
     const { service, deleted } = fakeNetwork(3)
     const preview = await service.preview({ providers: ['bluesky'], scope: 'all' })
