@@ -586,17 +586,26 @@ export class BlueskyService {
         throw error
       }
 
-      // Access JWT expired — refresh once and retry. If the refresh token is
-      // also dead, mark the identity expired so Settings prompts a reconnect.
-      let refreshed: SocialIdentityRow
+      let session: BlueskySession | undefined
       try {
-        const session = await (await this.driverFor(identity)).refreshSession(identity.refresh_token)
-        const driver = await this.ensureDriver()
-        refreshed = await this.saveSession(session, driver, { expected: identity })
+        session = await (await this.driverFor(identity)).refreshSession(identity.refresh_token)
       }
-      catch {
+      catch (refreshError) {
+        if (!isBlueskySessionError(refreshError)) throw refreshError
         await markIdentityExpired(identity)
-        throw new Error(`Bluesky session for @${identity.handle} expired — reconnect it on the Accounts page.`)
+      }
+
+      let refreshed: SocialIdentityRow
+      if (session) {
+        refreshed = await this.saveSession(session, await this.ensureDriver(), { expected: identity })
+      }
+      else {
+        // An explicit reconnect can replace the rejected credentials while
+        // renewal is in flight. Its session wins for this account.
+        const current = await findIdentityRow<SocialIdentityRow>('bluesky', identity.id)
+        if (current?.auth_status !== 'connected' || !hasSession(current))
+          throw unavailableAccountError('Bluesky', current)
+        refreshed = current
       }
       onRefresh?.(refreshed)
       return await callback(refreshed)

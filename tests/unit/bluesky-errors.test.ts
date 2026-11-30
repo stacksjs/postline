@@ -1,5 +1,11 @@
-import { describe, expect, test } from 'bun:test'
-import { BlueskyApiError } from '../../app/Services/Social/Drivers/BlueskyDriver'
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test'
+import { db } from '@stacksjs/database'
+import { alerts } from '../../app/Services/AlertService'
+import { BlueskyService } from '../../app/Services/Social/BlueskyService'
+import { findIdentityRow, revokeIdentityRow, upsertIdentityRow } from '../../app/Services/Social/identities'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
+import * as blueskyServer from '../../app/Support/Social/bluesky-server'
+import { BlueskyApiError, BlueskyDriver } from '../../app/Services/Social/Drivers/BlueskyDriver'
 import { describeNetworkError } from '../../app/Support/Social/network-errors'
 
 const apiError = (status: number, body = '') =>
@@ -25,5 +31,82 @@ describe('Bluesky errors', () => {
   test('an unreachable network and Postline\'s own sentences', () => {
     expect(describeNetworkError('bluesky', new TypeError('fetch failed'))).toBe('Postline could not reach Bluesky. It will try again shortly.')
     expect(describeNetworkError('bluesky', new Error('Write something before publishing.'))).toBe('Write something before publishing.')
+  })
+})
+
+
+describe('renewing a Bluesky session', () => {
+  const service = new BlueskyService()
+  const handle = 'fixture.bsky.social'
+  const did = 'did:plc:refresh-fixture'
+  const expired = apiError(400, '{"error":"ExpiredToken"}')
+  let identityId: number
+
+  async function saveConnection(accessToken: string, refreshToken: string) {
+    return await upsertIdentityRow('bluesky', { externalId: did }, {
+      handle, external_id: did, auth_status: 'connected', access_token: accessToken, refresh_token: refreshToken,
+    })
+  }
+
+  beforeEach(async () => {
+    identityId = Number((await saveConnection('expired-access', 'saved-refresh')).id)
+    spyOn(blueskyServer, 'resolveBlueskyServer').mockResolvedValue(blueskyServer.DEFAULT_BLUESKY_SERVER)
+    spyOn(alerts, 'raise').mockResolvedValue(true)
+  })
+
+  afterEach(async () => {
+    mock.restore()
+    await db.deleteFrom('social_identities').where('id', '=', identityId).execute()
+  })
+
+  function read() {
+    return service.withSession(async ({ accessToken }) => {
+      if (accessToken === 'expired-access') throw expired
+      return accessToken
+    }, identityId)
+  }
+
+  test.each([503, 429, 400])('refresh status %i keeps the account connected and preserves the provider error', async (status) => {
+    const unavailable = apiError(status, status === 400 ? '{"error":"InvalidRequest"}' : '')
+    const refresh = spyOn(BlueskyDriver.prototype, 'refreshSession').mockRejectedValue(unavailable)
+    await expect(read()).rejects.toBe(unavailable)
+    expect(refresh).toHaveBeenCalledWith('saved-refresh')
+    expect(await findIdentityRow('bluesky', identityId)).toMatchObject({
+      auth_status: 'connected', access_token: 'expired-access', refresh_token: 'saved-refresh',
+    })
+    expect(alerts.raise).not.toHaveBeenCalled()
+  })
+
+  test('a rejected refresh asks the owner to reconnect in the workspace language', async () => {
+    spyOn(BlueskyDriver.prototype, 'refreshSession').mockRejectedValue(expired)
+    await expect(read()).rejects.toThrow(workspaceLocale === 'es'
+      ? 'Vuelve a conectar la cuenta @fixture.bsky.social de Bluesky en Configuración > Canales.'
+      : 'Bluesky account @fixture.bsky.social needs reconnecting under Settings, Channels.')
+    expect((await findIdentityRow('bluesky', identityId))?.auth_status).toBe('expired')
+    expect(alerts.raise).toHaveBeenCalledTimes(1)
+  })
+
+  test('a rejected stale refresh uses a meanwhile reconnected account', async () => {
+    spyOn(BlueskyDriver.prototype, 'refreshSession').mockImplementation(async () => {
+      await saveConnection('current-access', 'current-refresh')
+      throw expired
+    })
+    expect(await read()).toBe('current-access')
+    expect((await findIdentityRow('bluesky', identityId))?.refresh_token).toBe('current-refresh')
+    expect(alerts.raise).not.toHaveBeenCalled()
+  })
+
+  test('a renewal that finishes after disconnect does not revive the account', async () => {
+    spyOn(BlueskyDriver.prototype, 'refreshSession').mockImplementation(async () => {
+      await revokeIdentityRow('bluesky', identityId)
+      return { did, handle, accessJwt: 'late-access', refreshJwt: 'late-refresh' }
+    })
+    await expect(read()).rejects.toThrow(workspaceLocale === 'es'
+      ? 'La cuenta @fixture.bsky.social de Bluesky está desconectada. Vuelve a conectarla en Configuración > Canales.'
+      : 'Bluesky account @fixture.bsky.social was disconnected. Reconnect it under Settings, Channels.')
+    expect(await findIdentityRow('bluesky', identityId)).toMatchObject({
+      auth_status: 'revoked', access_token: null, refresh_token: null,
+    })
+    expect(alerts.raise).not.toHaveBeenCalled()
   })
 })
