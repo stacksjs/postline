@@ -333,10 +333,22 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The workspace account menu opens from the keyboard', () => evaluate<boolean>(cdp, `${profile}.open`), 5_000)
   await evaluate(cdp, `${profile}.querySelector('a[href="${CHANNELS_PATH}"]').click()`)
-  await waitUntil('The account menu opens Channels in Settings', () => evaluate<boolean>(cdp, `
-    window.location.pathname === '/settings'
-      && document.querySelector('[data-settings-item=channels]')?.getAttribute('aria-selected') === 'true'
-      && Boolean(document.querySelector('[data-workspace-channels]')?.getClientRects().length)`), 5_000)
+  let channelsState: { path: string, search: string, selected: boolean, visible: boolean, fragment?: string | null } | undefined
+  try {
+    await waitUntil('The account menu opens Channels in Settings', async () => {
+      channelsState = await evaluate<NonNullable<typeof channelsState>>(cdp, `({
+        path: window.location.pathname,
+        search: window.location.search,
+        selected: document.querySelector('[data-settings-item=channels]')?.getAttribute('aria-selected') === 'true',
+        visible: Boolean(document.querySelector('[data-workspace-channels]')?.getClientRects().length),
+        fragment: document.querySelector('[data-settings-pane=channels]')?.getAttribute('data-stx-fragment'),
+      })`)
+      return channelsState.path === '/settings' && channelsState.selected && channelsState.visible
+    }, 5_000)
+  }
+  catch (error) {
+    throw new Error(`${String(error)}. Channels state: ${JSON.stringify(channelsState)}`)
+  }
   const settingsCommands = "document.querySelector('button[aria-controls=workspace-commands]')"
   await pressKey(cdp, 'Tab', 9)
   await evaluate(cdp, `${settingsCommands}.focus()`)
@@ -974,7 +986,10 @@ async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
       const request = new Request(input, options)
       const path = new URL(request.url).pathname
       if (['/api/auth/passkeys', '/api/auth/two-factor', '/api/postline/system'].includes(path)) reads.push(path)
-      if (path === '/api/postline/bootstrap') return Promise.resolve(new Response('Service unavailable', { status: 503 }))
+      if (path === '/api/postline/bootstrap') {
+        window.failedWorkspaceReads = (window.failedWorkspaceReads || 0) + 1
+        return Promise.resolve(new Response('Service unavailable', { status: 503 }))
+      }
       if (path === '/api/auth/passkeys') return Promise.resolve(Response.json({ passkeys: attempts < 2 ? [{ id: 'fixture', device: 'singleDevice' }] : [] }))
       if (path === '/api/auth/passkeys/fixture' && request.method === 'DELETE') {
         window.passkeyRemovalAttempts = ++attempts
@@ -1004,9 +1019,30 @@ async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
     confirmDisabled: ${prompt} ? (${confirm})?.disabled : undefined,
   })`
   try {
-    await auditPage(`${site}/settings`, { cdp })
-    await waitUntil('Settings announces the workspace request failure in its own language', () => evaluate<boolean>(cdp, `
-      ${workspaceMessage}?.getAttribute('data-tone') === 'error' && ${workspaceMessage}.textContent === ${JSON.stringify(copy.workspace)}`), 5_000)
+    const report = await auditPage(`${site}/settings`, { cdp })
+    await waitUntil('Settings can select the General pane', () => evaluate<boolean>(cdp, `
+      document.querySelector('[data-stx-settings]')?.hasAttribute('data-settings-ready')
+        && Boolean(${general}?.getClientRects().length)`), 5_000)
+    // The first-run walkthrough can leave Channels selected. Exercise the
+    // keyboard path to the pane that owns the workspace error message.
+    await evaluate(cdp, `${general}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    let workspaceState: { path: string, reads: number, pane?: string, message?: string, tone?: string | null } | undefined
+    try {
+      await waitUntil('Settings announces the workspace request failure in its own language', async () => {
+        workspaceState = await evaluate<NonNullable<typeof workspaceState>>(cdp, `({
+          path: location.pathname,
+          reads: window.failedWorkspaceReads || 0,
+          pane: document.querySelector('[data-settings-item][aria-selected=true]')?.dataset.settingsItem,
+          message: ${workspaceMessage}?.textContent,
+          tone: ${workspaceMessage}?.getAttribute('data-tone'),
+        })`)
+        return workspaceState.pane === 'general' && workspaceState.tone === 'error' && workspaceState.message === copy.workspace
+      }, 5_000)
+    }
+    catch (error) {
+      throw new Error(`${String(error)}. Settings state: ${JSON.stringify(workspaceState)}. Browser errors: ${JSON.stringify(report.errors)}. Failed requests: ${JSON.stringify(report.failed)}`)
+    }
     if (!await evaluate<boolean>(cdp, `document.documentElement.lang === ${JSON.stringify(spanishWorkspace ? 'es' : 'en')}`))
       throw new Error('Settings did not declare the workspace language on its document.')
     if (!await evaluate<boolean>(cdp, 'window.settingsPaneReads.length === 0'))
