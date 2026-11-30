@@ -50,14 +50,18 @@ async function prepareSource(spec: typeof sources[keyof typeof sources], stage: 
   return directory
 }
 
+function verifyDeploymentTarget(file: string, supported: string, command: string[]): void {
+  const result = Bun.spawnSync(command)
+  const versions = Array.from(result.stdout.toString().matchAll(/^\s+minos ([0-9.]+)$/gm), match => match[1]!)
+  if (result.exitCode !== 0 || !versions.length) throw new Error(`Could not verify the macOS deployment target for ${file}.`)
+  const normalize = (version: string) => `${version}.0.0`.split('.').slice(0, 3).join('.')
+  const tooNew = versions.find(version => Bun.semver.order(normalize(version), normalize(supported)) > 0)
+  if (tooNew) throw new Error(`${file} requires macOS ${tooNew}, and this Postline app supports macOS ${supported}.`)
+}
+
 function verifyMacBinary(binary: string, supported: string, libraries: ReadonlySet<string>): void {
   run(['/usr/bin/lipo', '-verify_arch', 'arm64', binary], dirname(binary))
-  const metadata = Bun.spawnSync(['/usr/bin/vtool', '-show-build', binary])
-  const minimum = metadata.stdout.toString().match(/^\s+minos ([0-9.]+)$/m)?.[1]
-  if (metadata.exitCode !== 0 || !minimum) throw new Error(`Could not verify the macOS deployment target for ${binary}.`)
-  const normalize = (version: string) => `${version}.0.0`.split('.').slice(0, 3).join('.')
-  if (Bun.semver.order(normalize(minimum), normalize(supported)) > 0)
-    throw new Error(`${binary} requires macOS ${minimum}, and this Postline app supports macOS ${supported}.`)
+  verifyDeploymentTarget(binary, supported, ['/usr/bin/vtool', '-show-build', binary])
 
   const links = Bun.spawnSync(['/usr/bin/otool', '-L', binary])
   if (links.exitCode !== 0) throw new Error(`Could not verify the libraries for ${binary}.`)
@@ -121,6 +125,12 @@ export async function bundleMacScanner(root: string, app: string, stage: string,
     const output = join(stage, `${basename(directory)}-build`)
     run(['cmake', '-S', directory, '-B', output, ...cmakeOptions, '-DBUILD_SHARED_LIBS=OFF', ...options], stage, env)
     run(['cmake', '--build', output, '--target', 'install', '--parallel', '4'], stage, env)
+  }
+  // The linker can accept archive members targeting a newer OS and still
+  // write the requested deployment target into the resulting library.
+  for (const name of ['libssl.a', 'libcrypto.a', 'libpcre2-8.a', 'libjson-c.a']) {
+    const archive = join(nativeLibraries, name)
+    verifyDeploymentTarget(archive, minimum, ['/usr/bin/otool', '-arch', 'arm64', '-l', archive])
   }
   run([
     'cmake', '-S', clamav, '-B', build, ...cmakeOptions,
