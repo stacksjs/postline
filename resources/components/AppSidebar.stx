@@ -105,7 +105,7 @@ effect(() => {
         data-stx-link
         data-stx-active-class="text-ink bg-nav-active"
         data-stx-exact-active-class="text-ink bg-nav-active"
-        class="grid relative justify-items-center content-center gap-0.5 mx-0.5 px-1 h-12 font-semibold text-xs rounded-xl {{ link.active ? 'bg-nav-active text-ink' : 'text-muted' }}"
+        class="workspace-mobile-link {{ link.active ? 'bg-nav-active text-ink' : 'text-muted' }}"
         aria-current="{{ link.active ? 'page' : 'false' }}"
       >
         <span class="h-5 w-5 {{ link.icon }}" aria-hidden="true"></span>
@@ -135,7 +135,7 @@ effect(() => {
           @foreach (moreLinks as link)
             <a
               href="{{ link.href }}"
-              class="flex gap-2 items-center px-3 min-h-11 min-w-0 aria-[current=page]:text-ink font-medium text-body text-ui aria-[current=page]:bg-nav-active hover:bg-panel-2 rounded-xl"
+              class="workspace-more-link"
               data-stx-link
               aria-current="{{ link.active ? 'page' : 'false' }}"
               :aria-current="morePath() === '{{ link.href }}' ? 'page' : 'false'"
@@ -145,7 +145,7 @@ effect(() => {
               @endif
             >
               <span class="shrink-0 h-5 w-5 {{ link.icon }}" aria-hidden="true"></span>
-              <span class="flex-1 truncate">{{ link.label }}</span>
+              <span class="workspace-nav-label">{{ link.label }}</span>
               @if(link.href === '/listening')
                 <span class="px-1.5 min-w-5 font-semibold text-center text-on-accent text-xs bg-accent rounded-full" x-cloak x-show="unreadFor('/listening') > 0" :text="unreadBadge('/listening')" aria-hidden="true"></span>
                 <span class="sr-only" x-show="unreadFor('/listening') > 0" :text="unreadLabel('/listening')"></span>
@@ -186,10 +186,10 @@ effect(() => {
             aria-keyshortcuts="{{ link.shortcut }}"
             aria-current="{{ link.active ? 'page' : 'false' }}"
           >
-            <span class="grid place-items-center shrink-0 size-7 rounded-lg" data-sidebar-tile aria-hidden="true">
+            <span class="workspace-sidebar-tile" data-sidebar-tile aria-hidden="true">
               <span class="size-4 {{ link.icon }}"></span>
             </span>
-            <span class="flex-1 truncate">{{ link.label }}</span>
+            <span class="workspace-nav-label">{{ link.label }}</span>
             @if(link.href === '/inbox' || link.href === '/listening')
               <span class="px-1.5 min-w-5 font-semibold text-center text-xs rounded-full" data-sidebar-badge x-cloak x-show="unreadFor('{{ link.href }}') > 0" :text="unreadBadge('{{ link.href }}')" aria-hidden="true"></span>
               <span class="sr-only" x-show="unreadFor('{{ link.href }}') > 0" :text="unreadLabel('{{ link.href }}')"></span>
@@ -219,8 +219,8 @@ effect(() => {
               aria-keyshortcuts="{{ link.shortcut }}"
             @endif
           >
-            <span class="grid place-items-center shrink-0 w-7" aria-hidden="true"><span class="size-4 {{ link.icon }}"></span></span>
-            <span class="flex-1 truncate">{{ link.label }}</span>
+            <span class="workspace-sidebar-utility-icon" aria-hidden="true"><span class="size-4 {{ link.icon }}"></span></span>
+            <span class="workspace-nav-label">{{ link.label }}</span>
             @if(link.shortcut)
               <kbd class="workspace-sidebar-key" data-sidebar-shortcut aria-label="{{ link.shortcutLabel }}">{{ link.shortcut }}</kbd>
             @endif

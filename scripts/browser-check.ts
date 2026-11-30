@@ -337,6 +337,15 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
 
   await auditPage(`${site}/queue`, { cdp })
   await waitUntil('Workspace sidebar hydration', () => evaluate<boolean>(cdp, `${shell}?.dataset.sidebarCollapsed === 'false'`), 5_000)
+  if (!await evaluate<boolean>(cdp, `(() => {
+    const tile = ${sidebar}.querySelector('[data-sidebar-tile]')
+    const label = tile.nextElementSibling
+    const utility = ${sidebar}.querySelector('[data-sidebar-utility] > span')
+    return getComputedStyle(tile).display === 'grid' && tile.getBoundingClientRect().width === 28
+      && getComputedStyle(label).textOverflow === 'ellipsis' && getComputedStyle(label).flexGrow === '1'
+      && getComputedStyle(utility).display === 'grid' && utility.getBoundingClientRect().width === 28
+  })()`))
+    fail('queue', 'shell', 'the sidebar icon or label styles are missing')
   if (!await evaluate<boolean>(cdp, `
     ${width} === 214 && ${workspace}.getBoundingClientRect().top === 8
       && getComputedStyle(${workspace}).borderRadius === '14px'
@@ -3722,8 +3731,10 @@ async function checkPhoneNavigation(cdp: Cdp): Promise<void> {
   await waitUntil('The bottom navigation on a phone', () => evaluate<boolean>(cdp, `
     (() => {
       const nav = document.querySelector('[data-postline-mobile-nav]')
+      const queue = nav.querySelector('a[href="/queue"]')
       return nav.getBoundingClientRect().bottom === innerHeight && nav.clientWidth === nav.scrollWidth
-        && nav.querySelector('a[href="/queue"]').getAttribute('aria-current') === 'page'
+        && queue.getAttribute('aria-current') === 'page'
+        && getComputedStyle(queue).display === 'grid' && queue.getBoundingClientRect().height === 48
     })()`), 5_000)
 
   const more = '[aria-controls="workspace-more"]'
@@ -3755,7 +3766,10 @@ async function checkPhoneNavigation(cdp: Cdp): Promise<void> {
 
   await evaluate(cdp, `document.querySelector('${more}').click()`)
   await waitUntil('More loads the Analytics link', () => evaluate<boolean>(cdp, `
-    document.querySelector('#workspace-more[open] a[href="/analytics"]')?.getClientRects().length > 0
+    (() => {
+      const link = document.querySelector('#workspace-more[open] a[href="/analytics"]')
+      return link && getComputedStyle(link).display === 'flex' && link.getBoundingClientRect().height >= 44
+    })()
   `), 5_000)
   await evaluate(cdp, `document.querySelector('#workspace-more a[href="/analytics"]').click()`)
   await waitUntil('The Analytics view opens and closes the menu', () => evaluate<boolean>(cdp, `
