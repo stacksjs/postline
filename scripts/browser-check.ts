@@ -3694,12 +3694,13 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
   })()`)
   const publishBlog = `[...document.querySelectorAll('#queue-results article')]
     .find(row => row.textContent.includes('Keyboard scheduling fixture'))
-    ?.querySelector('button[class*="hover:bg-surface-hover"]')`
+    ?.querySelector('button.workspace-toolbar-ghost')`
   const gate = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     localStorage.setItem('postline.queue.view.v2', JSON.stringify('list'))
     localStorage.setItem('postline.queue.tab', JSON.stringify('scheduled'))
     window.queueShift = 0
     window.queueListRequests = 0
+    window.queueInitialRequests = 0
     let measuring = false
     const gate = new Promise(resolve => { window.releaseQueue = () => { measuring = true; resolve() } })
     const listGate = new Promise(resolve => { window.releaseQueueList = resolve })
@@ -3719,6 +3720,7 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
       const pathname = new URL(request.url).pathname
       if (request.method !== 'GET' || !['/api/postline/queue', '/api/postline/system', '/api/postline/alerts'].includes(pathname))
         return read(input, options)
+      if (pathname === '/api/postline/queue') window.queueInitialRequests++
       await gate
       const response = await read(input, options)
       if (!response.ok || pathname === '/api/postline/queue') return response
@@ -3730,10 +3732,23 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
     }
   ` })
   try {
-    await auditPage(`${site}/queue`, { cdp })
+    const report = await auditPage(`${site}/queue`, { cdp })
     const fragment = `document.querySelector('#queue-results [data-stx-fragment="request:queue-list-results"]')`
-    await waitUntil('The Queue lists a loading state', () => evaluate<boolean>(cdp, `
-      Boolean(document.querySelector('#queue-results [data-workspace-list-skeleton]')?.getClientRects().length)`), 5_000)
+    const skeleton = `document.querySelector('#queue-results [data-workspace-list-skeleton]')`
+    try {
+      await waitUntil('The Queue lists a loading state', () => evaluate<boolean>(cdp, `Boolean(${skeleton}?.getClientRects().length)`), 5_000)
+    }
+    catch (error) {
+      const observed = await evaluate(cdp, `({
+        path: location.pathname,
+        view: localStorage.getItem('postline.queue.view.v2'),
+        skeleton: Boolean(${skeleton}),
+        cloaked: Boolean(${skeleton}?.closest('[x-cloak]')),
+        initialRequests: window.queueInitialRequests,
+        fragmentRequests: window.queueListRequests,
+      })`).catch(() => null)
+      throw new Error(`${String(error)}. Queue state: ${JSON.stringify(observed)}. Browser errors: ${JSON.stringify(report.errors)}.`)
+    }
     if (production && !await evaluate<boolean>(cdp, `window.queueListRequests === 0 && ${fragment}?.childNodes.length === 0`))
       fail('queue', 'startup', 'the list requested row markup before any posts were available')
     const queueTop = "document.getElementById('queue-results').getBoundingClientRect().top"

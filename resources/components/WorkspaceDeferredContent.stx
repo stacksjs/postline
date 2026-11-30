@@ -58,7 +58,7 @@ onMount(() => effect(() => {
 onDestroy(() => request?.abort())
 </script>
 
-<div class="contents" :data-stx-layout-root="flexColumn ? 'true' : null">
+<div class="contents" @if(flexColumn)data-stx-layout-root="true"@endif>
   <div class="{{ contentClasses }}" ref="content" data-stx-defer-fragment="{{ fragmentKey }}" @if(revealAfterLoad):aria-busy="loading() ? 'true' : null"@endif><slot /></div>
   <p class="m-0 p-2 text-muted text-xs" role="status" x-show="active() && loading()" x-cloak>{{ loadingLabel }}</p>
   <div class="p-2 text-xs" x-show="active() && failed()" x-cloak>

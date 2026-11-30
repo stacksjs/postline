@@ -6,7 +6,8 @@
  * Run after `bun run build:frontend`. It measures the gzip size of the
  * page's inline scripts, including inert island setup, and its initial
  * local script assets. It also counts linked and inline stylesheets and
- * preloaded fonts, and measures the new CSS on workspace navigations (#185).
+ * preloaded fonts, the initial HTML (#187), and the new CSS on workspace
+ * navigations (#185).
  * The CI site job uses it to enforce budgets and flag
  * scripts, stylesheets, fonts, and images loaded from another origin.
  * With --locale, every measured page must declare the expected language.
@@ -48,8 +49,9 @@ for (const page of APP_PAGES) {
     continue
   }
   const html = readFileSync(file, 'utf8')
-  if (page === 'settings' && Buffer.byteLength(html) >= 30_000)
-    failures.push('settings: HTML must be smaller than 30 KB')
+  const htmlBytes = Buffer.byteLength(html)
+  if (page === 'settings' && htmlBytes >= 30_000)
+    failures.push(`settings: HTML is ${htmlBytes} bytes, must be smaller than 30,000 bytes`)
   if (locale !== undefined) {
     const language = html.match(/<html\b[^>]*\s+lang\s*=\s*["']([^"']+)["']/i)?.[1]
     if (language !== locale) failures.push(`${page}: expected document language ${locale}, found ${language ?? 'none'}`)
@@ -108,7 +110,7 @@ for (const page of APP_PAGES) {
     failures.push(`${page}: loads from another origin (${match[2] || match[4]})`)
   }
 
-  rows.push(`${page.padEnd(10)} script ${(script / KB).toFixed(1).padStart(6)} KB   css ${(css / KB).toFixed(1).padStart(5)} KB   fonts ${(fonts / KB).toFixed(1).padStart(5)} KB`)
+  rows.push(`${page.padEnd(10)} script ${(script / KB).toFixed(1).padStart(6)} KB   css ${(css / KB).toFixed(1).padStart(5)} KB   fonts ${(fonts / KB).toFixed(1).padStart(5)} KB   HTML ${String(htmlBytes).padStart(6)} B`)
   const limit = BUDGETS
   if (script > limit.script) failures.push(`${page}: scripts ${(script / KB).toFixed(1)} KB gzipped, budget ${limit.script / KB} KB`)
   if (css > limit.css) failures.push(`${page}: CSS ${(css / KB).toFixed(1)} KB gzipped, budget ${limit.css / KB} KB`)

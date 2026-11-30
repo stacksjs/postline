@@ -534,6 +534,15 @@ export default {
 
   shortcuts: {
     'workspace-toolbar-button': 'inline-flex items-center justify-center font-semibold rounded-control transition-colors duration-[var(--duration)] disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none',
+    'workspace-toolbar-ghost': 'hover:bg-surface-hover text-fg-strong',
+    'workspace-toolbar-primary': 'bg-accent-solid hover:bg-accent-solid-hover text-accent-ink shadow-md hover:shadow-lg',
+    'workspace-toolbar-secondary': 'bg-surface-sunken hover:bg-surface-sunken-hover text-fg',
+    'workspace-toolbar-outline': 'border-2 border-accent text-accent hover:bg-accent-soft',
+    'workspace-toolbar-danger': 'bg-danger-solid hover:bg-danger-solid-hover text-danger-ink shadow-md hover:shadow-lg',
+    'workspace-list-button': 'grid gap-2 p-3 w-full text-left aria-[current=true]:bg-panel-2 data-[unread=true]:bg-info-soft hover:bg-panel-2 transition-colors',
+    'workspace-command-button': 'flex gap-2 items-center justify-between px-3 py-2 min-h-10 w-full text-left text-body text-ui aria-selected:text-ink aria-selected:bg-nav-active hover:bg-panel-2 rounded-lg',
+    'workspace-link-button': 'text-info underline focus-visible:ring-2 focus-visible:ring-info',
+    'workspace-channel-button': 'inline-flex gap-1.5 items-center px-2.5 min-h-8 font-semibold text-xs border rounded-xl transition-colors',
     'workspace-sidebar-link': 'flex gap-2.5 items-center px-2 font-medium text-ui rounded-xl transition-colors',
     'workspace-sidebar-key': 'px-1.5 min-w-5 font-mono text-center text-xs rounded-md',
     'queue-tab-button': 'inline-flex gap-1.5 items-center px-3 py-1.5 min-h-8 font-medium text-sm rounded-control text-fg-muted hover:text-fg aria-selected:bg-field aria-selected:text-fg aria-selected:shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-panel',
