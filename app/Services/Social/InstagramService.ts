@@ -217,7 +217,7 @@ export class InstagramService {
   async connectFromEnv(options: { revive?: boolean } = {}) {
     const cfg = (await this.config())
     if (!cfg.accessToken) {
-      throw new Error('Connect Instagram in Channels first.')
+      throw new Error(workspaceText('workspace.networkErrors.connectFirst', { provider: 'Instagram' }))
     }
 
     let igUserId = cfg.userId
@@ -369,7 +369,7 @@ export class InstagramService {
     if (!(await networkApps.credentials('instagram')).engagementMetrics) return { synced: 0 }
     return await syncConnectedMetrics<SocialIdentityRow>('instagram', this.driver, (identity) => {
       if (!identity.insights_access_token)
-        throw new UserFacingError('Reconnect Instagram in Channels to grant access to engagement metrics.')
+        throw new UserFacingError(workspaceText('workspace.networkErrors.instagramMetricsAccess'))
       return {
         handle: identity.handle,
         did: identity.external_id || undefined,
@@ -398,7 +398,7 @@ export class InstagramService {
       if (identity?.access_token) return identity
     }
 
-    throw new Error('Connect Instagram before publishing.')
+    throw new Error(workspaceText('workspace.networkErrors.connectBeforePublishing', { provider: 'Instagram' }))
   }
 
   /**

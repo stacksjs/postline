@@ -212,7 +212,7 @@ export class LinkedInService {
   async connectFromEnv(options: { revive?: boolean } = {}) {
     const cfg = (await this.config())
     if (!cfg.accessToken) {
-      throw new Error('Connect LinkedIn in Channels first.')
+      throw new Error(workspaceText('workspace.networkErrors.connectFirst', { provider: 'LinkedIn' }))
     }
 
     let authorUrn = cfg.authorUrn
@@ -409,7 +409,7 @@ export class LinkedInService {
       if (identity?.access_token) return identity
     }
 
-    throw new Error('Connect LinkedIn before publishing.')
+    throw new Error(workspaceText('workspace.networkErrors.connectBeforePublishing', { provider: 'LinkedIn' }))
   }
 
   /**

@@ -15,6 +15,7 @@ import { workspace } from '../WorkspaceService'
 import { postWebhooks } from '../PostWebhookService'
 import { ensureAccount as ensureWorkspaceAccount } from './support'
 import { classifyFailure } from '../../Support/Social/retry'
+import { workspaceText } from '../../Support/Localization/workspace'
 import { describeNetworkError } from '../../Support/Social/network-errors'
 
 const database = db as any
@@ -159,7 +160,7 @@ export class BlueskyService {
     const identifier = String(env.BLUESKY_IDENTIFIER || '').trim()
     const password = String(env.BLUESKY_APP_PASSWORD || '').trim()
     if (!identifier || !password) {
-      throw new Error('Connect Bluesky in Channels first.')
+      throw new Error(workspaceText('workspace.networkErrors.connectFirst', { provider: 'Bluesky' }))
     }
 
     return await this.connect(identifier, password, options)
@@ -623,7 +624,7 @@ export class BlueskyService {
     const identity = connected.id ? await findIdentityRow<SocialIdentityRow>('bluesky', connected.id) : undefined
     if (identity && hasSession(identity)) return identity
 
-    throw new Error('Connect Bluesky before publishing.')
+    throw new Error(workspaceText('workspace.networkErrors.connectBeforePublishing', { provider: 'Bluesky' }))
   }
 
   /**

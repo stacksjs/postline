@@ -1,4 +1,10 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
+import { bluesky } from '../../app/Services/Social/BlueskyService'
+import { instagram } from '../../app/Services/Social/InstagramService'
+import { linkedin } from '../../app/Services/Social/LinkedInService'
+import { mastodon } from '../../app/Services/Social/MastodonService'
+import { threads } from '../../app/Services/Social/ThreadsService'
+import { twitter } from '../../app/Services/Social/TwitterService'
 import { UserFacingError } from '../../app/Support/Http/user-error'
 import { workspaceLocale } from '../../app/Support/Localization/workspace'
 import { describeNetworkError, explainNetworkError, networkReason } from '../../app/Support/Social/network-errors'
@@ -113,4 +119,42 @@ describe('the same failure, named for what Postline was doing (#134)', () => {
     // Postline's own sentences pass through as they are.
     expect(describeNetworkError('threads', new Error('Threads cannot list your whole post history to Postline.'), 'delete')).toBe('Threads cannot list your whole post history to Postline.')
   })
+})
+
+test('providers explain how to recover when no account is connected', async () => {
+  const providers = [
+    ['Bluesky', 'Bluesky', 'BLUESKY_APP_PASSWORD', bluesky],
+    ['Instagram', 'Instagram', 'INSTAGRAM_ACCESS_TOKEN', instagram],
+    ['LinkedIn', 'LinkedIn', 'LINKEDIN_ACCESS_TOKEN', linkedin],
+    ['Mastodon', 'Mastodon', 'MASTODON_ACCESS_TOKEN', mastodon],
+    ['Threads', 'Threads', 'THREADS_ACCESS_TOKEN', threads],
+    ['X', 'X/Twitter', 'TWITTER_ACCESS_TOKEN', twitter],
+  ] as const
+  const fetch = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected network request'))
+  try {
+    for (const [connectName, publishName, token, service] of providers) {
+      const previous = Bun.env[token]
+      Bun.env[token] = ''
+      try {
+        const connectMessage = workspaceLocale === 'es'
+          ? `Conecta ${connectName} en Canales primero.`
+          : `Connect ${connectName} in Channels first.`
+        const publishMessage = workspaceLocale === 'es'
+          ? `Conecta ${publishName} antes de publicar.`
+          : `Connect ${publishName} before publishing.`
+        await expect(service.connectFromEnv()).rejects.toThrow(connectMessage)
+        const result = await service.publishToPost({ id: 1, body: 'Hello' }, { media: [{ url: 'https://example.org/image.png' }] })
+        // Bluesky tries the environment connection even when no password is set.
+        expect(result).toMatchObject({ ok: false, error: service === bluesky ? connectMessage : publishMessage })
+      }
+      finally {
+        if (previous === undefined) delete Bun.env[token]
+        else Bun.env[token] = previous
+      }
+    }
+    expect(fetch).not.toHaveBeenCalled()
+  }
+  finally {
+    fetch.mockRestore()
+  }
 })

@@ -173,7 +173,7 @@ export class ThreadsService {
   async connectFromEnv(options: { revive?: boolean } = {}) {
     const cfg = (await this.config())
     if (!cfg.accessToken) {
-      throw new Error('Connect Threads in Channels first.')
+      throw new Error(workspaceText('workspace.networkErrors.connectFirst', { provider: 'Threads' }))
     }
 
     let threadsUserId = cfg.userId
@@ -353,7 +353,7 @@ export class ThreadsService {
       if (identity?.access_token) return identity
     }
 
-    throw new Error('Connect Threads before publishing.')
+    throw new Error(workspaceText('workspace.networkErrors.connectBeforePublishing', { provider: 'Threads' }))
   }
 
   /**

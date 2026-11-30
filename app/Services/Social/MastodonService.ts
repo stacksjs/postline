@@ -4,6 +4,7 @@ import type { CrosspostTargetResult, ProviderPurgeAdapter, PublishContent } from
 import { db } from '@stacksjs/database'
 import { env } from '@stacksjs/env'
 import { assertPublicHttpUrl } from '../../Support/Http/safe-fetch'
+import { workspaceText } from '../../Support/Localization/workspace'
 import { isUsableIdentity, pickDefaultIdentity, toPublicAccount } from '../../Support/Social/accounts'
 import { MastodonDriver, mastodonIdempotencyKey, normalizeInstance } from './Drivers/MastodonDriver'
 import { findIdentityRow, listIdentityRows, markIdentityExpired, revokeIdentityRow, unavailableAccountError, upsertIdentityRow } from './identities'
@@ -115,7 +116,7 @@ export class MastodonService {
   async connectFromEnv(options: { revive?: boolean } = {}) {
     const cfg = this.config()
     if (!cfg.instance || !cfg.accessToken)
-      throw new Error('Connect Mastodon in Channels first.')
+      throw new Error(workspaceText('workspace.networkErrors.connectFirst', { provider: 'Mastodon' }))
     return this.connect(cfg, options)
   }
 
@@ -362,7 +363,7 @@ export class MastodonService {
       if (identity?.access_token) return identity
     }
 
-    throw new Error('Connect Mastodon before publishing.')
+    throw new Error(workspaceText('workspace.networkErrors.connectBeforePublishing', { provider: 'Mastodon' }))
   }
 
   /**

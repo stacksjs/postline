@@ -182,7 +182,7 @@ export class TwitterService {
   async connectFromEnv(options: { revive?: boolean } = {}) {
     const cfg = (await this.config())
     if (!cfg.accessToken) {
-      throw new Error('Connect X in Channels first.')
+      throw new Error(workspaceText('workspace.networkErrors.connectFirst', { provider: 'X' }))
     }
 
     const profile = await this.readProfile(cfg.accessToken)
@@ -465,7 +465,7 @@ export class TwitterService {
       if (identity?.access_token) return identity
     }
 
-    throw new Error('Connect X/Twitter before publishing.')
+    throw new Error(workspaceText('workspace.networkErrors.connectBeforePublishing', { provider: 'X/Twitter' }))
   }
 
   /**
