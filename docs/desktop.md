@@ -45,6 +45,10 @@ the launcher's session check.
 
 ## Build and run
 
+Use CMake, Ninja, and the Rust toolchain on the build machine. CI pins Rust
+1.98.1. The build verifies the scanner source archives and compiles them
+for the app’s macOS deployment target.
+
 ```bash
 bun scripts/build-desktop-release.ts
 ```

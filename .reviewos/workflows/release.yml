@@ -85,7 +85,13 @@ jobs:
         with:
           version: 0.11.207
           install: 'false'
-          packages: bun.sh@${{ env.BUN_VERSION }} git-scm.org@2.53.0
+          packages: bun.sh@${{ env.BUN_VERSION }} git-scm.org@2.53.0 cmake.org@4.5.0 ninja-build.org@1.12.1 rust-lang.org/rustup@1.29.0
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.98.1 --profile minimal
+          dirname "$(rustup which --toolchain 1.98.1 cargo)" >> "$GITHUB_PATH"
 
       # Start the artifact build from the tag after the runner sets up tools.
       - name: Prepare the approved tag
