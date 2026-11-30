@@ -1,6 +1,7 @@
 import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions'
 import { db } from '@stacksjs/database'
+import { raw } from '@stacksjs/query-builder'
 import { response } from '@stacksjs/router'
 import { networkApps } from '../../Services/NetworkAppService'
 import { listTwitterBrowserSessions, supportsLocalTwitterBrowser } from '../../Services/Social/TwitterBrowserSession'
@@ -48,30 +49,51 @@ export default new Action({
       const weekAgo = now - 7 * DAY_MS
       const twoWeeksAgo = now - 14 * DAY_MS
       const comparisonStart = new Date(twoWeeksAgo).toISOString().slice(0, 19).replace('T', ' ')
+      const firstKey = comparisonStart < sinceKey ? comparisonStart : sinceKey
 
       const publications = await database
         .selectFrom('posts')
         .select(['id', 'published_at'])
         .where('status', 'in', PUBLICATION_STATES)
-        .where('published_at', '>=', comparisonStart < sinceKey ? comparisonStart : sinceKey)
+        .where('published_at', '>=', firstKey)
         .where('published_at', '<=', untilKey)
-        .orderBy('published_at', 'desc')
-        .orderBy('id', 'desc')
         .execute() as PublishedPost[]
-      const posts = publications.filter(post => post.published_at >= sinceKey)
 
-      // Use the same set of posts for the chart, channel mix and engagement.
-      // New destinations record when they published. Older rows retain the parent post’s publication time.
-      const targets = await database
+      // A destination can publish in a later range than its parent. Legacy
+      // destinations without a date still inherit the parent's first send.
+      const deliveries = await database
         .selectFrom('post_targets')
         .innerJoin('posts', 'posts.id', '=', 'post_targets.post_id')
         .leftJoin('social_identities', 'social_identities.id', '=', 'post_targets.social_identity_id')
-        .select(['post_targets.id', 'post_targets.post_id', 'post_targets.provider', 'posts.published_at', 'post_targets.published_at as target_published_at', 'post_targets.metrics', 'post_targets.remote_uri', 'social_identities.handle'])
+        .select([
+          'post_targets.id', 'post_targets.post_id', 'post_targets.provider',
+          raw`COALESCE(post_targets.published_at, posts.published_at) AS published_at`,
+          'post_targets.metrics', 'post_targets.remote_uri', 'social_identities.handle',
+        ])
         .where('post_targets.status', '=', 'published')
         .where('posts.status', 'in', PUBLICATION_STATES)
-        .where('posts.published_at', '>=', sinceKey)
-        .where('posts.published_at', '<=', untilKey)
-        .execute() as Array<{ id: number, post_id: number, provider: string, published_at: string, target_published_at: string | null, metrics: string | null, remote_uri: string | null, handle: string | null }>
+        .whereRaw(raw`COALESCE(post_targets.published_at, posts.published_at) BETWEEN ${firstKey} AND ${untilKey}`)
+        .execute() as Array<{ id: number, post_id: number, provider: string, published_at: string, metrics: string | null, remote_uri: string | null, handle: string | null }>
+
+      const targets = deliveries.filter(target => target.published_at >= sinceKey)
+      const datesByPost = new Map<number, string>()
+      const thisWeek = new Set<number>()
+      const lastWeek = new Set<number>()
+      const activity = publications.concat(deliveries.map(target => ({ id: target.post_id, published_at: target.published_at })))
+      for (const { id, published_at: sentAt } of activity) {
+        // Count each post on its first activity in the selected range.
+        const previous = datesByPost.get(id)
+        if (sentAt >= sinceKey && (previous === undefined || sentAt < previous))
+          datesByPost.set(id, sentAt)
+
+        // Weekly comparisons have their own fixed rolling periods.
+        const time = parseUtc(sentAt)?.getTime()
+        if (time === undefined) continue
+        if (time >= weekAgo) thisWeek.add(id)
+        else if (time >= twoWeeksAgo) lastWeek.add(id)
+      }
+      const posts = [...datesByPost].map(([id, published_at]) => ({ id, published_at }))
+        .sort((a, b) => b.published_at.localeCompare(a.published_at) || b.id - a.id)
 
       // Fill each UTC calendar day, so a gap stays visible as zero.
       const byDay = new Map<string, number>()
@@ -88,16 +110,6 @@ export default new Action({
           label: dayLabel.format(date),
           value: byDay.get(key) || 0,
         })
-      }
-
-      // Weekly comparisons stay the same when the chart range changes.
-      let postsThisWeek = 0
-      let postsLastWeek = 0
-      for (const post of publications) {
-        const time = parseUtc(post.published_at)?.getTime()
-        if (!time) continue
-        if (time >= weekAgo) postsThisWeek += 1
-        else if (time >= twoWeeksAgo) postsLastWeek += 1
       }
 
       // Channel mix across all published targets.
@@ -156,8 +168,8 @@ export default new Action({
         ok: true,
         data: {
           stats: {
-            postsThisWeek,
-            postsLastWeek,
+            postsThisWeek: thisWeek.size,
+            postsLastWeek: lastWeek.size,
             bestChannel,
             bestHour,
             engagement: { ...engagement, providers, countsByProvider },

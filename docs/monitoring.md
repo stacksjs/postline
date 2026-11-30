@@ -23,6 +23,12 @@ Threads require opt-in read access in **Settings > Channels > Your network
 apps**. The **Engagement by network** list shows the counts each network
 reports. Unmeasured posts still count toward publishing totals.
 
+Analytics uses the date each destination published, including successful
+retries sent after the first publication. The daily chart and the table count
+each post once at its first publication in the selected range. Weekly
+comparisons count each post once per rolling seven-day period with a successful
+send.
+
 **Best channel** and **Best window** compare likes or reactions plus replies
 per measured post in the selected 7-, 30-, or 90-day range. Posting windows
 use your workspace time zone and the time each destination confirmed

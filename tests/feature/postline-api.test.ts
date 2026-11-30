@@ -323,6 +323,54 @@ describe('postline api — reads', () => {
     }
   })
 
+  test('analytics includes a delayed successful destination in the range when it was sent', async () => {
+    const client = featureTest().actingAs(await actingUser())
+    const database = db as any
+    const now = Date.now()
+    const timestamp = (daysAgo: number) =>
+      new Date(now - daysAgo * 86_400_000).toISOString().slice(0, 19).replace('T', ' ')
+    const firstSentAt = timestamp(10)
+    const retrySentAt = timestamp(2)
+    const baselineResponse = await client.get('/api/postline/analytics?days=30')
+    baselineResponse.assertStatus(200)
+    const { data: baseline } = await baselineResponse.json<{ data: { stats: { postsThisWeek: number, postsLastWeek: number } } }>()
+    const { postId } = await postQueue.save({
+      text: 'A destination succeeded in a later reporting period',
+      providers: ['bluesky', 'mastodon', 'linkedin'],
+    })
+
+    try {
+      await database.updateTable('posts').set({ status: 'published', published_at: firstSentAt })
+        .where('id', '=', postId).execute()
+      for (const [provider, sentAt] of [['bluesky', null], ['mastodon', retrySentAt], ['linkedin', timestamp(-2)]] as const) {
+        await database.updateTable('post_targets').set({ status: 'published', published_at: sentAt, metrics: '{"likes":4}' })
+          .where('post_id', '=', postId).where('provider', '=', provider).execute()
+      }
+
+      for (const days of [7, 30]) {
+        const response = await client.get(`/api/postline/analytics?days=${days}&page=1`)
+        response.assertStatus(200)
+        const { data } = await response.json<{ data: {
+          totalPosts: number
+          stats: { postsThisWeek: number, postsLastWeek: number }
+          series: Array<{ date: string, value: number }>
+          posts: Array<{ id: number, publishedAt: string, targets: Array<{ provider: string }> }>
+        } }>()
+        expect(data.stats.postsThisWeek).toBe(baseline.stats.postsThisWeek + 1)
+        expect(data.stats.postsLastWeek).toBe(baseline.stats.postsLastWeek + 1)
+        const post = data.posts.find(row => row.id === postId)
+        expect(post?.publishedAt).toBe(days === 7 ? retrySentAt : firstSentAt)
+        expect(post?.targets.map(target => target.provider).sort()).toEqual(days === 7 ? ['mastodon'] : ['bluesky', 'mastodon'])
+        expect(data.series.reduce((total, point) => total + point.value, 0)).toBe(data.totalPosts)
+        expect(data.series.some(point => point.date === post?.publishedAt.slice(0, 10) && point.value > 0)).toBe(true)
+      }
+    }
+    finally {
+      await database.deleteFrom('post_targets').where('post_id', '=', postId).execute()
+      await database.deleteFrom('posts').where('id', '=', postId).execute()
+    }
+  })
+
   test('analytics recommends when destinations published instead of when targets were created', async () => {
     const client = featureTest().actingAs(await actingUser())
     const database = db as any
