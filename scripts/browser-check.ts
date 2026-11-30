@@ -2707,6 +2707,73 @@ async function checkInstagramPagePicker(cdp: Cdp): Promise<void> {
   }
 }
 
+async function checkDeferredGeneralSettings(cdp: Cdp): Promise<void> {
+  if (!production) return
+  const storageKey = 'stx:settings:postline'
+  const previous = await evaluate<string | null>(cdp, `localStorage.getItem('${storageKey}')`)
+  await evaluate(cdp, `localStorage.removeItem('${storageKey}')`)
+  const pane = "document.querySelector('[data-settings-pane=general]')"
+  const copy = spanishWorkspace
+    ? { failed: 'No se pudo cargar esta sección.', retry: 'Volver a intentar', timezone: 'Zona horaria' }
+    : { failed: 'Could not load this pane.', retry: 'Try again', timezone: 'Time zone' }
+  const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
+    const read = window.fetch.bind(window)
+    let failed = false
+    window.fetch = (input, options) => {
+      const request = new Request(input, options)
+      if (!failed && request.headers.get('X-STX-Deferred-Fragment') === 'settings-general') {
+        failed = true
+        return Promise.resolve(new Response(null, { status: 503 }))
+      }
+      return read(input, options)
+    }
+  ` })
+  try {
+    await auditPage(`${site}/settings`, { cdp })
+    const retry = `${pane}?.querySelector('button')`
+    await waitUntil('Settings selects General by default and reports the failed fragment', () => evaluate<boolean>(cdp, `
+      document.querySelector('[data-settings-item=general]')?.getAttribute('aria-selected') === 'true'
+        && ${pane}?.getAttribute('data-stx-fragment') === 'request:settings-general'
+        && ${pane}?.querySelector('[role=status]')?.textContent === ${JSON.stringify(copy.failed)}
+        && ${retry}?.textContent === ${JSON.stringify(copy.retry)}
+    `), 12_000)
+    await evaluate(cdp, `${retry}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('Retry loads the General form and keeps focus in the pane', () => evaluate<boolean>(cdp, `
+      ${pane}?.querySelector('[data-setting=workspace-name] input')?.value
+        && !${pane}?.hasAttribute('aria-busy') && document.activeElement === ${pane}
+    `), 12_000)
+  }
+  finally {
+    await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier })
+  }
+
+  try {
+    await evaluate(cdp, `localStorage.setItem('${storageKey}', 'appearance')`)
+    await auditPage(`${site}/settings`, { cdp })
+    const search = "document.querySelector('[data-settings-search-input]')"
+    await waitUntil('A remembered pane leaves General unloaded', () => evaluate<boolean>(cdp, `
+      document.querySelector('[data-settings-item=appearance]')?.getAttribute('aria-selected') === 'true'
+        && ${pane}?.getAttribute('data-stx-fragment') === 'request:settings-general' && ${pane}.hidden
+    `), 12_000)
+    await evaluate(cdp, `${search}.focus()`)
+    await cdp.send('Input.insertText', { text: copy.timezone })
+    const result = `[...document.querySelectorAll('[data-settings-result]')].find(button =>
+      button.querySelector('.stx-settings-result-label')?.textContent === ${JSON.stringify(copy.timezone)})`
+    await waitUntil('Settings search finds a row in the unopened General pane', () => evaluate<boolean>(cdp, `Boolean((${result})?.getClientRects().length)`), 5_000)
+    await evaluate(cdp, `(${result}).focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('A keyboard search selection loads and highlights the General row', () => evaluate<boolean>(cdp, `
+      Boolean(${pane}?.querySelector('[data-setting=timezone][data-highlight]')?.getClientRects().length)
+    `), 12_000)
+  }
+  finally {
+    await evaluate(cdp, previous === null
+      ? `localStorage.removeItem('${storageKey}')`
+      : `localStorage.setItem('${storageKey}', ${JSON.stringify(previous)})`)
+  }
+}
+
 async function checkSettingsChannels(cdp: Cdp): Promise<void> {
   const tab = "document.querySelector('[data-settings-item=channels]')"
   const panel = "document.querySelector('[data-settings-pane=channels]')"
@@ -7054,6 +7121,7 @@ ${migration.stderr.toString()}`)
     if (!marketingScreenshots) {
       await checkRejectedPublishInputs(cdp)
       await checkWorkspaceRequestErrors(cdp)
+      await checkDeferredGeneralSettings(cdp)
     }
     if (marketingScreenshots) await captureMarketingScreenshots(cdp)
     else if (spanishWorkspace) {

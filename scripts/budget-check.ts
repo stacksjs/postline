@@ -48,8 +48,8 @@ for (const page of APP_PAGES) {
     continue
   }
   const html = readFileSync(file, 'utf8')
-  if (page === 'settings' && Buffer.byteLength(html) >= 100_000)
-    failures.push('settings: HTML must be smaller than 100 KB')
+  if (page === 'settings' && Buffer.byteLength(html) >= 30_000)
+    failures.push('settings: HTML must be smaller than 30 KB')
   if (locale !== undefined) {
     const language = html.match(/<html\b[^>]*\s+lang\s*=\s*["']([^"']+)["']/i)?.[1]
     if (language !== locale) failures.push(`${page}: expected document language ${locale}, found ${language ?? 'none'}`)

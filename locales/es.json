@@ -1487,6 +1487,9 @@
     },
     "settings": {
       "labels": {
+        "loadingPane": "Cargando la configuración…",
+        "failedPane": "No se pudo cargar esta sección.",
+        "retryPane": "Volver a intentar",
         "documentTitle": "Postline - Configuración",
         "description": "Configura las preferencias de publicación de Postline.",
         "title": "Configuración",

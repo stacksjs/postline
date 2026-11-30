@@ -1487,6 +1487,9 @@
     },
     "settings": {
       "labels": {
+        "loadingPane": "Loading settings…",
+        "failedPane": "Could not load this pane.",
+        "retryPane": "Try again",
         "documentTitle": "Postline - Settings",
         "description": "Configure Postline publishing defaults.",
         "title": "Settings",

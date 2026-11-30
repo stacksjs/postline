@@ -153,6 +153,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   const settings = await call('GET', '/settings')
   check('Settings comes from the built views', settings.status === 200 && settings.text.includes('data-testid="settings-page"'), `${settings.status} ${settings.type}`)
   check('the compiled Settings document is smaller than 100 KB', Buffer.byteLength(settings.text) < 100_000)
+  await checkDeferredControls(settings.text, 'Settings General pane', '[data-settings-pane="general"]', 'data-workspace-name')
   const channels = await checkDeferredControls(settings.text, 'Settings Channels pane', '[data-settings-pane="channels"]', 'data-workspace-channels')
   await checkDeferredControls(settings.text, 'Settings Cleanup pane', '[data-settings-pane="deletion"]', 'data-purge-preview-actions')
   await checkDeferredControls(page.text, 'Composer scheduling controls', '[data-composer-actions] [data-stx-fragment]', 'data-postline-schedule-picker')

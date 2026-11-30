@@ -27,7 +27,7 @@ export const settingsAppearanceOptions = [
     Settings in its own window. In a browser it is a separate page with a way back.
   --}}
   <main id="workspace-content" tabindex="-1" data-postline-page="settings" data-testid="settings-page" lang="{{ settingsLocale }}">
-    <SettingsWindow id="postline-settings" title="{{ settingsText.title }}" searchPlaceholder="{{ settingsText.search }}" storageKey="postline" v-model:pane="pane" @pane="openRequestedPane">
+    <SettingsWindow id="postline-settings" title="{{ settingsText.title }}" searchPlaceholder="{{ settingsText.search }}" loadingPane="{{ settingsText.loadingPane }}" failedPane="{{ settingsText.failedPane }}" retryPane="{{ settingsText.retryPane }}" storageKey="postline" v-model:pane="pane" @pane="openRequestedPane">
       <template #account>
         <a class="inline-flex gap-1.5 items-center px-2 py-1 text-muted text-ui hover:text-ink" href="/composer" data-no-router x-show="!ownWindow()" data-settings-back>
           <span class="h-3.5 w-3.5 i-hugeicons-arrow-left-01" aria-hidden="true"></span>
@@ -57,7 +57,7 @@ export const settingsAppearanceOptions = [
         </SettingsSidebarGroup>
       </template>
 
-      <SettingsPane id="general" title="{{ settingsText.general }}" active>
+      <SettingsPane id="general" title="{{ settingsText.general }}" defer>
         <SettingsGroup>
           <SettingsRow label="{{ settingsText.channels }}" setting="channels-summary" to="channels" :value="channelPill()" />
           <SettingsRow label="{{ settingsText.automaticDeletion }}" setting="deletion-summary" to="deletion" :value="statusPill()" />
