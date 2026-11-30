@@ -99,13 +99,32 @@ jobs:
       - name: Test suite
         run: bun run test
 
-  # Exercise the compiled agent from an empty directory and package the Mac
-  # app, including the native build's own view and client-module pipeline.
+  # Exercise the compiled agent from an empty directory, including its
+  # native view and client-module pipeline.
+  desktop-browser:
+    reviewos:
+      secrets: []
+    runs-on: [self-hosted, macos-arm64, postline]
+    timeout-minutes: 20
+    steps:
+      - name: Set up Pantry and Bun
+        uses: pantry-pm/pantry/packages/action@be9f7a5b0af91351f5c0b7ea3b2fa98e267753a8 # v0.11.207
+        with:
+          version: 0.11.207
+          install: 'false'
+          packages: bun.sh@${{ env.BUN_VERSION }} git-scm.org@2.53.0
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Check the compiled agent
+        run: bun scripts/desktop-check.ts --browser
+
+  # Package the Mac app with its scanner. The cold build also compiles
+  # ClamAV and its dependencies within this job's budget.
   desktop:
     reviewos:
       secrets: []
     runs-on: [self-hosted, macos-arm64, postline]
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - name: Set up Pantry and Bun
         uses: pantry-pm/pantry/packages/action@be9f7a5b0af91351f5c0b7ea3b2fa98e267753a8 # v0.11.207
@@ -120,12 +139,28 @@ jobs:
           dirname "$(rustup which --toolchain 1.98.1 cargo)" >> "$GITHUB_PATH"
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Check the compiled agent
-        run: bun scripts/desktop-check.ts --browser
+      - name: Identify the scanner build
+        id: scanner
+        run: bun scripts/bundle-mac-scanner.ts >> "$GITHUB_OUTPUT"
+      - name: Restore unsigned scanner binaries
+        id: scannerCache
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          key: ${{ steps.scanner.outputs.key }}
+          path: ${{ steps.scanner.outputs.path }}
       - name: Build and verify the Mac app bundle
+        env:
+          POSTLINE_CACHE_MAC_SCANNER: '1'
         run: |
+          set -euo pipefail
           DESKTOP_SIGNING_IDENTITY=- bun scripts/build-desktop-release.ts
           codesign --verify --deep --strict storage/framework/desktop/webview/darwin-arm64/Postline.app
+      - name: Save unsigned scanner binaries
+        if: steps.scannerCache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          key: ${{ steps.scanner.outputs.key }}
+          path: ${{ steps.scanner.outputs.path }}
 
   # The site as a static host serves it (#179): every page built, every client
   # script bundled to JavaScript, and no TypeScript left for a browser to fetch.

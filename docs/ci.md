@@ -86,6 +86,16 @@ public. To replace it, generate a new fine-grained token with the same settings
 and store it as the secret again (`POST /api/repos/secrets` with `owner`,
 `repo`, `name` and `value`).
 
+## Mac scanner builds
+
+The compiled browser check and app packaging run as separate CI jobs. The
+packaging job reuses unsigned scanner binaries keyed by the pinned source
+digests, build recipe, toolchain, SDK, and deployment target. It checks the
+cached files, verifies the copied binaries and their dependencies, signs the
+app, and runs both scanner helpers. A cache miss builds from the pinned
+sources. Developer ID packaging builds the scanner from source in its own
+staging directory.
+
 ## Linux container check
 
 GitHub Actions runs the [container workflow](https://github.com/stacksjs/postline/actions/workflows/container.yml)

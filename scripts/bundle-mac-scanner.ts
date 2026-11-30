@@ -1,4 +1,4 @@
-import { cp, mkdir, readdir } from 'node:fs/promises'
+import { cp, lstat, mkdir, mkdtemp, readlink, readdir, realpath, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import process from 'node:process'
 import { codesignArgs } from '@stacksjs/desktop-build'
@@ -31,6 +31,106 @@ const sources = {
     license: 'COPYING',
   },
 } as const
+
+const libraryFamilies = ['libclamav', 'libclammspack', 'libclamunrar', 'libclamunrar_iface', 'libfreshclam']
+const scannerCommands = ['clamd', 'freshclam']
+const scannerCachePath = 'storage/framework/cache/mac-scanner'
+
+async function macMinimum(root: string) {
+  const config = await loadWebviewDesktop(root)
+  if (!config) throw new Error('The desktop signing configuration is missing.')
+  return { config, minimum: config.macos?.minimumSystemVersion ?? WEBVIEW_DEFAULTS.minimumSystemVersion }
+}
+
+async function scannerKey(minimum: string): Promise<string> {
+  const tools = [
+    ['/usr/bin/xcrun', '--sdk', 'macosx', '--show-sdk-build-version'],
+    ['/usr/bin/clang', '--version'],
+    ['/usr/bin/clang++', '--version'],
+    ['/usr/bin/ar', '-V'],
+    ['/usr/bin/make', '--version'],
+    ['/usr/bin/perl', '-V:version'],
+    ['cmake', '--version'],
+    ['ninja', '--version'],
+    ['cargo', '-Vv'],
+    ['rustc', '-Vv'],
+  ]
+  const versions = tools.map((command) => {
+    const result = Bun.spawnSync(command)
+    // Apple's ar prints its version alongside usage and returns nonzero.
+    if (result.exitCode !== 0 && command[0] !== '/usr/bin/ar')
+      throw new Error(`Could not identify the scanner build tool ${command[0]}.`)
+    return (result.stdout.toString() + result.stderr.toString()).trim()
+  })
+  const recipe = await Bun.file(import.meta.path).text()
+  return new Bun.CryptoHasher('sha256').update(JSON.stringify({ minimum, versions, recipe })).digest('hex')
+}
+
+function buildEnvironment(minimum: string) {
+  const { PATH, HOME, TMPDIR, DEVELOPER_DIR, RUSTUP_HOME, HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, NO_PROXY } = process.env
+  return {
+    PATH, HOME, TMPDIR, DEVELOPER_DIR, RUSTUP_HOME, HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, NO_PROXY,
+    MACOSX_DEPLOYMENT_TARGET: minimum,
+    OPENSSL_STATIC: '1',
+    CARGO_BUILD_JOBS: '2',
+    CC: '/usr/bin/clang',
+    CXX: '/usr/bin/clang++',
+    AR: '/usr/bin/ar',
+    RANLIB: '/usr/bin/ranlib',
+  }
+}
+
+/** Validate the copied files and aliases before a cache can supply binaries. */
+async function describePayload(directory: string) {
+  const directoryPath = await realpath(directory)
+  const binaries: string[] = []
+  const libraries = new Set<string>()
+  const receipt: Record<string, string> = {}
+  for (const folder of ['Helpers', 'Frameworks']) {
+    const path = join(directoryPath, folder)
+    if (!(await lstat(path)).isDirectory()) throw new Error(`Invalid scanner cache directory ${folder}.`)
+    const names = (await readdir(path)).sort()
+    if (folder === 'Helpers' && names.join(',') !== scannerCommands.join(','))
+      throw new Error('Invalid scanner helper list.')
+    for (const name of names) {
+      const file = join(path, name)
+      const entry = await lstat(file)
+      if (folder === 'Frameworks') {
+        if (!libraryFamilies.some(family => name === `${family}.dylib` || name.startsWith(`${family}.`) && /^\d+(\.\d+)*\.dylib$/.test(name.slice(family.length + 1))))
+          throw new Error(`Unexpected scanner library ${name}.`)
+        libraries.add(name)
+      }
+      if (entry.isSymbolicLink() && folder === 'Frameworks') {
+        const alias = await readlink(file)
+        if (!names.includes(alias) || dirname(await realpath(file)) !== path)
+          throw new Error(`Invalid scanner library alias ${name}.`)
+        receipt[`${folder}/${name}`] = `link:${alias}`
+      }
+      else {
+        if (!entry.isFile()) throw new Error(`Invalid scanner file ${name}.`)
+        const hash = new Bun.CryptoHasher('sha256')
+        for await (const chunk of Bun.file(file).stream()) hash.update(chunk)
+        receipt[`${folder}/${name}`] = hash.digest('hex')
+        binaries.push(`${folder}/${name}`)
+      }
+    }
+  }
+  if (!libraryFamilies.every(family => binaries.some(path => path.startsWith(`Frameworks/${family}.`))))
+    throw new Error('The Mac scanner payload is missing a dynamic library.')
+  return { binaries, libraries, receipt: JSON.stringify(receipt) }
+}
+
+async function readCache(directory: string) {
+  try {
+    if (!(await lstat(directory)).isDirectory()) return null
+    const payload = await describePayload(directory)
+    if (await Bun.file(join(directory, 'receipt.json')).text() === payload.receipt) return payload
+  }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') console.warn('Ignoring an invalid Mac scanner cache:', error)
+  }
+  return null
+}
 
 function run(command: string[], cwd: string, env = process.env): void {
   const result = Bun.spawnSync(command, { cwd, env, stdout: 'inherit', stderr: 'inherit' })
@@ -65,35 +165,10 @@ function verifyMacBinary(binary: string, supported: string, libraries: ReadonlyS
   }
 }
 
-export async function bundleMacScanner(root: string, app: string, stage: string, signingIdentity: string): Promise<void> {
-  const config = await loadWebviewDesktop(root)
-  if (!config) throw new Error('The desktop signing configuration is missing.')
-  const minimum = config.macos?.minimumSystemVersion ?? WEBVIEW_DEFAULTS.minimumSystemVersion
-  const contents = join(app, 'Contents')
-  const helpers = join(contents, 'Helpers')
-  const frameworks = join(contents, 'Frameworks')
-  const resources = join(contents, 'Resources', 'ClamAV')
-  await Promise.all([helpers, frameworks, resources].map(path => mkdir(path, { recursive: true })))
-
-  const [clamav, openssl, pcre2, jsonc] = await Promise.all([
-    prepareSource(sources.clamav, stage, resources),
-    prepareSource(sources.openssl, stage, resources),
-    prepareSource(sources.pcre2, stage, resources),
-    prepareSource(sources.jsonc, stage, resources),
-  ])
-
+async function compileScanner(clamav: string, openssl: string, pcre2: string, jsonc: string, minimum: string, stage: string, payload: string) {
   const prefix = join(stage, 'scanner-dependencies')
   const build = join(stage, 'clamav-build')
-  const env = {
-    ...process.env,
-    MACOSX_DEPLOYMENT_TARGET: minimum,
-    OPENSSL_STATIC: '1',
-    CARGO_BUILD_JOBS: '2',
-    CC: '/usr/bin/clang',
-    CXX: '/usr/bin/clang++',
-    AR: '/usr/bin/ar',
-    RANLIB: '/usr/bin/ranlib',
-  }
+  const env = buildEnvironment(minimum)
   const cmakeOptions = [
     '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_OSX_ARCHITECTURES=arm64',
     '-DCMAKE_POSITION_INDEPENDENT_CODE=ON', '-DCMAKE_AR=/usr/bin/ar', '-DCMAKE_RANLIB=/usr/bin/ranlib',
@@ -138,27 +213,47 @@ export async function bundleMacScanner(root: string, app: string, stage: string,
   // ClamAV loads archive support at runtime, so the helper targets do not build it.
   run(['cmake', '--build', build, '--target', 'clamd', 'freshclam-bin', 'clamunrar_iface', '--parallel', '4'], stage, env)
 
+  const helpers = join(payload, 'Helpers')
+  const frameworks = join(payload, 'Frameworks')
+  await Promise.all([helpers, frameworks].map(path => mkdir(path, { recursive: true })))
+  for (const directory of libraryFamilies) {
+    const source = join(build, directory)
+    const files = (await readdir(source)).filter(name => name.endsWith('.dylib'))
+    for (const name of files) await cp(join(source, name), join(frameworks, name), { verbatimSymlinks: true })
+  }
+  for (const name of scannerCommands) await cp(join(build, name, name), join(helpers, name))
+}
+
+export async function bundleMacScanner(root: string, app: string, stage: string, signingIdentity: string): Promise<void> {
+  const { config, minimum } = await macMinimum(root)
+  const contents = join(app, 'Contents')
+  const resources = join(contents, 'Resources', 'ClamAV')
+  const helpers = join(contents, 'Helpers')
   await mkdir(join(resources, 'certs'), { recursive: true })
+
+  // Release signing starts from the pinned sources. Pull request and CI builds
+  // can share an unsigned payload without giving their cache signing authority.
+  const cache = signingIdentity === '-' && process.env.POSTLINE_CACHE_MAC_SCANNER === '1'
+    ? join(root, scannerCachePath, await scannerKey(minimum))
+    : undefined
+  const cached = cache ? await readCache(cache) : null
+  const payload = cached && cache ? cache : join(stage, 'scanner-payload')
+  const [clamav, openssl, pcre2, jsonc] = await Promise.all([
+    prepareSource(sources.clamav, stage, resources),
+    prepareSource(sources.openssl, stage, resources),
+    prepareSource(sources.pcre2, stage, resources),
+    prepareSource(sources.jsonc, stage, resources),
+  ])
   await cp(join(clamav, 'certs', 'clamav.crt'), join(resources, 'certs', 'clamav.crt'))
   await cp(join(clamav, 'libclamunrar', 'license.txt'), join(resources, 'unrar-license.txt'))
-  const libraries = new Set<string>()
-  const binaries: string[] = []
-  for (const directory of ['libclamav', 'libclammspack', 'libclamunrar', 'libclamunrar_iface', 'libfreshclam']) {
-    const files = (await readdir(join(build, directory), { withFileTypes: true })).filter(file => file.name.endsWith('.dylib'))
-    if (!files.some(file => file.isFile())) throw new Error(`The Mac scanner build is missing the ${directory} dynamic library.`)
-    for (const file of files) {
-      const target = join(frameworks, file.name)
-      await cp(join(build, directory, file.name), target, { verbatimSymlinks: true })
-      libraries.add(file.name)
-      if (file.isFile()) binaries.push(target)
-    }
-  }
-  for (const name of ['clamd', 'freshclam']) {
-    const target = join(helpers, name)
-    await cp(join(build, name, name), target)
-    binaries.push(target)
-  }
-  for (const binary of binaries) {
+  if (cached) console.log('Using cached Mac scanner binaries.')
+  else await compileScanner(clamav, openssl, pcre2, jsonc, minimum, stage, payload)
+
+  const { binaries, libraries, receipt } = cached ?? await describePayload(payload)
+  for (const folder of ['Helpers', 'Frameworks'])
+    await cp(join(payload, folder), join(contents, folder), { recursive: true, verbatimSymlinks: true })
+  for (const relative of binaries) {
+    const binary = join(contents, relative)
     verifyMacBinary(binary, minimum, libraries)
     // Ad-hoc builds have no team identifier. Distributable helpers and their
     // libraries are signed with hardened runtime and share the app's team.
@@ -174,6 +269,31 @@ export async function bundleMacScanner(root: string, app: string, stage: string,
     entitlementsPath: join(dirname(app), 'Postline.entitlements'),
   })
   run(['/usr/bin/codesign', '--verify', '--deep', '--strict', app], stage)
-  for (const name of ['clamd', 'freshclam'])
+  for (const name of scannerCommands)
     run([join(helpers, name), '--config-file=/dev/null', '--version'], stage)
+  if (cache && !cached) {
+    await mkdir(dirname(cache), { recursive: true })
+    const temporary = await mkdtemp(join(dirname(cache), '.scanner-'))
+    try {
+      for (const folder of ['Helpers', 'Frameworks'])
+        await cp(join(payload, folder), join(temporary, folder), { recursive: true, verbatimSymlinks: true })
+      await Bun.write(join(temporary, 'receipt.json'), receipt)
+      try { await rename(temporary, cache) }
+      catch (error) {
+        const code = (error as NodeJS.ErrnoException).code
+        if (code !== 'EEXIST' && code !== 'ENOTEMPTY') throw error
+        if (!await readCache(cache)) console.warn('The existing Mac scanner cache is invalid. The app uses the verified cold build.')
+      }
+    }
+    finally {
+      await rm(temporary, { recursive: true, force: true })
+    }
+  }
+}
+
+if (import.meta.main) {
+  const { minimum } = await macMinimum(join(import.meta.dir, '..'))
+  const key = await scannerKey(minimum)
+  console.log(`key=postline-mac-scanner-${key}`)
+  console.log(`path=${scannerCachePath}/${key}`)
 }
