@@ -28,7 +28,9 @@ html.marketing :where(h1, h2, h3, h4) {
   text-wrap: balance;
 }
 
-html.marketing :where(p) { text-wrap: pretty; }
+@media (width >= 640px) {
+  html.marketing :where(p) { text-wrap: pretty; }
+}
 
 /* Reserve each section's approximate content height until its first layout.
    The browser remembers the actual height for subsequent scrolls. */
@@ -91,6 +93,21 @@ html.marketing .grid-backdrop {
   -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, #000 35%, transparent 100%);
 }
 
+@media (width < 640px) {
+  /* Keep a short grid behind the heading without masking the whole hero. */
+  html.marketing .grid-backdrop {
+    bottom: auto;
+    height: 18rem;
+    background-image:
+      linear-gradient(to bottom, transparent, var(--bg)),
+      linear-gradient(to right, rgb(10 10 11 / 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(10 10 11 / 0.05) 1px, transparent 1px);
+    background-size: 100% 100%, 56px 56px, 56px 56px;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+}
+
 /* The frame around a product shot: a window, lifted off the page. */
 html.marketing .product-frame {
   background: var(--panel);
@@ -144,7 +161,7 @@ html.marketing .marquee-mask {
   from { transform: scale(1); opacity: 0.45; }
   to { transform: scale(3.7); opacity: 0; }
 }
-@media (prefers-reduced-motion: no-preference) {
+@media (width >= 640px) and (prefers-reduced-motion: no-preference) {
   html.marketing .live-dot { position: relative; }
   html.marketing .live-dot::after {
     position: absolute;

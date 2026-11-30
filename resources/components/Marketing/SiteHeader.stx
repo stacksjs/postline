@@ -8,7 +8,7 @@ const useCases = USE_CASES
 </script>
 
 <template>
-  <header class="sticky top-0 z-40 bg-bg/80 border-b border-line backdrop-blur-md">
+  <header class="sticky top-0 z-40 bg-bg md:bg-bg/80 border-b border-line md:backdrop-blur-md">
     <div class="flex gap-6 items-center justify-between mx-auto px-5 sm:px-8 h-16 max-w-[1200px]">
       <MarketingLink class="flex gap-2.5 items-center text-ink" href="/" aria-label="Postline home">
         <span class="h-7 w-7 brand-mark" aria-hidden="true"></span>
