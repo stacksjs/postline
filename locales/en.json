@@ -1833,6 +1833,7 @@
       "firstCommentUnavailable": "This comment is not available to retry.",
       "xPublishedTarget": "Select a published X browser post.",
       "xDeleteOperation": "Postline could not read the X deletion operation.",
+      "replyMissing": "The original conversation is missing. This reply was not sent.",
       "replyAccount": "This reply must use the account that received the original conversation.",
       "submissionConflict": "This Idempotency-Key already belongs to a different post submission.",
       "mixedAttachments": "Attach images or one video per post.",

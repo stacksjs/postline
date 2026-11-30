@@ -23,7 +23,7 @@ import { raw } from '@stacksjs/query-builder'
 import { UserFacingError } from '../../Support/Http/user-error'
 import { reconnectArchivedTargetMessage } from '../../Support/Social/accounts'
 import { dedupeTargets, isAccountProvider, parseTargets, targetKey, targetProviders } from '../../Support/Social/targets'
-import { hydrateStoredContent, MissingMediaError, parseStoredContent } from '../../Support/Social/stored-content'
+import { hydrateStoredContent, InvalidQueuedReplyError, MissingMediaError, parseStoredContent } from '../../Support/Social/stored-content'
 import { storedImageResponse, storedVideoResponse } from '../../Support/Social/uploads'
 import { removeMediaFiles, storeAttachments } from '../../Support/Social/stored-attachments'
 import { assertVideoAllowed, checkVideoBytes } from '../../Support/Social/video-input'
@@ -290,8 +290,9 @@ interface PostSubmission {
 }
 
 function assertReplyTarget(target: string | undefined, targets: readonly PublishTarget[]): void {
-  if (target && (targets.length !== 1 || targetKey(targets[0]!) !== target))
-    throw new UserFacingError(workspaceQueueErrors.replyAccount)
+  const selected = targets.length === 1 ? targets[0] : undefined
+  if (target && (!selected?.identityId || targetKey(selected) !== target))
+    throw new InvalidQueuedReplyError(workspaceQueueErrors.replyAccount)
 }
 
 export function findPostSubmission(submission: PostSubmission, tx = database): QueueReceipt | null {
@@ -1676,8 +1677,10 @@ export class QueueService {
           if (held) failed += 1
           continue
         }
-        if ((error instanceof MissingMediaError || error instanceof InvalidStoredPostOptionsError) && !await this.setAside(Number(post.id), { kind: 'unavailable', reason: error.message }, scheduledAt))
+        if (error instanceof MissingMediaError || error instanceof InvalidStoredPostOptionsError || error instanceof InvalidQueuedReplyError) {
+          failed += await this.setAside(Number(post.id), { kind: 'unavailable', reason: error.message }, scheduledAt)
           continue
+        }
         // Swallowed so one post cannot stop the rest, but never silently.
         log.error(`[postline] scheduled post ${post.id} could not be published: ${error instanceof Error ? error.message : String(error)}`)
         failed += 1
@@ -1731,6 +1734,7 @@ export class QueueService {
       tx.updateTable('post_targets').set({
         status: 'failed',
         failure_reason: reason,
+        next_attempt_at: null,
         updated_at: at,
       }).where('post_id', '=', postId).where('status', '=', 'scheduled').execute()
       postWebhooks.enqueue(tx, 'post.failed', { postId, status: 'failed', scheduledAt, reason: kind })

@@ -3,6 +3,7 @@ import type { PublishContent } from './types'
 import type { VariantMap } from './variants'
 import { join } from 'node:path'
 import { UserFacingError } from '../Http/user-error'
+import { workspaceQueueErrors } from '../Localization/workspace'
 import { requireStoredPostOptions } from './post-options'
 import { isSafeMediaFilename, MEDIA_DIR, publicMediaUrl } from './uploads'
 import { sanitizeVariants } from './variants'
@@ -50,6 +51,8 @@ export class MissingMediaError extends UserFacingError {
   }
 }
 
+export class InvalidQueuedReplyError extends UserFacingError {}
+
 export async function hydrateStoredContent(raw: unknown): Promise<PublishContent | undefined> {
   const stored = parseStoredContent(raw)
   if (!stored) return undefined
@@ -64,7 +67,7 @@ export async function hydrateStoredContent(raw: unknown): Promise<PublishContent
   if (stored.reply !== undefined) {
     const { root, parent, target } = stored.reply ?? {}
     if (!root?.uri || !root.cid || !parent?.uri || !parent.cid || !target)
-      throw new UserFacingError('The original conversation is missing. This reply was not sent.')
+      throw new InvalidQueuedReplyError(workspaceQueueErrors.replyMissing)
     content.reply = { root, parent }
     content.replyTarget = target
   }

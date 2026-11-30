@@ -5,6 +5,7 @@ import { db } from '@stacksjs/database'
 import { CrosspostService } from '../../app/Services/Social/CrosspostService'
 import { QueueService } from '../../app/Services/Social/QueueService'
 import { PublicInboxService } from '../../app/Services/PublicInboxService'
+import { workspaceInboxErrors, workspaceLocale } from '../../app/Support/Localization/workspace'
 import { upsertIdentityRow } from '../../app/Services/Social/identities'
 import { blueskyNotification, blueskyReplyParent, mastodonNotification, mastodonReplyParent } from '../../app/Services/Social/public-notifications'
 
@@ -166,9 +167,9 @@ describe('replying to public activity', () => {
     expect(blueskyReplyParent({ posts: [parent] }, parent.uri)).toEqual({ reply: { root: parent, parent } })
     const post = { ...parent, record: { reply: { root } } }
     expect(blueskyReplyParent({ posts: [post] }, parent.uri)).toEqual({ reply: { root, parent } })
-    expect(() => blueskyReplyParent({ posts: [post] }, root.uri)).toThrow('could not find')
-    expect(() => blueskyReplyParent({ posts: [{ ...post, viewer: { replyDisabled: true } }] }, parent.uri)).toThrow('disabled replies')
-    expect(() => blueskyReplyParent({ posts: [{ ...post, record: { reply: {} } }] }, parent.uri)).toThrow('original conversation')
+    expect(() => blueskyReplyParent({ posts: [post] }, root.uri)).toThrow(workspaceInboxErrors.blueskyMissingPost)
+    expect(() => blueskyReplyParent({ posts: [{ ...post, viewer: { replyDisabled: true } }] }, parent.uri)).toThrow(workspaceInboxErrors.blueskyRepliesDisabled)
+    expect(() => blueskyReplyParent({ posts: [{ ...post, record: { reply: {} } }] }, parent.uri)).toThrow(workspaceInboxErrors.blueskyMissingConversation)
   })
 
   test('uses the receiving Mastodon instance’s status ID and retains unlisted visibility', () => {
@@ -176,9 +177,67 @@ describe('replying to public activity', () => {
     const notification = { id: '1234', type: 'mention', account: { acct: 'author@remote.social' }, status }
     const ref = { uri: '4321', cid: '4321' }
     expect(mastodonReplyParent(notification, '1234', status.url)).toEqual({ reply: { root: ref, parent: ref }, visibility: 'unlisted' })
-    expect(() => mastodonReplyParent(notification, '1235', status.url)).toThrow('could not find')
-    expect(() => mastodonReplyParent(notification, '1234', 'https://another.social/status/4321')).toThrow('could not find')
-    expect(() => mastodonReplyParent({ ...notification, status: { ...status, visibility: 'private' } }, '1234', status.url)).toThrow('original public post')
+    expect(() => mastodonReplyParent(notification, '1235', status.url)).toThrow(workspaceInboxErrors.mastodonMissingPost)
+    expect(() => mastodonReplyParent(notification, '1234', 'https://another.social/status/4321')).toThrow(workspaceInboxErrors.mastodonMissingPost)
+    expect(() => mastodonReplyParent({ ...notification, status: { ...status, visibility: 'private' } }, '1234', status.url)).toThrow(workspaceInboxErrors.mastodonMissingPost)
+  })
+
+  test('scheduled replies with missing conversation data or a changed account need attention once', async () => {
+    const identity = await account()
+    const otherIdentity = await account()
+    const sends: number[] = []
+    const queue = new QueueService(new CrosspostService({
+      bluesky: {
+        async publishToPost(post) {
+          sends.push(post.id)
+          throw new Error('A reply with invalid saved context reached the publisher.')
+        },
+      },
+    }))
+    const reply = { root, parent, target: `bluesky:${identity}` }
+    const scheduledAt = new Date(Date.now() + 3_600_000).toISOString().slice(0, 19).replace('T', ' ')
+    const due = new Date(Date.now() - 60_000).toISOString().slice(0, 19).replace('T', ' ')
+    const posts: number[] = []
+    try {
+      for (const text of ['Missing parent', 'Changed account']) {
+        const { postId } = await queue.save({ text, scheduledAt, reply, providers: [reply.target] })
+        posts.push(postId)
+        await db.updateTable('posts').set({ scheduled_at: due }).where('id', '=', postId).execute()
+      }
+      await db.updateTable('posts').set({ content: JSON.stringify({ reply: { root, target: reply.target } }) })
+        .where('id', '=', posts[0]!).execute()
+      await db.updateTable('post_targets').set({ social_identity_id: otherIdentity, next_attempt_at: due })
+        .where('post_id', '=', posts[1]!).execute()
+
+      expect(await queue.publishDue()).toEqual({ published: 0, failed: 2, missed: 0 })
+      expect(await queue.publishDue()).toEqual({ published: 0, failed: 0, missed: 0 })
+      expect(sends).toEqual([])
+      const saved = await db.selectFrom('posts').select('status').where('id', 'in', posts).orderBy('id').execute()
+      expect(saved.map(row => row.status)).toEqual(['failed', 'failed'])
+      const targets = await db.selectFrom('post_targets').select(['status', 'failure_reason', 'next_attempt_at'])
+        .where('post_id', 'in', posts).orderBy('post_id').execute()
+      for (const target of targets) expect(target.next_attempt_at).toBeNull()
+      expect(targets).toMatchObject([
+        {
+          status: 'failed',
+          failure_reason: workspaceLocale === 'es'
+            ? 'Falta la conversación original. La respuesta no se envió.'
+            : 'The original conversation is missing. This reply was not sent.',
+        },
+        {
+          status: 'failed',
+          failure_reason: workspaceLocale === 'es'
+            ? 'Esta respuesta debe enviarse desde la cuenta que recibió la conversación original.'
+            : 'This reply must use the account that received the original conversation.',
+        },
+      ])
+    }
+    finally {
+      if (posts.length) {
+        await db.deleteFrom('post_targets').where('post_id', 'in', posts).execute()
+        await db.deleteFrom('posts').where('id', 'in', posts).execute()
+      }
+    }
   })
 
   test('keeps the original conversation and receiving account through queue failure and replay', async () => {
@@ -218,11 +277,11 @@ describe('replying to public activity', () => {
       postId = initial.postId
       const expected = { reply: { root, parent }, replyTarget: `bluesky:${identity}` }
       expect(sent).toEqual([{ postId, identityId: identity, content: expected }])
-      await expect(queue.update(postId, { text: 'Try another account', providers: [`bluesky:${otherIdentity}`] })).rejects.toThrow('account that received')
+      await expect(queue.update(postId, { text: 'Try another account', providers: [`bluesky:${otherIdentity}`] })).rejects.toThrow(workspaceLocale === 'es' ? 'cuenta que recibió' : 'account that received')
       expect(await service.reply(entry.id, ' A public reply ')).toEqual(initial)
       expect(sent).toHaveLength(1)
       await db.updateTable('post_targets').set({ social_identity_id: null }).where('post_id', '=', postId).execute()
-      await expect(queue.publishNow(postId)).rejects.toThrow('account that received')
+      await expect(queue.publishNow(postId)).rejects.toThrow(workspaceLocale === 'es' ? 'cuenta que recibió' : 'account that received')
       expect(sent).toHaveLength(1)
       await db.updateTable('post_targets').set({ social_identity_id: identity }).where('post_id', '=', postId).execute()
       await queue.publishNow(postId)

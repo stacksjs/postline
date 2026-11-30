@@ -27,7 +27,7 @@ import { openMediaShare } from '../../Support/Social/media-share'
 import { MEDIA_RULES } from '../../Support/Social/media-rules'
 import { InvalidStoredPostOptionsError, requireStoredPostOptions } from '../../Support/Social/post-options'
 import { PUBLISHING_FAILED } from '../../Support/Social/publication-failure'
-import { hydrateStoredContent, MissingMediaError, parseStoredContent } from '../../Support/Social/stored-content'
+import { hydrateStoredContent, InvalidQueuedReplyError, MissingMediaError, parseStoredContent } from '../../Support/Social/stored-content'
 import { removeMediaFiles, storeAttachments } from '../../Support/Social/stored-attachments'
 import { assertVideoAllowed, checkVideoBytes } from '../../Support/Social/video-input'
 import { ensureAccount, now, uuid } from './support'
@@ -558,7 +558,7 @@ export class CrosspostService {
     if (content?.replyTarget) {
       const explicit = targets.length === 1 ? parseTarget(targets[0]) : null
       if (!explicit?.identityId || targetKey(explicit) !== content.replyTarget)
-        throw new UserFacingError('This reply must use the account that received the original conversation.')
+        throw new InvalidQueuedReplyError(workspaceQueueErrors.replyAccount)
     }
     const selected = await this.resolve(targets)
     validateVideo(selected, content)

@@ -1833,6 +1833,7 @@
       "firstCommentUnavailable": "Este comentario ya no está disponible para volver a enviarlo.",
       "xPublishedTarget": "Selecciona una publicación enviada desde el navegador de X.",
       "xDeleteOperation": "Postline no pudo leer la operación de eliminación en X.",
+      "replyMissing": "Falta la conversación original. La respuesta no se envió.",
       "replyAccount": "Esta respuesta debe enviarse desde la cuenta que recibió la conversación original.",
       "submissionConflict": "Esta Idempotency-Key ya se usó para enviar otra publicación.",
       "mixedAttachments": "Adjunta imágenes o un solo video por publicación.",
