@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { CrosspostService } from '../../app/Services/Social/CrosspostService'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
 import { MEDIA_DIR } from '../../app/Support/Social/uploads'
 
 const database = db as any
@@ -284,7 +285,7 @@ describe('scheduling a thread (#255)', () => {
     const { results } = await queue.publishNow(postIds[1]!)
     expect(blog.sent).toEqual([])
     expect(results.map(result => result.ok)).toEqual([false, false])
-    expect(results[0]?.error).toContain('image attached to this post is missing')
+    expect(results[0]?.error).toContain(workspaceLocale === 'es' ? 'Falta la imagen adjunta' : 'image attached to this post is missing')
     expect((await rows(postIds)).map(row => row.status)).toEqual(['failed', 'failed'])
   })
 

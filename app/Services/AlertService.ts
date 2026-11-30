@@ -16,6 +16,7 @@ import { db } from '@stacksjs/database'
 import { mail, template } from '@stacksjs/email'
 import { log } from '@stacksjs/logging'
 import { workspaceLocale, workspaceText } from '../Support/Localization/workspace'
+import { publicationFailureText } from '../Support/Social/publication-failure'
 
 const database = db as any
 
@@ -185,7 +186,7 @@ export class AlertService {
         id: Number(row.id),
         kind: row.kind,
         title: String(row.title),
-        body: row.body || null,
+        body: row.kind === 'post-failed' ? publicationFailureText(row.body) : row.body || null,
         link: row.link || null,
         at: row.created_at ? `${String(row.created_at).replace(' ', 'T')}Z` : null,
         read: Boolean(row.read_at),

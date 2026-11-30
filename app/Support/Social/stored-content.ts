@@ -46,7 +46,7 @@ export function referencedMediaFiles(raw: unknown): string[] {
 
 /** A missing attachment must never turn an image post into a text post. */
 export class MissingMediaError extends UserFacingError {
-  constructor(message = 'The image attached to this post is missing, so it was not sent. Attach it again, or remove it from the post.') {
+  constructor(message = workspaceQueueErrors.savedImageMissing) {
     super(message)
   }
 }
@@ -76,10 +76,10 @@ export async function hydrateStoredContent(raw: unknown): Promise<PublishContent
   for (const item of stored.media || []) {
     if (item.mimeType === 'video/mp4') {
       if (stored.media?.length !== 1 || !item.path || !isSafeMediaFilename(item.path) || !item.path.toLowerCase().endsWith('.mp4'))
-        throw new MissingMediaError('The saved video attachment could not be read. Attach it again in Composer.')
+        throw new MissingMediaError(workspaceQueueErrors.savedVideoUnreadable)
       const file = Bun.file(join(MEDIA_DIR, item.path))
-      if (!(await file.exists())) throw new MissingMediaError('The saved video is missing. Attach it again in Composer.')
-      if (file.size > MAX_VIDEO_BYTES) throw new MissingMediaError('The saved video exceeds the upload limit. Attach a smaller MP4 in Composer.')
+      if (!(await file.exists())) throw new MissingMediaError(workspaceQueueErrors.savedVideoMissing)
+      if (file.size > MAX_VIDEO_BYTES) throw new MissingMediaError(workspaceQueueErrors.savedVideoTooLarge)
       const checked = checkVideoBytes(new Uint8Array(await file.arrayBuffer()), item.altText)
       if (!checked.ok) throw new MissingMediaError(checked.error)
       content.video = checked.video

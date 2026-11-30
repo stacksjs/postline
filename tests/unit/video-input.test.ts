@@ -1,13 +1,17 @@
 import type { ProviderPublisher } from '../../app/Services/Social/CrosspostService'
 import type { PublishContent } from '../../app/Support/Social/types'
+import { mkdir, truncate, unlink } from 'node:fs/promises'
+import { join } from 'node:path'
 import { expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { CrosspostService } from '../../app/Services/Social/CrosspostService'
 import { copyRecurringSegments, QueueService, removeRecurringMedia } from '../../app/Services/Social/QueueService'
 import { DELETE_EVERYTHING_PHRASE, workspaceArchive } from '../../app/Services/WorkspaceArchiveService'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
 import { readPostAttachments } from '../../app/Support/Social/attachment-input'
+import { MAX_VIDEO_BYTES } from '../../app/Support/Social/media-rules'
 import { hydrateStoredContent, parseStoredContent } from '../../app/Support/Social/stored-content'
-import { storedImageResponse } from '../../app/Support/Social/uploads'
+import { MEDIA_DIR, storedImageResponse } from '../../app/Support/Social/uploads'
 import { checkVideoBytes, readVideoInput } from '../../app/Support/Social/video-input'
 
 function box(type: string, ...fields: Array<string | Buffer>): Buffer {
@@ -56,6 +60,31 @@ test('rejects a combined image and video submission before storing either file',
     getFiles: key => key === 'video' ? [video] : [],
   })
   expect(result).toEqual({ ok: false, error: 'Attach images or one video per post.' })
+})
+
+test('saved video errors explain how to repair the attachment in the workspace language', async () => {
+  const spanish = workspaceLocale === 'es'
+  const name = `${crypto.randomUUID()}.mp4`
+  const stored = (path: string) => JSON.stringify({ media: [{ path, mimeType: 'video/mp4' }] })
+  await expect(hydrateStoredContent(stored('video.png'))).rejects.toThrow(spanish
+    ? 'No se pudo leer el video adjunto guardado. Vuelve a adjuntarlo en el editor.'
+    : 'The saved video attachment could not be read. Attach it again in Composer.')
+  await expect(hydrateStoredContent(stored(name))).rejects.toThrow(spanish
+    ? 'Falta el video guardado. Vuelve a adjuntarlo en el editor.'
+    : 'The saved video is missing. Attach it again in Composer.')
+
+  await mkdir(MEDIA_DIR, { recursive: true })
+  const file = join(MEDIA_DIR, name)
+  await Bun.write(file, new Uint8Array([0]))
+  try {
+    await truncate(file, MAX_VIDEO_BYTES + 1)
+    await expect(hydrateStoredContent(stored(name))).rejects.toThrow(spanish
+      ? 'El video guardado supera el límite de carga. Adjunta un MP4 más pequeño en el editor.'
+      : 'The saved video exceeds the upload limit. Attach a smaller MP4 in Composer.')
+  }
+  finally {
+    await unlink(file)
+  }
 })
 
 test('a failed video send keeps its bytes for retry and for a workspace restore', async () => {

@@ -14,6 +14,7 @@ import process from 'node:process'
 import { describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { ActivityService } from '../../app/Services/ActivityService'
+import { alerts } from '../../app/Services/AlertService'
 import { CrosspostService } from '../../app/Services/Social/CrosspostService'
 import { AlreadyPublishingError, MissingMediaError, QueueService, STRANDED_REASON } from '../../app/Services/Social/QueueService'
 import { publicMessage } from '../../app/Support/Http/action-error'
@@ -466,6 +467,9 @@ describe('a scheduled post that is late', () => {
 })
 
 describe('a queued post whose image has gone missing', () => {
+  const englishReason = 'The image attached to this post is missing, so it was not sent. Attach it again, or remove it from the post.'
+  const spanishReason = 'Falta la imagen adjunta y la publicación no se envió. Vuelve a adjuntarla o elimínala de la publicación.'
+  const missingImageReason = workspaceLocale === 'es' ? spanishReason : englishReason
   const png = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
 
   async function saveWithLostImage(queue: QueueService, scheduled: boolean): Promise<number> {
@@ -486,6 +490,7 @@ describe('a queued post whose image has gone missing', () => {
     const postId = await saveWithLostImage(queue, false)
 
     await expect(queue.publishNow(postId)).rejects.toBeInstanceOf(MissingMediaError)
+    await expect(queue.publishNow(postId)).rejects.toThrow(missingImageReason)
 
     expect(blog.sends).toEqual([])
     // Refused before the claim: it is exactly as it was.
@@ -503,7 +508,18 @@ describe('a queued post whose image has gone missing', () => {
 
     expect(blog.sends).toEqual([])
     expect(await status(postId)).toBe('failed')
-    expect((await targets(postId))[0]?.failure_reason).toContain('image attached to this post is missing')
+    expect((await targets(postId))[0]?.failure_reason).toBe(missingImageReason)
+
+    const previousLanguage = workspaceLocale === 'es' ? englishReason : spanishReason
+    await database.updateTable('post_targets').set({ failure_reason: previousLanguage }).where('post_id', '=', postId).execute()
+    const alert = await database.updateTable('alerts').set({ body: previousLanguage })
+      .where('dedupe_key', '=', `post-set-aside:${postId}`).returning('id').executeTakeFirstOrThrow()
+    const queued = (await queue.list()).find(post => post.id === postId)
+    const event = (await new ActivityService().feed({ kind: 'failed' })).events.find(event => event.postId === postId)
+    const listed = (await alerts.list()).alerts.find(item => item.id === Number(alert.id))
+    expect(queued?.providers[0]?.failureReason).toBe(missingImageReason)
+    expect(event?.reason).toBe(missingImageReason)
+    expect(listed?.body).toBe(missingImageReason)
   })
 
   test.each(['missing image', 'unreadable options'] as const)('automatic retries stop when the saved post has %s', async (problem) => {
@@ -530,7 +546,7 @@ describe('a queued post whose image has gone missing', () => {
         ? 'No se pudieron leer las opciones guardadas'
         : 'The saved post options could not be read.'
       expect(target.failure_reason).toContain(problem === 'missing image'
-        ? 'image attached to this post is missing'
+        ? missingImageReason
         : optionsReason)
       expect(blog.sends).toEqual([])
     }
