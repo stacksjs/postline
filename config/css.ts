@@ -28,13 +28,8 @@ import type { CssOptions } from '@stacksjs/ts-css/engine'
  * was dropped rather than moved — crosswind's own defaults are already Geist /
  * Geist Mono, so it never did anything.
  *
- * AUTHORING NOTE: keep CSS comments OUTSIDE a rule block. A comment inside one
- * is parsed as part of the declaration that follows it and both are silently
- * dropped from the generated sheet.
- *
  * `theme.extend.colors` MERGES on top of the defaults, so the built-in palette
- * (zinc/neutral/emerald/…) stays available. The live dev server reads
- * `theme.extend.colors` only — a top-level `theme.colors` is silently ignored.
+ * (zinc/neutral/emerald/…) stays available.
  */
 
 /**
