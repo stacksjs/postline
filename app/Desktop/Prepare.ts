@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import process from 'node:process'
 import { archiveRetiredPublications } from '../Support/Database/archive-retired-publications'
 import { workspaceKey } from './keychain'
+import { prepareWorkspaceScanner } from './malware-scanner'
 import { loadBundledWorkspaceLanguage } from './workspace-language'
 
 let completeKeyMigration: (() => void) | undefined
@@ -23,6 +24,7 @@ async function prepare({ dataDir, databasePath, origin }: Parameters<WebviewAgen
   // Config and app modules read these values at import time. Uploads and the
   // local blog are relative to the workspace rather than the launch directory.
   process.chdir(dataDir)
+  prepareWorkspaceScanner(dataDir)
   Object.assign(process.env, {
     APP_NAME: 'Postline',
     APP_ENV: 'production',

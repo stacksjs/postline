@@ -46,10 +46,13 @@ the launcher's session check.
 ## Build and run
 
 ```bash
-./buddy build:desktop
+bun scripts/build-desktop-release.ts
 ```
 
-For a Spanish build, run `POSTLINE_WORKSPACE_LOCALE=es ./buddy build:desktop`.
+This builds the pinned Craft and ClamAV runtimes into the app and uses an
+ad-hoc signature for local builds by default.
+
+For a Spanish build, run `POSTLINE_WORKSPACE_LOCALE=es bun scripts/build-desktop-release.ts`.
 The app bundles the chosen language for its workspace pages and local API.
 
 ```bash

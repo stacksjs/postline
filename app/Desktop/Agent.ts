@@ -2,6 +2,7 @@ import type { WebviewAgentModule } from '@stacksjs/desktop-build'
 import type { Schedule } from './schedule'
 import process from 'node:process'
 import { channelsPath } from '../Support/settings-paths'
+import { startWorkspaceScanner, stopWorkspaceScanner } from './malware-scanner'
 import { finishWorkspacePreparation } from './Prepare'
 
 let schedule: Schedule | undefined
@@ -47,6 +48,7 @@ export default {
       // Resume overdue jobs when the app opens.
       lastRuns: async () => Object.fromEntries((await readHeartbeats()).map(beat => [beat.job, beat.lastStartedAt])),
     })
+    startWorkspaceScanner()
   },
 
   fetch(request) {
@@ -71,7 +73,8 @@ export default {
     }
   },
 
-  stop() {
+  async stop() {
     schedule?.stop()
+    await stopWorkspaceScanner()
   },
 } satisfies WebviewAgentModule

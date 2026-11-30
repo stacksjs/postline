@@ -22,6 +22,12 @@ create. The person at the Mac is the owner.
 The app opens on the composer. Connect a network next:
 [Connecting networks](./networks/index.md).
 
+The bundled ClamAV scanner needs an internet connection on its first launch
+to download signed malware definitions. Postline can open the workspace
+during that download and accepts attachments once the scanner is ready.
+Subsequent launches reuse the saved definitions and update them in the
+background. Postline refuses attachments while the scanner is unavailable.
+
 ## Where your data lives
 
 The database, queued images, and blog posts are in
