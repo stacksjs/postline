@@ -406,12 +406,10 @@ async function cancelPurge() {
     </fieldset>
 
     <fieldset class="grid gap-2 m-0 p-0 border-0" :disabled="selectionLocked()">
-      <div class="flex flex-wrap gap-2 items-center justify-between">
-        <legend class="p-0 font-semibold text-muted text-xs">{{ channelsText.accounts }}</legend>
-        <div class="flex gap-2 items-center" x-show="connectedPurgeAccounts().length > 1">
-          <Button variant="ghost" size="xs" @click="selectAllAccounts">{{ channelsText.selectAllAccounts }}</Button>
-          <Button variant="ghost" size="xs" @click="clearAllAccounts">{{ channelsText.clearAccounts }}</Button>
-        </div>
+      <legend class="mb-1 p-0 font-semibold text-muted text-xs">{{ channelsText.accounts }}</legend>
+      <div class="flex flex-wrap gap-2 items-center justify-end" x-show="connectedPurgeAccounts().length > 1">
+        <Button variant="ghost" size="xs" @click="selectAllAccounts">{{ channelsText.selectAllAccounts }}</Button>
+        <Button variant="ghost" size="xs" @click="clearAllAccounts">{{ channelsText.clearAccounts }}</Button>
       </div>
 
       <div class="grid gap-1.5 sm:grid-cols-2" x-show="connectedPurgeAccounts().length" data-purge-accounts>
