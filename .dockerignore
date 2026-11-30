@@ -15,6 +15,7 @@
 !scripts/serve-container.ts
 !storage/framework/**
 !buddy
+!CHANGELOG.md
 !bunfig.toml
 !bun.lock
 !package.json

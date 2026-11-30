@@ -161,6 +161,10 @@ jobs:
           }
 
           start
+          release_version=$(awk '/^## v[0-9]/{print $2; exit}' CHANGELOG.md)
+          test -n "$release_version"
+          changelog=$(curl --fail --silent --show-error "$origin/changelog")
+          grep -Fq ">$release_version</h2>" <<< "$changelog"
           curl --fail --silent --show-error "$origin/api/postline/workspace/connection" \
             | jq -e '. == {product: "postline", protocol: 1}' >/dev/null
           setup=$(curl --fail --silent --show-error "$origin/setup")
