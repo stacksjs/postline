@@ -89,6 +89,43 @@ describe('a thread whose post fails', () => {
     }
   })
 
+  test('shows saved account recovery messages in the current language in Queue and Activity', async () => {
+    const mastodon = network('mastodon', [1])
+    const service = new CrosspostService({ mastodon: mastodon.publisher } as never)
+    const { postIds } = await service.publishThread(['first'], ['mastodon'])
+    const postId = postIds[0]!
+    const { QueueService } = await import('../../app/Services/Social/QueueService')
+    const queue = new QueueService(service)
+    const activity = new ActivityService()
+    const spanish = workspaceLocale === 'es'
+    const englishDisconnected = 'Mastodon account @owner@example.social was disconnected. Reconnect it under Settings, Channels.'
+    const spanishDisconnected = 'La cuenta @owner@example.social de Mastodon está desconectada. Vuelve a conectarla en Configuración > Canales.'
+    const englishChanged = 'Mastodon account @owner@example.social changed while connecting. Try again under Settings, Channels.'
+    const spanishChanged = 'La cuenta @owner@example.social de Mastodon cambió mientras se conectaba. Vuelve a intentarlo en Configuración > Canales.'
+    const cases = [
+      [spanish ? englishDisconnected : spanishDisconnected, spanish ? spanishDisconnected : englishDisconnected],
+      [spanish ? englishChanged : spanishChanged, spanish ? spanishChanged : englishChanged],
+      ['This Mastodon account was disconnected. Reconnect it on the Accounts page to publish with it again.', spanish
+        ? 'La cuenta de Mastodon está desconectada. Vuelve a conectarla en Configuración > Canales.'
+        : 'The Mastodon account was disconnected. Reconnect it under Settings, Channels.'],
+      ['This Mastodon account changed. Reconnect it on the Accounts page to publish with it again.', spanish
+        ? 'La cuenta de Mastodon cambió mientras se conectaba. Vuelve a intentarlo en Configuración > Canales.'
+        : 'The Mastodon account changed while connecting. Try again under Settings, Channels.'],
+      ['Bluesky session for @owner.example expired — reconnect it on the Accounts page.', spanish
+        ? 'Vuelve a conectar la cuenta @owner.example de Bluesky en Configuración > Canales.'
+        : 'Bluesky account @owner.example needs reconnecting under Settings, Channels.'],
+      ['The network said no.', 'The network said no.'],
+    ]
+
+    for (const [reason, expected] of cases) {
+      await database.updateTable('post_targets').set({ failure_reason: reason }).where('post_id', '=', postId).execute()
+      const queued = (await queue.list()).find(post => post.id === postId)
+      const { events } = await activity.feed({ kind: 'failed' })
+      expect(queued?.providers[0]?.failureReason).toBe(expected)
+      expect(events.find(event => event.postId === postId)?.reason).toBe(expected)
+    }
+  })
+
   test('explains when a thread is no longer in the queue', async () => {
     const service = new CrosspostService()
     await expect(service.resumeThread(crypto.randomUUID())).rejects.toThrow(workspaceLocale === 'es'

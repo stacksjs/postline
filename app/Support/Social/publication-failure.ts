@@ -1,5 +1,6 @@
 import en from '../../../locales/en.json'
 import es from '../../../locales/es.json'
+import { providerLabel } from '../../../resources/functions/networks'
 import { workspaceQueueErrors, workspaceText } from '../Localization/workspace'
 
 export const STRANDED_REASON = 'Postline stopped while this was being sent. Check the network before retrying: it may have gone out.'
@@ -21,6 +22,28 @@ const heldBackPatterns = [
   .replace(RegExp.escape('{segment}'), '(?<segment>[1-9][0-9]*)')
   .replace(RegExp.escape('{total}'), '(?<total>[1-9][0-9]*)') + '$'))
 
+const accountRecoveryKeys = ['accountDisconnected', 'accountChanged', 'accountReconnect'] as const
+type AccountRecoveryKey = typeof accountRecoveryKeys[number] | 'accountDisconnectedWithoutHandle' | 'accountChangedWithoutHandle'
+const recoveryProviders = ['bluesky', 'mastodon', 'instagram', 'linkedin', 'threads', 'twitter']
+  .map(provider => RegExp.escape(providerLabel(provider))).join('|')
+
+function accountRecoveryPattern(key: AccountRecoveryKey, template: string, providers = recoveryProviders) {
+  return {
+    key,
+    pattern: new RegExp('^' + RegExp.escape(template)
+      .replace(RegExp.escape('{provider}'), `(?<provider>${providers})`)
+      .replace(RegExp.escape('{handle}'), '(?<handle>[^\r\n]+)')
+      + '$'),
+  }
+}
+
+const accountRecoveryPatterns = [
+  ...accountRecoveryKeys.flatMap(key => [en, es].map(locale => accountRecoveryPattern(key, locale.workspace.networkErrors[key]))),
+  accountRecoveryPattern('accountDisconnectedWithoutHandle', 'This {provider} account was disconnected. Reconnect it on the Accounts page to publish with it again.'),
+  accountRecoveryPattern('accountChangedWithoutHandle', 'This {provider} account changed. Reconnect it on the Accounts page to publish with it again.'),
+  accountRecoveryPattern('accountReconnect', '{provider} session for @{handle} expired — reconnect it on the Accounts page.', 'Bluesky'),
+]
+
 export function publicationFailureText(reason: string | null): string | null {
   if (reason === STRANDED_REASON) return workspaceQueueErrors.interruptedPublication
   if (reason === PUBLISHING_FAILED) return workspaceQueueErrors.publishingFailed
@@ -30,6 +53,11 @@ export function publicationFailureText(reason: string | null): string | null {
   for (const pattern of heldBackPatterns) {
     const match = pattern.exec(reason)?.groups
     if (match) return workspaceText('workspace.queueErrors.threadHeldBack', { segment: match.segment, total: match.total })
+  }
+  for (const { key, pattern } of accountRecoveryPatterns) {
+    const match = pattern.exec(reason)
+    if (match?.[0] === reason)
+      return workspaceText(`workspace.networkErrors.${key}`, match.groups)
   }
   return reason
 }
