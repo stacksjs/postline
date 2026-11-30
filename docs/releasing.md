@@ -57,10 +57,26 @@ Used for every release. Each step either passes or stops the release.
 ## Release from a replacement Mac
 
 Use this procedure if the primary runner is unavailable. Start with a clean
-checkout from GitHub on an Apple Silicon Mac. Use the Bun version pinned in
-`.reviewos/workflows/release.yml`, the approved Developer ID identity and
-notarytool profile, and the same Postline Keychain entries listed above.
-Check that no workflow is publishing this tag before starting.
+checkout from GitHub on an Apple Silicon Mac. Use the approved Developer ID
+identity, notarytool profile, and Postline Keychain entries listed above. Check
+that no workflow is publishing this tag before starting.
+
+Select a full Xcode installation so `xcrun --sdk macosx --show-sdk-path` and
+`xcrun --find notarytool` both succeed. The current workflow uses Pantry to
+install Bun 1.4.4, Git 2.53.0, CMake 4.5.0, Ninja 1.12.1, and rustup 1.29.0. Use
+the pins from the workflow at the release commit.
+[Release workflow](https://github.com/stacksjs/postline/blob/main/.reviewos/workflows/release.yml)
+
+ClamAV compiles from source on a signed build. Install the pinned Rust toolchain
+and put its real binaries on `PATH` before running the artifact command.
+
+```bash
+rustup toolchain install 1.98.1 --profile minimal
+scanner_rust_bin=$(dirname "$(rustup which --toolchain 1.98.1 cargo)")
+export PATH="$scanner_rust_bin:$PATH"
+cargo --version
+rustc --version
+```
 
 After the owner approves the tag and ReviewOS CI passes on its commit, build
 the four release artifacts with the same command ReviewOS runs. Set
