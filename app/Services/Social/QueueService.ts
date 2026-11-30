@@ -3,12 +3,13 @@ import { composerMediaText } from '../../Support/Social/media-messages'
 import { log } from '@stacksjs/logging'
 import { MAX_POST_IMAGES, mediaObjections } from '../../Support/Social/media-rules'
 import type { PostOptions } from '../../Support/Social/post-options'
-import type { ScheduledSelection, ScheduleDestination } from '../../Support/Social/rescheduling'
+import type { ScheduledSelection, ScheduleDestination } from '../../Support/Social/queue-selection'
 import type { RecurringSegment } from '../../Support/Social/recurring-posts'
 import type { StoredContent } from '../../Support/Social/stored-content'
 import { InvalidStoredPostOptionsError, sanitizePostOptions } from '../../Support/Social/post-options'
 import { threadPostOptions } from '../../Support/Social/threads'
 import { postFirstComments } from './PostFirstCommentService'
+import { publicationFailureText, PUBLISHING_FAILED, STRANDED_REASON } from '../../Support/Social/publication-failure'
 import { isDue, MAX_ATTEMPTS, nextAttemptAt } from '../../Support/Social/retry'
 import { moveScheduledTime } from '../../Support/Social/rescheduling'
 import type { PublishTarget } from '../../Support/Social/targets'
@@ -38,9 +39,10 @@ import { alerts } from '../AlertService'
 import { postWebhooks } from '../PostWebhookService'
 import { defaultTimeZone, workspace } from '../WorkspaceService'
 import { ensureAccount, expiresAt, now, uuid } from './support'
-import { AlreadyPublishingError, recoverThreadClaims, STRANDED_REASON, ThreadRemovalPendingError } from './thread-publish'
+import { AlreadyPublishingError, recoverThreadClaims, ThreadRemovalPendingError } from './thread-publish'
 
-export { AlreadyPublishingError, STRANDED_REASON } from './thread-publish'
+export { STRANDED_REASON } from '../../Support/Social/publication-failure'
+export { AlreadyPublishingError } from './thread-publish'
 
 const database = db as any
 
@@ -888,7 +890,7 @@ export class QueueService {
               status: String(target.status),
               remoteUri: target.remote_uri || null,
               remoteUrl: deleted ? null : target.remote_url || (published ? `https://x.com/${handle}/status/${target.remote_uri}` : null),
-              failureReason: archived && target.status !== 'published' ? reconnectArchivedTargetMessage(archived) : target.failure_reason || null,
+              failureReason: archived && target.status !== 'published' ? reconnectArchivedTargetMessage(archived) : publicationFailureText(target.failure_reason),
               attempts: Number(target.attempts) || 0,
               ...(target.first_comment_status && { firstComment: {
                 targetId: Number(target.id),
@@ -1374,7 +1376,7 @@ export class QueueService {
         provider: result.provider,
         social_identity_id: result.identityId || null,
         status: 'failed',
-        failure_reason: result.error || 'Publishing failed.',
+        failure_reason: result.error || PUBLISHING_FAILED,
         post_id: post.id,
         created_at: finishedAt,
         updated_at: finishedAt,

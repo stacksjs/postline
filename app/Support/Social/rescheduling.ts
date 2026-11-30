@@ -1,14 +1,7 @@
+import type { ScheduleDestination } from './queue-selection'
 import { UserFacingError } from '../Http/user-error'
+import { workspaceQueueErrors } from '../Localization/workspace'
 import { instantFromWallTime, isRealTimestamp, wallTimeInZone } from '../time'
-
-export interface ScheduledSelection {
-  id: number
-  scheduledAt: string
-}
-
-export type ScheduleDestination = { days: number } | { date: string }
-
-export const MAX_QUEUE_SELECTION = 50
 
 /** Move a scheduled instant by calendar day while keeping its workspace clock time. */
 export function moveScheduledTime(previous: string, destination: ScheduleDestination, zone: string): string {
@@ -24,8 +17,8 @@ export function moveScheduledTime(previous: string, destination: ScheduleDestina
     date.setUTCDate(date.getUTCDate() + destination.days)
   }
   const wanted = date.toISOString().slice(0, 19).replace('T', ' ')
-  if (!isRealTimestamp(wanted)) throw new UserFacingError('Pick a valid calendar date.')
+  if (!isRealTimestamp(wanted)) throw new UserFacingError(workspaceQueueErrors.invalidCalendarDate)
   const next = instantFromWallTime(wanted, zone)
-  if (!next) throw new UserFacingError('A post’s scheduled time does not exist on the new date in your workspace time zone.')
+  if (!next) throw new UserFacingError(workspaceQueueErrors.scheduledTimeGap)
   return next.toISOString().slice(0, 19).replace('T', ' ')
 }

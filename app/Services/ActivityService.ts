@@ -10,6 +10,8 @@
 import type { Heartbeat, SchedulerState } from '../Support/heartbeat'
 import { db } from '@stacksjs/database'
 import { readHeartbeats, schedulerState } from '../Support/heartbeat'
+import { workspaceText } from '../Support/Localization/workspace'
+import { publicationFailureText } from '../Support/Social/publication-failure'
 import { targetKey } from '../Support/Social/targets'
 
 const database = db as any
@@ -86,7 +88,7 @@ export class ActivityService {
         postId: Number(row.post_id),
         excerpt: excerptOf(postById.get(Number(row.post_id))),
         url: /^https?:\/\//.test(remote) ? remote : null,
-        reason: failed ? String(row.failure_reason || 'No reason was given.') : null,
+        reason: failed ? (publicationFailureText(row.failure_reason) ?? workspaceText('workspace.alerts.noFailureReason')) : null,
         attempts: Number(row.attempts) || 0,
         nextAttemptAt: failed ? toIso(row.next_attempt_at) : null,
       }

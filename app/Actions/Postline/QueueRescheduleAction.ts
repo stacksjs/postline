@@ -1,12 +1,12 @@
 import type { RequestInstance } from '@stacksjs/types'
-import type { ScheduledSelection, ScheduleDestination } from '../../Support/Social/rescheduling'
+import type { ScheduledSelection, ScheduleDestination } from '../../Support/Social/queue-selection'
 import { Action } from '@stacksjs/actions'
 import { response } from '@stacksjs/router'
 import { postQueue } from '../../Services/Social/QueueService'
 import { actionFailure } from '../../Support/Http/action-error'
 import { workspaceQueueErrors, workspaceText } from '../../Support/Localization/workspace'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { MAX_QUEUE_SELECTION } from '../../Support/Social/rescheduling'
+import { MAX_QUEUE_SELECTION } from '../../Support/Social/queue-selection'
 import { isRealTimestamp } from '../../Support/time'
 
 function isSelection(value: unknown): value is ScheduledSelection {

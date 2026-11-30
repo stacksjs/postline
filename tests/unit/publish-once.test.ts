@@ -13,9 +13,11 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
+import { ActivityService } from '../../app/Services/ActivityService'
 import { CrosspostService } from '../../app/Services/Social/CrosspostService'
 import { AlreadyPublishingError, MissingMediaError, QueueService, STRANDED_REASON } from '../../app/Services/Social/QueueService'
 import { publicMessage } from '../../app/Support/Http/action-error'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
 import { moveScheduledTime } from '../../app/Support/Social/rescheduling'
 import { MEDIA_DIR } from '../../app/Support/Social/uploads'
 
@@ -166,7 +168,10 @@ describe('moving a scheduled time', () => {
   test('keeps the workspace clock time across daylight saving', () => {
     const zone = 'America/Los_Angeles'
     expect(moveScheduledTime('2026-03-01 18:30:15', { days: 7 }, zone)).toBe('2026-03-08 17:30:15')
-    expect(() => moveScheduledTime('2026-03-01 10:30:00', { date: '2026-03-08' }, zone)).toThrow('does not exist')
+    const invalidTime = workspaceLocale === 'es'
+      ? 'La hora programada de una publicación no existe en la nueva fecha en la zona horaria del espacio de trabajo.'
+      : 'A post’s scheduled time does not exist on the new date in your workspace time zone.'
+    expect(() => moveScheduledTime('2026-03-01 10:30:00', { date: '2026-03-08' }, zone)).toThrow(invalidTime)
   })
 
   test('moves all scheduled segments of a thread with one selected segment', async () => {
@@ -263,6 +268,13 @@ describe('a publish that never finished', () => {
     expect(crashing.sends.length).toBe(sendsBefore)
     expect(await status(postId)).toBe('failed')
     expect(await targets(postId)).toEqual([{ provider: 'blog', status: 'failed', failure_reason: STRANDED_REASON }])
+    const warning = workspaceLocale === 'es'
+      ? 'Postline se detuvo durante el envío. Revisa la red antes de volver a intentarlo: es posible que la publicación ya se haya enviado.'
+      : STRANDED_REASON
+    const queued = (await queue.list()).find(post => post.id === postId)
+    expect(queued?.providers[0]?.failureReason).toBe(warning)
+    const event = (await new ActivityService().feed({ kind: 'failed' })).events.find(event => event.postId === postId)
+    expect(event?.reason).toBe(warning)
   })
 
   test('can then be retried by the owner', async () => {

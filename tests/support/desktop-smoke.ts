@@ -468,8 +468,11 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   }
 
   const instagramPages = await call('GET', '/api/postline/instagram/pages')
-  check('the compiled agent requires a bound Instagram Page selection', instagramPages.status === 422
-    && JSON.parse(instagramPages.text)?.error?.includes('Connect Instagram again from Channels') === true,
+  const expiredSelection = spanish
+    ? 'Vuelve a conectar Instagram desde Canales.'
+    : 'Connect Instagram again from Channels.'
+  check('the compiled agent explains a missing Instagram Page selection in the workspace language', instagramPages.status === 422
+    && JSON.parse(instagramPages.text)?.error?.includes(expiredSelection) === true,
   `${instagramPages.status} ${instagramPages.type}`)
 
   const instagramApp = await call('POST', '/api/postline/network-apps', {
@@ -513,6 +516,12 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
       const params = new URLSearchParams({ state })
       const unbound = await call('GET', `${pagesPath}?${params}`)
       const bound = await call('GET', `${pagesPath}?${params}`, undefined, selectionCookie)
+      const unauthorized = await call('POST', pagesPath, JSON.stringify({ state, page_id: '35' }), selectionCookie)
+      const unauthorizedPage = spanish
+        ? 'Elige una página de Facebook de la lista autorizada por Meta.'
+        : 'Choose a Facebook Page from the list Meta authorized.'
+      check('the compiled agent explains an unauthorized Instagram Page in the workspace language', unauthorized.status === 422
+        && JSON.parse(unauthorized.text)?.error === unauthorizedPage, `${unauthorized.status} ${unauthorized.type}`)
       const selected = await call('POST', pagesPath, JSON.stringify({ state, page_id: '34' }), selectionCookie)
       check('the Postline window can select the authorized Page using the issued cookie', unbound.status === 422
         && bound.status === 200 && bound.text.includes('Fixture Page') && !bound.text.includes('fixture-meta-page-token')

@@ -26,6 +26,7 @@ import type { MediaShare } from '../../Support/Social/media-share'
 import { openMediaShare } from '../../Support/Social/media-share'
 import { MEDIA_RULES } from '../../Support/Social/media-rules'
 import { InvalidStoredPostOptionsError, requireStoredPostOptions } from '../../Support/Social/post-options'
+import { PUBLISHING_FAILED } from '../../Support/Social/publication-failure'
 import { hydrateStoredContent, MissingMediaError, parseStoredContent } from '../../Support/Social/stored-content'
 import { removeMediaFiles, storeAttachments } from '../../Support/Social/stored-attachments'
 import { assertVideoAllowed, checkVideoBytes } from '../../Support/Social/video-input'
@@ -486,7 +487,7 @@ export class CrosspostService {
           status: result.ok ? 'published' : 'failed', social_identity_id: identityId,
           published_at: result.ok ? at : null,
           remote_uri: result.uri || null, remote_cid: result.cid || null, remote_url: result.url || null,
-          failure_reason: result.ok ? null : result.error || 'Publishing failed.', next_attempt_at: null, updated_at: at,
+          failure_reason: result.ok ? null : result.error || PUBLISHING_FAILED, next_attempt_at: null, updated_at: at,
         }).where('id', '=', placeholders[0]).execute()
       }
       const superseded = saved ? placeholders : placeholders.slice(1)

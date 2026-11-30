@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { activity } from '../../app/Services/ActivityService'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
 
 const database = db as any
 
@@ -20,14 +21,18 @@ describe('the activity feed', () => {
     const postId = await post('Shipping the activity view today, with a longer sentence to cut.')
     await send(postId, 'blog', { status: 'published', remote_uri: 'https://example.com/blog/shipping' })
     await send(postId, 'mastodon', { status: 'failed', failure_reason: 'Too many requests.', attempts: 2, next_attempt_at: '2099-01-01 10:00:00' })
+    await send(postId, 'threads', { status: 'failed', failure_reason: 'Publishing failed.' })
+    await send(postId, 'linkedin', { status: 'failed' })
     await send(postId, 'bluesky', { status: 'scheduled' })
 
     const mine = (await activity.feed({ limit: 200 })).events.filter(event => event.postId === postId)
 
-    expect(mine.map(event => event.provider)).toEqual(['mastodon', 'blog'])
-    expect(mine[0]).toMatchObject({ kind: 'failed', reason: 'Too many requests.', attempts: 2, nextAttemptAt: '2099-01-01T10:00:00Z' })
-    expect(mine[1]).toMatchObject({ kind: 'published', url: 'https://example.com/blog/shipping', reason: null, nextAttemptAt: null })
-    expect(mine[1]!.excerpt).toContain('Shipping the activity view')
+    expect(mine.map(event => event.provider)).toEqual(['linkedin', 'threads', 'mastodon', 'blog'])
+    expect(mine[0]?.reason).toBe(workspaceLocale === 'es' ? 'No se indicó el motivo.' : 'No reason was given.')
+    expect(mine[1]?.reason).toBe(workspaceLocale === 'es' ? 'No se pudo publicar.' : 'Publishing failed.')
+    expect(mine[2]).toMatchObject({ kind: 'failed', reason: 'Too many requests.', attempts: 2, nextAttemptAt: '2099-01-01T10:00:00Z' })
+    expect(mine[3]).toMatchObject({ kind: 'published', url: 'https://example.com/blog/shipping', reason: null, nextAttemptAt: null })
+    expect(mine[3]!.excerpt).toContain('Shipping the activity view')
   })
 
   test('a remote id that is not a web address is not offered as a link', async () => {

@@ -1,4 +1,5 @@
 import { publicMessage } from '../../Support/Http/action-error'
+import { workspaceAnalyticsText } from '../../Support/Localization/workspace'
 import { bluesky } from './BlueskyService'
 import { instagram } from './InstagramService'
 import { linkedin } from './LinkedInService'
@@ -26,7 +27,7 @@ export async function syncEngagement(options: { includeTwitter?: boolean } = {})
       for (const explanation of result.value.errors ?? []) errors.push({ provider, explanation })
     }
     else {
-      errors.push({ provider, explanation: publicMessage(result.reason, 'Postline could not refresh engagement metrics.') })
+      errors.push({ provider, explanation: publicMessage(result.reason, workspaceAnalyticsText.refreshFailed) })
     }
   }
   return { synced, errors }

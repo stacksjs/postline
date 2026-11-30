@@ -4,6 +4,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { clearOAuthFlowCookie, consumeOAuthFlow, databaseOAuthFlowStore, issueOAuthFlow, oauthFlowDigest, readOAuthFlowCookie } from '@stacksjs/socials'
 import { instagram } from '../../Services/Social/InstagramService'
 import { UserFacingError } from '../Http/user-error'
+import { workspaceInstagramPagePickerText } from '../Localization/workspace'
 import { channelsPath } from '../settings-paths'
 import { networkOAuthRedirect } from './network-oauth'
 import { isSealed, openToken, sealToken } from './token-vault'
@@ -12,7 +13,7 @@ const purpose = 'postline-connect:instagram-page'
 const cookie = { path: '/api/postline/instagram/pages', sameSite: 'Strict' } as const
 
 function expired(): UserFacingError {
-  return new UserFacingError('This Instagram Page selection expired or was opened in another browser. Connect Instagram again from Channels.')
+  return new UserFacingError(workspaceInstagramPagePickerText.expired)
 }
 
 export async function stageInstagramPageSelection(owner: number | null, selection: InstagramPageSelection): Promise<Response> {
@@ -56,7 +57,7 @@ export async function finishInstagramPageSelection(request: RequestInstance, own
   const pageId = request.get('page_id')
   const cancelled = request.get('cancel') === true
   if (!cancelled && (typeof pageId !== 'string' || !pages.some(page => page.pageId === pageId)))
-    throw new UserFacingError('Choose a Facebook Page from the list Meta authorized.')
+    throw new UserFacingError(workspaceInstagramPagePickerText.unauthorizedPage)
 
   const flow = await consumeOAuthFlow(state, { purpose, browserSecret: secret })
   if (!flow || flow.userId !== owner) throw expired()

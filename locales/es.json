@@ -889,6 +889,8 @@
       "cancel": "Cancelar"
     },
     "instagramPagePicker": {
+      "expired": "La selección de página para Instagram caducó o se abrió en otro navegador. Vuelve a conectar Instagram desde Canales.",
+      "unauthorizedPage": "Elige una página de Facebook de la lista autorizada por Meta.",
       "loadFailed": "No se pudieron cargar las páginas de Facebook.",
       "connectFailed": "No se pudo conectar la cuenta de Instagram.",
       "choose": "Elige una página de Facebook",
@@ -1785,6 +1787,12 @@
       "instagramPermission": "Vuelve a conectar Instagram en Canales para permitir los primeros comentarios."
     },
     "queueErrors": {
+      "invalidCalendarDate": "Elige una fecha válida del calendario.",
+      "scheduledTimeGap": "La hora programada de una publicación no existe en la nueva fecha en la zona horaria del espacio de trabajo.",
+      "alreadyPublishing": "Esta publicación ya se está enviando.",
+      "threadRemovalPending": "Deshaz la retirada o espera a que caduque antes de publicar este hilo.",
+      "publishingFailed": "No se pudo publicar.",
+      "interruptedPublication": "Postline se detuvo durante el envío. Revisa la red antes de volver a intentarlo: es posible que la publicación ya se haya enviado.",
       "postIdRequired": "Indica el identificador de la publicación.",
       "nothingPublished": "No se publicó nada.",
       "scheduledCount": "Selecciona entre 1 y {max} publicaciones programadas.",

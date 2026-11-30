@@ -277,8 +277,8 @@ export const errorStateText = workspaceErrorStateText
 
   <script client>
     import type { QueueRemovalReceipt } from '../../app/Services/Social/QueueService'
-    import type { ScheduledSelection, ScheduleDestination } from '../../app/Support/Social/rescheduling'
-    import { MAX_QUEUE_SELECTION } from '../../app/Support/Social/rescheduling'
+    import type { ScheduledSelection, ScheduleDestination } from '../../app/Support/Social/queue-selection'
+    import { MAX_QUEUE_SELECTION } from '../../app/Support/Social/queue-selection'
     import { createI18n } from '@stacksjs/i18n/client'
     import { systemTimeZone } from '../../app/Support/time'
     import { requestJson } from '../functions/postline-client'

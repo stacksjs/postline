@@ -889,6 +889,8 @@
       "cancel": "Cancel"
     },
     "instagramPagePicker": {
+      "expired": "This Instagram Page selection expired or was opened in another browser. Connect Instagram again from Channels.",
+      "unauthorizedPage": "Choose a Facebook Page from the list Meta authorized.",
       "loadFailed": "Could not load Facebook Pages.",
       "connectFailed": "Could not connect the Instagram account.",
       "choose": "Choose a Facebook Page",
@@ -1785,6 +1787,12 @@
       "instagramPermission": "Reconnect Instagram in Channels to allow first comments."
     },
     "queueErrors": {
+      "invalidCalendarDate": "Pick a valid calendar date.",
+      "scheduledTimeGap": "A post’s scheduled time does not exist on the new date in your workspace time zone.",
+      "alreadyPublishing": "This post is already being published.",
+      "threadRemovalPending": "Undo the removal or wait for it to expire before publishing this thread.",
+      "publishingFailed": "Publishing failed.",
+      "interruptedPublication": "Postline stopped while this was being sent. Check the network before retrying: it may have gone out.",
       "postIdRequired": "Post id is required.",
       "nothingPublished": "Nothing was published.",
       "scheduledCount": "Select between 1 and {max} scheduled posts.",

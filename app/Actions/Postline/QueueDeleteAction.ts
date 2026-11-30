@@ -5,7 +5,7 @@ import { actionFailure } from '../../Support/Http/action-error'
 import { workspaceText } from '../../Support/Localization/workspace'
 import { UserFacingError } from '../../Support/Http/user-error'
 import { postQueue } from '../../Services/Social/QueueService'
-import { MAX_QUEUE_SELECTION } from '../../Support/Social/rescheduling'
+import { MAX_QUEUE_SELECTION } from '../../Support/Social/queue-selection'
 
 export default new Action({
   name: 'Postline Queue Delete',

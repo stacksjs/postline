@@ -1,6 +1,8 @@
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { log } from '@stacksjs/logging'
 import { UserFacingError } from '../../Support/Http/user-error'
+import { workspaceQueueErrors } from '../../Support/Localization/workspace'
+import { STRANDED_REASON } from '../../Support/Social/publication-failure'
 import { postWebhooks } from '../PostWebhookService'
 import { now, uuid } from './support'
 
@@ -8,18 +10,15 @@ const database = db as any
 
 export class AlreadyPublishingError extends UserFacingError {
   constructor() {
-    super('This post is already being published.')
+    super(workspaceQueueErrors.alreadyPublishing)
   }
 }
 
 export class ThreadRemovalPendingError extends UserFacingError {
   constructor() {
-    super('Undo the removal or wait for it to expire before publishing this thread.', 'queue_thread_removal_pending')
+    super(workspaceQueueErrors.threadRemovalPending, 'queue_thread_removal_pending')
   }
 }
-
-/** Someone can check the network before choosing whether to send again. */
-export const STRANDED_REASON = 'Postline stopped while this was being sent. Check the network before retrying: it may have gone out.'
 
 interface ThreadClaim {
   threadKey: string
