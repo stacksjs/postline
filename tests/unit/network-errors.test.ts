@@ -8,7 +8,7 @@ import { linkedin } from '../../app/Services/Social/LinkedInService'
 import { mastodon } from '../../app/Services/Social/MastodonService'
 import { threads } from '../../app/Services/Social/ThreadsService'
 import { twitter } from '../../app/Services/Social/TwitterService'
-import { upsertIdentityRow } from '../../app/Services/Social/identities'
+import { findIdentityRow, revokeIdentityRow, upsertIdentityRow } from '../../app/Services/Social/identities'
 import { UserFacingError } from '../../app/Support/Http/user-error'
 import { workspaceLocale } from '../../app/Support/Localization/workspace'
 import { describeNetworkError, explainNetworkError, networkReason } from '../../app/Support/Social/network-errors'
@@ -160,6 +160,50 @@ test('providers explain how to recover when no account is connected', async () =
   }
   finally {
     fetch.mockRestore()
+  }
+})
+
+test('channel recovery preserves the disconnect and uses Settings, Channels in the workspace language', async () => {
+  const provider = 'mastodon'
+  const handle = '@retired@account.example'
+  const values = { handle, auth_status: 'connected', access_token: 'fixture-token' }
+  const identity = await upsertIdentityRow(provider, { handle }, values)
+  try {
+    await revokeIdentityRow(provider, identity.id)
+    const message = workspaceLocale === 'es'
+      ? 'La cuenta @retired@account.example de Mastodon está desconectada. Vuelve a conectarla en Configuración > Canales.'
+      : 'Mastodon account @retired@account.example was disconnected. Reconnect it under Settings, Channels.'
+    await expect(upsertIdentityRow(provider, { handle }, values, { revive: false })).rejects.toThrow(message)
+    expect(await findIdentityRow(provider, identity.id)).toMatchObject({ auth_status: 'revoked', access_token: null })
+  }
+  finally {
+    await db.deleteFrom('social_identities').where('id', '=', identity.id).execute()
+  }
+})
+
+test('Mastodon connection and Inbox recovery errors use the workspace language', async () => {
+  const spanish = workspaceLocale === 'es'
+  await expect(mastodon.connect({ instance: '', accessToken: 'fixture-token' })).rejects.toThrow(spanish
+    ? 'Introduce la dirección del servidor de Mastodon.'
+    : 'Enter the address of your Mastodon server.')
+  await expect(mastodon.connect({ instance: 'https://[', accessToken: 'fixture-token' })).rejects.toThrow(spanish
+    ? 'Introduce una dirección válida para el servidor de Mastodon.'
+    : 'Enter a valid Mastodon server address.')
+  await expect(mastodon.connect({ instance: 'https://account.example', accessToken: '' })).rejects.toThrow(spanish
+    ? 'Introduce un token de acceso de Mastodon.'
+    : 'Enter a Mastodon access token.')
+
+  const handle = '@inbox@account.example'
+  const identity = await upsertIdentityRow('mastodon', { handle }, {
+    handle, auth_status: 'connected', access_token: 'fixture-token',
+  })
+  try {
+    await expect(mastodon.dmIdentity(identity.id)).rejects.toThrow(spanish
+      ? 'Vuelve a conectar Mastodon en Configuración > Canales para guardar la dirección de tu servidor.'
+      : 'Reconnect Mastodon under Settings, Channels to save your server address.')
+  }
+  finally {
+    await db.deleteFrom('social_identities').where('id', '=', identity.id).execute()
   }
 })
 

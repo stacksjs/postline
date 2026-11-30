@@ -4,6 +4,7 @@ import type { CrosspostTargetResult, ProviderPurgeAdapter, PublishContent } from
 import { db } from '@stacksjs/database'
 import { env } from '@stacksjs/env'
 import { assertPublicHttpUrl } from '../../Support/Http/safe-fetch'
+import { UserFacingError } from '../../Support/Http/user-error'
 import { workspaceText } from '../../Support/Localization/workspace'
 import { isUsableIdentity, pickDefaultIdentity, toPublicAccount } from '../../Support/Social/accounts'
 import { MastodonDriver, mastodonIdempotencyKey, normalizeInstance } from './Drivers/MastodonDriver'
@@ -99,10 +100,19 @@ export class MastodonService {
    * other — is added alongside.
    */
   async connect(input: { instance: string, accessToken: string }, options: { revive?: boolean } = {}) {
-    const instance = normalizeInstance(input.instance)
+    const address = String(input.instance || '').trim()
+    if (!address)
+      throw new UserFacingError(workspaceText('workspace.networkErrors.mastodonServerRequired'))
+    let instance: string
+    try {
+      instance = normalizeInstance(address)
+    }
+    catch {
+      throw new UserFacingError(workspaceText('workspace.networkErrors.mastodonServerInvalid'))
+    }
     const accessToken = String(input.accessToken || '').trim()
     if (!accessToken)
-      throw new Error('A Mastodon access token is required.')
+      throw new UserFacingError(workspaceText('workspace.networkErrors.mastodonTokenRequired'))
 
     const account = await this.driver.verifyCredentials({ handle: '', did: instance, accessToken })
     const identity = await this.saveSession({ instance, accessToken, account }, { revive: options.revive ?? true })
@@ -332,7 +342,7 @@ export class MastodonService {
   async dmIdentity(identityId?: number | null): Promise<{ identityId: number, instance: string, accessToken: string, handle: string }> {
     const identity = await this.requireIdentity(identityId)
     if (!identity.external_id)
-      throw new Error('Reconnect Mastodon on the Accounts page — Postline needs your instance URL.')
+      throw new UserFacingError(workspaceText('workspace.networkErrors.mastodonInboxReconnect'))
 
     return {
       identityId: Number(identity.id),
@@ -395,7 +405,7 @@ export class MastodonService {
       refresh_token: null,
       account_id: accountId,
       social_driver_id: driver.id,
-    }, { revive: options.revive, label: 'This Mastodon' })
+    }, { revive: options.revive })
   }
 
   private async ensureDriver(): Promise<SocialDriverRow> {

@@ -233,6 +233,11 @@
       "instagramCaptionLength": "Instagram captions must be {limit} characters or fewer.",
       "mastodonPostLength": "Posts on {instance} must be {limit} characters or fewer.",
       "mastodonCurrentInstance": "this instance",
+      "mastodonServerRequired": "Enter the address of your Mastodon server.",
+      "mastodonServerInvalid": "Enter a valid Mastodon server address.",
+      "mastodonTokenRequired": "Enter a Mastodon access token.",
+      "mastodonInboxReconnect": "Reconnect Mastodon under Settings, Channels to save your server address.",
+      "accountChanged": "{provider} account @{handle} changed while connecting. Try again under Settings, Channels.",
       "accountMissing": "That {provider} account is not connected.",
       "accountDisconnected": "{provider} account @{handle} was disconnected. Reconnect it under Settings, Channels.",
       "accountReconnect": "{provider} account @{handle} needs reconnecting under Settings, Channels."

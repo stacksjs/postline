@@ -236,7 +236,7 @@ export async function findIdentityRow<T extends IdentityLike>(
  * Save a fresh session: refresh the row for this account, or add one.
  *
  * `revive` controls whether a disconnected account may be brought back. An
- * explicit connect from the Accounts page should; an implicit one (a publish
+ * explicit connect from Settings, Channels should; an implicit one (a publish
  * quietly falling back to the token in `.env`) must not, or disconnecting an
  * account would last only until the next scheduled post.
  */
@@ -244,7 +244,7 @@ export async function upsertIdentityRow<T extends IdentityLike>(
   provider: string,
   key: IdentityKey,
   values: Record<string, unknown>,
-  options: { revive?: boolean, label?: string } = {},
+  options: { revive?: boolean } = {},
 ): Promise<T> {
   const rows = await listIdentityRows<T>(provider, { includeRevoked: true })
   const existing = matchIdentity(rows, key)
@@ -254,13 +254,16 @@ export async function upsertIdentityRow<T extends IdentityLike>(
   if (existing) {
     const valuesToSave = { ...values, provider, updated_at: savedAt }
     if (existing.auth_status === 'revoked' && options.revive === false)
-      throw new Error(`${options.label || 'This'} account was disconnected. Reconnect it on the Accounts page to publish with it again.`)
+      throw unavailableAccountError(providerLabel(provider), existing)
     const update = options.revive === false
       ? updateCurrentIdentity(existing, valuesToSave)
       : database.updateTable('social_identities').set(valuesToSave).where('id', '=', existing.id)
     const saved = await update?.returningAll().executeTakeFirst()
     if (!saved)
-      throw new Error(`${options.label || 'This'} account changed. Reconnect it on the Accounts page to publish with it again.`)
+      throw new UserFacingError(workspaceText('workspace.networkErrors.accountChanged', {
+        provider: providerLabel(provider),
+        handle: existing.handle.replace(/^@/, ''),
+      }))
     return await openIdentityRow(saved as T)
   }
 

@@ -427,7 +427,7 @@ export class InstagramService {
       token_expires_at: null,
       account_id: accountId,
       social_driver_id: driver.id,
-    }, { revive: options.revive, label: 'This Instagram' })
+    }, { revive: options.revive })
   }
 
   private async ensureDriver(): Promise<SocialDriverRow> {

@@ -667,7 +667,7 @@ export class BlueskyService {
       if (current && hasSession(current)) return current
       throw unavailableAccountError('Bluesky', current)
     }
-    return await upsertIdentityRow<SocialIdentityRow>('bluesky', { externalId: session.did, handle }, values, { revive: options.revive, label: 'This Bluesky' })
+    return await upsertIdentityRow<SocialIdentityRow>('bluesky', { externalId: session.did, handle }, values, { revive: options.revive })
   }
 
   /**

@@ -494,7 +494,7 @@ export class LinkedInService {
       token_expires_at: expiresAt(input.expiresIn),
       account_id: accountId,
       social_driver_id: driver.id,
-    }, { revive: options.revive, label: 'This LinkedIn' })
+    }, { revive: options.revive })
   }
 
   private async ensureDriver(): Promise<SocialDriverRow> {
