@@ -236,7 +236,7 @@ export class TwitterService {
       return {
         provider: 'twitter',
         ok: false,
-        error: `Twitter posts must be ${this.driver.characterLimit} characters or fewer.`,
+        error: workspaceText('workspace.networkErrors.postLength', { provider: 'Twitter', limit: this.driver.characterLimit }),
         ...account,
       }
     }

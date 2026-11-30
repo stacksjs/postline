@@ -274,7 +274,7 @@ export class InstagramService {
       return {
         provider: 'instagram',
         ok: false,
-        error: `Instagram captions must be ${this.driver.characterLimit} characters or fewer.`,
+        error: workspaceText('workspace.networkErrors.instagramCaptionLength', { limit: this.driver.characterLimit }),
         ...account,
       }
     }

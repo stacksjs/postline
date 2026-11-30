@@ -1,10 +1,14 @@
 import { describe, expect, spyOn, test } from 'bun:test'
+import { db } from '@stacksjs/database'
 import { bluesky } from '../../app/Services/Social/BlueskyService'
+import { crosspost } from '../../app/Services/Social/CrosspostService'
+import { MastodonDriver } from '../../app/Services/Social/Drivers/MastodonDriver'
 import { instagram } from '../../app/Services/Social/InstagramService'
 import { linkedin } from '../../app/Services/Social/LinkedInService'
 import { mastodon } from '../../app/Services/Social/MastodonService'
 import { threads } from '../../app/Services/Social/ThreadsService'
 import { twitter } from '../../app/Services/Social/TwitterService'
+import { upsertIdentityRow } from '../../app/Services/Social/identities'
 import { UserFacingError } from '../../app/Support/Http/user-error'
 import { workspaceLocale } from '../../app/Support/Localization/workspace'
 import { describeNetworkError, explainNetworkError, networkReason } from '../../app/Support/Social/network-errors'
@@ -156,5 +160,68 @@ test('providers explain how to recover when no account is connected', async () =
   }
   finally {
     fetch.mockRestore()
+  }
+})
+
+test('single posts and threads explain missing text and targets in the workspace language', async () => {
+  const textRequired = workspaceLocale === 'es' ? 'Escribe el texto de la publicación.' : 'Post text is required.'
+  const targetRequired = workspaceLocale === 'es'
+    ? 'Selecciona al menos una red conectada para publicar.'
+    : 'Select at least one connected provider to publish.'
+  await expect(bluesky.publishNow('  ')).rejects.toThrow(textRequired)
+  await expect(crosspost.publish('  ', [])).rejects.toThrow(textRequired)
+  await expect(crosspost.publishThread(['  ', ''], [])).rejects.toThrow(textRequired)
+  await expect(crosspost.publish('Hello', [])).rejects.toThrow(targetRequired)
+  await expect(crosspost.publishThread(['Hello', 'World'], [])).rejects.toThrow(targetRequired)
+})
+
+test('publishing reports the actual character limit in the workspace language', async () => {
+  const spanish = workspaceLocale === 'es'
+  const blueskyLength = spanish
+    ? 'Las publicaciones en Bluesky deben tener 300 caracteres o menos.'
+    : 'Bluesky posts must be 300 characters or fewer.'
+  const providers = [
+    ['bluesky', bluesky, 'did:plc:postline-limit-test', 300, blueskyLength],
+    ['instagram', instagram, '101', 2200, spanish
+      ? 'Los pies de foto de Instagram deben tener 2200 caracteres o menos.'
+      : 'Instagram captions must be 2200 characters or fewer.'],
+    ['linkedin', linkedin, 'urn:li:person:postline-limit-test', 3000, spanish
+      ? 'Las publicaciones en LinkedIn deben tener 3000 caracteres o menos.'
+      : 'LinkedIn posts must be 3000 characters or fewer.'],
+    ['mastodon', mastodon, 'https://mastodon.example', 640, spanish
+      ? 'Las publicaciones en mastodon.example deben tener 640 caracteres o menos.'
+      : 'Posts on mastodon.example must be 640 characters or fewer.'],
+    ['threads', threads, '102', 500, spanish
+      ? 'Las publicaciones en Threads deben tener 500 caracteres o menos.'
+      : 'Threads posts must be 500 characters or fewer.'],
+    ['twitter', twitter, '103', 280, spanish
+      ? 'Las publicaciones en Twitter deben tener 280 caracteres o menos.'
+      : 'Twitter posts must be 280 characters or fewer.'],
+  ] as const
+  const instanceLimits = spyOn(MastodonDriver.prototype, 'instanceLimits').mockResolvedValue({
+    characters: 640, charactersPerUrl: 23, mediaAttachments: 4,
+  })
+  const fetch = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected network request'))
+  const ids: number[] = []
+  try {
+    await expect(bluesky.publishNow('a'.repeat(301))).rejects.toThrow(blueskyLength)
+    for (const [provider, service, externalId, limit, error] of providers) {
+      const handle = `postline-limit-test-${provider}`
+      const identity = await upsertIdentityRow(provider, { handle }, {
+        handle, external_id: externalId, auth_status: 'connected', access_token: 'length-test-fixture',
+      })
+      const identityId = Number(identity.id)
+      ids.push(identityId)
+      const post = { id: 1, body: 'a'.repeat(limit + 1) }
+      const result = await service.publishToPost(post, { media: [{ url: 'https://example.org/image.png' }] }, identityId)
+      expect(result).toMatchObject({ ok: false, error, identityId })
+    }
+    expect(instanceLimits).toHaveBeenCalledTimes(1)
+    expect(fetch).not.toHaveBeenCalled()
+  }
+  finally {
+    fetch.mockRestore()
+    instanceLimits.mockRestore()
+    if (ids.length) await db.deleteFrom('social_identities').where('id', 'in', ids).execute()
   }
 })

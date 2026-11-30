@@ -180,9 +180,9 @@ export class BlueskyService {
     external?: { uri: string, title: string, description?: string },
   ): Promise<{ post: PublishedPost, targetId: number, postId: number }> {
     const body = text.trim()
-    if (!body) throw new Error('Post text is required.')
+    if (!body) throw new Error(workspaceText('workspace.networkErrors.postTextRequired'))
     if (exceedsLimit('bluesky', body, this.driver.characterLimit)) {
-      throw new Error(`Bluesky posts must be ${this.driver.characterLimit} characters or fewer.`)
+      throw new Error(workspaceText('workspace.networkErrors.postLength', { provider: 'Bluesky', limit: this.driver.characterLimit }))
     }
 
     const accountId = await this.ensureAccount()
@@ -253,7 +253,7 @@ export class BlueskyService {
       return {
         provider: 'bluesky',
         ok: false,
-        error: `Bluesky posts must be ${this.driver.characterLimit} characters or fewer.`,
+        error: workspaceText('workspace.networkErrors.postLength', { provider: 'Bluesky', limit: this.driver.characterLimit }),
         ...account,
       }
     }

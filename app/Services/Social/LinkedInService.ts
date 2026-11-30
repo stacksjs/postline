@@ -252,7 +252,7 @@ export class LinkedInService {
       return {
         provider: 'linkedin',
         ok: false,
-        error: `LinkedIn posts must be ${this.driver.characterLimit} characters or fewer.`,
+        error: workspaceText('workspace.networkErrors.postLength', { provider: 'LinkedIn', limit: this.driver.characterLimit }),
         ...account,
       }
     }

@@ -147,7 +147,7 @@ export class MastodonService {
       return {
         provider: 'mastodon',
         ok: false,
-        error: `Posts on ${instanceName(identity.external_id)} must be ${limits.characters} characters or fewer.`,
+        error: workspaceText('workspace.networkErrors.mastodonPostLength', { instance: instanceName(identity.external_id), limit: limits.characters }),
         ...account,
       }
     }
@@ -454,7 +454,7 @@ function instanceName(instance: string | null | undefined): string {
     return new URL(String(instance)).host
   }
   catch {
-    return 'this instance'
+    return workspaceText('workspace.networkErrors.mastodonCurrentInstance')
   }
 }
 

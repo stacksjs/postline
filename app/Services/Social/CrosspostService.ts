@@ -176,11 +176,11 @@ export class CrosspostService {
     content?: PublishContent,
   ): Promise<{ postId: number, results: CrosspostTargetResult[] }> {
     const body = text.trim()
-    if (!body) throw new Error('Post text is required.')
+    if (!body) throw new Error(workspaceText('workspace.networkErrors.postTextRequired'))
 
     const selected = await this.resolve(targets)
     if (selected.length === 0) {
-      throw new Error('Select at least one connected provider to publish.')
+      throw new Error(workspaceText('workspace.networkErrors.publishTargetRequired'))
     }
 
     validateVideo(selected, content)
@@ -237,11 +237,11 @@ export class CrosspostService {
     content?: PublishContent,
   ): Promise<{ postIds: number[], results: CrosspostTargetResult[] }> {
     const segments = texts.map(text => text.trim()).filter(Boolean)
-    if (segments.length === 0) throw new Error('Post text is required.')
+    if (segments.length === 0) throw new Error(workspaceText('workspace.networkErrors.postTextRequired'))
 
     const selected = await this.resolve(targets)
     if (selected.length === 0) {
-      throw new Error('Select at least one connected provider to publish.')
+      throw new Error(workspaceText('workspace.networkErrors.publishTargetRequired'))
     }
     validateVideo(selected, content)
     if (segments.length > 1 && browserThreadAccounts(selected).size) {

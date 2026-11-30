@@ -226,6 +226,12 @@
       "connectFirst": "Connect {provider} in Channels first.",
       "connectBeforePublishing": "Connect {provider} before publishing.",
       "instagramMetricsAccess": "Reconnect Instagram in Channels to grant access to engagement metrics.",
+      "postTextRequired": "Post text is required.",
+      "publishTargetRequired": "Select at least one connected provider to publish.",
+      "postLength": "{provider} posts must be {limit} characters or fewer.",
+      "instagramCaptionLength": "Instagram captions must be {limit} characters or fewer.",
+      "mastodonPostLength": "Posts on {instance} must be {limit} characters or fewer.",
+      "mastodonCurrentInstance": "this instance",
       "accountMissing": "That {provider} account is not connected.",
       "accountDisconnected": "{provider} account @{handle} was disconnected. Reconnect it under Settings, Channels.",
       "accountReconnect": "{provider} account @{handle} needs reconnecting under Settings, Channels."

@@ -215,7 +215,7 @@ export class ThreadsService {
       return {
         provider: 'threads',
         ok: false,
-        error: `Threads posts must be ${this.driver.characterLimit} characters or fewer.`,
+        error: workspaceText('workspace.networkErrors.postLength', { provider: 'Threads', limit: this.driver.characterLimit }),
         ...account,
       }
     }
