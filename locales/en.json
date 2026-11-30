@@ -225,6 +225,8 @@
       "failed": "{provider} could not {thing}{status}.{detail}",
       "connectFirst": "Connect {provider} in Channels first.",
       "connectBeforePublishing": "Connect {provider} before publishing.",
+      "blueskyServerHttps": "Use an HTTPS address for the Bluesky server.",
+      "blueskyServerResponseTooLarge": "The Bluesky server returned too much data.",
       "blueskyServerUnavailable": "Postline could not find the server for this Bluesky account. Try again shortly.",
       "instagramMetricsAccess": "Reconnect Instagram in Channels to grant access to engagement metrics.",
       "postTextRequired": "Post text is required.",

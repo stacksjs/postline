@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test'
 import { db } from '@stacksjs/database'
+import * as security from '@stacksjs/security'
 import { alerts } from '../../app/Services/AlertService'
 import { BlueskyService } from '../../app/Services/Social/BlueskyService'
 import { findIdentityRow, revokeIdentityRow, upsertIdentityRow } from '../../app/Services/Social/identities'
-import { workspaceLocale } from '../../app/Support/Localization/workspace'
+import { workspaceFetchErrors, workspaceLocale } from '../../app/Support/Localization/workspace'
 import * as blueskyServer from '../../app/Support/Social/bluesky-server'
 import { BlueskyApiError, BlueskyDriver } from '../../app/Services/Social/Drivers/BlueskyDriver'
 import { describeNetworkError } from '../../app/Support/Social/network-errors'
@@ -106,16 +107,33 @@ describe('renewing a Bluesky session', () => {
     expect(create).toHaveBeenCalledWith({ identifier: 'fixture@example.com', password: 'fixture-password' })
   })
 
+  test('sign-in rejects a local-only account server before sending credentials', async () => {
+    spyOn(blueskyServer, 'resolveBlueskyServer').mockResolvedValue('https://pds.example.internal')
+    const request = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected network request'))
+
+    await expect(service.connect(handle, 'fixture-password')).rejects.toThrow(workspaceFetchErrors.publicAddress)
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  test('an account server lookup outage is retryable and preserves the existing session', async () => {
+    spyOn(security, 'fetchPublicUrl').mockRejectedValue(new security.OutboundUrlError('Lookup unavailable', 'unresolvable'))
+    await expect(service.connect(handle, 'fixture-password')).rejects.toMatchObject({
+      code: 'bluesky_server_unavailable',
+      status: 503,
+    })
+    expect(await findIdentityRow('bluesky', identityId)).toMatchObject({ auth_status: 'connected', access_token: 'expired-access' })
+  })
+
   test('sign-in stays on the server selected for the account when the provider refuses it', async () => {
     const connectUrl = blueskyServer.DEFAULT_BLUESKY_SERVER + '/xrpc/com.atproto.server.createSession'
-    const request = spyOn(globalThis, 'fetch').mockImplementation((async (input) => {
-      const url = String(input)
+    const request = spyOn(security, 'fetchPublicUrl').mockImplementation(async (url) => {
       const status = url === connectUrl ? 401 : 404
       return Response.json({ error: 'AuthenticationRequired' }, { status })
-    }) as typeof fetch)
+    })
 
     await expect(service.connect(handle, 'fixture-password')).rejects.toMatchObject({ status: 401 })
-    expect(request.mock.calls.map(([url]) => String(url))).toEqual([connectUrl])
+    expect(request.mock.calls.map(([url]) => url)).toEqual([connectUrl])
+    expect(request.mock.calls[0]?.[2]).toMatchObject({ maxRedirects: 0 })
   })
 
   test('a rejected refresh asks the owner to reconnect in the workspace language', async () => {
@@ -149,12 +167,12 @@ describe('renewing a Bluesky session', () => {
     })
 
     const requests: Array<[string, string | null]> = []
-    spyOn(globalThis, 'fetch').mockImplementation((async (input, init) => {
-      const url = new URL(String(input))
+    spyOn(security, 'fetchPublicUrl').mockImplementation(async (input, init) => {
+      const url = new URL(input)
       requests.push([url.origin, new Headers(init?.headers).get('authorization')])
       if (requests.length === 1) return Response.json({ error: 'ExpiredToken' }, { status: 400 })
       return Response.json({ feed: [] })
-    }) as typeof fetch)
+    })
 
     await expect(service.syncTimeline(10, identityId)).resolves.toMatchObject({ saved: 0 })
     expect(requests).toEqual([

@@ -6,7 +6,7 @@ import { pickDefaultIdentity, toPublicAccount } from '../../Support/Social/accou
 import { fetchRemoteImage } from '../../Support/Social/image-input'
 import type { BlueskyPublishInput } from './Drivers/BlueskyDriver'
 import { BLUESKY_MAX_BLOB_BYTES, BlueskyDriver, isBlueskySessionError } from './Drivers/BlueskyDriver'
-import { DEFAULT_BLUESKY_SERVER, resolveBlueskyServer } from '../../Support/Social/bluesky-server'
+import { DEFAULT_BLUESKY_SERVER, fetchBluesky, resolveBlueskyServer } from '../../Support/Social/bluesky-server'
 import { fetchLinkPreview } from '../../Support/Social/link-preview'
 import { blueskyRecordKey } from '../../Support/Social/bluesky-rkey'
 import { exceedsLimit } from '../../Support/Social/count-text'
@@ -90,14 +90,14 @@ function hasSession(row: SocialIdentityRow): boolean {
 
 export class BlueskyService {
   /** The driver for the default server; `driverFor` hands out the others. */
-  private readonly driver = new BlueskyDriver({ service: DEFAULT_BLUESKY_SERVER })
+  private readonly driver = new BlueskyDriver({ service: DEFAULT_BLUESKY_SERVER, fetcher: fetchBluesky })
   private readonly drivers = new Map<string, BlueskyDriver>([[DEFAULT_BLUESKY_SERVER, this.driver]])
 
   /** One driver per account server, made the first time that server is needed. */
   private driverAt(server: string): BlueskyDriver {
     let driver = this.drivers.get(server)
     if (!driver) {
-      driver = new BlueskyDriver({ service: server })
+      driver = new BlueskyDriver({ service: server, fetcher: fetchBluesky })
       this.drivers.set(server, driver)
     }
     return driver

@@ -11,9 +11,10 @@
  * an identifier (a DID), and the DID's document names the server. Nothing is
  * stored: the answer is remembered for an hour and looked up again.
  */
+import { fetchPublicUrl, OutboundUrlError } from '@stacksjs/security'
 import { safeFetch } from '../Http/safe-fetch'
 import { UserFacingError } from '../Http/user-error'
-import { workspaceText } from '../Localization/workspace'
+import { workspaceFetchErrors, workspaceText } from '../Localization/workspace'
 
 export const DEFAULT_BLUESKY_SERVER = 'https://bsky.social'
 
@@ -99,6 +100,27 @@ class BlueskyServerUnavailableError extends UserFacingError {
 
   constructor() {
     super(workspaceText('workspace.networkErrors.blueskyServerUnavailable'), 'bluesky_server_unavailable')
+  }
+}
+
+/** Send XRPC through the verified public address without following redirects. */
+export async function fetchBluesky(url: URL, init: RequestInit): Promise<Response> {
+  try {
+    return await fetchPublicUrl(url.href, init, { maxRedirects: 0, timeoutMs: 120_000 })
+  }
+  catch (error) {
+    if (!(error instanceof OutboundUrlError)) throw error
+    if (error.reason === 'unresolvable') throw new BlueskyServerUnavailableError()
+    const messages = {
+      invalid: workspaceFetchErrors.invalidAddress,
+      scheme: workspaceText('workspace.networkErrors.blueskyServerHttps'),
+      credentials: workspaceFetchErrors.credentials,
+      private: workspaceFetchErrors.publicAddress,
+      redirects: workspaceFetchErrors.unexpectedRedirect,
+      'too-large': workspaceText('workspace.networkErrors.blueskyServerResponseTooLarge'),
+      'unreplayable-body': workspaceFetchErrors.unexpectedRedirect,
+    }
+    throw new UserFacingError(messages[error.reason])
   }
 }
 
