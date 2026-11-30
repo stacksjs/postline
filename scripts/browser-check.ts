@@ -965,6 +965,11 @@ async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
     const actualFetch = window.fetch.bind(window)
     let attempts = 0
     const reads = window.settingsPaneReads = []
+    const clicks = window.passkeyClicks = []
+    document.addEventListener('click', (event) => {
+      const button = event.target instanceof Element && event.target.closest('[data-passkey-row] button, [data-security-confirm] button')
+      if (button) clicks.push(button.textContent.trim())
+    }, true)
     window.fetch = (input, options) => {
       const request = new Request(input, options)
       const path = new URL(request.url).pathname
@@ -972,7 +977,8 @@ async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
       if (path === '/api/postline/bootstrap') return Promise.resolve(new Response('Service unavailable', { status: 503 }))
       if (path === '/api/auth/passkeys') return Promise.resolve(Response.json({ passkeys: attempts < 2 ? [{ id: 'fixture', device: 'singleDevice' }] : [] }))
       if (path === '/api/auth/passkeys/fixture' && request.method === 'DELETE') {
-        if (++attempts === 1) return Promise.resolve(new Response('Bad gateway', { status: 502 }))
+        window.passkeyRemovalAttempts = ++attempts
+        if (attempts === 1) return Promise.resolve(new Response('Bad gateway', { status: 502 }))
         return Promise.resolve(Response.json({ error: 'The credential was removed in another session.' }, { status: 404 }))
       }
       return actualFetch(input, options)
@@ -987,6 +993,16 @@ async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
   const prompt = "document.querySelector('[data-security-confirm]')"
   const password = `${prompt}.querySelector('input[type=password]')`
   const confirm = `[...${prompt}.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(copy.confirm)})`
+  const passkeyState = `({
+    attempts: window.passkeyRemovalAttempts ?? 0,
+    clicks: window.passkeyClicks,
+    focusedElement: document.activeElement?.tagName,
+    tone: ${securityMessage}?.getAttribute('data-tone'),
+    message: ${securityMessage}?.textContent,
+    passkeyVisible: Boolean(${remove}?.getClientRects().length),
+    passwordVisible: Boolean(${prompt} && ${password}?.getClientRects().length),
+    confirmDisabled: ${prompt} ? (${confirm})?.disabled : undefined,
+  })`
   try {
     await auditPage(`${site}/settings`, { cdp })
     await waitUntil('Settings announces the workspace request failure in its own language', () => evaluate<boolean>(cdp, `
@@ -1000,17 +1016,23 @@ async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
     await waitUntil('The fixture passkey can be removed', () => evaluate<boolean>(cdp, `Boolean(${remove}?.getClientRects().length)`), 5_000)
     if (!await evaluate<boolean>(cdp, `window.settingsPaneReads.join(',') === '/api/auth/passkeys,/api/auth/two-factor'`))
       throw new Error('Opening Account should read its passkey and authenticator data once.')
-    await evaluate(cdp, `${remove}.focus()`)
-    await pressKey(cdp, 'Enter', 13)
-    await waitUntil('Passkey removal asks for the password', () => evaluate<boolean>(cdp, `Boolean(${password}?.getClientRects().length)`), 5_000)
-    await evaluate(cdp, `${password}.focus()`)
-    await cdp.send('Input.insertText', { text: 'fixture-password' })
-    await waitUntil('The passkey confirmation is ready', () => evaluate<boolean>(cdp, `(${confirm})?.disabled === false`), 5_000)
-    await evaluate(cdp, `(${confirm}).focus()`)
-    await pressKey(cdp, 'Enter', 13)
-    await waitUntil('A failed passkey removal explains the request failure and can be retried', () => evaluate<boolean>(cdp, `
-      ${securityMessage}?.getAttribute('data-tone') === 'error' && ${securityMessage}.textContent === ${JSON.stringify(copy.failed)}
-        && Boolean(${remove}) && (${confirm})?.disabled === false`), 5_000)
+    try {
+      await evaluate(cdp, `${remove}.focus()`)
+      await pressKey(cdp, 'Enter', 13)
+      await waitUntil('Passkey removal asks for the password', () => evaluate<boolean>(cdp, `Boolean(${password}?.getClientRects().length)`), 5_000)
+      await evaluate(cdp, `${password}.focus()`)
+      await cdp.send('Input.insertText', { text: 'fixture-password' })
+      await waitUntil('The passkey confirmation is ready', () => evaluate<boolean>(cdp, `(${confirm})?.disabled === false`), 5_000)
+      await evaluate(cdp, `(${confirm}).focus()`)
+      await pressKey(cdp, 'Enter', 13)
+      await waitUntil('A failed passkey removal explains the request failure and can be retried', () => evaluate<boolean>(cdp, `
+        ${securityMessage}?.getAttribute('data-tone') === 'error' && ${securityMessage}.textContent === ${JSON.stringify(copy.failed)}
+          && Boolean(${remove}) && (${confirm})?.disabled === false`), 5_000)
+    }
+    catch (error) {
+      const observed = await evaluate(cdp, passkeyState)
+      throw new Error(`${String(error)}. Passkey removal state: ${JSON.stringify(observed)}`)
+    }
     await evaluate(cdp, `(${confirm}).focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('An already removed passkey is cleared from Settings', () => evaluate<boolean>(cdp, `
