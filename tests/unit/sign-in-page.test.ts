@@ -32,7 +32,10 @@ describe('the sign-in page', () => {
     expect(page).not.toContain('style="')
   })
 
-  it('links the recovery instructions', () => {
-    expect(page).toContain('docs/first-run.md#if-you-lose-the-password')
+  it('links to the recovery guide in the workspace language', () => {
+    expect(page).toContain("docs/\${workspaceLocale === 'es' ? 'es/' : ''}account-recovery.md")
+    expect(page).toContain('href="{{ accountRecoveryGuide }}"')
+    expect(read('docs/account-recovery.md')).toContain('# Recover the owner account')
+    expect(read('docs/es/account-recovery.md')).toContain('# Recuperar la cuenta del propietario')
   })
 })
