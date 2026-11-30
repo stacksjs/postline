@@ -13,6 +13,7 @@
  * through a third-party server on its way to the network.
  */
 import type { LocalTunnel } from '@stacksjs/tunnel'
+import { workspaceText } from '../Localization/workspace'
 
 export interface SharedImage {
   bytes: Uint8Array
@@ -76,7 +77,8 @@ export async function openMediaShare(images: readonly SharedImage[], openTunnel:
   }
   catch (error) {
     server.stop(true)
-    throw new Error(`Postline could not open a temporary link for the image: ${error instanceof Error ? error.message : String(error)}`)
+    const reason = error instanceof Error ? error.message : String(error)
+    throw new Error(workspaceText('workspace.mediaShareErrors.openLinkFailed', { reason }))
   }
 
   const base = tunnel.url.replace(/\/+$/, '')

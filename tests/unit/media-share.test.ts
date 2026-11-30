@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
 import { openMediaShare } from '../../app/Support/Social/media-share'
 import { isPublicBase } from '../../app/Support/Social/uploads'
 
 const png = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 7])
+const spanish = workspaceLocale === 'es'
 
 /** A stand-in for the tunnel: the "public" address is the local port itself. */
 function localOpener(log: string[]) {
@@ -53,7 +55,9 @@ describe('a temporary link for an image', () => {
       port = p
       throw new Error('relay unreachable')
     }
-    await expect(openMediaShare([{ bytes: png, mimeType: 'image/png' }], failing)).rejects.toThrow('could not open a temporary link for the image: relay unreachable')
+    await expect(openMediaShare([{ bytes: png, mimeType: 'image/png' }], failing)).rejects.toThrow(spanish
+      ? 'Postline no pudo abrir un enlace temporal para la imagen: relay unreachable'
+      : 'Postline could not open a temporary link for the image: relay unreachable')
     await expect(fetch(`http://127.0.0.1:${port}/`)).rejects.toThrow()
   })
 })
@@ -102,12 +106,34 @@ describe('at publish, for a network that fetches images from an address', () => 
     const [result] = await service.publishExisting({ id: await postWithImage(), body: 'share' }, [{ provider: 'instagram', identityId: null }] as never, { media: [{ bytes: new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 1]), mimeType: 'image/jpeg' }] })
 
     expect(result!.ok).toBe(false)
-    expect(result!.error).toContain('Share images through a temporary link')
-    expect(result!.error).toContain('public web address')
+    expect(result!.error).toContain(spanish ? 'Compartir imágenes mediante un enlace temporal' : 'Share images through a temporary link')
+    expect(result!.error).toContain(spanish ? 'dirección web pública' : 'public web address')
     expect(result!.error).not.toMatch(/\b[A-Z]+_[A-Z_]{3,}\b/)
     expect(result!.retry).toEqual({ kind: 'permanent' })
     expect(seen).toEqual([])
     expect(log).toEqual([])
+  })
+
+  test('Instagram explains a missing image in the workspace language', async () => {
+    const { instagram } = await import('../../app/Services/Social/InstagramService')
+    const result = await instagram.publishToPost({ id: await postWithImage(), body: 'share' })
+
+    expect(result.error).toBe(spanish
+      ? 'Instagram requiere una imagen. Añade la URL de una imagen.'
+      : 'Instagram requires an image — add an image URL.')
+  })
+
+  test('a refused temporary link preserves the relay error and localizes the recovery advice', async () => {
+    const { CrosspostService } = await import('../../app/Services/Social/CrosspostService')
+    const seen: Array<string | undefined> = []
+    const service = new CrosspostService({ instagram: instagram(seen) } as never, async () => { throw new Error('relay unreachable') }, async () => true)
+
+    const [result] = await service.publishExisting({ id: await postWithImage(), body: 'share' }, ['instagram'], {
+      media: [{ bytes: new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 1]), mimeType: 'image/jpeg' }],
+    })
+
+    expect(result?.error).toContain(spanish ? 'relay unreachable Vuelve a intentarlo' : 'relay unreachable Try again')
+    expect(seen).toEqual([])
   })
 
   test('an image that already has a public address needs no link', async () => {

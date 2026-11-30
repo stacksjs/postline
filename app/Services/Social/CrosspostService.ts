@@ -19,7 +19,7 @@ import { twitter } from './TwitterService'
 import { workspace } from '../WorkspaceService'
 import { postWebhooks } from '../PostWebhookService'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { workspaceXBrowserErrors } from '../../Support/Localization/workspace'
+import { workspaceQueueErrors, workspaceSettingsText, workspaceText, workspaceXBrowserErrors } from '../../Support/Localization/workspace'
 import { fitImage, suits } from '../../Support/Social/image-fit'
 import { persistTempMedia, removeTempMedia } from '../../Support/Social/uploads'
 import type { MediaShare } from '../../Support/Social/media-share'
@@ -595,11 +595,16 @@ export class CrosspostService {
     const name = NETWORK_NAMES[provider] || provider
     const media = content.media ?? []
     if (media.some(item => !item.url && !item.bytes?.length))
-      return { ok: false, error: `${name} could not be sent an image: it has neither a file nor an address.` }
+      return { ok: false, error: workspaceText('workspace.mediaShareErrors.missingImage', { network: name }) }
     if (!(await this.mayShareMedia())) {
       return {
         ok: false,
-        error: `${name} fetches images from an address on the internet, and this Postline has none. Turn on "Share images through a temporary link" in Settings, General, or give Postline a public web address (the self-hosting guide shows how).`,
+        error: workspaceText('workspace.mediaShareErrors.publicAddressRequired', {
+          network: name,
+          sharing: workspaceSettingsText.labels.shareImages,
+          settings: workspaceText('workspace.navigation.settings'),
+          general: workspaceSettingsText.labels.general,
+        }),
       }
     }
 
@@ -609,7 +614,8 @@ export class CrosspostService {
       share = await this.shareMedia(needing.map(item => ({ bytes: item.bytes!, mimeType: item.mimeType || 'image/jpeg' })))
     }
     catch (error) {
-      return { ok: false, error: `${error instanceof Error ? error.message : String(error)} Try again, or give Postline a public web address (the self-hosting guide shows how).` }
+      const reason = error instanceof Error ? error.message : String(error)
+      return { ok: false, error: workspaceText('workspace.mediaShareErrors.retryWithPublicAddress', { reason }) }
     }
     let next = 0
     return {
@@ -631,7 +637,7 @@ export class CrosspostService {
   ): Promise<CrosspostTargetResult> {
     const publisher = this.registry[target.provider]
     if (!publisher) {
-      return { provider: target.provider, ok: false, error: 'This network is not available.', target: targetKey(target) }
+      return { provider: target.provider, ok: false, error: workspaceQueueErrors.networkUnavailable, target: targetKey(target) }
     }
 
     // Each network gets the images the way it takes them: converted where

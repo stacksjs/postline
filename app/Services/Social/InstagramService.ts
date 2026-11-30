@@ -256,7 +256,7 @@ export class InstagramService {
   ): Promise<CrosspostTargetResult> {
     const media = content?.media?.[0]
     if (!media?.url) {
-      return { provider: 'instagram', ok: false, error: 'Instagram requires an image — add an image URL.' }
+      return { provider: 'instagram', ok: false, error: workspaceText('workspace.mediaShareErrors.instagramImageRequired') }
     }
 
     const driver = await this.ensureDriver()

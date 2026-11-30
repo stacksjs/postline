@@ -1786,6 +1786,13 @@
         "deleteDataAndProfileCompleted": "Workspace data and the X browser profile on this Mac were deleted."
       }
     },
+    "mediaShareErrors": {
+      "missingImage": "{network} could not be sent an image: it has neither a file nor an address.",
+      "publicAddressRequired": "{network} fetches images from an address on the internet, and this Postline has none. Turn on \"{sharing}\" in {settings}, {general}, or give Postline a public web address (the self-hosting guide shows how).",
+      "openLinkFailed": "Postline could not open a temporary link for the image: {reason}",
+      "retryWithPublicAddress": "{reason} Try again, or give Postline a public web address (the self-hosting guide shows how).",
+      "instagramImageRequired": "Instagram requires an image — add an image URL."
+    },
     "firstCommentErrors": {
       "missingPostOrAccount": "The published post or its account could not be found.",
       "unconfirmed": "The network did not confirm the first comment. Open the published post and check its comments.",
@@ -1799,6 +1806,7 @@
       "alreadyPublishing": "This post is already being published.",
       "threadRemovalPending": "Undo the removal or wait for it to expire before publishing this thread.",
       "publishingFailed": "Publishing failed.",
+      "networkUnavailable": "This network is not available.",
       "interruptedPublication": "Postline stopped while this was being sent. Check the network before retrying: it may have gone out.",
       "postIdRequired": "Post id is required.",
       "nothingPublished": "Nothing was published.",

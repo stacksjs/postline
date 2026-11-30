@@ -1786,6 +1786,13 @@
         "deleteDataAndProfileCompleted": "Se borraron los datos del espacio de trabajo y el perfil de X de este Mac."
       }
     },
+    "mediaShareErrors": {
+      "missingImage": "No se pudo enviar una imagen a {network} porque no tiene archivo ni dirección.",
+      "publicAddressRequired": "{network} obtiene las imágenes de una dirección en internet y esta instalación de Postline no tiene una. Activa «{sharing}» en {settings}, {general}, o configura una dirección web pública para Postline. La guía de alojamiento propio explica cómo hacerlo.",
+      "openLinkFailed": "Postline no pudo abrir un enlace temporal para la imagen: {reason}",
+      "retryWithPublicAddress": "{reason} Vuelve a intentarlo o configura una dirección web pública para Postline. La guía de alojamiento propio explica cómo hacerlo.",
+      "instagramImageRequired": "Instagram requiere una imagen. Añade la URL de una imagen."
+    },
     "firstCommentErrors": {
       "missingPostOrAccount": "No se encontró la publicación o su cuenta.",
       "unconfirmed": "La red no confirmó el primer comentario. Abre la publicación y revisa sus comentarios.",
@@ -1799,6 +1806,7 @@
       "alreadyPublishing": "Esta publicación ya se está enviando.",
       "threadRemovalPending": "Deshaz la retirada o espera a que caduque antes de publicar este hilo.",
       "publishingFailed": "No se pudo publicar.",
+      "networkUnavailable": "Esta red no está disponible.",
       "interruptedPublication": "Postline se detuvo durante el envío. Revisa la red antes de volver a intentarlo: es posible que la publicación ya se haya enviado.",
       "postIdRequired": "Indica el identificador de la publicación.",
       "nothingPublished": "No se publicó nada.",
