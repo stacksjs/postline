@@ -247,14 +247,14 @@ export const errorStateText = workspaceErrorStateText
       return params ? `/api/postline/listening?${params}` : '/api/postline/listening'
     }
 
-    const loadData = async ({ quiet = false } = {}) => {
-      if (quiet && mentionRequest) return
+    const loadData = async ({ quiet = false, replacePending = false } = {}) => {
+      if (quiet && mentionRequest && !replacePending) return
       mentionRequest?.abort()
       const request = new AbortController()
       mentionRequest = request
+      loadingMore.set(false)
       if (!quiet) {
         loading.set(true)
-        loadingMore.set(false)
         errorMessage.set('')
       }
       mentionLoadError.set('')
@@ -420,7 +420,8 @@ export const errorStateText = workspaceErrorStateText
       scanning.set(true)
       try {
         const payload = await requestJson('/api/postline/listening/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ monitor_id: filterMonitorId() || 0 }) })
-        await loadData({ quiet: true })
+        // An earlier read may have captured the watch before this scan finished.
+        await loadData({ quiet: true, replacePending: true })
         const skipped = payload.data?.errors?.length || 0
         const message = words.tc('newMentions', payload.data?.created || 0)
         const attention = skipped ? words.tc('scanAttention', skipped) : ''

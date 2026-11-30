@@ -5694,12 +5694,40 @@ async function checkSpanishListening(cdp: Cdp): Promise<void> {
 
   {
     using fixture = new Database(database)
-    const disconnected = fixture.query<{ id: number }, [string]>(`INSERT INTO keyword_monitors (uuid, name, keywords, providers)
-      VALUES (?, 'Regla sin conectar', '["Postline"]', '["mastodon"]') RETURNING id`).get(crypto.randomUUID())!
+    const saved = await evaluate<boolean>(cdp, `(async () => {
+      const body = JSON.stringify({ name: 'Regla sin conectar', keywords: ['Postline'], providers: ['mastodon'] })
+      const response = await fetch('/api/postline/listening', { method: 'POST', headers: { 'content-type': 'application/json' }, body })
+      return response.ok && (await response.json()).ok === true
+    })()`)
+    const disconnected = fixture.query<{ id: number }, []>("SELECT id FROM keyword_monitors WHERE name = 'Regla sin conectar' AND account_id IS NOT NULL").get()?.id
+    if (!saved || disconnected === undefined) throw new Error('Could not save the disconnected Mastodon watch in this workspace.')
     try {
       await auditPage(`${site}/listening`, { cdp })
       const scan = `[...${listening}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Buscar ahora' && button.getClientRects().length && !button.disabled)`
       await waitUntil('Listening can scan a saved watch', () => evaluate<boolean>(cdp, `Boolean(${scan})`), 5_000)
+      await evaluate(cdp, `(() => {
+        const send = window.fetch.bind(window)
+        let intercepted = false
+        const held = new Promise(resolve => { window.releaseOldListeningRead = resolve })
+        window.fetch = async (input, options) => {
+          const request = new Request(input, options)
+          const path = new URL(request.url).pathname
+          if (path === '/api/postline/listening/scan' && request.method === 'POST') {
+            const response = await send(input, options)
+            window.listeningScanResult = await response.clone().json()
+            return response
+          }
+          if (intercepted || request.method !== 'GET' || path !== '/api/postline/listening') return send(input, options)
+          intercepted = true
+          const response = await send(input, options)
+          window.oldListeningReadReady = true
+          await held
+          window.oldListeningReadReleased = true
+          return response
+        }
+        window.dispatchEvent(new Event('postline:x-listening'))
+      })()`)
+      await waitUntil('Listening has a background response from before the scan', () => evaluate<boolean>(cdp, 'window.oldListeningReadReady === true'), 5_000)
       await evaluate(cdp, `(${scan}).focus()`)
       await pressKey(cdp, 'Enter', 13)
       const savedError = `(() => {
@@ -5708,14 +5736,27 @@ async function checkSpanishListening(cdp: Cdp): Promise<void> {
         return Boolean(error?.getClientRects().length)
           && error.textContent === 'Conecta Mastodon en Canales para buscar publicaciones públicas.'
       })()`
-      await waitUntil('A failed search explains how to connect Mastodon', () => evaluate<boolean>(cdp, savedError), 5_000)
+      try {
+        await waitUntil('A failed search explains how to connect Mastodon while an older read is pending', () => evaluate<boolean>(cdp, savedError), 5_000)
+      }
+      catch (error) {
+        const status = fixture.query<{ last_error: string | null }, [number]>('SELECT last_error FROM keyword_monitors WHERE id = ?').get(disconnected)
+        const result = await evaluate(cdp, 'window.listeningScanResult ?? null').catch(() => null)
+        throw new Error(`${String(error)}. Saved watch ${disconnected}: ${JSON.stringify(status)}. Scan result: ${JSON.stringify(result)}`)
+      }
+      finally {
+        await evaluate(cdp, 'window.releaseOldListeningRead()')
+      }
+      await waitUntil('The older Listening response has been released', () => evaluate<boolean>(cdp, 'window.oldListeningReadReleased === true'), 5_000)
+      const keptError = await evaluate<boolean>(cdp, `new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(${savedError}))))`)
+      if (!keptError) fail('listening', 'Spanish scan after stale response', 'the older response replaced the watch error')
       const reloaded = await auditPage(`${site}/listening`, { cdp })
       for (const error of reloaded.errors) fail('listening', 'Spanish scan after reload', error)
       for (const request of reloaded.failed) fail('listening', 'Spanish scan after reload', request)
       await waitUntil('The watch keeps its last search failure after reload', () => evaluate<boolean>(cdp, savedError), 5_000)
     }
     finally {
-      fixture.query('DELETE FROM keyword_monitors WHERE id = ?').run(disconnected.id)
+      fixture.query('DELETE FROM keyword_monitors WHERE id = ?').run(disconnected)
     }
   }
 }
