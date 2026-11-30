@@ -526,7 +526,7 @@ export default {
   content: [
     './resources/views/**/*.stx',
     './resources/layouts/**/*.stx',
-    './resources/components/**/*.stx',
+    './resources/components/**/*.{stx,ts}',
     './resources/partials/**/*.stx',
     './resources/functions/**/*.ts',
     './resources/assets/scripts/**/*.{ts,js}',

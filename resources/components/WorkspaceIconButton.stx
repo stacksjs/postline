@@ -1,4 +1,6 @@
 <script server cache>
+import { workspaceButtonStyles } from './workspace-button-styles'
+
 export const label = String($props.label || '').trim()
 if (!label) throw new Error('WorkspaceIconButton requires an accessible label')
 export const icon = $props.icon
@@ -9,7 +11,7 @@ const variants = {
   ghost: 'toolbar',
   danger: 'toolbar-danger',
 }
-export const variant = variants[$props.variant || 'ghost'] || variants.primary
+const variant = variants[$props.variant || 'ghost'] || variants.primary
 const sizes = {
   xs: 'px-2.5 py-1.5 text-xs gap-1',
   sm: 'px-3 py-1.5 text-sm gap-1.5',
@@ -18,7 +20,7 @@ const sizes = {
   xl: 'px-8 py-3.5 text-xl gap-3',
 }
 export const position = $props.position || 'bottom'
-export const className = [sizes[$props.size || 'xs'] || sizes.md, $props.className].filter(Boolean).join(' ')
+export const className = [workspaceButtonStyles[variant], sizes[$props.size || 'xs'] || sizes.md, $props.className].filter(Boolean).join(' ')
 export const hint = $props.hint || ''
 export const disabled = $bool($props.disabled)
 </script>
@@ -38,7 +40,7 @@ function activate(event) {
 </script>
 
 <Tooltip content="{{ hint || label }}" :content="hint || currentLabel()" position="{{ position }}">
-  <WorkspaceActionButton variant="{{ variant }}" className="{{ className }}" aria-label="{{ label }}" :aria-label="currentLabel()" disabled="{{ disabled }}" :disabled="isDisabled()" @click="activate">
+  <button type="button" class="{{ className }}" aria-label="{{ label }}" :aria-label="currentLabel()" @if(disabled)disabled@endif :disabled="isDisabled()" @click="activate">
     <span class="size-4 {{ icon }}" aria-hidden="true"></span>
-  </WorkspaceActionButton>
+  </button>
 </Tooltip>
