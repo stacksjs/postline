@@ -198,8 +198,8 @@ onDestroy(() => {
       <header class="grid sticky top-0 z-20 gap-2 grid-cols-[minmax(0,1fr)_auto] items-center shrink-0 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] bg-bg" data-workspace-toolbar data-craft-drag>
         <div class="hidden lg:flex gap-1 items-center" data-command-ignore>
           <Tooltip content="{{ shellText.collapseSidebar }}" :content="collapsed() ? sidebar.expand : sidebar.collapse" position="bottom">
-            <WorkspaceActionButton
-              variant="toolbar" className="p-0 size-8"
+            <button
+              type="button" class="p-0 size-8 text-fg-strong hover:bg-surface-hover workspace-toolbar-button"
               aria-label="{{ shellText.collapseSidebar }}"
               :aria-label="collapsed() ? sidebar.expand : sidebar.collapse"
               aria-controls="workspace-sidebar"
@@ -209,20 +209,20 @@ onDestroy(() => {
               @click="toggleSidebar"
             >
               <span class="size-[17px] i-hugeicons-sidebar-left" aria-hidden="true"></span>
-            </WorkspaceActionButton>
+            </button>
           </Tooltip>
           <span class="mx-1 h-3.5 w-px bg-line" aria-hidden="true"></span>
           <Tooltip content="{{ shellText.back }}" position="bottom">
-            <WorkspaceActionButton variant="toolbar" className="p-0 size-7" aria-label="{{ shellText.back }}" disabled :disabled="historyPosition().index === 0"
+            <button type="button" class="p-0 size-7 text-fg-strong hover:bg-surface-hover workspace-toolbar-button" aria-label="{{ shellText.back }}" disabled :disabled="historyPosition().index === 0"
               data-workspace-back data-craft-no-drag @click="goBack()">
               <span class="size-4 i-hugeicons-arrow-left-01" aria-hidden="true"></span>
-            </WorkspaceActionButton>
+            </button>
           </Tooltip>
           <Tooltip content="{{ shellText.forward }}" position="bottom">
-            <WorkspaceActionButton variant="toolbar" className="p-0 size-7" aria-label="{{ shellText.forward }}" disabled :disabled="historyPosition().index >= historyPosition().end"
+            <button type="button" class="p-0 size-7 text-fg-strong hover:bg-surface-hover workspace-toolbar-button" aria-label="{{ shellText.forward }}" disabled :disabled="historyPosition().index >= historyPosition().end"
               data-workspace-forward data-craft-no-drag @click="goForward()">
               <span class="size-4 i-hugeicons-arrow-right-01" aria-hidden="true"></span>
-            </WorkspaceActionButton>
+            </button>
           </Tooltip>
         </div>
 

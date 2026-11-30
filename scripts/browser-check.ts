@@ -6374,6 +6374,23 @@ async function checkSpanishComposerEditing(cdp: Cdp): Promise<void> {
 
 async function checkSpanishShell(cdp: Cdp): Promise<void> {
   await auditPage(`${site}/queue`, { cdp })
+  const command = "document.querySelector('button[aria-controls=workspace-commands]')"
+  const dialog = "document.getElementById('workspace-commands')"
+  await waitUntil('The toolbar commands trigger has its Spanish name', () => evaluate<boolean>(cdp, `
+    ${command}?.getAttribute('aria-label') === 'Abrir paleta de comandos'
+      && ${command}.getAttribute('aria-expanded') === 'false'
+  `), 5_000)
+  await evaluate(cdp, `${command}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('The Spanish command palette opens and focuses the search', () => evaluate<boolean>(cdp, `
+    ${dialog}.open && ${command}.getAttribute('aria-expanded') === 'true'
+      && document.activeElement === ${dialog}.querySelector('input[type=search]')
+  `), 5_000)
+  await pressKey(cdp, 'Escape', 27)
+  await waitUntil('Closing the Spanish command palette returns focus to the toolbar', () => evaluate<boolean>(cdp, `
+    !${dialog}.open && ${command}.getAttribute('aria-expanded') === 'false' && document.activeElement === ${command}
+  `), 5_000)
+
   await evaluate(cdp, "window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('offline'))")
   const offline = "document.querySelector('[data-stx-toast-key=postline-offline]')"
   await waitUntil('The workspace announces one Spanish offline notice', () => evaluate<boolean>(cdp, `
