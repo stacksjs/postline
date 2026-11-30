@@ -331,7 +331,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     import type { ComposerAction, ComposerDraft, ComposerFormat } from '../functions/composer-draft'
     import { COMPOSER_AUTOSAVE_KEY, COMPOSER_DEFAULT_FORMAT_KEY, COMPOSER_DRAFT_KEY, readComposerDraft, writeComposerDraft } from '../functions/composer-draft'
     import type { ComposerImage } from '../functions/composer-media'
-    import { composerAttachmentTypes, composerImageFiles } from '../functions/composer-media'
+    import { composerAttachmentTypes } from '../functions/composer-media'
     import { previewImageUrl } from '../functions/composer-preview'
     import { composerKeyForSpec, composerSelection, composerTargetRows, composerTargets, uniqueComposerNetworks } from '../functions/composer-targets'
     import type { ComposerVariants } from '../functions/composer-variants'
@@ -698,12 +698,6 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const showBlueskyOptions = derived(() => selectedNetworkIds().includes('bluesky'))
     const showLanguage = derived(() => showBlueskyOptions() || showMastodonOptions())
     const languageOptions = state<Array<{ value: string, label: string }>>([])
-    const attachedFiles = () => composerImageFiles(attachedImages())
-    function videoFile() {
-      const video = attachedVideo()
-      return video?.file ? { file: video.file, alt: video.alt.trim() } : undefined
-    }
-
     const loadNetworkOptions = () => {
       const path = '/assets/scripts/composer-network-options.ts'
       return import(path)
@@ -712,22 +706,6 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     function setNetworkField<Key extends keyof ComposerNetworkFields>(key: Key, value: ComposerNetworkFields[Key]) {
       networkFields.update(fields => ({ ...fields, [key]: value }))
       markEdited()
-    }
-
-    async function postOptions() {
-      const mastodon = showMastodonOptions()
-      const bluesky = showBlueskyOptions()
-      const advanced = mastodon || bluesky
-        ? (await loadNetworkOptions()).readNetworkOptions(networkFields(), { mastodon, bluesky })
-        : {}
-      return {
-        language: showLanguage() ? postLanguage() : '',
-        mastodon_visibility: mastodon ? mastodonVisibility() : '',
-        mastodon_spoiler: mastodon ? mastodonSpoiler().trim() : '',
-        linkedin_first_comment: showLinkedInComment() ? linkedinFirstComment().trim() : '',
-        instagram_first_comment: showInstagramComment() ? instagramFirstComment().trim() : '',
-        ...advanced,
-      }
     }
 
     function resetPostOptions() {
@@ -1193,22 +1171,13 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     }
 
     async function submissionInput(posts: ComposerSegment[], providers: string[]) {
-      const lead = posts[0]!
-      const url = postImageUrl().trim()
-      const { preview } = lead
-      const thread = posts.length > 1 ? posts.map(post => post.text.trim()) : undefined
-      return {
-        text: lead.text.trim(),
-        providers,
-        title: composedTitle(),
-        thread,
-        external: preview ? { uri: preview.url, title: preview.title, description: preview.description } : undefined,
-        image: url ? { url } : undefined,
-        imageFiles: attachedFiles(),
-        video: videoFile(),
-        options: await postOptions(),
-        variants: thread ? undefined : variantsPayload(),
-      }
+      const { composeSubmission } = await loadSubmission()
+      return composeSubmission({
+        posts, providers, title: composedTitle(), imageUrl: postImageUrl(), attachments: attachedImages(), networks: selectedNetworkIds(),
+        networkFields: networkFields(), language: postLanguage(), mastodonVisibility: mastodonVisibility(),
+        mastodonSpoiler: mastodonSpoiler(), linkedinFirstComment: linkedinFirstComment(),
+        instagramFirstComment: instagramFirstComment(), variants: variantsPayload(),
+      })
     }
 
     async function saveQueued(posts: ComposerSegment[], providers: string[], schedule: string | null, id: number | null, nextSlot: boolean) {

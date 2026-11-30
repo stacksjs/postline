@@ -1,11 +1,14 @@
+import type { ComposerNetworkFields } from './composer-network-options'
 import type { QueueEditView } from '../../../app/Services/Social/QueueService'
 import type { ComposerImage } from '../../functions/composer-media'
 import type { ComposerPreviewImage } from '../../functions/composer-preview'
+import type { ComposerSegment } from '../../functions/composer-thread'
 import type { ComposerVariants } from '../../functions/composer-variants'
 import { previewImageUrl } from '../../functions/composer-preview'
 import type { POST_OPTION_FIELDS } from '../../../app/Support/Social/post-options'
 import en from '../../../locales/composer-submit/en.json'
 import es from '../../../locales/composer-submit/es.json'
+import { readNetworkOptions } from './composer-network-options'
 
 type ComposerSubmitCopy = typeof en
 
@@ -65,6 +68,53 @@ export interface CrosspostInput {
    * publish `text`. Ignored for threads, which always use their shared segments.
    */
   variants?: Record<string, string>
+}
+
+function composerImageFiles(images: readonly ComposerImage[]): Array<{ file: File, alt: string }> {
+  return images.flatMap(image => image.file && !image.video ? [{ file: image.file, alt: image.alt.trim() }] : [])
+}
+
+export function composeSubmission(input: {
+  posts: readonly ComposerSegment[]
+  providers: string[]
+  title: string | undefined
+  imageUrl: string
+  attachments: readonly ComposerImage[]
+  networks: readonly string[]
+  networkFields: ComposerNetworkFields
+  language: string
+  mastodonVisibility: string
+  mastodonSpoiler: string
+  linkedinFirstComment: string
+  instagramFirstComment: string
+  variants: Record<string, string>
+}): CrosspostInput {
+  const lead = input.posts[0]!
+  const { preview } = lead
+  const video = input.attachments[0]?.video ? input.attachments[0] : undefined
+  const url = input.imageUrl.trim()
+  const thread = input.posts.length > 1 ? input.posts.map(post => post.text.trim()) : undefined
+  const mastodon = input.networks.includes('mastodon')
+  const bluesky = input.networks.includes('bluesky')
+  return {
+    text: lead.text.trim(),
+    providers: input.providers,
+    title: input.title,
+    thread,
+    external: preview ? { uri: preview.url, title: preview.title, description: preview.description } : undefined,
+    image: url ? { url } : undefined,
+    imageFiles: composerImageFiles(input.attachments),
+    video: video?.file ? { file: video.file, alt: video.alt.trim() } : undefined,
+    options: {
+      language: mastodon || bluesky ? input.language : '',
+      mastodon_visibility: mastodon ? input.mastodonVisibility : '',
+      mastodon_spoiler: mastodon ? input.mastodonSpoiler.trim() : '',
+      linkedin_first_comment: input.networks.includes('linkedin') ? input.linkedinFirstComment.trim() : '',
+      instagram_first_comment: input.networks.includes('instagram') ? input.instagramFirstComment.trim() : '',
+      ...(mastodon || bluesky ? readNetworkOptions(input.networkFields, { mastodon, bluesky }) : {}),
+    },
+    variants: thread ? undefined : input.variants,
+  }
 }
 
 interface QueueDestination {

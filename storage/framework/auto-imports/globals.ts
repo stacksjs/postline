@@ -15,7 +15,6 @@ declare global {
   const COMPOSER_DRAFT_KEY: typeof autoImports.COMPOSER_DRAFT_KEY
   const COMPOSER_DEFAULT_FORMAT_KEY: typeof autoImports.COMPOSER_DEFAULT_FORMAT_KEY
   const COMPOSER_AUTOSAVE_KEY: typeof autoImports.COMPOSER_AUTOSAVE_KEY
-  const composerImageFiles: typeof autoImports.composerImageFiles
   const composerAttachmentTypes: typeof autoImports.composerAttachmentTypes
   const previewImageUrl: typeof autoImports.previewImageUrl
   const shareablePage: typeof autoImports.shareablePage
