@@ -257,21 +257,38 @@ describe('postline api — reads', () => {
     expect(typeof body.data.unread).toBe('number')
   })
 
-  test('analytics filters the series and reported post metrics to the selected dates', async () => {
+  test('analytics keeps confirmed deliveries visible during a retry and filters by date', async () => {
     const client = featureTest().actingAs(await actingUser())
     const database = db as any
     const now = Date.now()
-    const publish = async (text: string, daysAgo: number) => {
-      const { postId } = await postQueue.save({ text, providers: ['bluesky'] })
-      const sentAt = new Date(now - daysAgo * 86_400_000).toISOString().slice(0, 19).replace('T', ' ')
-      await database.updateTable('posts').set({ status: 'published', published_at: sentAt }).where('id', '=', postId).execute()
-      await database.updateTable('post_targets').set({ status: 'published', metrics: '{"likes":0,"views":12}' }).where('post_id', '=', postId).execute()
+    const postIds: number[] = []
+    const save = async (text: string, retrying = false) => {
+      const { postId } = await postQueue.save({ text, providers: retrying ? ['bluesky', 'mastodon'] : ['bluesky'] })
+      postIds.push(postId)
       return postId
     }
-    const current = await publish('A post in both ranges', 2)
-    const earlier = await publish('A post in the longer range only', 10)
+    const publish = async (text: string, daysAgo: number, retrying = false) => {
+      const postId = await save(text, retrying)
+      const sentAt = new Date(now - daysAgo * 86_400_000).toISOString().slice(0, 19).replace('T', ' ')
+      await database.updateTable('posts').set({ status: 'published', published_at: sentAt }).where('id', '=', postId).execute()
+      await database.updateTable('post_targets').set({ status: 'published', metrics: '{"likes":0,"views":12}' })
+        .where('post_id', '=', postId).where('provider', '=', 'bluesky').execute()
+      if (retrying)
+        await database.updateTable('post_targets').set({ status: 'publishing' }).where('post_id', '=', postId).where('provider', '=', 'mastodon').execute()
+      return postId
+    }
+    const path = '/api/postline/analytics'
+    type WeeklyCounts = { postsThisWeek: number, postsLastWeek: number }
+    const before = await client.get(`${path}?days=30`)
+    before.assertStatus(200)
+    const baseline = (await before.json<{ data: { stats: WeeklyCounts } }>()).data.stats
     try {
-      const path = '/api/postline/analytics'
+      const current = await publish('A post in both ranges', 2, true)
+      const earlier = await publish('A post in the longer range only', 10)
+      const firstSend = await save('First delivery in progress')
+      const archived = await publish('A post that was archived', 3)
+      await database.updateTable('posts').set({ status: 'publishing' }).where('id', 'in', [current, firstSend]).execute()
+      await database.updateTable('posts').set({ status: 'archived' }).where('id', '=', archived).execute()
       const defaultSummary = await client.get(path)
       defaultSummary.assertStatus(200)
       expect((await defaultSummary.json<{ data: { series: unknown[] } }>()).data.series).toHaveLength(30)
@@ -280,20 +297,28 @@ describe('postline api — reads', () => {
         result.assertStatus(200)
         const { data } = await result.json<{ data: {
           totalPosts: number
+          stats: WeeklyCounts
           series: Array<{ value: number }>
           posts: Array<{ id: number, targets: unknown[] }>
         } }>()
         expect(data.series).toHaveLength(days)
         expect(data.series.reduce((total, point) => total + point.value, 0)).toBe(data.totalPosts)
-        expect(data.posts.find(post => post.id === current)?.targets).toContainEqual(expect.objectContaining({ provider: 'bluesky', counts: { likes: 0, views: 12 } }))
+        expect(data.posts.find(post => post.id === current)?.targets).toEqual([
+          expect.objectContaining({ provider: 'bluesky', counts: { likes: 0, views: 12 } }),
+        ])
         expect(data.posts.some(post => post.id === earlier)).toBe(days !== 7)
+        expect(data.posts.some(post => post.id === firstSend || post.id === archived)).toBe(false)
+        expect(data.stats.postsThisWeek).toBe(baseline.postsThisWeek + 1)
+        expect(data.stats.postsLastWeek).toBe(baseline.postsLastWeek + 1)
       }
       ;(await client.get(`${path}?days=999&page=1`)).assertStatus(422)
       ;(await client.get(`${path}?days=7&page=-1`)).assertStatus(422)
     }
     finally {
-      await database.deleteFrom('post_targets').where('post_id', 'in', [current, earlier]).execute()
-      await database.deleteFrom('posts').where('id', 'in', [current, earlier]).execute()
+      if (postIds.length) {
+        await database.deleteFrom('post_targets').where('post_id', 'in', postIds).execute()
+        await database.deleteFrom('posts').where('id', 'in', postIds).execute()
+      }
     }
   })
 

@@ -13,6 +13,8 @@ const database = db as any
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const PAGE_SIZE = 25
+// A retry can claim a post whose other destinations have already published.
+const PUBLICATION_STATES = ['published', 'publishing']
 const dayLabel = new Intl.DateTimeFormat(workspaceLocale, { month: 'short', day: 'numeric', timeZone: 'UTC' })
 
 interface PublishedPost { id: number, published_at: string }
@@ -43,16 +45,20 @@ export default new Action({
       const since = new Date(now - (days - 1) * DAY_MS)
       const sinceKey = `${dayKey(since)} 00:00:00`
       const untilKey = new Date(now).toISOString().slice(0, 19).replace('T', ' ')
+      const weekAgo = now - 7 * DAY_MS
+      const twoWeeksAgo = now - 14 * DAY_MS
+      const comparisonStart = new Date(twoWeeksAgo).toISOString().slice(0, 19).replace('T', ' ')
 
-      const posts = await database
+      const publications = await database
         .selectFrom('posts')
         .select(['id', 'published_at'])
-        .where('status', '=', 'published')
-        .where('published_at', '>=', sinceKey)
+        .where('status', 'in', PUBLICATION_STATES)
+        .where('published_at', '>=', comparisonStart < sinceKey ? comparisonStart : sinceKey)
         .where('published_at', '<=', untilKey)
         .orderBy('published_at', 'desc')
         .orderBy('id', 'desc')
         .execute() as PublishedPost[]
+      const posts = publications.filter(post => post.published_at >= sinceKey)
 
       // Use the same set of posts for the chart, channel mix and engagement.
       // New destinations record when they published. Older rows retain the parent post’s publication time.
@@ -62,7 +68,7 @@ export default new Action({
         .leftJoin('social_identities', 'social_identities.id', '=', 'post_targets.social_identity_id')
         .select(['post_targets.id', 'post_targets.post_id', 'post_targets.provider', 'posts.published_at', 'post_targets.published_at as target_published_at', 'post_targets.metrics', 'post_targets.remote_uri', 'social_identities.handle'])
         .where('post_targets.status', '=', 'published')
-        .where('posts.status', '=', 'published')
+        .where('posts.status', 'in', PUBLICATION_STATES)
         .where('posts.published_at', '>=', sinceKey)
         .where('posts.published_at', '<=', untilKey)
         .execute() as Array<{ id: number, post_id: number, provider: string, published_at: string, target_published_at: string | null, metrics: string | null, remote_uri: string | null, handle: string | null }>
@@ -84,11 +90,10 @@ export default new Action({
         })
       }
 
-      const weekAgo = now - 7 * DAY_MS
-      const twoWeeksAgo = now - 14 * DAY_MS
+      // Weekly comparisons stay the same when the chart range changes.
       let postsThisWeek = 0
       let postsLastWeek = 0
-      for (const post of posts) {
+      for (const post of publications) {
         const time = parseUtc(post.published_at)?.getTime()
         if (!time) continue
         if (time >= weekAgo) postsThisWeek += 1
