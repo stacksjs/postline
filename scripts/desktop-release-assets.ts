@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
-import { verifyDeploymentTarget } from './bundle-mac-scanner'
+import { verifyDeploymentTarget } from './macos-deployment-target'
 
 const root = process.cwd()
 const [mode, tag, output] = process.argv.slice(2)

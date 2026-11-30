@@ -139,6 +139,7 @@ describe('the release gate (#234)', () => {
       const output = join(directory, 'artifacts')
       mkdirSync(join(checkout, 'scripts'))
       writeFileSync(script, readFileSync(join(root, 'scripts/desktop-release-assets.ts')))
+      writeFileSync(join(checkout, 'scripts/macos-deployment-target.ts'), readFileSync(join(root, 'scripts/macos-deployment-target.ts')))
       writeFileSync(join(checkout, 'scripts/publication-check.ts'), "throw new Error('ReviewOS verdict fixture')\n")
       writeFileSync(join(checkout, 'package.json'), '{"version":"1.0.0"}\n')
       git('add', 'scripts', 'package.json')
