@@ -1,5 +1,11 @@
 import { expect, test } from 'bun:test'
-import { composerSubmitCopy, postForm, publishingNotice, summarizePublish } from '../../resources/assets/scripts/composer-submit'
+import { composerCalendarTime, composerSubmitCopy, postForm, publishingNotice, summarizePublish } from '../../resources/assets/scripts/composer-submit'
+
+test('a calendar link starts the Composer at nine in the workspace time zone', () => {
+  expect(composerCalendarTime('2026-07-17', 'America/Los_Angeles')).toBe('2026-07-17T16:00:00.000Z')
+  expect(composerCalendarTime('2026-01-17', 'America/Los_Angeles')).toBe('2026-01-17T17:00:00.000Z')
+  expect(composerCalendarTime('2026-02-30', 'America/Los_Angeles')).toBeNull()
+})
 
 test('queue edits explicitly remove old media and clear saved overrides', () => {
   const form = postForm({

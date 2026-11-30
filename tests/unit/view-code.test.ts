@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
-import { readdirSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { appClientScripts } from '@stacksjs/actions/build/macos-native'
 import { lazyClientScripts, referencedClientScripts } from '../../scripts/lib/client-scripts'
 
 /**
@@ -23,11 +25,22 @@ describe('code loads only where it is used', () => {
     expect(readdirSync(join(root, 'resources/assets/styles'))).toEqual(['marketing.css'])
   })
 
-  it('bundles optional Composer features for on-demand loading', () => {
-    const scripts = referencedClientScripts(root)
-    for (const filename of ['composer-previews.ts', 'composer-languages.ts', 'composer-network-options.ts', 'composer-submit.ts']) {
-      expect(scripts).toContain(filename)
-      expect(layout).not.toContain(filename)
+  const composerScripts = [
+    'composer-attachments.ts', 'composer-languages.ts', 'composer-network-options.ts',
+    'composer-previews.ts', 'composer-saved-text.ts', 'composer-submit.ts',
+  ]
+
+  it('bundles optional Composer features for the compiled Mac app', async () => {
+    const out = mkdtempSync(join(tmpdir(), 'postline-desktop-scripts-'))
+    try {
+      const scripts = await appClientScripts(root, out)
+      for (const filename of composerScripts) {
+        expect(Object.hasOwn(scripts, `/assets/scripts/${filename}`)).toBe(true)
+        expect(layout).not.toContain(filename)
+      }
+    }
+    finally {
+      rmSync(out, { recursive: true, force: true })
     }
   })
 
@@ -37,7 +50,7 @@ describe('code loads only where it is used', () => {
     expect(referenced).not.toContain('desktop-alerts.ts')
     expect(referenced).not.toContain('analytics-chart.ts')
     expect(lazyClientScripts(root, referenced)).toEqual([
-      'analytics-chart.ts', 'browser-share.ts', 'desktop-alerts.ts', 'richtext-editor.ts', 'workspace-erasure.ts', 'x-browser-delete.ts', 'x-browser-review.ts',
+      'analytics-chart.ts', 'browser-share.ts', ...composerScripts, 'desktop-alerts.ts', 'richtext-editor.ts', 'workspace-erasure.ts', 'x-browser-delete.ts', 'x-browser-review.ts',
     ])
   })
 })

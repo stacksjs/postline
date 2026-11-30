@@ -1457,7 +1457,9 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
 
   await evaluate(cdp, `document.querySelector('button[aria-label="Add post"]').focus()`)
   await pressKey(cdp, 'Enter', 13)
-  await waitUntil('Enter on Add post adds a thread editor', () => evaluate<boolean>(cdp, `${editors}.length === 3`), 5_000)
+  await waitUntil('Enter on Add post adds and focuses the third editor', () => evaluate<boolean>(cdp, `
+    ${editors}.length === 3 && document.activeElement === ${editors}[2]
+  `), 5_000)
   await evaluate(cdp, `document.querySelector('button[aria-label="Remove post 3"]').focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Removing the extra editor returns the thread to two posts', () => evaluate<boolean>(cdp, `${editors}.length === 2`), 5_000)
@@ -3966,6 +3968,9 @@ async function checkQueueCalendar(cdp: Cdp): Promise<void> {
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('The agenda link opens Composer for the named date', () => evaluate<boolean>(cdp, `
     location.pathname === '/composer' && new URLSearchParams(location.search).get('schedule') === ${JSON.stringify(today)}
+  `), 5_000)
+  await waitUntil('Composer starts the selected date at nine in the workspace time zone', () => evaluate<boolean>(cdp, `
+    document.querySelector('[data-bluesky-publish-label]')?.textContent.includes('9:00 AM')
   `), 5_000)
 }
 

@@ -326,7 +326,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     import { showNotification } from '../functions/notification'
     import { CHANNELS_PATH } from '../../app/Support/settings-paths'
     import { countText } from '../../app/Support/Social/count-text'
-    import { instantFromWallTime, systemTimeZone } from '../../app/Support/time'
+    import { systemTimeZone } from '../../app/Support/time'
     import type { ComposerNetworkFields } from '../assets/scripts/composer-network-options'
     import type { ComposerAction, ComposerDraft, ComposerFormat } from '../functions/composer-draft'
     import { COMPOSER_AUTOSAVE_KEY, COMPOSER_DEFAULT_FORMAT_KEY, COMPOSER_DRAFT_KEY, readComposerDraft, writeComposerDraft } from '../functions/composer-draft'
@@ -533,10 +533,15 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const attachedVideo = derived(() => attachedImages()[0]?.video ? attachedImages()[0] : undefined)
     const savedPreviewImages = state<ComposerPreviewImage[]>([])
     const attaching = state(false)
+    const viewCode = '/assets/scripts/view-code.ts'
+    type ComposerModules = typeof import('../assets/scripts/view-code').composerModules
+    async function loadComposerModule<Key extends keyof ComposerModules>(key: Key): Promise<Awaited<ReturnType<ComposerModules[Key]>>> {
+      const { composerModules } = await import(viewCode)
+      return composerModules[key]()
+    }
     const attachmentRules = state<typeof import('../assets/scripts/composer-attachments') | null>(null)
     async function loadAttachmentRules() {
-      const path = '/assets/scripts/composer-attachments.ts'
-      const rules = attachmentRules() || await import(path)
+      const rules = attachmentRules() || await loadComposerModule('attachments')
       attachmentRules.set(rules)
       return rules
     }
@@ -698,10 +703,6 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const showBlueskyOptions = derived(() => selectedNetworkIds().includes('bluesky'))
     const showLanguage = derived(() => showBlueskyOptions() || showMastodonOptions())
     const languageOptions = state<Array<{ value: string, label: string }>>([])
-    const loadNetworkOptions = () => {
-      const path = '/assets/scripts/composer-network-options.ts'
-      return import(path)
-    }
 
     function setNetworkField<Key extends keyof ComposerNetworkFields>(key: Key, value: ComposerNetworkFields[Key]) {
       networkFields.update(fields => ({ ...fields, [key]: value }))
@@ -763,8 +764,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
 
     effect(() => {
       if (!showLanguage() || languageOptions().length) return
-      const path = '/assets/scripts/composer-languages.ts'
-      void import(path)
+      void loadComposerModule('languages')
         .then(module => languageOptions.set(module.composerLanguages(locale, copy.languageNotSet)))
         .catch(() => setStatus(copy.languagesFailed, 'error'))
     })
@@ -932,18 +932,13 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       return { text, tone: over.length ? 'danger' : length > limit - 40 ? 'warning' : 'muted' }
     })
 
-    function loadPreviews() {
-      const path = '/assets/scripts/composer-previews.ts'
-      return import(path) as Promise<typeof import('../assets/scripts/composer-previews')>
-    }
-
     const updateLinkPreview = async (id = activeSegmentId()) => {
       const post = segments().find(item => item.id === id)
       if (!post) return
       const source = firstComposerLink(post.text)
       if (!source || post.preview?.source === source) return
 
-      const preview = await loadPreviews().then(module => module.resolveLinkPreview(source)).catch(() => null)
+      const preview = await loadComposerModule('previews').then(module => module.resolveLinkPreview(source)).catch(() => null)
       segments.update(posts => posts.map(item => item.id === id && firstComposerLink(item.text) === source
         ? { ...item, preview }
         : item))
@@ -1034,9 +1029,9 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     })
 
     const enterEditMode = async (item) => {
-      const { composerScheduleIso, readQueuedAttachments, readQueuedVariants } = await loadSubmission()
+      const { composerScheduleIso, readQueuedAttachments, readQueuedVariants } = await loadComposerModule('submit')
       const external = item.external
-      const linkPreview = external?.uri ? await loadPreviews().then((module) => {
+      const linkPreview = external?.uri ? await loadComposerModule('previews').then((module) => {
         const text = item.thread?.texts[0] ?? item.text ?? ''
         const source = firstComposerLink(text) ?? external.uri
         return module.composerLinkPreview(source, { ...external, url: external.uri })
@@ -1044,7 +1039,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       const { images, previews } = readQueuedAttachments(item, locale)
       if (images.length) await loadAttachmentRules()
       networkFields.set(item.options?.mastodon || item.options?.bluesky
-        ? (await loadNetworkOptions()).restoreNetworkOptions(item.options, emptyNetworkFields)
+        ? (await loadComposerModule('networkOptions')).restoreNetworkOptions(item.options, emptyNetworkFields)
         : emptyNetworkFields)
       editingId.set(item.id)
       editingDraft.set(item.status === 'draft')
@@ -1082,7 +1077,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const loadEditPost = async (id: string) => {
       let message = copy.editLoadFailed
       try {
-        const { fetchQueuedPost } = await loadSubmission()
+        const { fetchQueuedPost } = await loadComposerModule('submit')
         const { item, error } = await fetchQueuedPost(id)
         if (item) {
           await zoneReady
@@ -1119,7 +1114,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
 
     effect(() => {
       if (!selectedNetworks().length || previewModule()) return
-      void loadPreviews().then(module => previewModule.set(module))
+      void loadComposerModule('previews').then(module => previewModule.set(module))
         .catch(error => console.error('Could not load Composer previews', error))
     })
 
@@ -1132,7 +1127,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       const controller = new AbortController()
       blogPreviewRequest = controller
       try {
-        const preview = await (await loadPreviews()).fetchBlogPreview(texts, title, controller.signal)
+        const preview = await (await loadComposerModule('previews')).fetchBlogPreview(texts, title, controller.signal)
         if (!controller.signal.aborted) blogPreviewHtml.set(preview)
       }
       catch {
@@ -1165,13 +1160,8 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       saveDraft()
     }
 
-    function loadSubmission() {
-      const path = '/assets/scripts/composer-submit.ts'
-      return import(path) as Promise<typeof import('../assets/scripts/composer-submit')>
-    }
-
     async function submissionInput(posts: ComposerSegment[], providers: string[]) {
-      const { composeSubmission } = await loadSubmission()
+      const { composeSubmission } = await loadComposerModule('submit')
       return composeSubmission({
         posts, providers, title: composedTitle(), imageUrl: postImageUrl(), attachments: attachedImages(), networks: selectedNetworkIds(),
         networkFields: networkFields(), language: postLanguage(), mastodonVisibility: mastodonVisibility(),
@@ -1181,7 +1171,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     }
 
     async function saveQueued(posts: ComposerSegment[], providers: string[], schedule: string | null, id: number | null, nextSlot: boolean) {
-      const { composerQueueTimestamp, composerSubmitCopy, saveQueuedPost } = await loadSubmission()
+      const { composerQueueTimestamp, composerSubmitCopy, saveQueuedPost } = await loadComposerModule('submit')
       const messages = composerSubmitCopy(locale)
       const data = await saveQueuedPost(await submissionInput(posts, providers), {
         id, scheduledAt: schedule ? composerQueueTimestamp(schedule) : undefined, nextSlot, removeMedia: editRemoveImage,
@@ -1241,7 +1231,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
         .map(target => target.multi ? targetLabel(target.provider, target.account?.handle) : providerLabel(target.provider))
         .join(', ')
       try {
-        const { composerSubmitCopy, publishCrosspost, publishingNotice, summarizePublish } = await loadSubmission()
+        const { composerSubmitCopy, publishCrosspost, publishingNotice, summarizePublish } = await loadComposerModule('submit')
         const messages = composerSubmitCopy(locale)
         setStatus(publishingNotice(targets.length, providerNames, messages), 'info', { title: messages.publishing, id: 'publish', loading: true })
         const data = await publishCrosspost(await submissionInput(targets, targetProviders), messages)
@@ -1318,11 +1308,12 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     // Load the edit post only after connection so provider toggles resolve.
     // The queue calendar prefills 09:00 on the chosen workspace date.
     const scheduleParam = query.schedule || null
-    const applyScheduleParam = () => {
+    const applyScheduleParam = async () => {
       if (!scheduleParam || !/^\d{4}-\d{2}-\d{2}$/.test(scheduleParam)) return
-      const instant = instantFromWallTime(`${scheduleParam} 09:00:00`, scheduleZone())
+      const { composerCalendarTime } = await loadComposerModule('submit')
+      const instant = composerCalendarTime(scheduleParam, scheduleZone())
       if (instant) {
-        scheduledIso.set(instant.toISOString())
+        scheduledIso.set(instant)
         postAction.set('schedule')
       }
       focusSegment()
@@ -1333,7 +1324,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       if (editParam) await loadEditPost(editParam)
       else {
         await zoneReady
-        applyScheduleParam()
+        await applyScheduleParam()
       }
     }
     effect(() => {

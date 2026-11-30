@@ -3,6 +3,7 @@ import type { QueueEditView } from '../../../app/Services/Social/QueueService'
 import type { ComposerImage } from '../../functions/composer-media'
 import type { ComposerPreviewImage } from '../../functions/composer-preview'
 import type { ComposerSegment } from '../../functions/composer-thread'
+import { instantFromWallTime } from '../../../app/Support/time'
 import type { ComposerVariants } from '../../functions/composer-variants'
 import { previewImageUrl } from '../../functions/composer-preview'
 import type { POST_OPTION_FIELDS } from '../../../app/Support/Social/post-options'
@@ -234,6 +235,10 @@ export function readQueuedAttachments(item: Pick<QueueEditView, 'image' | 'image
       return src ? [{ id: `saved-${index}`, src, alt: image.altText || '' }] : []
     }),
   }
+}
+
+export function composerCalendarTime(date: string, zone: string): string | null {
+  return instantFromWallTime(`${date} 09:00:00`, zone)?.toISOString() ?? null
 }
 
 export function composerScheduleIso(timestamp: string | null): string | null {

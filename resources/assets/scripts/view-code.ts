@@ -29,6 +29,15 @@ export function loadWorkspaceErasure(): Promise<typeof import('./workspace-erasu
   return import(url.href)
 }
 
+export const composerModules = {
+  attachments: () => import(new URL('/assets/scripts/composer-attachments.ts', import.meta.url).href) as Promise<typeof import('./composer-attachments')>,
+  languages: () => import(new URL('/assets/scripts/composer-languages.ts', import.meta.url).href) as Promise<typeof import('./composer-languages')>,
+  networkOptions: () => import(new URL('/assets/scripts/composer-network-options.ts', import.meta.url).href) as Promise<typeof import('./composer-network-options')>,
+  previews: () => import(new URL('/assets/scripts/composer-previews.ts', import.meta.url).href) as Promise<typeof import('./composer-previews')>,
+  savedText: () => import(new URL('/assets/scripts/composer-saved-text.ts', import.meta.url).href) as Promise<typeof import('./composer-saved-text')>,
+  submit: () => import(new URL('/assets/scripts/composer-submit.ts', import.meta.url).href) as Promise<typeof import('./composer-submit')>,
+}
+
 function watchComposer(): void {
   const root = document.querySelector<HTMLElement>('[data-postline-page="composer"]')
   if (root && location.hash.startsWith('#postline-share=') && !location.search) {

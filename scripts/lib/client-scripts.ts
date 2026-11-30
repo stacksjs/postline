@@ -4,8 +4,8 @@
  * The layouts load them as `<script type="module" src="/assets/scripts/x.ts">`.
  * The dev server transpiles a `.ts` asset as it serves it; a built site has
  * no such server, so each script is bundled here, with whatever it imports
- * from npm, minified, for a browser. The desktop bundle and the web build
- * both use this, so the two cannot drift.
+ * from npm, minified, for a browser. The Mac packager follows the same URL
+ * imports from the layout’s module entry point.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

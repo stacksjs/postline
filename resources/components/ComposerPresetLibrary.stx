@@ -40,8 +40,9 @@ async function run(work: (api: SavedText) => Promise<void>) {
   message.set('')
   busy.set(true)
   try {
-    const path = '/assets/scripts/composer-saved-text.ts'
-    await work(await import(path))
+    const path = '/assets/scripts/view-code.ts'
+    const { composerModules } = await import(path)
+    await work(await composerModules.savedText())
     return true
   }
   catch (error) {
