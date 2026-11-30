@@ -1231,6 +1231,8 @@
       "publicChooseReadItem": "Choose a reply or mention to mark read.",
       "publicAccountHttps": "Inbox notifications require an HTTPS account server.",
       "publicTooManyBytes": "The network returned more notification data than Postline can read.",
+      "blueskyChatTooManyBytes": "Bluesky returned more conversation data than Postline can read.",
+      "blueskyChatPermission": "Create a Bluesky app password with direct message access, then reconnect your account under Settings, Channels.",
       "mastodonNotificationScope": "Reconnect Mastodon with a token that allows read:notifications.",
       "mastodonNotificationFailed": "Mastodon notifications returned HTTP {status}.",
       "blueskyMissingPost": "Bluesky could not find the original post.",

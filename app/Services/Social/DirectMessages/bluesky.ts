@@ -13,12 +13,15 @@
 
 import type { SocialIdentityCredentials } from '../../../Support/Social/types'
 import type { DmConversationCandidate, DmMessageCandidate, DmTransport } from '../../../Support/Social/direct-messages'
+import { safeFetch } from '../../../Support/Http/safe-fetch'
+import { UserFacingError } from '../../../Support/Http/user-error'
+import { workspaceInboxErrors } from '../../../Support/Localization/workspace'
+import { resolveBlueskyServer } from '../../../Support/Social/bluesky-server'
 import { bluesky } from '../BlueskyService'
 import { BlueskyApiError } from '../Drivers/BlueskyDriver'
 
 /** The PDS proxies chat calls to this service on our behalf. */
 const CHAT_PROXY = 'did:web:api.bsky.chat#bsky_chat'
-const SERVICE = 'https://bsky.social'
 
 /** Bluesky's DM limit — shorter than the 300-character post limit. */
 const CHARACTER_LIMIT = 1000
@@ -45,30 +48,37 @@ interface Convo {
 }
 
 async function chat<T>(credentials: SocialIdentityCredentials, method: string, init: { body?: unknown, query?: Record<string, string> } = {}): Promise<T> {
-  const url = new URL(`/xrpc/${method}`, SERVICE)
+  const server = await resolveBlueskyServer(credentials.did || credentials.handle)
+  const url = new URL(`/xrpc/${method}`, server)
   for (const [key, value] of Object.entries(init.query || {})) url.searchParams.set(key, value)
 
-  const response = await fetch(url, {
-    method: init.body === undefined ? 'GET' : 'POST',
+  const body = init.body === undefined ? undefined : JSON.stringify(init.body)
+  const options = {
     headers: {
       'atproto-proxy': CHAT_PROXY,
       'authorization': `Bearer ${credentials.accessToken}`,
       'accept': 'application/json',
-      ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
     },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-    signal: AbortSignal.timeout(15_000),
-  })
+    redirect: 'error' as const,
+    timeoutMs: 15_000,
+    maxBytes: 2_000_000,
+  }
+  const response = body === undefined
+    ? await safeFetch(url.href, options)
+    : await safeFetch(url.href, { ...options, method: 'POST', body })
 
-  const text = await response.text()
-  if (!response.ok) {
+  if (response.truncated) throw new UserFacingError(workspaceInboxErrors.blueskyChatTooManyBytes)
+
+  const text = new TextDecoder().decode(response.bytes)
+  if (response.status < 200 || response.status >= 300) {
     let message = `Bluesky chat returned HTTP ${response.status}.`
     try {
       const parsed = JSON.parse(text)
       // The scope failure is the one people actually hit, and its raw wording
       // ("Bad token scope") gives no hint at the fix.
       if (/bad token scope|invalidtoken/i.test(`${parsed?.error} ${parsed?.message}`))
-        message = 'This Bluesky app password cannot read DMs. Create a new app password with "Allow access to your direct messages" enabled, then reconnect on Accounts.'
+        message = workspaceInboxErrors.blueskyChatPermission
       else message = parsed?.message || parsed?.error || message
     }
     catch {}

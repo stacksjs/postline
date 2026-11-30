@@ -3,11 +3,14 @@
  * own conversations, even with the same person, and a reply goes out from the
  * account the conversation belongs to.
  */
-import { afterEach, describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { directMessages } from '../../app/Services/DirectMessageService'
 import { getDmTransport } from '../../app/Services/Social/DirectMessages'
+import { BlueskyDmTransport } from '../../app/Services/Social/DirectMessages/bluesky'
 import { upsertIdentityRow } from '../../app/Services/Social/identities'
+import * as safeRequest from '../../app/Support/Http/safe-fetch'
+import * as blueskyServers from '../../app/Support/Social/bluesky-server'
 
 const database = db as any
 const transport = getDmTransport('bluesky') as any
@@ -20,9 +23,9 @@ afterEach(async () => {
   await database.deleteFrom('social_identities').where('provider', 'in', ['bluesky', 'threads']).execute()
 })
 
-async function connect(handle: string): Promise<number> {
-  return Number((await upsertIdentityRow<any>('bluesky', { externalId: `did:plc:${handle}`, handle }, {
-    handle, external_id: `did:plc:${handle}`, auth_status: 'connected', access_token: `a-${handle}`, refresh_token: `r-${handle}`,
+async function connect(handle: string, did = `did:plc:${handle}`): Promise<number> {
+  return Number((await upsertIdentityRow<any>('bluesky', { externalId: did, handle }, {
+    handle, external_id: did, auth_status: 'connected', access_token: `a-${handle}`, refresh_token: `r-${handle}`,
   })).id)
 }
 
@@ -65,4 +68,49 @@ describe('an inbox per account', () => {
     })
     expect((await directMessages.providers()).unavailable.map(entry => entry.provider)).toEqual(['threads'])
   })
+})
+
+test('Bluesky DMs send the session only to the selected account server', async () => {
+  const did = 'did:plc:abcdefghijklmnopqrstuvwx'
+  const identityId = await connect('private.example.org', did)
+  const server = 'https://pds.example.org'
+  const resolve = spyOn(blueskyServers, 'resolveBlueskyServer').mockResolvedValue(server)
+  const request = spyOn(safeRequest, 'safeFetch')
+  const rawFetch = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected network request'))
+  const inbox = new BlueskyDmTransport()
+
+  try {
+    request.mockImplementation(async (url) => ({
+      url: new URL(url),
+      status: 200,
+      contentType: 'application/json',
+      truncated: false,
+      bytes: new TextEncoder().encode('{"convos":[]}'),
+    }))
+
+    await expect(inbox.listConversations(10, identityId)).resolves.toEqual([])
+    await inbox.markRead('example-conversation', identityId)
+    expect(resolve.mock.calls).toEqual([[did], [did]])
+    const headers = expect.objectContaining({
+      authorization: 'Bearer a-private.example.org',
+      'atproto-proxy': 'did:web:api.bsky.chat#bsky_chat',
+    })
+    expect(request).toHaveBeenNthCalledWith(1, server + '/xrpc/chat.bsky.convo.listConvos?limit=10', expect.objectContaining({
+      headers, redirect: 'error',
+    }))
+    expect(request).toHaveBeenNthCalledWith(2, server + '/xrpc/chat.bsky.convo.updateRead', expect.objectContaining({
+      headers, redirect: 'error', method: 'POST', body: '{"convoId":"example-conversation"}',
+    }))
+
+    const unavailable = new Error('Server lookup unavailable')
+    resolve.mockRejectedValue(unavailable)
+    await expect(inbox.listConversations(10, identityId)).rejects.toBe(unavailable)
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(rawFetch).not.toHaveBeenCalled()
+  }
+  finally {
+    rawFetch.mockRestore()
+    request.mockRestore()
+    resolve.mockRestore()
+  }
 })

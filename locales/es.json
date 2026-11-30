@@ -1231,6 +1231,8 @@
       "publicChooseReadItem": "Elige una respuesta o mención para marcarla como leída.",
       "publicAccountHttps": "Las notificaciones de la Bandeja de entrada requieren un servidor de cuenta con HTTPS.",
       "publicTooManyBytes": "La red devolvió más datos de notificaciones de los que Postline puede leer.",
+      "blueskyChatTooManyBytes": "Bluesky devolvió más datos de conversación de los que Postline puede leer.",
+      "blueskyChatPermission": "Crea una contraseña de aplicación de Bluesky con acceso a los mensajes directos y vuelve a conectar tu cuenta en Configuración > Canales.",
       "mastodonNotificationScope": "Vuelve a conectar Mastodon con un token que tenga el permiso read:notifications.",
       "mastodonNotificationFailed": "Mastodon devolvió un error HTTP {status} al cargar las notificaciones.",
       "blueskyMissingPost": "Bluesky no encontró la publicación original.",
