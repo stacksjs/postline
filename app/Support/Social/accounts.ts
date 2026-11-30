@@ -108,10 +108,6 @@ export function matchArchivedTargetAccount(rows: readonly IdentityLike[], accoun
   return matches.length === 1 && match?.auth_status !== 'revoked' ? match : undefined
 }
 
-export function reconnectArchivedTargetMessage(account: ArchivedTargetAccount): string {
-  return `Reconnect ${account.handle} in Settings → Channels to send this restored post.`
-}
-
 /** A row the services can publish with today: connected and holding a token. */
 export function isUsableIdentity(row: Pick<IdentityLike, 'auth_status' | 'access_token'> | undefined | null): boolean {
   return Boolean(row && row.auth_status === 'connected' && row.access_token)

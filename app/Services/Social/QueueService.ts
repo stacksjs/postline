@@ -9,7 +9,7 @@ import type { StoredContent } from '../../Support/Social/stored-content'
 import { InvalidStoredPostOptionsError, sanitizePostOptions } from '../../Support/Social/post-options'
 import { threadPostOptions } from '../../Support/Social/threads'
 import { postFirstComments } from './PostFirstCommentService'
-import { publicationFailureText, PUBLISHING_FAILED, STRANDED_REASON } from '../../Support/Social/publication-failure'
+import { publicationFailureText, PUBLISHING_FAILED, restoredTargetRecoveryText, STRANDED_REASON } from '../../Support/Social/publication-failure'
 import { isDue, MAX_ATTEMPTS, nextAttemptAt } from '../../Support/Social/retry'
 import { moveScheduledTime } from '../../Support/Social/rescheduling'
 import type { PublishTarget } from '../../Support/Social/targets'
@@ -21,7 +21,6 @@ import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { env } from '@stacksjs/env'
 import { raw } from '@stacksjs/query-builder'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { reconnectArchivedTargetMessage } from '../../Support/Social/accounts'
 import { dedupeTargets, isAccountProvider, parseTargets, targetKey, targetProviders } from '../../Support/Social/targets'
 import { hydrateStoredContent, InvalidQueuedReplyError, MissingMediaError, parseStoredContent } from '../../Support/Social/stored-content'
 import { storedImageResponse, storedVideoResponse } from '../../Support/Social/uploads'
@@ -895,7 +894,7 @@ export class QueueService {
               status: String(target.status),
               remoteUri: target.remote_uri || null,
               remoteUrl: deleted ? null : target.remote_url || (published ? `https://x.com/${handle}/status/${target.remote_uri}` : null),
-              failureReason: archived && target.status !== 'published' ? reconnectArchivedTargetMessage(archived) : publicationFailureText(target.failure_reason),
+              failureReason: archived && target.status !== 'published' ? restoredTargetRecoveryText(archived.handle) : publicationFailureText(target.failure_reason),
               attempts: Number(target.attempts) || 0,
               ...(target.first_comment_status && { firstComment: {
                 targetId: Number(target.id),

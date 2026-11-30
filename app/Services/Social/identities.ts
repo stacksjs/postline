@@ -22,7 +22,8 @@ import { providerLabel } from '../../../resources/functions/networks'
 import { workspaceAccountErrors, workspaceText, workspaceXBrowserErrors } from '../../Support/Localization/workspace'
 import { CHANNELS_PATH } from '../../Support/settings-paths'
 import { alerts } from '../AlertService'
-import { matchArchivedTargetAccount, matchIdentity, normalizeIdentityHandle, pickDefaultIdentity, reconnectArchivedTargetMessage } from '../../Support/Social/accounts'
+import { matchArchivedTargetAccount, matchIdentity, normalizeIdentityHandle, pickDefaultIdentity } from '../../Support/Social/accounts'
+import { restoredTargetRecoveryText } from '../../Support/Social/publication-failure'
 import { isSealed, openToken, sealToken } from '../../Support/Social/token-vault'
 import { now, uuid } from './support'
 
@@ -44,7 +45,7 @@ export function browserThreadAccounts(targets: readonly PublishTarget[], tx = da
 
 export class RestoredTargetAccountError extends UserFacingError {
   constructor(account: ArchivedTargetAccount) {
-    super(reconnectArchivedTargetMessage(account), 'restored_target_account_unavailable')
+    super(restoredTargetRecoveryText(account.handle), 'restored_target_account_unavailable')
   }
 }
 

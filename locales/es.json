@@ -240,6 +240,7 @@
       "mastodonTokenRequired": "Introduce un token de acceso de Mastodon.",
       "mastodonInboxReconnect": "Vuelve a conectar Mastodon en Configuración > Canales para guardar la dirección de tu servidor.",
       "accountChanged": "La cuenta @{handle} de {provider} cambió mientras se conectaba. Vuelve a intentarlo en Configuración > Canales.",
+      "restoredTargetReconnect": "Vuelve a conectar la cuenta {handle} en Configuración > Canales para enviar esta publicación restaurada.",
       "accountDisconnectedWithoutHandle": "La cuenta de {provider} está desconectada. Vuelve a conectarla en Configuración > Canales.",
       "accountChangedWithoutHandle": "La cuenta de {provider} cambió mientras se conectaba. Vuelve a intentarlo en Configuración > Canales.",
       "accountMissing": "Esa cuenta de {provider} no está conectada.",

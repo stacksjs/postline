@@ -5,6 +5,7 @@ import { describe, expect, test } from 'bun:test'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { db } from '@stacksjs/database'
+import { activity } from '../../app/Services/ActivityService'
 import { composerPresets } from '../../app/Services/ComposerPresetService'
 import { draftFeeds } from '../../app/Services/DraftFeedService'
 import { changePostingSlot, listPostingSlots } from '../../app/Services/PostingSlotService'
@@ -15,14 +16,21 @@ import { postQueue, QueueService } from '../../app/Services/Social/QueueService'
 import { ensureAccount } from '../../app/Services/Social/support'
 import { rememberTwitterBrowserHandle, twitterBrowserSession } from '../../app/Services/Social/TwitterBrowserSession'
 import { trackedLinks } from '../../app/Services/TrackedLinkService'
-import { DELETE_EVERYTHING_PHRASE, workspaceArchive } from '../../app/Services/WorkspaceArchiveService'
+import { workspaceArchive } from '../../app/Services/WorkspaceArchiveService'
 import { wallTimeInZone } from '../../app/Support/time'
 import { workspace } from '../../app/Services/WorkspaceService'
+import { workspaceArchiveErrors, workspaceDeletePhrase, workspaceLocale, workspaceSavedText } from '../../app/Support/Localization/workspace'
 import { MEDIA_DIR, mediaDirectory } from '../../app/Support/Social/uploads'
 import { blogFile } from '../../app/Support/Social/blog-files'
 
 const database = db as any
 const at = '2026-11-20 10:00:00'
+function restoreGuidance(handle: string): string {
+  return workspaceLocale === 'es'
+    ? `Vuelve a conectar la cuenta ${handle} en Configuración > Canales para enviar esta publicación restaurada.`
+    : `Reconnect ${handle} under Settings, Channels to send this restored post.`
+}
+
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD1sAAAAASUVORK5CYII='
 
 describe('workspace archive', () => {
@@ -95,9 +103,9 @@ describe('workspace archive', () => {
 
     await rememberTwitterBrowserHandle('archive_fixture')
     const browserSession = await twitterBrowserSession()
-    await expect(workspaceArchive.deleteEverything('delete everything')).rejects.toThrow(DELETE_EVERYTHING_PHRASE)
+    await expect(workspaceArchive.deleteEverything('delete everything')).rejects.toThrow(workspaceDeletePhrase())
     expect(await twitterBrowserSession()).toEqual(browserSession)
-    await workspaceArchive.deleteEverything(DELETE_EVERYTHING_PHRASE)
+    await workspaceArchive.deleteEverything(workspaceDeletePhrase())
     expect(await ensureAccount()).toBe(accountId)
     expect(await twitterBrowserSession()).toEqual({ profile: browserSession.profile, handle: null, needsCheck: false, needsLayoutCheck: false, listeningNeedsAttention: false, composerHealth: null })
     expect(await composerPresets.list()).toEqual([])
@@ -181,12 +189,12 @@ describe('workspace archive', () => {
     await expect(workspaceArchive.import({
       format: 'postline-workspace', version: 3, monitors: [{ name: 'Missing source' }],
       posts: [{ uuid, body: 'A post that must stay out of the queue', status: 'scheduled' }],
-    })).rejects.toThrow('invalid X read source')
+    })).rejects.toThrow(workspaceArchiveErrors.invalidXReadSource)
     expect(await database.selectFrom('posts').select(['id']).where('uuid', '=', uuid).executeTakeFirst()).toBeUndefined()
   })
 
   test('something that is not an export is refused', async () => {
-    await expect(workspaceArchive.import({ hello: 'world' })).rejects.toThrow('not a Postline workspace export')
+    await expect(workspaceArchive.import({ hello: 'world' })).rejects.toThrow(workspaceArchiveErrors.notArchive)
   })
 
   test('restores queue rows, settings and attachments together when retried after a failed target insert', async () => {
@@ -268,12 +276,15 @@ describe('workspace archive', () => {
       restoredId = Number((await database.selectFrom('posts').select('id').where('uuid', '=', tag).executeTakeFirstOrThrow()).id)
       expect((await workspaceArchive.export()).targets.find(target => target.uuid === archive.targets[0]?.uuid)?.account).toEqual(original)
       expect((await queue.get(restoredId)).targets).toEqual([`bluesky:${secondId}`])
-      await expect(queue.publishNow(restoredId)).rejects.toThrow(`Reconnect ${original.handle}`)
+      await expect(queue.publishNow(restoredId)).rejects.toThrow(restoreGuidance(original.handle))
       await queue.publishDue()
       expect(sends).toEqual([])
       const item = (await queue.listPage({ limit: 500 })).items.find(item => item.id === restoredId)
       expect(item?.status).toBe('failed')
-      expect(item?.providers).toContainEqual(expect.objectContaining({ handle: original.handle, failureReason: expect.stringContaining('Reconnect') }))
+      expect(item?.providers).toContainEqual(expect.objectContaining({ handle: original.handle, failureReason: restoreGuidance(original.handle) }))
+
+      const { events } = await activity.feed({ kind: 'failed' })
+      expect(events.find(event => event.postId === restoredId)?.reason).toBe(restoreGuidance(original.handle))
 
       originalId = await connect(`renamed-${tag}.bsky.social`, original.externalId)
       await queue.publishNow(restoredId)
@@ -320,7 +331,7 @@ describe('workspace archive', () => {
     let accountId: number | undefined
     try {
       await workspaceArchive.import(archive)
-      await expect(service.resumeThread(threadKey)).rejects.toThrow(`Reconnect ${account.handle}`)
+      await expect(service.resumeThread(threadKey)).rejects.toThrow(restoreGuidance(account.handle))
       expect(sends).toEqual([])
       accountId = (await database.insertInto('social_identities').values({
         uuid: crypto.randomUUID(), ...account, auth_status: 'connected',
@@ -345,7 +356,7 @@ describe('workspace archive', () => {
       settings: { workspace_name: 'Unapplied archive name' },
       posts: [{ uuid, body: 'A post that must stay out of the queue' }],
       composerPresets: [{ uuid: crypto.randomUUID(), kind: 'hashtags', name: 'Invalid tags', body: '#not-a-tag' }],
-    })).rejects.toThrow('Separate hashtags')
+    })).rejects.toThrow(workspaceSavedText.errors.invalidTags)
     const after = await workspaceArchive.export()
     expect(after.settings).toEqual(before.settings)
     expect(after.posts.some(post => post.uuid === uuid)).toBe(false)
@@ -361,7 +372,7 @@ describe('workspace archive', () => {
       settings: { workspace_name: 'Unapplied archive name' },
       posts: [{ uuid, content: JSON.stringify({ media: [{ path: file }] }) }],
       media: { [file]: Buffer.from([1, 2, 3]).toString('base64') },
-    })).rejects.toThrow('invalid queued image')
+    })).rejects.toThrow(workspaceArchiveErrors.invalidQueuedImage)
     const after = await workspaceArchive.export()
     expect(after.settings).toEqual(before.settings)
     expect(after.posts.some(post => post.uuid === uuid)).toBe(false)
@@ -374,7 +385,7 @@ describe('workspace archive', () => {
       format: 'postline-workspace',
       version: 1,
       posts: [{ uuid, content: JSON.stringify({ media: [{ path: 'nested/image.jpg' }] }) }],
-    })).rejects.toThrow('invalid stored attachment reference')
+    })).rejects.toThrow(workspaceArchiveErrors.invalidAttachmentReference)
     expect(await database.selectFrom('posts').select(['id']).where('uuid', '=', uuid).executeTakeFirst()).toBeUndefined()
   })
 
@@ -399,7 +410,7 @@ describe('workspace archive', () => {
       mkdirSync(archivedPath, { recursive: true })
       await Bun.write(manual, '# An unrelated Markdown file')
 
-      await expect(workspaceArchive.deleteEverything(DELETE_EVERYTHING_PHRASE)).rejects.toMatchObject({ code: 'blog_erase_failed' })
+      await expect(workspaceArchive.deleteEverything(workspaceDeletePhrase())).rejects.toMatchObject({ code: 'blog_erase_failed' })
       expect(await database.selectFrom('posts').select('id').where('id', '=', queued.postId).executeTakeFirst()).toBeDefined()
       expect(await database.selectFrom('blog_posts').select('slug').where('slug', '=', archived).executeTakeFirst()).toEqual({ slug: archived })
 
@@ -409,7 +420,7 @@ describe('workspace archive', () => {
       await database.insertInto('blog_posts').values([article(published, 'published'), article(draft, 'draft')]).execute()
       await Bun.write(media, Buffer.from(png, 'base64'))
 
-      const result = await workspaceArchive.deleteEverything(DELETE_EVERYTHING_PHRASE)
+      const result = await workspaceArchive.deleteEverything(workspaceDeletePhrase())
       expect(result.deleted.blog_posts).toBeGreaterThanOrEqual(3)
       expect(await database.selectFrom('blog_posts').select('slug').execute()).toEqual([])
       expect(await database.selectFrom('posts').select('id').where('id', '=', queued.postId).executeTakeFirst()).toBeUndefined()

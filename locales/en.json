@@ -240,6 +240,7 @@
       "mastodonTokenRequired": "Enter a Mastodon access token.",
       "mastodonInboxReconnect": "Reconnect Mastodon under Settings, Channels to save your server address.",
       "accountChanged": "{provider} account @{handle} changed while connecting. Try again under Settings, Channels.",
+      "restoredTargetReconnect": "Reconnect {handle} under Settings, Channels to send this restored post.",
       "accountDisconnectedWithoutHandle": "The {provider} account was disconnected. Reconnect it under Settings, Channels.",
       "accountChangedWithoutHandle": "The {provider} account changed while connecting. Try again under Settings, Channels.",
       "accountMissing": "That {provider} account is not connected.",

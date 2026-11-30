@@ -22,7 +22,7 @@ const heldBackPatterns = [
   .replace(RegExp.escape('{segment}'), '(?<segment>[1-9][0-9]*)')
   .replace(RegExp.escape('{total}'), '(?<total>[1-9][0-9]*)') + '$'))
 
-const accountRecoveryKeys = ['accountDisconnected', 'accountChanged', 'accountReconnect'] as const
+const accountRecoveryKeys = ['accountDisconnected', 'accountChanged', 'accountReconnect', 'restoredTargetReconnect'] as const
 type AccountRecoveryKey = typeof accountRecoveryKeys[number] | 'accountDisconnectedWithoutHandle' | 'accountChangedWithoutHandle'
 const recoveryProviders = ['bluesky', 'mastodon', 'instagram', 'linkedin', 'threads', 'twitter']
   .map(provider => RegExp.escape(providerLabel(provider))).join('|')
@@ -41,8 +41,13 @@ const accountRecoveryPatterns = [
   ...accountRecoveryKeys.flatMap(key => [en, es].map(locale => accountRecoveryPattern(key, locale.workspace.networkErrors[key]))),
   accountRecoveryPattern('accountDisconnectedWithoutHandle', 'This {provider} account was disconnected. Reconnect it on the Accounts page to publish with it again.'),
   accountRecoveryPattern('accountChangedWithoutHandle', 'This {provider} account changed. Reconnect it on the Accounts page to publish with it again.'),
+  accountRecoveryPattern('restoredTargetReconnect', 'Reconnect {handle} in Settings → Channels to send this restored post.'),
   accountRecoveryPattern('accountReconnect', '{provider} session for @{handle} expired — reconnect it on the Accounts page.', 'Bluesky'),
 ]
+
+export function restoredTargetRecoveryText(handle: string): string {
+  return workspaceText('workspace.networkErrors.restoredTargetReconnect', { handle })
+}
 
 export function publicationFailureText(reason: string | null): string | null {
   if (reason === STRANDED_REASON) return workspaceQueueErrors.interruptedPublication

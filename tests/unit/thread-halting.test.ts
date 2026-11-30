@@ -12,7 +12,7 @@ import { describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { ActivityService } from '../../app/Services/ActivityService'
 import { CrosspostService } from '../../app/Services/Social/CrosspostService'
-import { workspaceLocale } from '../../app/Support/Localization/workspace'
+import { workspaceLocale, workspaceQueueErrors } from '../../app/Support/Localization/workspace'
 import { MEDIA_DIR } from '../../app/Support/Social/uploads'
 
 const database = db as any
@@ -102,7 +102,11 @@ describe('a thread whose post fails', () => {
     const spanishDisconnected = 'La cuenta @owner@example.social de Mastodon está desconectada. Vuelve a conectarla en Configuración > Canales.'
     const englishChanged = 'Mastodon account @owner@example.social changed while connecting. Try again under Settings, Channels.'
     const spanishChanged = 'La cuenta @owner@example.social de Mastodon cambió mientras se conectaba. Vuelve a intentarlo en Configuración > Canales.'
+    const englishRestore = 'Reconnect owner.example under Settings, Channels to send this restored post.'
+    const spanishRestore = 'Vuelve a conectar la cuenta owner.example en Configuración > Canales para enviar esta publicación restaurada.'
     const cases = [
+      [spanish ? englishRestore : spanishRestore, spanish ? spanishRestore : englishRestore],
+      ['Reconnect owner.example in Settings → Channels to send this restored post.', spanish ? spanishRestore : englishRestore],
       [spanish ? englishDisconnected : spanishDisconnected, spanish ? spanishDisconnected : englishDisconnected],
       [spanish ? englishChanged : spanishChanged, spanish ? spanishChanged : englishChanged],
       ['This Mastodon account was disconnected. Reconnect it on the Accounts page to publish with it again.', spanish
@@ -252,7 +256,7 @@ describe('resuming a thread (#100)', () => {
     const retry = first.publishNow(lead)
     try {
       await started.promise
-      await expect(second.publishNow(reply)).rejects.toThrow('already being published')
+      await expect(second.publishNow(reply)).rejects.toThrow(workspaceQueueErrors.alreadyPublishing)
     }
     finally {
       finish.resolve()
@@ -354,7 +358,7 @@ describe('scheduling a thread (#255)', () => {
   test('a thread needs a future time and two posts', async () => {
     const { QueueService } = await import('../../app/Services/Social/QueueService')
     const queue = new QueueService()
-    await expect(queue.saveThread({ texts: ['only one'], providers: ['blog'], scheduledAt: '2099-01-01 10:00:00' })).rejects.toThrow('at least two posts')
-    await expect(queue.saveThread({ texts: ['a', 'b'], providers: ['blog'], scheduledAt: '2020-01-01 10:00:00' })).rejects.toThrow('future')
+    await expect(queue.saveThread({ texts: ['only one'], providers: ['blog'], scheduledAt: '2099-01-01 10:00:00' })).rejects.toThrow(workspaceQueueErrors.threadLength)
+    await expect(queue.saveThread({ texts: ['a', 'b'], providers: ['blog'], scheduledAt: '2020-01-01 10:00:00' })).rejects.toThrow(workspaceQueueErrors.chooseFuture)
   })
 })
