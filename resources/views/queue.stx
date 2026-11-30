@@ -83,7 +83,7 @@ export const errorStateText = workspaceErrorStateText
       <header class="flex flex-wrap gap-3 items-center justify-between p-2.5 border-b border-line">
         <TabList label="{{ queueText.tablist }}" variant="none" className="flex flex-wrap gap-1" :show="!activeSearch()" :value="tab()" @change="setTab">
           @foreach (queueTabs as entry)
-            <Tab variant="pills" className="inline-flex gap-1.5 items-center min-h-8" controls="queue-results" id="queue-tab-{{ entry.id }}" value="{{ entry.id }}" :data-tone="'{{ entry.id }}' === 'attention' && tabCounts().attention ? 'danger' : ''" data-queue-tab>
+            <Tab variant="none" className="queue-tab-button" controls="queue-results" id="queue-tab-{{ entry.id }}" value="{{ entry.id }}" @if(entry.id === 'attention'):data-tone="tabCounts().attention ? 'danger' : ''"@endif data-queue-tab>
               <span>{{ entry.label }}</span>
               <span class="px-1.5 min-w-8 tabular-nums text-center text-xs rounded-full" data-queue-tab-count :text="tabCounts()['{{ entry.id }}']"></span>
             </Tab>

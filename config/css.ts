@@ -536,6 +536,7 @@ export default {
     'workspace-toolbar-button': 'inline-flex items-center justify-center font-semibold rounded-control transition-colors duration-[var(--duration)] disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none',
     'workspace-sidebar-link': 'flex gap-2.5 items-center px-2 font-medium text-ui rounded-xl transition-colors',
     'workspace-sidebar-key': 'px-1.5 min-w-5 font-mono text-center text-xs rounded-md',
+    'queue-tab-button': 'inline-flex gap-1.5 items-center px-3 py-1.5 min-h-8 font-medium text-sm rounded-control text-fg-muted hover:text-fg aria-selected:bg-field aria-selected:text-fg aria-selected:shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-panel',
   },
 
   theme: {

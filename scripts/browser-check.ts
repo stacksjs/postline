@@ -4018,6 +4018,7 @@ async function checkQueueTargetStatuses(cdp: Cdp): Promise<void> {
           const chip = row?.querySelector('[data-target-chip][data-state="' + state + '"]')
           return chip?.getClientRects().length && chip.textContent.trim() === ${JSON.stringify(expected)}[state]
         }) && row.textContent.includes(${JSON.stringify(`Mastodon @failed@example.test: ${rejection}`)})
+          && document.querySelector('#queue-tab-attention')?.getAttribute('data-tone') === 'danger'
       })()`), 5_000)
     }
     catch (error) {
