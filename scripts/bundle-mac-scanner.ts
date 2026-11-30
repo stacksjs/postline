@@ -143,7 +143,7 @@ export async function bundleMacScanner(root: string, app: string, stage: string,
     `-DPCRE2_LIBRARY=${join(nativeLibraries, 'libpcre2-8.a')}`,
     `-DPCRE2_LIBRARY_RELEASE=${join(nativeLibraries, 'libpcre2-8.a')}`,
   ], stage, env)
-  run(['cmake', '--build', build, '--target', 'clamd', 'freshclam', '--parallel', '4'], stage, env)
+  run(['cmake', '--build', build, '--target', 'clamd', 'freshclam-bin', '--parallel', '4'], stage, env)
 
   await mkdir(join(resources, 'certs'), { recursive: true })
   await cp(join(clamav, 'certs', 'clamav.crt'), join(resources, 'certs', 'clamav.crt'))
