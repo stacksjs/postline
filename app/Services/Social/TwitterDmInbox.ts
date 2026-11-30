@@ -105,7 +105,7 @@ function groupMessages(messages: MessagePart[], users: TwitterDirectMessagePage[
     const partner = oneToOne ? profiles.get(partnerId) : undefined
     const participants = oneToOne
       ? [{ remoteId: partnerId, handle: partner?.username || partnerId, name: partner?.name, avatar: partner?.profile_image_url }]
-      : [{ remoteId, handle: `X group ${remoteId}`, name: 'X group' }]
+      : [{ remoteId, handle: remoteId }]
     const newest = messages[messages.length - 1]!
     return {
       conversation: {

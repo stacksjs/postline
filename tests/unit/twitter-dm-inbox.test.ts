@@ -149,6 +149,29 @@ test('localizes X attachment-only messages and previews without translating send
   expect((await directMessages.list({ provider: 'twitter', identityId })).conversations[0]?.lastMessagePreview).toBe('Thanks')
 })
 
+test('localizes X group labels without translating named participants', async () => {
+  const groupId = '305'
+  globalThis.fetch = Object.assign(async () => Response.json({
+    data: [remote, groupId].map((conversationId, index) => ({
+      id: String(102 + index), dm_conversation_id: conversationId, sender_id: '222',
+      created_at: '2026-11-24T10:00:00Z', text: 'Hello',
+    })),
+    includes: { users: [{ id: '222', username: 'friend', name: 'X group' }] },
+  }), { preconnect: realFetch.preconnect })
+
+  await directMessages.syncTwitter(identityId, false)
+  const { conversations } = await directMessages.list({ provider: 'twitter', identityId })
+  const group = conversations.find((conversation: { remoteId: string }) => conversation.remoteId === groupId)
+  const groupName = workspaceLocale === 'es' ? 'Grupo de X' : 'X group'
+  expect(group).toMatchObject({ participantName: groupName, participantHandle: `${groupName} ${groupId}` })
+  expect(conversations.find((conversation: { remoteId: string }) => conversation.remoteId === remote))
+    .toMatchObject({ participantName: 'X group', participantHandle: 'friend' })
+
+  await db.unsafe('UPDATE dm_conversations SET participant_handle = ?, participant_name = ? WHERE id = ?', [`X group ${groupId}`, 'X group', group!.id])
+  const thread = await directMessages.thread(group!.id, { markRead: false })
+  expect(thread.conversation).toMatchObject({ participantName: groupName, participantHandle: `${groupName} ${groupId}` })
+})
+
 test('keeps automatic refreshes local and stores a reply only when X confirms it', async () => {
   const fetched: string[] = []
   globalThis.fetch = (async (input: string | URL | Request, init: RequestInit = {}) => {

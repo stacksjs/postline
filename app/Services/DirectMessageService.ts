@@ -30,6 +30,7 @@ import { workspaceInboxErrors, workspaceInboxText, workspaceText } from '../Supp
 import { replyToTwitterDm, syncTwitterDmPage, TWITTER_DM_CHARACTER_LIMIT, twitterDmOptions } from './Social/TwitterDmInbox'
 
 const database = db as any
+const UNKNOWN_PARTICIPANT = 'Unknown sender'
 
 /** Conversations pulled per network per sync. */
 const CONVERSATION_LIMIT = 40
@@ -62,12 +63,15 @@ function sqliteTimestamp(value: unknown): string {
 }
 
 function conversationRow(row: any) {
+  const xGroup = row.provider === 'twitter' && /^\d+$/.test(row.remote_id) && row.participant_remote_id === row.remote_id
+  const unknown = !row.participant_remote_id && row.participant_handle === UNKNOWN_PARTICIPANT
+  const participantHandle = unknown ? workspaceInboxText.unknownSender : String(row.participant_handle)
   return {
     id: Number(row.id),
     provider: String(row.provider) as DmProvider,
     remoteId: String(row.remote_id),
-    participantHandle: String(row.participant_handle),
-    participantName: row.participant_name || null,
+    participantHandle: xGroup ? workspaceText('workspace.inbox.xGroupReference', { id: row.remote_id }) : participantHandle,
+    participantName: xGroup ? workspaceInboxText.xGroup : row.participant_name || null,
     participantAvatar: row.participant_avatar || null,
     lastMessageAt: row.last_message_at || null,
     lastMessagePreview: row.last_message_attachment_only ? workspaceInboxText.xAttachment : row.last_message_preview || null,
@@ -103,7 +107,7 @@ function messageRow(row: any) {
 /** A conversation with no named participant still needs something to show. */
 function participantLabel(handles: string[]): string {
   const [first, ...rest] = handles
-  if (!first) return 'Unknown sender'
+  if (!first) return UNKNOWN_PARTICIPANT
 
   return rest.length ? `${first} +${rest.length}` : first
 }
