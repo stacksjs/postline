@@ -119,7 +119,7 @@ jobs:
 
           start() {
             docker run --detach --name "$name" --publish 127.0.0.1::3000 \
-              --volume "$volume:/var/lib/postline" postline:container-check >/dev/null
+              --volume "$volume:/var/lib/postline" "$@" postline:container-check >/dev/null
             origin="http://$(docker port "$name" 3000/tcp)"
             local health attempt
             for ((attempt = 0; attempt < 45; attempt++)); do
@@ -161,10 +161,9 @@ jobs:
           }
 
           start
-          release_version=$(awk '/^## v[0-9]/{print $2; exit}' CHANGELOG.md)
-          test -n "$release_version"
-          changelog=$(curl --fail --silent --show-error "$origin/changelog")
-          grep -Fq ">$release_version</h2>" <<< "$changelog"
+          changelog_redirect=$(curl --fail --silent --show-error --output /dev/null \
+            --write-out '%{redirect_url}' "$origin/changelog")
+          test "$changelog_redirect" = "$origin/composer"
           curl --fail --silent --show-error "$origin/api/postline/workspace/connection" \
             | jq -e '. == {product: "postline", protocol: 1}' >/dev/null
           setup=$(curl --fail --silent --show-error "$origin/setup")
@@ -227,3 +226,11 @@ jobs:
           test "$before" = "$(print_key_digest)"
           login_as_owner "$restored_password" \
             | jq -e '.token_type == "Bearer" and .user.email == "container-check@example.test"' >/dev/null
+
+          docker stop --time 10 "$name" >/dev/null
+          docker rm "$name" >/dev/null
+          start --env POSTLINE_SITE=marketing
+          release_version=$(awk '/^## v[0-9]/{print $2; exit}' CHANGELOG.md)
+          test -n "$release_version"
+          changelog=$(curl --fail --silent --show-error "$origin/changelog")
+          grep -Fq ">$release_version</h2>" <<< "$changelog"
