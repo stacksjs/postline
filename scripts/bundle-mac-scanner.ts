@@ -1,7 +1,7 @@
 import { cp, mkdir, readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { codesignArgs } from '@stacksjs/desktop-build'
-import { loadWebviewDesktop, resignWebviewMacosApp } from '@stacksjs/desktop-build/webview-app'
+import { loadWebviewDesktop, resignWebviewMacosApp, WEBVIEW_DEFAULTS } from '@stacksjs/desktop-build/webview-app'
 
 const version = '1.5.5'
 const release = `https://github.com/Cisco-Talos/clamav/releases/download/clamav-${version}/`
@@ -22,7 +22,19 @@ async function download(name: string, path: string, sha256: string): Promise<voi
   if (hash.digest('hex') !== sha256) throw new Error(`The ClamAV release digest did not match for ${name}.`)
 }
 
+function verifyMacMinimum(binary: string, supported: string): void {
+  const result = Bun.spawnSync(['/usr/bin/vtool', '-show-build', binary])
+  const minimum = result.stdout.toString().match(/^\s+minos ([0-9.]+)$/m)?.[1]
+  if (result.exitCode !== 0 || !minimum) throw new Error(`Could not verify the macOS deployment target for ${binary}.`)
+  const normalize = (version: string) => `${version}.0.0`.split('.').slice(0, 3).join('.')
+  if (Bun.semver.order(normalize(minimum), normalize(supported)) > 0)
+    throw new Error(`${binary} requires macOS ${minimum}, and this Postline app supports macOS ${supported}.`)
+}
+
 export async function bundleMacScanner(root: string, app: string, stage: string, signingIdentity: string): Promise<void> {
+  const config = await loadWebviewDesktop(root)
+  if (!config) throw new Error('The desktop signing configuration is missing.')
+  const minimum = config.macos?.minimumSystemVersion ?? WEBVIEW_DEFAULTS.minimumSystemVersion
   const contents = join(app, 'Contents')
   const helpers = join(contents, 'Helpers')
   const frameworks = join(contents, 'Frameworks')
@@ -44,6 +56,7 @@ export async function bundleMacScanner(root: string, app: string, stage: string,
 
   function stageBinary(from: string, to: string, rpath: string): void {
     run(['/usr/bin/lipo', from, '-thin', 'arm64', '-output', to], stage)
+    verifyMacMinimum(to, minimum)
     run(['/usr/bin/install_name_tool', '-rpath', '/usr/local/clamav/lib', rpath, to], stage)
     // Ad-hoc builds have no team identifier. Harden the distributable build,
     // whose executables and libraries all share the app's signing team.
@@ -65,8 +78,6 @@ export async function bundleMacScanner(root: string, app: string, stage: string,
   stageBinary(join(programs, 'sbin', 'clamd'), join(helpers, 'clamd'), '@loader_path/../Frameworks')
   stageBinary(join(programs, 'bin', 'freshclam'), join(helpers, 'freshclam'), '@loader_path/../Frameworks')
 
-  const config = await loadWebviewDesktop(root)
-  if (!config) throw new Error('The desktop signing configuration is missing.')
   resignWebviewMacosApp({
     appPath: app,
     config,
