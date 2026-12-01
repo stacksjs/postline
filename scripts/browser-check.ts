@@ -3968,12 +3968,15 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
     localStorage.setItem('postline.queue.view.v2', JSON.stringify('list'))
     localStorage.setItem('postline.queue.tab', JSON.stringify('scheduled'))
     window.queueListRequests = 0
+    window.queueListStateRequests = 0
     window.queueInitialRequests = 0
     const gate = new Promise(resolve => { window.releaseQueue = () => { startLayoutShiftMeasurement(); resolve() } })
     const listGate = new Promise(resolve => { window.releaseQueueList = resolve })
     const read = window.fetch.bind(window)
     window.fetch = async (input, options) => {
-      if (new Headers(options?.headers).get('X-STX-Deferred-Fragment') === 'queue-list-results') {
+      const fragment = new Headers(options?.headers).get('X-STX-Deferred-Fragment')
+      if (fragment === 'queue-list-state') window.queueListStateRequests++
+      if (fragment === 'queue-list-results') {
         window.queueListRequests++
         await listGate
       }
@@ -4034,6 +4037,8 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
     const after = await evaluate<number>(cdp, queueTop)
     if (queueShift > 0 || before !== after)
       fail('queue', 'startup', `applying the queued posts and notices shifted the layout by ${queueShift.toFixed(6)} and moved the list from ${before} to ${after}px`)
+    if (production && !await evaluate<boolean>(cdp, 'window.queueListStateRequests === 0'))
+      fail('queue', 'startup', 'the populated list requested the empty or error panel')
   }
   finally {
     await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: gate.identifier })
@@ -5537,6 +5542,7 @@ async function checkListStates(cdp: Cdp): Promise<void> {
   const views = [
     {
       route: 'queue', path: '/api/postline/queue', fragments: ['queue-list-results'],
+      stateFragment: 'queue-list-state',
       title: spanishWorkspace ? 'No hay publicaciones programadas' : 'No scheduled posts',
       loading: spanishWorkspace ? 'Cargando publicaciones' : 'Loading posts',
       data: { items: [], nextCursor: null },
@@ -5568,6 +5574,7 @@ async function checkListStates(cdp: Cdp): Promise<void> {
     {
       route: 'listening', path: '/api/postline/listening',
       fragments: ['listening-watches', 'listening-mentions', 'listening-clear-watch', 'listening-delete-watch'],
+      stateFragment: 'listening-inbox-state',
       title: spanishWorkspace ? 'Crea tu primera regla de escucha' : 'Create your first listening rule',
       loading: spanishWorkspace ? 'Cargando menciones' : 'Loading mentions',
       data: { monitors: [], mentions: [], nextOffset: null },
@@ -5620,9 +5627,9 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       const empty = `document.querySelector('${container} [data-stx-empty-state]')`
       await waitUntil(`${view.route} shows a named loading status`, () => evaluate<boolean>(cdp, `
         ${skeleton}?.getAttribute('role') === 'status' && ${skeleton}.textContent.trim() === ${JSON.stringify(view.loading)} && ${skeleton}.getClientRects().length > 0`), 5_000)
-      if (production && view.route === 'listening' && !await evaluate<boolean>(cdp, `
-        document.querySelector('[data-stx-fragment="request:listening-inbox-state"]')?.childNodes.length === 0
-      `)) fail('listening', 'loading', 'the empty or error panel was present before the mentions request finished')
+      if (production && view.stateFragment && !await evaluate<boolean>(cdp, `
+        document.querySelector('[data-stx-fragment="request:${view.stateFragment}"]')?.childNodes.length === 0
+      `)) fail(view.route, 'loading', 'the empty or error panel was present before the list request finished')
       await evaluate(cdp, 'window.failListLoad()')
       await waitUntil(`${view.route} announces the load failure`, () => evaluate<boolean>(cdp, `
         ${errorState}?.getAttribute('role') === 'alert' && ${errorState}.getClientRects().length > 0

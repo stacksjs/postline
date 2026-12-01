@@ -123,11 +123,13 @@ export const errorStateText = workspaceErrorStateText
       </div>
       <div class="grid gap-2.5 p-3" id="queue-results" ref="queueResults" tabindex="-1" :role="activeSearch() ? 'region' : 'tabpanel'" :aria-label="activeSearch() ? queueCopy.matchingPosts : null" :aria-labelledby="activeSearch() ? null : 'queue-tab-' + tab()">
         <WorkspaceListSkeleton :show="!loaded() && !loadError()" label="{{ queueText.loadingPosts }}" />
-        <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="loadError()" title="{{ queueText.couldNotLoadPosts }}" :message="loadError()" :busy="readingQueue()" @retry="retryWorkspaceRequest(queueResults.current, refresh)" />
-        <EmptyState :show="showEmpty()" variant="bare" :title="emptyQueue().title" :description="emptyQueue().description">
-          <StxLink class="text-info text-ui underline" to="/composer" :show="!activeSearch() && tab() !== 'attention'">{{ queueText.writePost }}</StxLink>
-          <WorkspaceActionButton variant="toolbar" className="{{ queueActionClass }}" :show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</WorkspaceActionButton>
-        </EmptyState>
+        <WorkspaceDeferredContent name="queue-list-state" :active="listVisible() && (Boolean(loadError()) || showEmpty())">
+          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="loadError()" title="{{ queueText.couldNotLoadPosts }}" :message="loadError()" :busy="readingQueue()" @retry="retryWorkspaceRequest(queueResults.current, refresh)" />
+          <EmptyState :show="showEmpty()" variant="bare" :title="emptyQueue().title" :description="emptyQueue().description">
+            <StxLink class="text-info text-ui underline" to="/composer" :show="!activeSearch() && tab() !== 'attention'">{{ queueText.writePost }}</StxLink>
+            <WorkspaceActionButton variant="toolbar" className="{{ queueActionClass }}" :show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</WorkspaceActionButton>
+          </EmptyState>
+        </WorkspaceDeferredContent>
         <div x-show="hasListResults()">
           <WorkspaceDeferredContent name="queue-list-results" revealAfterLoad :active="listVisible() && hasListResults()">
             <div class="grid gap-2.5">
