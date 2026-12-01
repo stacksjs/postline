@@ -71,7 +71,6 @@ async function updateSecret(name: string, envName: string): Promise<string> {
 }
 
 await run('Install the locked dependencies', [process.execPath, 'install', '--frozen-lockfile'])
-await run('Check the compiled agent', [process.execPath, 'scripts/desktop-check.ts'])
 await run('Build the app', [process.execPath, 'scripts/build-desktop-release.ts'], {
   ...process.env,
   DESKTOP_BUILD_NUMBER: git('rev-list', '--count', 'HEAD'),
@@ -88,6 +87,8 @@ if (signature.exitCode !== 0 || !/^Authority=Developer ID Application:/m.test(si
 const plistVersion = Bun.spawnSync(['/usr/libexec/PlistBuddy', '-c', 'Print :CFBundleShortVersionString', plist])
 if (plistVersion.exitCode !== 0 || plistVersion.stdout.toString().trim() !== version)
   throw new Error('The built app version must match the release tag.')
+
+await run('Check the compiled agent', [process.execPath, 'scripts/desktop-check.ts'])
 
 await mkdir(dirname(destination), { recursive: true })
 const stage = await mkdtemp(join(dirname(destination), '.postline-release-'))

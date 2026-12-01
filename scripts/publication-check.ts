@@ -106,6 +106,7 @@ if (import.meta.main) {
   run('Lint stx templates', './buddy', ['lint', '--stx'])
   run('Type check', 'bun', ['run', 'typecheck:app'])
   run('Tests', './buddy', ['test'])
+  run('Build the Mac app', 'bun', ['scripts/build-desktop-release.ts'])
   run('Desktop check', 'bun', ['scripts/desktop-check.ts'])
 
   console.log('\n✓ Release checks passed.')

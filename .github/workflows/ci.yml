@@ -87,31 +87,8 @@ jobs:
       - name: Test suite
         run: bun run test
 
-  # Exercise the compiled agent from an empty directory, including its
-  # native view and client-module pipeline.
-  desktop-browser:
-    name: Desktop browser check
-    runs-on: macos-15
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
-        with:
-          version: 0.11.231
-          install: 'false'
-          packages: bun.sh@${{ env.BUN_VERSION }} git-scm.org@2.53.0
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-      - name: Test native browser and macOS deployment targets
-        run: bun test --timeout 30000 tests/unit/x-browser-session.test.ts tests/unit/macos-deployment-target.test.ts
-      - name: Check the compiled agent
-        run: bun scripts/desktop-check.ts --browser
-
   # Package the Mac app with its scanner. The cold build also compiles
-  # ClamAV and its dependencies within this job's budget.
+  # ClamAV and its dependencies before the compiled agent and browser checks.
   desktop:
     name: Desktop bundle
     runs-on: macos-15
@@ -155,6 +132,10 @@ jobs:
         with:
           key: ${{ steps.scanner.outputs.key }}
           path: ${{ steps.scanner.outputs.path }}
+      - name: Test native browser and macOS deployment targets
+        run: bun test --timeout 30000 tests/unit/x-browser-session.test.ts tests/unit/macos-deployment-target.test.ts
+      - name: Check the compiled agent and bundled browser
+        run: bun scripts/desktop-check.ts --browser
 
   # The site as a static host serves it (#179): every page built, every client
   # script bundled to JavaScript, and no TypeScript left for a browser to fetch.
@@ -281,7 +262,7 @@ jobs:
   # Single canonical CI verdict checked by `scripts/publication-check.ts`.
   ci:
     name: CI
-    needs: [lint, typecheck, test, desktop-browser, desktop, site, browser]
+    needs: [lint, typecheck, test, desktop, site, browser]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

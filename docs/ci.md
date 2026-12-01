@@ -24,7 +24,7 @@ gh run watch <run-id> --repo stacksjs/postline
 gh workflow run ci.yml --repo stacksjs/postline --ref main
 ```
 
-The `CI` job aggregates `lint`, `typecheck`, `test`, `desktop-browser`, `desktop`, `site`, and `browser` into a single `CI` check run inspected by `scripts/publication-check.ts`.
+The `CI` job aggregates `lint`, `typecheck`, `test`, `desktop`, `site`, and `browser` into a single `CI` check run inspected by `scripts/publication-check.ts`.
 
 ## Required repository secrets
 

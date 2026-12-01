@@ -66,7 +66,7 @@ open storage/framework/desktop/webview/darwin-arm64/Postline.app
 `./buddy dev:desktop` runs the same agent from source, with the views rendered
 live.
 
-To check the compiled agent the way the release does:
+After building the app, check its compiled agent with the bundled ClamAV scanner:
 
 ```bash
 bun scripts/desktop-check.ts
