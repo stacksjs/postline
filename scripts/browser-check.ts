@@ -2622,7 +2622,7 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     const realFetch = window.fetch.bind(window)
     const older = {}
-    const input = { older, loadedThreads: [], readThreads: [], threadFragmentRequests: 0 }
+    const input = { older, loadedThreads: [], readThreads: [], threadFragmentRequests: 0, listFragments: [] }
     window.directMessageFixture = input
     const conversations = [
       { id: 701, provider: 'bluesky', participantHandle: 'first.example', participantName: 'First conversation', unreadCount: 1 },
@@ -2637,7 +2637,9 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
     window.fetch = async (target, options) => {
       const request = new Request(target, options)
       const url = new URL(request.url)
-      if (request.headers.get('X-STX-Deferred-Fragment') === 'inbox-conversation'
+      const fragment = request.headers.get('X-STX-Deferred-Fragment')
+      if (fragment?.startsWith('inbox-list-') || fragment === 'inbox-unavailable') input.listFragments.push(fragment)
+      if (fragment === 'inbox-conversation'
         && ++input.threadFragmentRequests === 1)
         return new Response(null, { status: 503 })
       if (url.pathname === '/api/postline/inbox') {
@@ -2645,7 +2647,10 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
         const showingArchived = url.searchParams.get('status') === 'archived'
         if (provider === 'bluesky')
           await new Promise(resolve => { input.finishFirstFilter = resolve })
-        return ok({ conversations: conversations.filter(item => archived.has(item.id) === showingArchived && (!provider || item.provider === provider)) })
+        return ok({
+          conversations: conversations.filter(item => archived.has(item.id) === showingArchived && (!provider || item.provider === provider)),
+          providers: { unavailable: [{ provider: 'instagram', reason: 'Fixture unavailable reason' }] },
+        })
       }
       if (url.pathname === '/api/postline/inbox/thread') {
         const id = Number(url.searchParams.get('conversation_id'))
@@ -2717,6 +2722,11 @@ async function checkInboxRequestOwnership(cdp: Cdp): Promise<void> {
     await waitUntil('Inbox leaves the conversation controls out until selection', () => evaluate<boolean>(cdp, `
       ${threadPanel}?.getAttribute('data-stx-fragment') === 'request:inbox-conversation'
         && !${thread} && !${editor} && window.directMessageFixture.threadFragmentRequests === 0`), 5_000)
+    if (production) {
+      await waitUntil('Inbox requests conversation rows and the notice when the response supplies them', () => evaluate<boolean>(cdp, `
+        ${aside}.innerText.includes('First conversation') && ${aside}.innerText.includes('Fixture unavailable reason')
+          && window.directMessageFixture.listFragments.slice().sort().join() === 'inbox-list-results,inbox-unavailable'`), 5_000)
+    }
     await activate(entry('First conversation'))
     await waitUntil('Inbox offers a retry when the selected conversation controls fail to load', () => evaluate<boolean>(cdp, `
       Boolean((${retry})?.getClientRects().length) && !${thread}
@@ -5630,6 +5640,13 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       title: spanishWorkspace ? 'Aún no hay publicaciones en tu cronología' : 'No posts in your feed yet',
       loading: spanishWorkspace ? 'Cargando cronología' : 'Loading timeline',
       data: { connected: true, items: [] },
+    },
+    {
+      route: 'inbox', path: '/api/postline/inbox', fragments: ['inbox-list-results', 'inbox-unavailable', 'inbox-conversation'],
+      stateFragment: 'inbox-list-state',
+      title: spanishWorkspace ? 'Conecta una red para leer mensajes' : 'Connect a network to read messages',
+      loading: spanishWorkspace ? 'Cargando conversaciones' : 'Loading conversations',
+      data: { conversations: [] },
     },
     {
       route: 'listening', path: '/api/postline/listening',

@@ -69,44 +69,50 @@ export const errorStateText = workspaceErrorStateText
           </header>
 
           <WorkspaceListSkeleton :show="loading()" label="{{ inboxText.loadingConversations }}" />
-          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="conversationError() && !loading()" title="{{ inboxText.couldNotLoadConversations }}" :message="conversationError()" @retry="retryWorkspaceRequest(conversationsHeading.current, loadConversations)" />
-          <EmptyState :show="showEmptyList()" variant="bare" :title="connectedCount() || xInbox().accounts.length ? copy.noConversations : copy.connectNetwork" :description="connectedCount() || xInbox().accounts.length ? copy.syncLatest : copy.supportedNetworks">
-            <a class="text-info text-ui underline" href="/settings?pane=channels" data-stx-link data-no-router :show="!connectedCount() && !xInbox().accounts.length">{{ inboxText.openChannels }}</a>
-            <Button variant="secondary" size="sm" :show="connectedCount() && providerFilter() !== 'twitter'" :loading="syncing()" :label="syncing() ? copy.syncing : copy.sync" @click="runSync">{{ inboxText.sync }}</Button>
-          </EmptyState>
+          <WorkspaceDeferredContent name="inbox-list-state" :active="inboxSection() === 'messages' && !loading() && (Boolean(conversationError()) || showEmptyList())">
+            <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="conversationError() && !loading()" title="{{ inboxText.couldNotLoadConversations }}" :message="conversationError()" @retry="retryWorkspaceRequest(conversationsHeading.current, loadConversations)" />
+            <EmptyState :show="showEmptyList()" variant="bare" :title="connectedCount() || xInbox().accounts.length ? copy.noConversations : copy.connectNetwork" :description="connectedCount() || xInbox().accounts.length ? copy.syncLatest : copy.supportedNetworks">
+              <a class="text-info text-ui underline" href="/settings?pane=channels" data-stx-link data-no-router :show="!connectedCount() && !xInbox().accounts.length">{{ inboxText.openChannels }}</a>
+              <Button variant="secondary" size="sm" :show="connectedCount() && providerFilter() !== 'twitter'" :loading="syncing()" :label="syncing() ? copy.syncing : copy.sync" @click="runSync">{{ inboxText.sync }}</Button>
+            </EmptyState>
+          </WorkspaceDeferredContent>
 
-          <div class="overflow-y-auto max-h-80 lg:max-h-[32rem] divide-line divide-y" x-show="!loading() && conversations().length">
-            <div x-for="conversation in conversations()" :key="conversation.id">
-              <WorkspaceActionButton :aria-current="conversation.id === activeId() ? 'true' : 'false'" :data-unread="conversation.id !== activeId() && conversation.unreadCount > 0" @click="openConversation(conversation.id)">
-                <span class="flex gap-2 items-center">
-                  <NetworkChip :provider="conversation.provider" size="small" />
-                  <span class="flex-1 min-w-0">
-                    <span class="flex gap-2 items-center justify-between">
-                      <strong class="text-ink text-ui truncate" :text="conversation.participantName || conversation.participantHandle"></strong>
-                      <time class="shrink-0 text-muted text-xs" :datetime="conversation.lastMessageAt" :text="relativeTime(conversation.lastMessageAt, { formatter: elapsed })"></time>
+          <WorkspaceDeferredContent name="inbox-list-results" revealAfterLoad :active="inboxSection() === 'messages' && !loading() && conversations().length > 0">
+            <div class="overflow-y-auto max-h-80 lg:max-h-[32rem] divide-line divide-y" x-show="!loading() && conversations().length">
+              <div x-for="conversation in conversations()" :key="conversation.id">
+                <WorkspaceActionButton :aria-current="conversation.id === activeId() ? 'true' : 'false'" :data-unread="conversation.id !== activeId() && conversation.unreadCount > 0" @click="openConversation(conversation.id)">
+                  <span class="flex gap-2 items-center">
+                    <NetworkChip :provider="conversation.provider" size="small" />
+                    <span class="flex-1 min-w-0">
+                      <span class="flex gap-2 items-center justify-between">
+                        <strong class="text-ink text-ui truncate" :text="conversation.participantName || conversation.participantHandle"></strong>
+                        <time class="shrink-0 text-muted text-xs" :datetime="conversation.lastMessageAt" :text="relativeTime(conversation.lastMessageAt, { formatter: elapsed })"></time>
+                      </span>
+                      <span class="block mt-0.5 text-muted text-xs truncate" :text="previewFor(conversation)"></span>
                     </span>
-                    <span class="block mt-0.5 text-muted text-xs truncate" :text="previewFor(conversation)"></span>
+                    <span class="grid place-items-center shrink-0 px-1.5 h-5 min-w-5 font-semibold text-on-solid text-xs bg-net-bluesky rounded-full" x-show="conversation.unreadCount > 0" :text="String(conversation.unreadCount)"></span>
                   </span>
-                  <span class="grid place-items-center shrink-0 px-1.5 h-5 min-w-5 font-semibold text-on-solid text-xs bg-net-bluesky rounded-full" x-show="conversation.unreadCount > 0" :text="String(conversation.unreadCount)"></span>
-                </span>
-              </WorkspaceActionButton>
+                </WorkspaceActionButton>
+              </div>
+              <div :show="nextOffset() !== null">
+                <Button variant="ghost" size="sm" fullWidth="true" :loading="loadingMore()" :label="loadingMore() ? copy.loading : copy.moreConversations" @click="loadMoreConversations">{{ inboxText.moreConversations }}</Button>
+              </div>
             </div>
-            <div :show="nextOffset() !== null">
-              <Button variant="ghost" size="sm" fullWidth="true" :loading="loadingMore()" :label="loadingMore() ? copy.loading : copy.moreConversations" @click="loadMoreConversations">{{ inboxText.moreConversations }}</Button>
-            </div>
-          </div>
+          </WorkspaceDeferredContent>
         </Card>
 
-        <section class="p-4 bg-panel border border-line rounded-2xl shadow-sm" x-show="unavailable().length">
-          <h2 class="m-0 font-semibold text-ink text-sm">{{ inboxText.notAvailable }}</h2>
-          <p class="m-0 mt-1 text-muted text-xs">{{ inboxText.unavailableDescription }}</p>
-          <ul class="grid gap-2 m-0 mt-3 p-0 list-none">
-            <li class="grid gap-0.5" x-for="entry in unavailable()">
-              <strong class="text-ink text-xs" :text="providerLabel(entry.provider)"></strong>
-              <span class="leading-4 text-muted text-xs" :text="entry.reason"></span>
-            </li>
-          </ul>
-        </section>
+        <WorkspaceDeferredContent name="inbox-unavailable" :active="inboxSection() === 'messages' && unavailable().length > 0">
+          <section class="p-4 bg-panel border border-line rounded-2xl shadow-sm" x-show="unavailable().length">
+            <h2 class="m-0 font-semibold text-ink text-sm">{{ inboxText.notAvailable }}</h2>
+            <p class="m-0 mt-1 text-muted text-xs">{{ inboxText.unavailableDescription }}</p>
+            <ul class="grid gap-2 m-0 mt-3 p-0 list-none">
+              <li class="grid gap-0.5" x-for="entry in unavailable()">
+                <strong class="text-ink text-xs" :text="providerLabel(entry.provider)"></strong>
+                <span class="leading-4 text-muted text-xs" :text="entry.reason"></span>
+              </li>
+            </ul>
+          </section>
+        </WorkspaceDeferredContent>
       </aside>
 
       <section class="flex overflow-hidden flex-col min-h-[34rem] bg-panel border border-line rounded-2xl shadow-sm" aria-label="{{ inboxText.conversation }}" ref="conversationRegion" tabindex="-1">
