@@ -29,7 +29,7 @@ import { spawnOwnedProcess } from '@stacksjs/cli/owned-process'
 import { auditPage, click as clickControl, closeSharedBrowsers, launch } from '@stacksjs/testing/browser'
 import { nextPostingSlot } from '../app/Support/Social/posting-slots'
 import { CHANNELS_PATH, CLEANUP_PATH } from '../app/Support/settings-paths'
-import { wallTimeInZone } from '../app/Support/time'
+import { instantFromWallTime, wallTimeInZone } from '../app/Support/time'
 import { shareComposerPath } from '../resources/functions/composer-share'
 import { startClamavFixture } from '../tests/support/clamav-fixture'
 
@@ -3830,6 +3830,27 @@ async function checkPhoneNavigation(cdp: Cdp): Promise<void> {
   await waitUntil('The agenda replaces the month grid', () => evaluate<boolean>(cdp, `
     document.querySelector('[aria-label="Monthly agenda"]').getClientRects().length > 0
       && !document.querySelector('[data-cal-cell]')?.getClientRects().length`), 5_000)
+  const zone = await evaluate<string>(cdp, `(async () => {
+    const response = await fetch('/api/postline/bootstrap')
+    if (!response.ok) throw new Error('Could not read the workspace timezone for the agenda fixture.')
+    return (await response.json()).data.workspace.timezone
+  })()`)
+  // Match the workspace's calendar date even when the browser is still in
+  // the previous month. Seed here so a long suite cannot age the fixture.
+  const today = wallTimeInZone(new Date(), zone).slice(0, 10)
+  const anchor = new Date(`${today}T00:00:00Z`)
+  const nextMonth = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() + 1, 15)).toISOString().slice(0, 10)
+  const upcoming = instantFromWallTime(`${nextMonth} 12:00:00`, zone)
+  if (!upcoming) throw new Error('Could not schedule the agenda fixture in the workspace timezone.')
+  await evaluate(cdp, `(async () => {
+    const scheduled_at = ${JSON.stringify(upcoming.toISOString().slice(0, 19).replace('T', ' '))}
+    for (let index = 1; index <= 4; index++) {
+      const scheduled = await fetch('/api/postline/queue', { method: 'POST', body: new URLSearchParams({ text: 'Phone agenda fixture ' + index, providers: 'bluesky', scheduled_at }) })
+      if (!scheduled.ok) throw new Error('Could not create the agenda fixture: ' + await scheduled.text())
+    }
+  })()`)
+  await waitUntil('The agenda is on the workspace’s current month', () => evaluate<boolean>(cdp, `
+    Boolean(document.querySelector('[aria-label="Monthly agenda"] time[aria-current="date"][datetime=${JSON.stringify(today)}]'))`), 5_000)
   await evaluate(cdp, `document.querySelector('[aria-label="Queue calendar"] button[aria-label="Next month"]').click()`)
   await waitUntil('All posts scheduled on the same day are available in the agenda', () => evaluate<boolean>(cdp, `
     [...document.querySelectorAll('[aria-label="Monthly agenda"] a')].filter(link => link.textContent.includes('Phone agenda fixture')).length === 4`), 5_000)
@@ -6427,6 +6448,17 @@ async function checkSpanishSettings(cdp: Cdp): Promise<void> {
   const general = `${settings}.querySelector('[data-settings-pane=general]')`
   const workspaceName = `${general}.querySelector('[data-setting=workspace-name] input')`
   const tab = (pane: string) => `${settings}.querySelector('[data-settings-item=${pane}]')`
+  await waitUntil('Spanish Settings shows its navigation', () => evaluate<boolean>(cdp, `
+    Boolean(${tab('deletion')}?.getClientRects().length)
+  `), 5_000)
+  await evaluate(cdp, `${tab('deletion')}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('Spanish Settings selects Cleanup before reload', () => evaluate<boolean>(cdp, `
+    ${tab('deletion')}?.getAttribute('aria-selected') === 'true'
+  `), 5_000)
+  const restored = await auditPage(`${site}/settings`, { cdp })
+  for (const error of restored.errors) fail('settings', 'Spanish reload', error)
+  for (const request of restored.failed) fail('settings', 'Spanish reload', request)
   await waitUntil('Spanish Settings restores the last visited pane', () => evaluate<boolean>(cdp, `
     ${tab('deletion')}?.getAttribute('aria-selected') === 'true'
       && Boolean(${tab('general')}?.getClientRects().length)
@@ -7364,12 +7396,6 @@ async function checkWorkspace(cdp: Cdp): Promise<void> {
   const fixturesReady = await evaluate<string>(cdp, `(async () => {
     const draft = await fetch('/api/postline/queue', { method: 'POST', body: new URLSearchParams({ text: 'A draft for the keyboard smoke test', providers: 'bluesky' }) })
     if (!draft.ok) return 'could not create the queue fixture: ' + await draft.text()
-    const current = new Date()
-    const upcoming = new Date(current.getFullYear(), current.getMonth() + 1, 15, 12).toISOString().slice(0, 19).replace('T', ' ')
-    for (let index = 1; index <= 4; index++) {
-      const scheduled = await fetch('/api/postline/queue', { method: 'POST', body: new URLSearchParams({ text: 'Phone agenda fixture ' + index, providers: 'bluesky', scheduled_at: upcoming }) })
-      if (!scheduled.ok) return 'could not create the agenda fixture: ' + await scheduled.text()
-    }
     return 'ok'
   })()`)
   if (fixturesReady !== 'ok') throw new Error(fixturesReady)
