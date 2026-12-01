@@ -103,6 +103,14 @@ export default defineModel({
       validation: { rule: schema.boolean() },
       factory: () => false,
     },
+    /** Threads: connected while Cleanup asked for `threads_delete` (#291). */
+    threadsDeleteConsent: {
+      required: false,
+      hidden: true,
+      default: false,
+      validation: { rule: schema.boolean() },
+      factory: () => false,
+    },
     /** Private pagination checkpoints for the account's X message event stream. */
     twitterDmState: {
       required: false,

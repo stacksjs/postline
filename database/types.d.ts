@@ -1919,6 +1919,7 @@ declare module '@stacksjs/database' {
       access_token: string
       refresh_token: string
       twitter_dm_consent: number
+      threads_delete_consent: number
       twitter_dm_state: string
       instagram_page_id: string
       insights_access_token: string

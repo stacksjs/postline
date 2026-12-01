@@ -1,5 +1,6 @@
 import { describe, expect, spyOn, test } from 'bun:test'
 import { db } from '@stacksjs/database'
+import { networkApps } from '../../app/Services/NetworkAppService'
 import { ThreadsApiError, ThreadsDriver } from '../../app/Services/Social/Drivers/ThreadsDriver'
 import { upsertIdentityRow } from '../../app/Services/Social/identities'
 import { ensureAccount } from '../../app/Services/Social/support'
@@ -350,7 +351,9 @@ describe('a network with a daily cap', () => {
     const handle = 'postline-threads-delete-fixture'
     const externalId = '204804'
     const connection = { handle, external_id: externalId, auth_status: 'connected' as const }
-    const identity = await upsertIdentityRow('threads', { externalId }, { ...connection, access_token: 'publishing-fixture-token' })
+    await networkApps.save('threads', { clientId: 'threads-client', clientSecret: 'threads-secret', threadsCleanup: true })
+    // Connected with Cleanup on, so Postline expects the grant (#291).
+    const identity = await upsertIdentityRow('threads', { externalId }, { ...connection, access_token: 'publishing-fixture-token', threads_delete_consent: true })
     const accountId = await ensureAccount()
     const uri = '204805'
     const post = await database.insertInto('posts').values({
@@ -369,14 +372,17 @@ describe('a network with a daily cap', () => {
       await expect(postPurge.purge({ ...scope, previewToken: preview.previewToken, confirmation: 'wrong' })).rejects.toThrow()
       expect(remove).not.toHaveBeenCalled()
 
+      // Meta refuses: the grant was declined at consent or removed since.
       const denied = await postPurge.purge({ ...scope, previewToken: preview.previewToken, confirmation: preview.confirmation })
       expect(denied).toMatchObject({ deleted: 0, failed: 1 })
-      expect(denied.providers[0]?.errors).toContain(workspaceLocale === 'es'
-        ? `${uri}: Habilita threads_delete en tu aplicación de Meta y el permiso de Limpieza de Threads en Canales. Después, vuelve a conectar esta cuenta.`
-        : `${uri}: Enable threads_delete in your Meta app and Threads Cleanup permission in Channels, then reconnect this Threads account.`)
+      expect(denied.providers[0]?.errors).toContain(`${uri}: ${workspaceCleanupErrors.threadsDeletePermission}`)
       expect(await database.selectFrom('post_targets').select('id').where('id', '=', target.id).executeTakeFirst()).toEqual({ id: target.id })
 
-      await upsertIdentityRow('threads', { externalId }, { ...connection, access_token: 'deletion-fixture-token' })
+      // The next preview asks for the reconnect before anything is approved.
+      const blocked = await postPurge.preview(scope)
+      expect(blocked.providers[0]).toMatchObject({ matched: 0, skippedReason: workspaceCleanupErrors.threadsDeletePermission })
+
+      await upsertIdentityRow('threads', { externalId }, { ...connection, access_token: 'deletion-fixture-token', threads_delete_consent: true })
       const retry = await postPurge.preview(scope)
       expect((await postPurge.purge({ ...scope, previewToken: retry.previewToken, confirmation: retry.confirmation })).deleted).toBe(1)
       expect(remove.mock.calls).toEqual([
@@ -387,9 +393,34 @@ describe('a network with a daily cap', () => {
     }
     finally {
       remove.mockRestore()
+      await networkApps.clear('threads')
       await database.deleteFrom('purge_runs').where('provider', '=', 'threads').where('handle', '=', handle).execute()
       await database.deleteFrom('post_targets').where('id', '=', target.id).execute()
       await database.deleteFrom('posts').where('id', '=', post.id).execute()
+      await database.deleteFrom('social_identities').where('id', '=', identity.id).execute()
+    }
+  })
+
+  test('Threads Cleanup preview names the missing grant before anything is approved', async () => {
+    const database = db as any
+    const externalId = '204806'
+    const identity = await upsertIdentityRow('threads', { externalId }, {
+      handle: 'postline-threads-grant-fixture', external_id: externalId, auth_status: 'connected', access_token: 'fixture', threads_delete_consent: false,
+    })
+    const remove = spyOn(ThreadsDriver.prototype, 'deletePost')
+    const scope = { providers: ['threads' as const], identityIds: [Number(identity.id)], scope: 'tracked' as const }
+    try {
+      // Cleanup off in Channels.
+      expect((await postPurge.preview(scope)).providers[0]).toMatchObject({ connected: false, skippedReason: workspaceCleanupErrors.threadsDeletePermission })
+      // Cleanup on, but this account connected before it was.
+      await networkApps.save('threads', { clientId: 'threads-client', clientSecret: 'threads-secret', threadsCleanup: true })
+      expect((await postPurge.preview(scope)).providers[0]).toMatchObject({ connected: false, skippedReason: workspaceCleanupErrors.threadsDeletePermission })
+      expect(remove).not.toHaveBeenCalled()
+    }
+    finally {
+      remove.mockRestore()
+      await networkApps.clear('threads')
+      await database.deleteFrom('purge_runs').where('provider', '=', 'threads').where('handle', '=', 'postline-threads-grant-fixture').execute()
       await database.deleteFrom('social_identities').where('id', '=', identity.id).execute()
     }
   })

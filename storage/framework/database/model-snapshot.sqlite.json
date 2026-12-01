@@ -2213,6 +2213,15 @@
               "api",
               "browser"
             ]
+          },
+          {
+            "name": "threads_delete_consent",
+            "type": "boolean",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": true,
+            "defaultValue": false
           }
         ],
         "indexes": [
@@ -4499,7 +4508,7 @@
       }
     ]
   },
-  "hash": "ee34cda3475fc4e8f96a09967bd5370a8247c32f8e7dd183fde6e4274d78ecf3",
+  "hash": "c893aa918e4711cef536ad067e65d02cf6d68376e721d31a26c64b76df74e14b",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-01T01:12:50.128Z"
+  "updatedAt": "2026-12-01T01:46:02.997Z"
 }

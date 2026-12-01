@@ -1,5 +1,6 @@
 import { describe, expect, spyOn, test } from 'bun:test'
 import { db } from '@stacksjs/database'
+import { networkApps } from '../../app/Services/NetworkAppService'
 import { bluesky } from '../../app/Services/Social/BlueskyService'
 import { crosspost } from '../../app/Services/Social/CrosspostService'
 import { MastodonDriver } from '../../app/Services/Social/Drivers/MastodonDriver'
@@ -155,8 +156,10 @@ test('an unavailable Bluesky attachment gives recovery guidance in the workspace
 
 test('Threads cleanup points to the localized tracked-posts option', async () => {
   const handle = 'postline-cleanup-guidance'
+  // An account that can delete (#291), so the scope is what the preview explains.
+  await networkApps.save('threads', { clientId: 'threads-client', clientSecret: 'threads-secret', threadsCleanup: true })
   const identity = await upsertIdentityRow('threads', { handle }, {
-    handle, external_id: '204803', auth_status: 'connected', access_token: 'fixture',
+    handle, external_id: '204803', auth_status: 'connected', access_token: 'fixture', threads_delete_consent: true,
   })
   try {
     const preview = await postPurge.preview({ providers: ['threads'], identityIds: [Number(identity.id)], scope: 'all' })
@@ -170,6 +173,7 @@ test('Threads cleanup points to the localized tracked-posts option', async () =>
   }
   finally {
     await db.deleteFrom('social_identities').where('id', '=', Number(identity.id)).execute()
+    await networkApps.clear('threads')
   }
 })
 

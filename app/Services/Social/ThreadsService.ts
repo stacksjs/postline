@@ -30,6 +30,7 @@ type SocialIdentityRow = {
   token_expires_at?: string | null
   account_id?: number | null
   social_driver_id?: number | null
+  threads_delete_consent?: boolean | number | null
 }
 
 type SocialDriverRow = {
@@ -168,6 +169,7 @@ export class ThreadsService {
       threadsUserId: account.threadsUserId,
       username: account.username,
       expiresIn: longLived.expiresIn,
+      deleteConsent: cfg.scopes.includes('threads_delete'),
     })
     return this.publicIdentity(identity)
   }
@@ -193,7 +195,8 @@ export class ThreadsService {
       accessToken = account.accessToken
     }
 
-    const identity = await this.saveSession({ accessToken, threadsUserId, username }, { revive: options.revive ?? true })
+    // An environment token's grants are the owner's to declare.
+    const identity = await this.saveSession({ accessToken, threadsUserId, username, deleteConsent: cfg.scopes.includes('threads_delete') }, { revive: options.revive ?? true })
     return this.publicIdentity(identity)
   }
 
@@ -305,6 +308,10 @@ export class ThreadsService {
    */
   async purgeAdapter(identityId?: number | null): Promise<ProviderPurgeAdapter> {
     const identity = await this.requireIdentity(identityId)
+    // Meta grants `threads_delete` only to a sign-in that asked for it. Say
+    // so at preview, before the owner approves a run that cannot delete.
+    if (!(await networkApps.credentials('threads')).threadsCleanup || !Number(identity.threads_delete_consent ?? 0))
+      throw new UserFacingError(workspaceCleanupErrors.threadsDeletePermission)
     const credentials = {
       handle: identity.handle,
       did: identity.external_id || undefined,
@@ -323,9 +330,11 @@ export class ThreadsService {
           await this.driver.deletePost(credentials, ref)
         }
         catch (error) {
-          if (explainNetworkError('threads', error, 'delete').kind === 'permission')
-            throw new UserFacingError(workspaceCleanupErrors.threadsDeletePermission)
-          throw error
+          if (explainNetworkError('threads', error, 'delete').kind !== 'permission') throw error
+          // The grant was declined at consent or removed in Meta since. The
+          // next preview asks for a reconnect instead of trying again.
+          await database.updateTable('social_identities').set({ threads_delete_consent: false, updated_at: now() }).where('id', '=', identity.id).execute()
+          throw new UserFacingError(workspaceCleanupErrors.threadsDeletePermission)
         }
       },
     }
@@ -419,7 +428,7 @@ export class ThreadsService {
    * id: reconnecting an account refreshes its row, a different one is added.
    */
   private async saveSession(
-    input: { accessToken: string, threadsUserId: string, username?: string, expiresIn?: number },
+    input: { accessToken: string, threadsUserId: string, username?: string, expiresIn?: number, deleteConsent?: boolean },
     options: { revive?: boolean } = {},
   ): Promise<SocialIdentityRow> {
     const accountId = await ensureAccount()
@@ -437,6 +446,7 @@ export class ThreadsService {
       token_expires_at: expiresAt(input.expiresIn),
       account_id: accountId,
       social_driver_id: driver.id,
+      threads_delete_consent: Boolean(input.deleteConsent),
     }, { revive: options.revive })
   }
 
