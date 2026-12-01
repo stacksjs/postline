@@ -13,6 +13,7 @@ type MetricsSource = Extract<SocialMetricsDriver['provider'], 'linkedin' | 'inst
 
 export type PublishedMetricTarget = {
   id: number
+  social_identity_id: number | null
   remote_uri: string | null
   remote_cid: string | null
   metrics: string | null
@@ -23,7 +24,7 @@ export function publishedMetricTargets(provider: SocialMetricsDriver['provider']
   return db.selectFrom('post_targets')
     .innerJoin('posts', 'posts.id', '=', 'post_targets.post_id')
     .select([
-      'post_targets.id', 'post_targets.remote_uri', 'post_targets.remote_cid', 'post_targets.metrics',
+      'post_targets.id', 'post_targets.social_identity_id', 'post_targets.remote_uri', 'post_targets.remote_cid', 'post_targets.metrics',
       raw`COALESCE(post_targets.published_at, posts.published_at) AS sent_at`,
     ])
     .where('post_targets.provider', '=', provider)

@@ -18,6 +18,7 @@ import { ensureAccount as ensureWorkspaceAccount } from './support'
 import { classifyFailure } from '../../Support/Social/retry'
 import { workspaceText } from '../../Support/Localization/workspace'
 import { describeNetworkError } from '../../Support/Social/network-errors'
+import { saveTargetEngagement } from './save-target-engagement'
 import { publishedMetricTargets } from './sync-connected-metrics'
 import type { PublishedMetricTarget } from './sync-connected-metrics'
 
@@ -444,21 +445,31 @@ export class BlueskyService {
       const byUri = new Map(metrics.map(item => [item.uri, item]))
       for (const target of chunk) {
         const counts = byUri.get(String(target.remote_uri))
-        // Bluesky answers only for posts that still exist. One missing from
-        // the answer was deleted, so its numbers leave the totals (#116).
+        // A missing post leaves the totals when the saved snapshot still
+        // matches the one this request checked (#116).
         if (!counts) {
-          if (target.metrics) await database.updateTable('post_targets').set({ metrics: null }).where('id', '=', target.id).execute()
+          if (target.metrics) {
+            await database.updateTable('post_targets').set({ metrics: null })
+              .where('id', '=', target.id)
+              .where('status', '=', 'published')
+              .where('social_identity_id', target.social_identity_id === null ? 'is' : '=', target.social_identity_id)
+              .where('remote_uri', '=', target.remote_uri)
+              .where('remote_cid', target.remote_cid === null ? 'is' : '=', target.remote_cid)
+              .where('metrics', '=', target.metrics)
+              .execute()
+          }
           continue
         }
-        await database.updateTable('post_targets').set({
-          metrics: JSON.stringify({
-            likes: counts.likeCount,
-            reposts: counts.repostCount,
-            replies: counts.replyCount,
-            syncedAt: now(),
-          }),
-        }).where('id', '=', target.id).execute()
-        synced += 1
+        if (await saveTargetEngagement({
+          id: target.id,
+          identityId: target.social_identity_id,
+          uri: target.remote_uri,
+          cid: target.remote_cid,
+        }, {
+          likes: counts.likeCount,
+          reposts: counts.repostCount,
+          replies: counts.replyCount,
+        }, now())) synced++
       }
     }
 

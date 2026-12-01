@@ -85,6 +85,30 @@ test('Bluesky refreshes each account’s latest delivery even when another accou
       ['test-frequent-metrics.example', [legacy]],
       ['test-occasional-metrics.example', [older]],
     ]))
+
+    const legacyPost = posts.at(-1)!
+    const replacement = 'at://did:plc:fixture/app.bsky.feed.post/replacement'
+    metrics.mockImplementation(async (_credentials, uris) => {
+      if (uris.includes(legacy)) {
+        await database.updateTable('post_targets').set({ remote_uri: replacement, metrics: '{"likes":12}' })
+          .where('post_id', '=', legacyPost).execute()
+      }
+      return uris.map(uri => ({ uri, likeCount: 3, repostCount: 1, replyCount: 0 }))
+    })
+    expect(await bluesky.syncMetrics(1)).toEqual({ synced: 1 })
+    const replaced = await database.selectFrom('post_targets').select(['metrics']).where('post_id', '=', legacyPost).executeTakeFirst()
+    expect(JSON.parse(replaced.metrics)).toEqual({ likes: 12 })
+
+    metrics.mockImplementation(async (_credentials, uris) => {
+      if (uris.includes(replacement)) {
+        await database.updateTable('post_targets').set({ metrics: '{"likes":15}' }).where('post_id', '=', legacyPost).execute()
+        return []
+      }
+      return uris.map(uri => ({ uri, likeCount: 3, repostCount: 1, replyCount: 0 }))
+    })
+    expect(await bluesky.syncMetrics(1)).toEqual({ synced: 1 })
+    const newerCounts = await database.selectFrom('post_targets').select(['metrics']).where('post_id', '=', legacyPost).executeTakeFirst()
+    expect(JSON.parse(newerCounts.metrics)).toEqual({ likes: 15 })
   }
   finally {
     resolve.mockRestore()
@@ -143,6 +167,7 @@ describe('Mastodon engagement sync', () => {
       const second = await published(secondAccount, secondHost, '41')
       const older = await published(firstAccount, firstHost, '42', true)
       let refuseSecond = false
+      let replaceFirst = false
       globalThis.fetch = (async (input, init) => {
         const request = new Request(input, init)
         const url = new URL(request.url)
@@ -150,6 +175,9 @@ describe('Mastodon engagement sync', () => {
           throw new Error('Unexpected request during Mastodon metrics test')
         requests.push({ origin: url.origin, ids: url.searchParams.getAll('id[]'), authorization: request.headers.get('authorization') })
         if (url.origin === secondHost && refuseSecond) return Response.json({ error: 'Missing read scope' }, { status: 403 })
+        if (url.origin === firstHost && replaceFirst)
+          await database.updateTable('post_targets').set({ remote_cid: '44', metrics: '{"likes":42}' })
+            .where('post_id', '=', first).execute()
         return Response.json([{ id: '41', favourites_count: url.origin === firstHost ? 4 : 9, reblogs_count: 1, replies_count: 2 }])
       }) as typeof fetch
 
@@ -180,6 +208,11 @@ describe('Mastodon engagement sync', () => {
         errors: [{ provider: 'mastodon', explanation: expect.stringContaining(workspaceNetworkErrors.actions.metrics.verb) }],
       })
       expect(await metrics(second)).toMatchObject({ likes: 9, reposts: 1, replies: 2 })
+
+      refuseSecond = false
+      replaceFirst = true
+      expect(await mastodon.syncMetrics(1)).toEqual({ synced: 1 })
+      expect(await metrics(first)).toEqual({ likes: 42 })
     }
     finally {
       globalThis.fetch = realFetch

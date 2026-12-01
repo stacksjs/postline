@@ -14,6 +14,7 @@ import { exceedsLimit } from '../../Support/Social/count-text'
 import { ensureAccount, now, uuid } from './support'
 import { describeNetworkError, explainNetworkError } from '../../Support/Social/network-errors'
 import { classifyFailure } from '../../Support/Social/retry'
+import { saveTargetEngagement } from './save-target-engagement'
 import { publishedMetricTargets } from './sync-connected-metrics'
 import type { PublishedMetricTarget } from './sync-connected-metrics'
 
@@ -265,7 +266,7 @@ export class MastodonService {
 
       const referenced = targets.flatMap((target) => {
         const remoteId = target.remote_cid || target.remote_uri
-        return remoteId ? [{ id: target.id, remoteId }] : []
+        return remoteId ? [{ target, remoteId }] : []
       })
       if (!referenced.length) continue
 
@@ -280,15 +281,17 @@ export class MastodonService {
 
       const byRemote = new Map(counts.map(count => [count.uri, count]))
       const syncedAt = now()
-      for (const target of referenced) {
-        const count = byRemote.get(target.remoteId)
+      for (const { target, remoteId } of referenced) {
+        const count = byRemote.get(remoteId)
         // A private post can be omitted when a token lacks read access.
         // Keep its last measured counts until the server answers again.
         if (!count) continue
-        const updated = await database.updateTable('post_targets').set({
-          metrics: JSON.stringify({ likes: count.likes, reposts: count.reposts, replies: count.replies, syncedAt }),
-        }).where('id', '=', target.id).where('status', '=', 'published').returning('id').executeTakeFirst()
-        if (updated) synced++
+        if (await saveTargetEngagement({
+          id: target.id,
+          identityId: target.social_identity_id,
+          uri: target.remote_uri,
+          cid: target.remote_cid,
+        }, { likes: count.likes, reposts: count.reposts, replies: count.replies }, syncedAt)) synced++
       }
     }
 

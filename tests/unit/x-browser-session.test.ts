@@ -6,7 +6,7 @@ import { createTwitterBrowserSession, listTwitterBrowserSessions, localTwitterPr
 import { TwitterBrowserPurgeService } from '../../app/Services/Social/TwitterBrowserPurgeService'
 import { browserThreadAccounts, upsertIdentityRow } from '../../app/Services/Social/identities'
 import { ensureAccount } from '../../app/Services/Social/support'
-import { workspaceLocale, workspaceXBrowserErrors } from '../../app/Support/Localization/workspace'
+import { workspaceLocale, workspaceQueueErrors, workspaceXBrowserErrors } from '../../app/Support/Localization/workspace'
 import { inspectXPage, removeXBrowserProfile } from '../../resources/functions/x-browser-session'
 import { inspectXComposer } from '../../resources/assets/scripts/x-composer-health'
 
@@ -407,7 +407,7 @@ describe('X session browser reads', () => {
       }).returning('id').executeTakeFirstOrThrow()
 
       const observed = { id: '32107814', authorHandle: handle, body: 'The X-specific text', postedAt }
-      await expect(postQueue.linkXBrowserPost(Number(target.id), { ...observed, body: 'Shared text' })).rejects.toThrow('does not match')
+      await expect(postQueue.linkXBrowserPost(Number(target.id), { ...observed, body: 'Shared text' })).rejects.toThrow(workspaceQueueErrors.xWrongPost)
       expect(await postQueue.linkXBrowserPost(Number(target.id), observed)).toEqual({ url: `https://x.com/${handle}/status/32107814` })
       const settled = await db.selectFrom('post_targets').select(['status', 'social_identity_id', 'archived_account'])
         .where('id', '=', Number(target.id)).executeTakeFirstOrThrow()
@@ -446,7 +446,7 @@ describe('X session browser reads', () => {
     }
 
     try {
-      await expect(rememberTwitterBrowserHandle('https://x.com/fixture')).rejects.toThrow('Postline could not identify the signed-in X account.')
+      await expect(rememberTwitterBrowserHandle('https://x.com/fixture')).rejects.toThrow(workspaceXBrowserErrors.invalidHandle)
       await rememberTwitterBrowserHandle('postline_test')
       const own = await published('Postline_Test', '51', { likes: 9, views: 15 })
       const foreign = await published('other_user', '52', { likes: 8 })
@@ -454,7 +454,7 @@ describe('X session browser reads', () => {
         { id: '51', counts: { likes: 0, text: 'untrusted', views: -1 } },
         { id: '52', counts: { likes: 2 } },
       ]
-      await expect(saveTwitterBrowserMetrics('other_user', observed)).rejects.toThrow('Check the X browser sign-in')
+      await expect(saveTwitterBrowserMetrics('other_user', observed)).rejects.toThrow(workspaceXBrowserErrors.checkSignIn)
       expect(await saveTwitterBrowserMetrics('postline_test', observed)).toBe(1)
       expect(await metrics(own)).toMatchObject({ likes: 0, views: 15 })
       expect(await metrics(own)).not.toHaveProperty('text')
