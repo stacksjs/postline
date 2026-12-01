@@ -41,6 +41,27 @@ type SocialDriverRow = {
   character_limit: number
 }
 
+function storedInstance(identity: SocialIdentityRow): string | null {
+  const instance = identity.external_id
+  if (!instance) return null
+  try { normalizeInstance(instance) }
+  catch { return null }
+  return instance
+}
+
+function identityStatus(row: SocialIdentityRow): SocialIdentityRow {
+  if (isUsableIdentity(row) && !storedInstance(row))
+    return { ...row, auth_status: 'expired', external_id: null }
+  return row
+}
+
+function requireStoredInstance(identity: SocialIdentityRow): SocialIdentityRow & { external_id: string } {
+  const instance = storedInstance(identity)
+  if (!instance)
+    throw new UserFacingError(workspaceText('workspace.networkErrors.mastodonInboxReconnect'))
+  return { ...identity, external_id: instance }
+}
+
 export class MastodonService {
   private driver = new MastodonDriver()
 
@@ -58,7 +79,8 @@ export class MastodonService {
    */
   async status(preloaded?: { rows?: SocialIdentityRow[] }) {
     const rows = preloaded?.rows ?? await listIdentityRows<SocialIdentityRow>('mastodon', { statusOnly: true })
-    const identity = pickDefaultIdentity(rows)
+    const selected = pickDefaultIdentity(rows)
+    const identity = selected && identityStatus(selected)
     const cfg = this.config()
     const connected = identity?.auth_status === 'connected' && Boolean(identity.access_token)
 
@@ -74,7 +96,7 @@ export class MastodonService {
       canPublish: connected,
       requiresMedia: false,
       configuredFromEnv: Boolean(cfg.instance && cfg.accessToken),
-      accounts: rows.map(row => toPublicAccount(row, { isDefault: Number(row.id) === Number(identity?.id) })),
+      accounts: rows.map(row => toPublicAccount(identityStatus(row), { isDefault: Number(row.id) === Number(identity?.id) })),
     }
   }
 
@@ -85,7 +107,7 @@ export class MastodonService {
   /** The account a bare `mastodon` target publishes through, without connecting anything. */
   async defaultIdentityId(): Promise<number | null> {
     const identity = await findIdentityRow<SocialIdentityRow>('mastodon')
-    return isUsableIdentity(identity) ? Number(identity!.id) : null
+    return identity && isUsableIdentity(identity) && storedInstance(identity) ? Number(identity.id) : null
   }
 
   /** Disconnect one account: token dropped, row kept for its posts' history. */
@@ -342,12 +364,10 @@ export class MastodonService {
    */
   async dmIdentity(identityId?: number | null): Promise<{ identityId: number, instance: string, accessToken: string, handle: string }> {
     const identity = await this.requireIdentity(identityId)
-    if (!identity.external_id)
-      throw new UserFacingError(workspaceText('workspace.networkErrors.mastodonInboxReconnect'))
 
     return {
       identityId: Number(identity.id),
-      instance: String(identity.external_id),
+      instance: identity.external_id,
       accessToken: String(identity.access_token),
       handle: identity.handle,
     }
@@ -357,21 +377,21 @@ export class MastodonService {
    * The account to act as. A named account must be usable as-is; without a
    * name this is the default account, falling back to the `.env` token.
    */
-  private async requireIdentity(identityId?: number | null): Promise<SocialIdentityRow> {
+  private async requireIdentity(identityId?: number | null): Promise<SocialIdentityRow & { external_id: string }> {
     if (identityId) {
       const chosen = await findIdentityRow<SocialIdentityRow>('mastodon', identityId)
-      if (isUsableIdentity(chosen)) return chosen!
+      if (chosen && isUsableIdentity(chosen)) return requireStoredInstance(chosen)
       throw unavailableAccountError('Mastodon', chosen)
     }
 
     const existing = await findIdentityRow<SocialIdentityRow>('mastodon')
-    if (isUsableIdentity(existing)) return existing!
+    if (existing && isUsableIdentity(existing)) return requireStoredInstance(existing)
 
     const cfg = this.config()
     if (cfg.instance && cfg.accessToken) {
       const connected = await this.connectFromEnv({ revive: false })
       const identity = connected.id ? await findIdentityRow<SocialIdentityRow>('mastodon', connected.id) : undefined
-      if (identity?.access_token) return identity
+      if (identity?.access_token) return requireStoredInstance(identity)
     }
 
     throw new Error(workspaceText('workspace.networkErrors.connectBeforePublishing', { provider: 'Mastodon' }))
