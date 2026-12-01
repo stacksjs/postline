@@ -260,7 +260,7 @@ interface RunContext {
   preview?: CleanupPreviewAccount[]
   /** A background run's progress, updated after each deletion. */
   progress?: PurgeProgress
-  /** True once the owner asked a background run to stop. */
+  /** True when the run should stop issuing deletes. */
   cancelled?: () => boolean
 }
 
@@ -562,7 +562,9 @@ export class PurgeService {
       // on the same provider sequential (respecting per-network pacing and the
       // single desktop X WebKit bridge). Budget claims happen synchronously before
       // each delete so the global cap holds atomically across concurrent providers.
-      const perProvider = await Promise.all(providerTasks.map(async ({ provider, snapshots, accounts }) => {
+      let executionFailed = false
+      context.cancelled = () => executionFailed || Boolean(cancelled?.())
+      const tasks = providerTasks.map(async ({ provider, snapshots, accounts }) => {
         const out: PurgeProviderResult[] = []
         if (snapshots) {
           for (const snapshot of snapshots) {
@@ -581,8 +583,17 @@ export class PurgeService {
           out.push(await this.runProvider(provider, context, account))
         }
         return out
-      }))
-      results.push(...perProvider.flat())
+      })
+      // A local failure stops new deletes. Keep the lease through the writes
+      // and reconciliation already in flight on the other networks.
+      const perProvider = await Promise.allSettled(tasks.map(task => task.catch((error) => {
+        executionFailed = true
+        throw error
+      })))
+      for (const provider of perProvider) {
+        if (provider.status === 'rejected') throw provider.reason
+        results.push(...provider.value)
+      }
     }
 
     const matched = results.reduce((total, result) => total + result.matched, 0)
@@ -862,6 +873,7 @@ export class PurgeService {
           const retryMs = (error as { retryAfterMs?: number } | null)?.retryAfterMs
           const waitMs = this.deleteDelayMs === 0 ? 0 : Math.min(Math.max(Number(retryMs) || 5_000, 1_000), 30_000)
           if (waitMs > 0) await sleep(waitMs)
+          if (context.cancelled?.()) throw error
         }
       }
     }
@@ -944,7 +956,7 @@ export class PurgeService {
       }
     }
 
-    result.localRemoved = this.removeLocal(adapter.identityId, deleted)
+    result.localRemoved = await this.removeLocal(adapter.identityId, deleted)
 
     const status = !result.failed && !result.skippedReason ? 'completed' : result.deleted > 0 ? 'partial' : 'failed'
     await this.recordRun(result, context, status)
@@ -1052,7 +1064,7 @@ export class PurgeService {
    * post left with no targets at all (plus its media rows), and cached
    * timeline entries pointing at posts that no longer exist.
    */
-  private removeLocal(identityId: number, deleted: PurgeCandidate[]): number {
+  private removeLocal(identityId: number, deleted: PurgeCandidate[]): number | Promise<number> {
     if (!deleted.length) return 0
     return database.transaction((tx: typeof database) => {
       let removed = 0

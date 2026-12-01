@@ -4,7 +4,7 @@ import { ThreadsApiError, ThreadsDriver } from '../../app/Services/Social/Driver
 import { upsertIdentityRow } from '../../app/Services/Social/identities'
 import { ensureAccount } from '../../app/Services/Social/support'
 import { PurgeService, postPurge, PURGEABLE_PROVIDERS, purgeConfirmationFor, readPreviewToken } from '../../app/Services/Social/PurgeService'
-import { workspaceLocale } from '../../app/Support/Localization/workspace'
+import { workspaceCleanupErrors, workspaceLocale } from '../../app/Support/Localization/workspace'
 
 /**
  * Purge safeguards. The per-provider delete and enumeration calls moved into
@@ -266,6 +266,60 @@ describe('a run in the background', () => {
     expect(scheduled.deleted).toEqual([])
     expect((await settle(manual.service, running.runId)).deleted).toBe(3)
   })
+
+  test('a local reconciliation failure keeps Cleanup claimed until another network settles', async () => {
+    const { service } = fakeNetwork(1)
+    const scheduled = fakeNetwork(1)
+    const internal = service as any
+    const adapter = internal.adapterFor
+    const pendingDelete = Promise.withResolvers<void>()
+    const finishDelete = Promise.withResolvers<void>()
+    const reconciliationFailed = Promise.withResolvers<void>()
+    const failure = new Error('fixture local reconciliation failed')
+    const attempts: string[] = []
+    internal.accountsFor = async (provider: string) => [{ id: provider === 'bluesky' ? 1 : 2, isDefault: true }]
+    internal.adapterFor = async (provider: string, identityId: number) => ({
+      ...await adapter(provider),
+      identityId,
+      listPage: async () => ({
+        posts: (provider === 'mastodon' ? [1, 2] : [1]).map(id => ({ uri: `https://${provider}.example/post/${id}` })),
+      }),
+      deletePost: async ({ uri }: { uri: string }) => {
+        attempts.push(uri)
+        if (provider === 'mastodon') {
+          pendingDelete.resolve()
+          await finishDelete.promise
+        }
+        else await pendingDelete.promise
+      },
+    })
+    internal.removeLocal = async (identityId: number) => {
+      if (identityId === 1) {
+        reconciliationFailed.resolve()
+        throw failure
+      }
+      return 0
+    }
+
+    const selection = { providers: ['bluesky' as const, 'mastodon' as const], scope: 'all' as const }
+    const preview = await service.preview(selection)
+    const running = service.start({ ...selection, confirmation: preview.confirmation, previewToken: preview.previewToken })
+    try {
+      await reconciliationFailed.promise
+      // Let the failed provider's rejection propagate while the other delete is still pending.
+      await new Promise<void>(resolve => setImmediate(resolve))
+      expect(service.progress(running.runId)?.status).toBe('running')
+      const before = scheduled.service.purgeOlderThan({ providers: ['bluesky'], scope: 'all', olderThanDays: 1 })
+      await expect(before).rejects.toThrow(workspaceCleanupErrors.runInProgress)
+      expect(scheduled.deleted).toEqual([])
+    }
+    finally {
+      finishDelete.resolve()
+      await settle(service, running.runId)
+    }
+    expect(service.progress(running.runId)).toMatchObject({ status: 'failed', error: failure.message, deleted: 2 })
+    expect(attempts.sort()).toEqual(['https://bluesky.example/post/1', 'https://mastodon.example/post/1'])
+  }, 30_000)
 
   test('stopping it leaves the rest of the posts alone', async () => {
     const { service, deleted } = fakeNetwork(6)
