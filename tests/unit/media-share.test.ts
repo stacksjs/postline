@@ -1,7 +1,9 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
+import { join } from 'node:path'
 import { workspaceLocale } from '../../app/Support/Localization/workspace'
+import * as imageFit from '../../app/Support/Social/image-fit'
 import { openMediaShare } from '../../app/Support/Social/media-share'
-import { isPublicBase } from '../../app/Support/Social/uploads'
+import * as uploads from '../../app/Support/Social/uploads'
 
 const png = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 7])
 const spanish = workspaceLocale === 'es'
@@ -17,12 +19,12 @@ function localOpener(log: string[]) {
 describe('whether an address can be reached from the internet', () => {
   test('local names and private addresses cannot', () => {
     for (const base of ['postline.localhost', 'http://localhost:3008', 'https://app.test', 'mac.local', 'http://192.168.1.20', '10.0.0.5', '127.0.0.1:3000', 'intranet', 'https://[::1]:8443', ''])
-      expect(isPublicBase(base)).toBe(false)
+      expect(uploads.isPublicBase(base)).toBe(false)
   })
 
   test('a public name or address can', () => {
     for (const base of ['postline.example.org', 'https://media.postline.app', '203.0.113.9'.replace('203.0.113.9', '8.8.8.8')])
-      expect(isPublicBase(base)).toBe(true)
+      expect(uploads.isPublicBase(base)).toBe(true)
   })
 })
 
@@ -82,6 +84,47 @@ describe('at publish, for a network that fetches images from an address', () => 
       },
     }
   }
+
+  test('a failed conversion removes a temporary converted image already written by a sibling', async () => {
+    const { CrosspostService } = await import('../../app/Services/Social/CrosspostService')
+    const seen: Array<string | undefined> = []
+    const service = new CrosspostService({ instagram: instagram(seen) } as never)
+    const written = Promise.withResolvers<void>()
+    const filename = `tmp-${crypto.randomUUID()}.jpeg`
+    const path = join(uploads.MEDIA_DIR, filename)
+    const jpeg = new Uint8Array([0xFF, 0xD8, 0xFF])
+    const failed = new Error('fixture conversion refused')
+    const persist = spyOn(uploads, 'persistTempMedia').mockImplementation(async (bytes) => {
+      try {
+        await Bun.write(path, bytes)
+        written.resolve()
+        return { filename, url: 'https://postline.example.org/api/postline/media/fixture' }
+      }
+      catch (error) {
+        written.reject(error)
+        throw error
+      }
+    })
+    const fit = spyOn(imageFit, 'fitImage').mockImplementation(async ({ mimeType }) => {
+      if (mimeType === 'image/png') return { bytes: jpeg, mimeType: 'image/jpeg', changed: true }
+      await written.promise
+      throw failed
+    })
+    try {
+      const [result] = await service.publishExisting({ id: await postWithImage(), body: 'share' }, ['instagram'], {
+        media: [{ bytes: png, mimeType: 'image/png' }, { bytes: new Uint8Array([71, 73, 70]), mimeType: 'image/gif' }],
+      })
+      expect(result).toMatchObject({ ok: false, error: failed.message })
+      expect(persist).toHaveBeenCalledTimes(1)
+      expect(seen).toEqual([])
+      expect(await Bun.file(path).exists()).toBe(false)
+    }
+    finally {
+      fit.mockRestore()
+      persist.mockRestore()
+      await uploads.removeTempMedia(filename)
+    }
+  })
 
   test('with sharing allowed, the image goes out through a temporary link that is closed afterwards', async () => {
     const { CrosspostService } = await import('../../app/Services/Social/CrosspostService')

@@ -98,7 +98,7 @@ async function fitContentFor(provider: string, content: PublishContent | undefin
   if (!rule || !content?.media?.length) return { content, tempFiles }
   if (content.media.every(item => !item.bytes?.length || suits({ bytes: item.bytes, mimeType: item.mimeType || '' }, rule))) return { content, tempFiles }
 
-  const media = await Promise.all(content.media.map(async (item) => {
+  const results = await Promise.allSettled(content.media.map(async (item) => {
     if (!item.bytes?.length) return item
     const fitted = await fitImage({ bytes: item.bytes, mimeType: item.mimeType || '' }, rule, NETWORK_NAMES[provider] || provider)
     if (!fitted.changed) return item
@@ -112,6 +112,14 @@ async function fitContentFor(provider: string, content: PublishContent | undefin
     }
     return { bytes: fitted.bytes, mimeType: fitted.mimeType, altText: item.altText, ...(url ? { url } : {}) }
   }))
+  const media = []
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      await Promise.all(tempFiles.map(removeTempMedia))
+      throw result.reason
+    }
+    media.push(result.value)
+  }
   return { content: { ...content, media }, tempFiles }
 }
 
