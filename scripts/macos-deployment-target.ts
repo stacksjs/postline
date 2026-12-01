@@ -14,7 +14,7 @@ export function verifyDeploymentTarget(file: string, supported: string, command:
     if (!platform || !version) throw new Error(failure)
     // vtool names the platform. otool reports its numeric Mach-O ID.
     if (platform !== 'MACOS' && platform !== '1')
-      throw new Error(`${file} declares ${platform}, not a macOS target.`)
+      throw new Error(`${file} targets ${platform}. A macOS executable is required.`)
     if (Bun.semver.order(normalize(version), maximum) > 0)
       throw new Error(`${file} requires macOS ${version}, and this Postline app supports macOS ${supported}.`)
   }
