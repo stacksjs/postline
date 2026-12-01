@@ -2,6 +2,7 @@ import { findToken } from '@stacksjs/auth'
 import { HttpError } from '@stacksjs/error-handling'
 import { Middleware, parseBearerToken } from '@stacksjs/router'
 import { canCreatePost } from '../Support/Automation/tokens'
+import { workspaceAutomationText } from '../Support/Localization/workspace'
 
 export default new Middleware({
   name: 'PostlineAutomation',
@@ -9,10 +10,10 @@ export default new Middleware({
 
   async handle(request) {
     const credential = parseBearerToken(request.headers.get('authorization'))
-    if (!credential) throw new HttpError(401, 'A Postline automation bearer token is required.')
+    if (!credential) throw new HttpError(401, workspaceAutomationText.api.bearerRequired)
 
     const token = await findToken(credential)
-    if (!token) throw new HttpError(401, 'Unauthorized. Invalid or expired token.')
-    if (!canCreatePost(token)) throw new HttpError(403, 'This token cannot create Postline posts.')
+    if (!token) throw new HttpError(401, workspaceAutomationText.api.invalidToken)
+    if (!canCreatePost(token)) throw new HttpError(403, workspaceAutomationText.api.missingScope)
   },
 })

@@ -68,6 +68,7 @@ export const workspaceAnalyticsText = workspaceI18n.tm('workspace.analytics') as
 export const workspaceAccountErrors = workspaceI18n.tm('workspace.accountErrors') as typeof en.workspace.accountErrors
 export const workspaceTrackedLinkErrors = workspaceI18n.tm('workspace.trackedLinkErrors') as typeof en.workspace.trackedLinkErrors
 export const workspaceAnalyticsLinksText = workspaceI18n.tm('workspace.analyticsLinks') as typeof en.workspace.analyticsLinks
+export const workspaceAutomationText = workspaceI18n.tm('workspace.automation') as typeof en.workspace.automation
 export const workspaceWritingText = workspaceI18n.tm('workspace.writing') as typeof en.workspace.writing
 export const workspaceBlogErrors = workspaceI18n.tm('workspace.blogErrors') as typeof en.workspace.blogErrors
 export const workspaceInboxText = workspaceI18n.tm('workspace.inbox') as typeof en.workspace.inbox

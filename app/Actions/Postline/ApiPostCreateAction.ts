@@ -6,6 +6,7 @@ import { crosspostProviders } from '../../Services/Social/CrosspostService'
 import { postQueue } from '../../Services/Social/QueueService'
 import { actionFailure } from '../../Support/Http/action-error'
 import { UserFacingError } from '../../Support/Http/user-error'
+import { workspaceAutomationText } from '../../Support/Localization/workspace'
 import { isAccountProvider, parseTarget, targetKey } from '../../Support/Social/targets'
 
 const fields = new Set(['text', 'title', 'providers', 'scheduledAt'])
@@ -16,25 +17,25 @@ function digest(value: string): string {
 
 function readSubmission(body: unknown) {
   if (typeof body !== 'object' || !body || Array.isArray(body) || Object.keys(body).some(key => !fields.has(key)))
-    throw new UserFacingError('Send a JSON object with text, providers, and optional title and scheduledAt.')
+    throw new UserFacingError(workspaceAutomationText.api.body)
   const { text, title, providers, scheduledAt } = body as Record<string, unknown>
   if (typeof text !== 'string' || !text.trim() || text.trim().length > 4000)
-    throw new UserFacingError('Post text must be 1 to 4000 characters.')
+    throw new UserFacingError(workspaceAutomationText.api.text)
   if (title !== undefined && (typeof title !== 'string' || title.trim().length > 160))
-    throw new UserFacingError('A title can have up to 160 characters.')
+    throw new UserFacingError(workspaceAutomationText.api.title)
   if (!Array.isArray(providers) || providers.length < 1 || providers.length > 32)
-    throw new UserFacingError('Send 1 to 32 network or account targets in providers.')
+    throw new UserFacingError(workspaceAutomationText.api.providers)
 
   const available = crosspostProviders()
   const targets = providers.map((provider: unknown) => {
     const target = typeof provider === 'string' ? parseTarget(provider, available) : null
     if (!target || (typeof provider === 'string' && provider.includes(':') && !isAccountProvider(target.provider)))
-      throw new UserFacingError('Each target must be a network name or a network and account ID, such as bluesky:12.')
+      throw new UserFacingError(workspaceAutomationText.api.target)
     return targetKey(target)
   })
 
   if (scheduledAt !== undefined && (typeof scheduledAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(scheduledAt)))
-    throw new UserFacingError('Send scheduledAt as a UTC timestamp with seconds, such as 2027-01-20T18:30:00Z.')
+    throw new UserFacingError(workspaceAutomationText.api.scheduledAt)
 
   return {
     text: text.trim(),
@@ -51,10 +52,10 @@ export default new Action({
 
   async handle(request: RequestInstance) {
     if (request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() !== 'application/json')
-      return response.json({ ok: false, error: 'Send application/json.' }, { status: 415 })
+      return response.json({ ok: false, error: workspaceAutomationText.api.contentType }, { status: 415 })
     const key = request.headers.get('idempotency-key')
     if (!key || !/^[A-Za-z0-9._:-]{1,128}$/.test(key))
-      return response.json({ ok: false, error: 'Send a valid Idempotency-Key header.' }, { status: 400 })
+      return response.json({ ok: false, error: workspaceAutomationText.api.idempotencyKey }, { status: 400 })
 
     try {
       const input = readSubmission(request.jsonBody)

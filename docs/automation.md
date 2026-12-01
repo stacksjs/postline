@@ -16,6 +16,11 @@ for active automation tokens. Revoking a token takes effect on the next
 request. The token can create drafts and scheduled posts and expires after
 30 days by default. The maximum lifetime is 90 days.
 
+Postline writes human-readable API errors in the workspace language. Set
+`POSTLINE_WORKSPACE_LOCALE=es` in the local shell for Spanish command help and
+local validation messages. JSON fields and command flags keep the names
+documented here.
+
 ## Command line
 
 Set `POSTLINE_URL` to the workspace origin, for example

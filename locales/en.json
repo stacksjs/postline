@@ -670,6 +670,33 @@
       "instagramImage": "Instagram needs an image, which a planned post cannot have yet; remove Instagram from it, or schedule it from the composer",
       "nothingQueued": "Nothing was queued: {message}"
     },
+    "automation": {
+      "api": {
+        "body": "Send a JSON object with text, providers, and optional title and scheduledAt.",
+        "text": "Post text must be 1 to 4000 characters.",
+        "title": "A title can have up to 160 characters.",
+        "providers": "Send 1 to 32 network or account targets in providers.",
+        "target": "Each target must be a network name or a network and account ID, such as bluesky:12.",
+        "scheduledAt": "Send scheduledAt as a UTC timestamp with seconds, such as 2027-01-20T18:30:00Z.",
+        "contentType": "Send application/json.",
+        "idempotencyKey": "Send a valid Idempotency-Key header.",
+        "bearerRequired": "A Postline automation bearer token is required.",
+        "invalidToken": "Unauthorized. Invalid or expired token.",
+        "missingScope": "This token cannot create Postline posts."
+      },
+      "token": {
+        "setup": "Set up the workspace before creating an automation token.",
+        "name": "Give the token a name of 1 to 100 characters.",
+        "days": "A token can be valid for 1 to 90 days.",
+        "missing": "No active Postline automation token has that ID."
+      },
+      "commands": {
+        "create": "Create a scoped Postline post token",
+        "days": "Validity in days",
+        "list": "List active Postline post tokens without exposing their secrets",
+        "revoke": "Revoke a Postline post token by ID"
+      }
+    },
     "actionErrors": {
       "internal": "Something went wrong on our side. Try again."
     },

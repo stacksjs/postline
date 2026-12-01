@@ -2,11 +2,12 @@ import type { CLI } from '@stacksjs/types'
 import process from 'node:process'
 import { automationOwnerId, createPostToken, postTokens, revokePostToken } from '../Support/Automation/tokens'
 import { publicMessage } from '../Support/Http/action-error'
+import { workspaceAutomationText } from '../Support/Localization/workspace'
 
 export default function (cli: CLI) {
   cli
-    .command('postline:token:create <name>', 'Create a scoped Postline post token')
-    .option('--days <days>', 'Validity in days', { default: 30 })
+    .command('postline:token:create <name>', workspaceAutomationText.commands.create)
+    .option('--days <days>', workspaceAutomationText.commands.days, { default: 30 })
     .action(async (name: string, options: { days: string | number }) => {
       try {
         const token = await createPostToken(automationOwnerId(), name, Number(options.days))
@@ -19,7 +20,7 @@ export default function (cli: CLI) {
     })
 
   cli
-    .command('postline:token:list', 'List active Postline post tokens without exposing their secrets')
+    .command('postline:token:list', workspaceAutomationText.commands.list)
     .action(async () => {
       try {
         console.log(JSON.stringify((await postTokens(automationOwnerId())).map(({ id, name, expiresAt }) => ({ id, name, expiresAt }))))
@@ -31,7 +32,7 @@ export default function (cli: CLI) {
     })
 
   cli
-    .command('postline:token:revoke <id>', 'Revoke a Postline post token by ID')
+    .command('postline:token:revoke <id>', workspaceAutomationText.commands.revoke)
     .action(async (id: string) => {
       try {
         await revokePostToken(automationOwnerId(), Number(id))

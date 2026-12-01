@@ -1,0 +1,9 @@
+{
+  "usage": "Usage: postline create --key <id> --provider <target> [--provider <target>] [--text <text>] [--title <title>] [--at <UTC timestamp>]\n\nWithout --text, read the post text from standard input.\nOmit --at to save a draft. Use YYYY-MM-DDTHH:MM:SSZ to schedule.\nSet POSTLINE_URL to the workspace origin and POSTLINE_TOKEN to an automation token.\nUse the same --key when retrying the same submission.",
+  "command": "Use postline create. See postline --help.",
+  "keyAndProvider": "A valid --key and at least one --provider are required.",
+  "token": "Set POSTLINE_TOKEN to a Postline automation token.",
+  "origin": "Set POSTLINE_URL to the HTTPS workspace origin or an HTTP loopback origin.",
+  "text": "Pass --text or pipe the post body into standard input.",
+  "httpError": "Postline returned HTTP {status}."
+}

@@ -670,6 +670,33 @@
       "instagramImage": "Instagram necesita una imagen. Quita ese canal de esta publicación planificada o prográmala desde el editor",
       "nothingQueued": "No se programó ninguna publicación. {message}"
     },
+    "automation": {
+      "api": {
+        "body": "Envía un objeto JSON con text y providers. Los campos title y scheduledAt son opcionales.",
+        "text": "El texto debe tener entre 1 y 4000 caracteres.",
+        "title": "El título puede tener hasta 160 caracteres.",
+        "providers": "Indica entre 1 y 32 redes o cuentas en providers.",
+        "target": "Indica el nombre de una red o una red con el ID de la cuenta, como bluesky:12.",
+        "scheduledAt": "Envía scheduledAt como una fecha y hora UTC con segundos, como 2027-01-20T18:30:00Z.",
+        "contentType": "Envía el contenido como application/json.",
+        "idempotencyKey": "Envía un encabezado Idempotency-Key válido.",
+        "bearerRequired": "Se requiere un token de automatización de Postline como credencial Bearer.",
+        "invalidToken": "Acceso no autorizado. El token no es válido o ha caducado.",
+        "missingScope": "Este token no permite crear publicaciones en Postline."
+      },
+      "token": {
+        "setup": "Configura el espacio de trabajo antes de crear un token de automatización.",
+        "name": "El nombre del token debe tener entre 1 y 100 caracteres.",
+        "days": "El token puede tener una vigencia de entre 1 y 90 días.",
+        "missing": "No hay ningún token de automatización activo de Postline con ese ID."
+      },
+      "commands": {
+        "create": "Crea un token de Postline con permiso para crear publicaciones",
+        "days": "Vigencia en días",
+        "list": "Enumera los tokens activos de Postline sin mostrar sus secretos",
+        "revoke": "Revoca un token de Postline por su ID"
+      }
+    },
     "actionErrors": {
       "internal": "Se produjo un error en Postline. Vuelve a intentarlo."
     },

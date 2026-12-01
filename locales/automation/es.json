@@ -1,0 +1,9 @@
+{
+  "usage": "Uso: postline create --key <id> --provider <destino> [--provider <destino>] [--text <texto>] [--title <título>] [--at <fecha y hora UTC>]\n\nSi omites --text, la publicación se lee de la entrada estándar.\nOmite --at para guardar un borrador. Usa YYYY-MM-DDTHH:MM:SSZ para programar.\nConfigura POSTLINE_URL con el origen del espacio de trabajo y POSTLINE_TOKEN con un token de automatización.\nUsa el mismo valor de --key al volver a intentar la misma solicitud.",
+  "command": "Usa postline create. Consulta postline --help.",
+  "keyAndProvider": "Indica un valor válido para --key y al menos un --provider.",
+  "token": "Configura POSTLINE_TOKEN con un token de automatización de Postline.",
+  "origin": "Configura POSTLINE_URL con el origen HTTPS del espacio de trabajo o un origen HTTP de la interfaz local.",
+  "text": "Usa --text o envía el cuerpo de la publicación por la entrada estándar.",
+  "httpError": "Postline devolvió el estado HTTP {status}."
+}
