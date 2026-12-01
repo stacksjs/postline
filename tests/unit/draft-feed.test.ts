@@ -18,6 +18,17 @@ describe('draft feed formats', () => {
     expect(items.map(({ title, link }) => [title, link])).toEqual([['A & B', 'https://example.org/news/story#next'], ['Title only', null]])
   })
 
+  test('reads RSS 1.0 items under the RDF root and inherits their base URLs', () => {
+    const items = parse(`<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+      xmlns="http://purl.org/rss/1.0/" xml:base="https://example.org/releases/">
+      <channel rdf:about="feed.xml"><title>Releases</title></channel>
+      <item rdf:about="2026/first" xml:base="2026/"><title>Notes &amp; updates</title><link>first#notes</link></item>
+    </rdf:RDF>`)
+    expect(items.map(({ title, link }) => [title, link])).toEqual([
+      ['Notes & updates', 'https://example.org/releases/2026/first#notes'],
+    ])
+  })
+
   test('follows Atom base URLs and alternate links, and reads JSON Feed entries', () => {
     const atom = parse(`<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://example.com/releases/">
       <entry xml:base="2026/"><id>urn:fixture:first</id><title>Version 1.0</title>

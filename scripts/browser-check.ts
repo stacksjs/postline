@@ -1179,13 +1179,20 @@ async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
 async function checkLocalComposerDraft(cdp: Cdp): Promise<void> {
   await auditPage(`${site}/queue`, { cdp })
   const draftKey = 'postline:composer-draft:v1'
-  const original = 'A **local draft** from before the format switch.\n\n- [Guide](/docs/first-run)\n- `code`'
+  const original = [
+    'A **local draft** from before the format switch. Literal <sample> and &lt;example&gt;.',
+    '- [Guide](/docs/first-run?from=blog&tab=setup)\n- `code`',
+    '~~~text\n<example> &amp;\n~~~',
+  ].join('\n\n')
   const addition = ' Updated on reopen.'
+  const saveDraft = spanishWorkspace ? 'Guardar borrador' : 'Save draft'
   const editor = "document.querySelector('[data-bluesky-text]')"
   const richEditor = "document.querySelector('[data-richtext-host] [contenteditable=true]')"
   const formatted = `${richEditor}?.querySelector('strong')?.textContent === 'local draft'
-    && ${richEditor}?.querySelector('ul a')?.getAttribute('href') === '/docs/first-run'
-    && ${richEditor}?.querySelector('ul code')?.textContent === 'code'`
+    && ${richEditor}?.querySelector('p')?.textContent.includes('Literal <sample> and <example>.')
+    && ${richEditor}?.querySelector('ul a')?.getAttribute('href') === '/docs/first-run?from=blog&tab=setup'
+    && ${richEditor}?.querySelector('ul code')?.textContent === 'code'
+    && ${richEditor}?.querySelector('pre code')?.textContent.trimEnd() === '<example> &amp;'`
   await evaluate(cdp, `localStorage.setItem('${draftKey}', JSON.stringify({
     activeIndex: 0, mode: 'draft', posts: [{ text: ${JSON.stringify(original)} }], version: 1,
   }))`)
@@ -1193,7 +1200,7 @@ async function checkLocalComposerDraft(cdp: Cdp): Promise<void> {
     await auditPage(`${site}/composer`, { cdp })
     await waitUntil('Legacy local draft text and intent are restored', () => evaluate<boolean>(cdp, `
       ${editor}?.value === ${JSON.stringify(original)}
-        && document.querySelector('[data-bluesky-publish-label]').textContent === 'Save draft'`), 5_000)
+        && document.querySelector('[data-bluesky-publish-label]').textContent === ${JSON.stringify(saveDraft)}`), 5_000)
     await waitUntil('The long-form editor restores bold, links, lists and code', () => evaluate<boolean>(cdp, formatted), 5_000)
     await evaluate(cdp, `(() => {
       const editor = ${richEditor}
@@ -1210,7 +1217,7 @@ async function checkLocalComposerDraft(cdp: Cdp): Promise<void> {
       const draft = JSON.parse(localStorage.getItem('${draftKey}') || '{}')
       const saved = draft.posts?.[0]?.text || ''
       return saved.includes('**local draft**') && saved.includes(${JSON.stringify(addition)})
-        && saved.includes('[Guide](/docs/first-run)') && draft.mode === 'single' && draft.action === 'draft'
+        && saved.includes('[Guide](/docs/first-run?from=blog&tab=setup)') && draft.mode === 'single' && draft.action === 'draft'
     })()`), 5_000)
     await auditPage(`${site}/composer`, { cdp })
     await waitUntil('Updated draft keeps its formatting after reload', () => evaluate<boolean>(cdp, `
@@ -7571,6 +7578,7 @@ ${migration.stderr.toString()}`)
       await checkSelectedXPostMetrics(cdp)
       await checkUnreadableNetworkApp(cdp)
       await checkListStates(cdp)
+      await checkLocalComposerDraft(cdp)
       await checkQueueTargetStatuses(cdp)
       await checkXBrowserSession(cdp)
       await checkDesktopNetworkConsent(cdp)

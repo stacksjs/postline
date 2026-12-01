@@ -1,16 +1,15 @@
 /** Mount the lazy long-form editor against the composer's controlled textarea. */
 import { sanitize } from '@stacksjs/sanitizer'
-import { marked } from 'marked'
+import { parseMarkdown } from '@stacksjs/ts-md'
 import { isEmptyHtml, toMarkdown } from 'ts-medium-editor'
 import { mountMediumEditor } from 'ts-medium-editor/stx'
-import { safeMarkdown } from '../../../app/Support/Social/safe-markdown'
 import en from '../../../locales/blog-editor/en.json'
 import es from '../../../locales/blog-editor/es.json'
 import { blogToolbarIcons } from '../../components/blog-toolbar-icons'
 
 /** Seed or refresh an editor from the Markdown stored in a draft. */
 function renderDraft(surface: HTMLElement, markdown: string): void {
-  const html = marked.parse(safeMarkdown(markdown), { async: false, breaks: true })
+  const html = parseMarkdown(markdown, { breaks: true, headerIds: false })
   // security-ignore: code/inner-html The Markdown renderer's output passes through the shared sanitizer.
   surface.innerHTML = sanitize(html, 'markdown').trim()
 }
