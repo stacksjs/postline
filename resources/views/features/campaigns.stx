@@ -7,7 +7,9 @@
 <script server>
 import { marketingHead } from '../../../app/Support/Marketing/head'
 
-useHead(marketingHead('/features/campaigns', '/images/og/feature-campaigns.png'))
+const marketingPath = '/features/campaigns'
+
+useHead(marketingHead(marketingPath, '/images/og/feature-campaigns.png'))
 </script>
 
 @section('content')

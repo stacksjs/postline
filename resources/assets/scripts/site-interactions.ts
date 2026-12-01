@@ -29,14 +29,6 @@ if (marquee && track) {
   desktopMotion.addEventListener('change', sync)
 }
 
-// Document navigation does not update the current-page semantics of a link.
-const currentPath = location.pathname.replace(/\/$/, '')
-for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-marketing-link][href]')) {
-  const target = new URL(link.href)
-  if (target.origin === location.origin && target.pathname.replace(/\/$/, '') === currentPath)
-    link.setAttribute('aria-current', 'page')
-}
-
 /**
  * The marketing header's disclosure menus (#232).
  *

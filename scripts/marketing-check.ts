@@ -38,6 +38,15 @@ for (const path of paths) {
   if (canonical !== urlTo(path) || shareUrl !== canonical || !card.startsWith(`${url}/images/og/`) || twitterCard !== card)
     throw new Error(`${path} has inconsistent canonical or share URLs.`)
 
+  new HTMLRewriter().on('a[data-no-router], a[aria-current="page"]', {
+    element(element) {
+      const href = element.getAttribute('href')
+      const current = element.getAttribute('aria-current') === 'page'
+      if (!href || current !== (href === path))
+        throw new Error(`${path} has an invalid current-page link to ${href ?? '(missing href)'}.`)
+    },
+  }).transform(html)
+
   if (path === '/') {
     let hasDownloadLink = false
     new HTMLRewriter().on('main a[href="/download"]', {

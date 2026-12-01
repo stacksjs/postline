@@ -20,7 +20,7 @@ function section(source: string, name: string): string | undefined {
 
 const meta = pages.map((page) => {
   const source = readFileSync(join(root, page), 'utf8')
-  const ogImage = source.match(/marketingHead\('[^']+', '([^']+)'\)/)?.[1]
+  const ogImage = source.match(/marketingHead\(marketingPath, '([^']+)'\)/)?.[1]
   return { page, title: section(source, 'title'), description: section(source, 'description'), ogImage, ogImageAlt: section(source, 'ogImageAlt') }
 })
 

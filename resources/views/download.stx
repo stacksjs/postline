@@ -8,7 +8,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { marketingHead } from '../../app/Support/Marketing/head'
 
-useHead(marketingHead('/download'))
+const marketingPath = '/download'
+
+useHead(marketingHead(marketingPath))
 
 // The site is built from the same commit as the release it offers, so the
 // app's own version names the file to download.

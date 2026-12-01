@@ -1,5 +1,6 @@
 <script server cache>
 export const linkClass = $props.class || ''
+export const linkHref = $props.href || ''
 </script>
 
-<a class="{{ linkClass }}" data-no-router data-marketing-link><slot /></a>
+<a class="{{ linkClass }}" href="{{ linkHref }}" data-no-router @if(linkHref === marketingPath)aria-current="page"@endif><slot /></a>

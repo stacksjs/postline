@@ -8,6 +8,8 @@ import { FEATURES, USE_CASES } from '../../app/Support/Marketing/catalog'
 import { marketingHead } from '../../app/Support/Marketing/head'
 import { urlTo } from '../../config/domains'
 
+const marketingPath = '/'
+
 const features = FEATURES
 const useCases = USE_CASES
 
@@ -43,7 +45,7 @@ const structuredData = [
     'operatingSystem': 'macOS 13 or later',
     'processorRequirements': 'Apple silicon (ARM64)',
     'description': 'Write a post once and publish it to Bluesky, X, LinkedIn, Instagram, Threads and Mastodon. Open source, and it runs with your own keys.',
-    'url': urlTo('/'),
+    'url': urlTo(marketingPath),
     'license': 'https://opensource.org/licenses/MIT',
     'offers': { '@type': 'Offer', 'price': '0', 'priceCurrency': 'USD' },
   },
@@ -54,7 +56,7 @@ const structuredData = [
 ]
 const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': structuredData }).replaceAll('<', '\\u003c')
 useHead({
-  ...marketingHead('/', '/images/og/home.png'),
+  ...marketingHead(marketingPath, '/images/og/home.png'),
   script: [{ type: 'application/ld+json', content: jsonLd }],
 })
 </script>

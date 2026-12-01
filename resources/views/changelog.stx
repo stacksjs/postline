@@ -9,7 +9,9 @@ import { join } from 'node:path'
 import { parseChangelog } from '../../app/Support/Marketing/changelog'
 import { marketingHead } from '../../app/Support/Marketing/head'
 
-useHead(marketingHead('/changelog'))
+const marketingPath = '/changelog'
+
+useHead(marketingHead(marketingPath))
 
 // Read at build time from the release script's own notes.
 const releases = parseChangelog(readFileSync(join(process.cwd(), 'CHANGELOG.md'), 'utf8'))

@@ -6,7 +6,9 @@
 <script server>
 import { marketingHead } from '../../app/Support/Marketing/head'
 
-useHead(marketingHead('/your-data'))
+const marketingPath = '/your-data'
+
+useHead(marketingHead(marketingPath))
 </script>
 
 @section('content')

@@ -7,7 +7,9 @@
 import { REPOSITORY, ROADMAP } from '../../app/Support/Marketing/roadmap'
 import { marketingHead } from '../../app/Support/Marketing/head'
 
-useHead(marketingHead('/roadmap'))
+const marketingPath = '/roadmap'
+
+useHead(marketingHead(marketingPath))
 
 const stages = ROADMAP.map(stage => ({ ...stage, url: `${REPOSITORY}/issues/${stage.issue}` }))
 </script>

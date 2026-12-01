@@ -4,6 +4,6 @@ export const tag = href ? 'a' : 'button'
 export const actionClasses = 'inline-flex gap-2 items-center justify-center px-5 h-11 font-medium text-[15px] text-on-accent bg-accent rounded-xl disabled:opacity-50 hover:opacity-90 transition-opacity'
 </script>
 
-<{{ tag }} class="{{ actionClasses }}" @if(href)href="{{ href }}" data-no-router data-marketing-link@else type="submit"@endif>
+<{{ tag }} class="{{ actionClasses }}" @if(href)href="{{ href }}" data-no-router@else type="submit"@endif @if(href === marketingPath)aria-current="page"@endif>
   <slot />
 </{{ tag }}>

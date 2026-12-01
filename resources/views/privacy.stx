@@ -6,7 +6,9 @@
 <script server>
 import { marketingHead } from '../../app/Support/Marketing/head'
 
-useHead(marketingHead('/privacy'))
+const marketingPath = '/privacy'
+
+useHead(marketingHead(marketingPath))
 
 // Who answers privacy questions. A no-reply sender address is no use here, so
 // this is its own setting; without it the page points at GitHub issues.
