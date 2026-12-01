@@ -2,6 +2,7 @@ import type { PublishContent } from './types'
 import { mkdir, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { UserFacingError } from '../Http/user-error'
+import { workspaceText } from '../Localization/workspace'
 import { checkImageBytes, fetchRemoteImage } from './image-input'
 import { MAX_POST_IMAGES } from './media-rules'
 import { MEDIA_DIR } from './uploads'
@@ -38,11 +39,11 @@ export async function removeBlogAttachments(attachments: readonly BlogAttachment
 /** Promote attached images into files owned by the article, separate from the queue. */
 export async function saveBlogAttachments(images: NonNullable<PublishContent['media']>): Promise<BlogAttachment[]> {
   if (!images.length) return []
-  if (images.length > MAX_POST_IMAGES) throw new UserFacingError(`An article can have at most ${MAX_POST_IMAGES} images.`)
+  if (images.length > MAX_POST_IMAGES) throw new UserFacingError(workspaceText('workspace.blogErrors.attachmentLimit', { count: MAX_POST_IMAGES }))
 
   const ready = await Promise.all(images.map(async (image, index) => {
     const checked = image.bytes?.length ? checkImageBytes(image.bytes) : image.url ? await fetchRemoteImage(image.url) : null
-    if (!checked || !('bytes' in checked)) throw new UserFacingError(`Image ${index + 1} could not be attached to the Blog. Check the image or its address.`)
+    if (!checked || !('bytes' in checked)) throw new UserFacingError(workspaceText('workspace.blogErrors.attachmentInvalid', { number: index + 1 }))
     const extension = checked.mimeType.split('/')[1]
     return {
       attachment: { file: `blog-${crypto.randomUUID()}.${extension}`, alt: image.altText?.trim().slice(0, 1000) ?? '' },

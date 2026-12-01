@@ -2,6 +2,7 @@ import type { RequestInstance } from '@stacksjs/types'
 import process from 'node:process'
 import { Action } from '@stacksjs/actions'
 import { response } from '@stacksjs/router'
+import { workspaceMediaErrors } from '../../Support/Localization/workspace'
 import { isBlogAttachmentFile } from '../../Support/Social/blog-attachments'
 import { canFetchMedia, isSafeMediaFilename, storedImageResponse } from '../../Support/Social/uploads'
 
@@ -24,13 +25,13 @@ export default new Action({
   async handle(request: RequestInstance) {
     const file = String(request.get('file') || '').trim()
     if (!isSafeMediaFilename(file))
-      return response.json({ ok: false, error: 'Invalid media reference.' }, { status: 400 })
+      return response.json({ ok: false, error: workspaceMediaErrors.invalidReference }, { status: 400 })
 
     const expiry = String(request.get('expires') || '')
     const signature = String(request.get('signature') || '')
     // Blog attachments are public only while their own article is public.
     const allowed = !isBlogAttachmentFile(file) && canFetchMedia(file, expiry, signature, process.env.APP_KEY)
     const stored = allowed ? await storedImageResponse(file, 'private, no-store') : null
-    return stored ?? response.json({ ok: false, error: 'Media not found.' }, { status: 404 })
+    return stored ?? response.json({ ok: false, error: workspaceMediaErrors.notFound }, { status: 404 })
   },
 })

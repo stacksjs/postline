@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { randomBytes } from 'node:crypto'
 import process from 'node:process'
 import { featureTest } from '@stacksjs/testing'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
 import { removeMediaFiles, storeAttachments } from '../../app/Support/Social/stored-attachments'
 import { hydrateStoredContent } from '../../app/Support/Social/stored-content'
 import { buildMediaUrl, canFetchMedia, isSafeMediaFilename, mediaContentType, mediaDirectory, persistTempMedia, removeTempMedia } from '../../app/Support/Social/uploads'
@@ -73,6 +74,22 @@ describe('buildMediaUrl', () => {
 })
 
 describe('provider media access', () => {
+  test('returns the workspace language for failed media requests', async () => {
+    const client = featureTest()
+    const spanish = workspaceLocale === 'es'
+    const cases = [
+      ['/api/postline/media?file=invalid', 400, spanish ? 'La referencia del archivo multimedia no es válida.' : 'Invalid media reference.'],
+      ['/api/postline/media?file=fixture.png', 404, spanish ? 'No se encontró el archivo multimedia.' : 'Media not found.'],
+      ['/api/postline/blog/media?slug=fixture&file=invalid', 400, spanish ? 'La referencia de la imagen no es válida.' : 'Invalid image reference.'],
+      ['/api/postline/blog/media?slug=fixture&file=blog-00000000-0000-0000-0000-000000000001.png', 404, spanish ? 'No se encontró el archivo multimedia.' : 'Media not found.'],
+    ] as const
+    for (const [path, status, error] of cases) {
+      const reply = await client.get(path)
+      reply.assertStatus(status)
+      expect(await reply.json()).toMatchObject({ ok: false, error })
+    }
+  }, 30_000)
+
   test('binds the signature to the image, deadline, and app key', () => {
     const url = new URL(buildMediaUrl('https://posts.example.com', 'a.jpg', appKey, issuedAt)!)
     const expires = url.searchParams.get('expires')!

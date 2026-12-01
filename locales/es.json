@@ -523,6 +523,11 @@
         "moveFailed": "No se pudo cambiar la fecha de la publicación"
       }
     },
+    "mediaErrors": {
+      "invalidReference": "La referencia del archivo multimedia no es válida.",
+      "invalidImageReference": "La referencia de la imagen no es válida.",
+      "notFound": "No se encontró el archivo multimedia."
+    },
     "fetchErrors": {
       "invalidAddress": "Esa dirección web no es válida.",
       "protocol": "Solo se pueden usar direcciones HTTP o HTTPS.",
@@ -1402,6 +1407,8 @@
       "deleted": "Publicación eliminada."
     },
     "blogErrors": {
+      "attachmentLimit": "Un artículo puede tener hasta {count} imágenes.",
+      "attachmentInvalid": "No se pudo adjuntar la imagen {number} al blog. Revisa la imagen o su dirección.",
       "eraseFilesFailed": "No se pudieron eliminar los archivos del blog del espacio de trabajo. Revisa la carpeta del blog e inténtalo de nuevo.",
       "idRequired": "Indica el ID de la publicación del blog.",
       "titleRequired": "La publicación del blog necesita un título.",

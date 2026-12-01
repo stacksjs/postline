@@ -9,6 +9,7 @@ import { featureTest } from '@stacksjs/testing'
 import { blog } from '../../app/Services/Social/BlogService'
 import { postQueue } from '../../app/Services/Social/QueueService'
 import { workspaceArchive } from '../../app/Services/WorkspaceArchiveService'
+import { workspaceBlogErrors, workspaceLocale } from '../../app/Support/Localization/workspace'
 import { readBlogAttachments } from '../../app/Support/Social/blog-attachments'
 import { referencedMediaFiles } from '../../app/Support/Social/stored-content'
 import { buildMediaUrl, MEDIA_DIR } from '../../app/Support/Social/uploads'
@@ -69,7 +70,7 @@ describe('the blog', () => {
     await blog.remove(id)
     expect(existsSync(file)).toBe(false)
     expect((await blog.list(500)).some(post => post.id === id)).toBe(false)
-    await expect(blog.unpublish(id)).rejects.toThrow('no longer exists')
+    await expect(blog.unpublish(id)).rejects.toThrow(workspaceBlogErrors.notFound)
   })
 
   test('publishes images in order and serves them only while the article is public', async () => {
@@ -96,6 +97,37 @@ describe('the blog', () => {
     ;(await featureTest().get(blogImage)).assertStatus(200)
     await blog.remove(id)
     expect(names.every(file => !existsSync(join(MEDIA_DIR, file)))).toBe(true)
+  })
+
+  test('a failed Blog image replacement explains the problem without changing the published article', async () => {
+    const { slug, id, file, attachments } = await publish('Original article text', 'Image replacement fixture', [
+      { bytes: png, altText: 'Original image' },
+    ])
+    const original = readFileSync(file, 'utf8')
+    const publishedAt = new Date().toISOString()
+    const replacement = { slug, title: 'Replacement title', body: 'Replacement text', publishedAt }
+    const spanish = workspaceLocale === 'es'
+    try {
+      await expect(blog.importPost({
+        ...replacement,
+        images: [{ bytes: png }, { bytes: Buffer.from('invalid image') }],
+      })).rejects.toThrow(spanish
+        ? 'No se pudo adjuntar la imagen 2 al blog. Revisa la imagen o su dirección.'
+        : 'Image 2 could not be attached to the Blog. Check the image or its address.')
+      await expect(blog.importPost({
+        ...replacement,
+        images: Array.from({ length: 5 }, () => ({ bytes: png })),
+      })).rejects.toThrow(spanish
+        ? 'Un artículo puede tener hasta 4 imágenes.'
+        : 'An article can have at most 4 images.')
+      expect(readFileSync(file, 'utf8')).toBe(original)
+      expect((await publicBlogPost(slug))?.html).toContain('Original article text')
+      const image = await featureTest().get(`/api/postline/blog/media?slug=${slug}&file=${attachments[0]!.file}`)
+      image.assertStatus(200)
+    }
+    finally {
+      await blog.remove(id)
+    }
   })
 
   test('a scheduled article keeps its own copy after the queue clears its image', async () => {
@@ -137,8 +169,8 @@ describe('the blog', () => {
 
   test('an edit needs a title and some text', async () => {
     const { id } = await publish('Text', 'Needs both')
-    await expect(blog.update(id, { title: ' ', body: 'x' })).rejects.toThrow('needs a title')
-    await expect(blog.update(id, { title: 'x', body: '' })).rejects.toThrow('needs some text')
+    await expect(blog.update(id, { title: ' ', body: 'x' })).rejects.toThrow(workspaceBlogErrors.titleRequired)
+    await expect(blog.update(id, { title: 'x', body: '' })).rejects.toThrow(workspaceBlogErrors.bodyRequired)
   })
 
   test('published Markdown is recoverable with the original heading and URL', async () => {

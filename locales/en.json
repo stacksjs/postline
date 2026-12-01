@@ -523,6 +523,11 @@
         "moveFailed": "Could not move post"
       }
     },
+    "mediaErrors": {
+      "invalidReference": "Invalid media reference.",
+      "invalidImageReference": "Invalid image reference.",
+      "notFound": "Media not found."
+    },
     "fetchErrors": {
       "invalidAddress": "That is not a valid web address.",
       "protocol": "Only http and https addresses can be used.",
@@ -1402,6 +1407,8 @@
       "deleted": "Deleted."
     },
     "blogErrors": {
+      "attachmentLimit": "An article can have at most {count} images.",
+      "attachmentInvalid": "Image {number} could not be attached to the Blog. Check the image or its address.",
       "eraseFilesFailed": "Could not remove the workspace’s Blog files. Check the Blog folder and try again.",
       "idRequired": "Blog post id is required.",
       "titleRequired": "A blog post needs a title.",
