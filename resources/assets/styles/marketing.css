@@ -25,10 +25,10 @@ html.marketing :where(h1, h2, h3, h4) {
   font-family: var(--font-display);
   font-weight: 600;
   letter-spacing: -0.03em;
-  text-wrap: balance;
 }
 
 @media (width >= 640px) {
+  html.marketing :where(h1, h2, h3, h4) { text-wrap: balance; }
   html.marketing :where(p) { text-wrap: pretty; }
 }
 
