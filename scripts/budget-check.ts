@@ -18,6 +18,7 @@ import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
 import { gzipSync } from 'node:zlib'
+import { decodeHTMLAttribute } from 'entities'
 
 const { values: { locale }, positionals: [directory = 'dist'] } = parseArgs({
   allowPositionals: true,
@@ -27,6 +28,8 @@ const dist = resolve(import.meta.dir, '..', directory)
 const KB = 1024
 export const BUDGETS = { script: 150 * KB, css: 30 * KB, fonts: 60 * KB, navigationCss: 5 * KB }
 const REMOTE_ASSET = /^(?:https?:)?\/\//i
+const ASSET_BASE = new URL('https://postline-build.invalid')
+const ASSET_LINK_RELS = new Set(['stylesheet', 'preload', 'modulepreload', 'icon'])
 const SCRIPT_TYPES = new Set(['module', 'text/javascript', 'application/javascript', 'stx/island'])
 
 /** The workspace pages, which carry the app's scripts. */
@@ -39,6 +42,27 @@ function local(path: string): string | null {
   if (REMOTE_ASSET.test(path)) return null
   const file = join(dist, path.split(/[?#]/)[0]!)
   return existsSync(file) ? file : null
+}
+
+// A srcset URL can contain commas, including in a data URL. Only trailing
+// commas on the URL token and commas between candidates are separators.
+function* imageCandidateUrls(srcset: string): Generator<string> {
+  const urlToken = /[\t\n\f\r ,]*([^,\t\n\f\r ][^\t\n\f\r ]*)/y
+  const descriptors = /(?:[^,(]|\([^)]*(?:\)|$))*(?:,|$)/y
+  let offset = 0
+  while (offset < srcset.length) {
+    urlToken.lastIndex = offset
+    const match = urlToken.exec(srcset)
+    if (!match) return
+    const url = match[1]!
+    yield url.replace(/,+$/, '')
+    offset = urlToken.lastIndex
+    if (!url.endsWith(',')) {
+      descriptors.lastIndex = offset
+      if (!descriptors.test(srcset)) return
+      offset = descriptors.lastIndex
+    }
+  }
 }
 
 const failures: string[] = []
@@ -56,6 +80,19 @@ for (const page of APP_PAGES) {
   if (page === 'settings' && htmlBytes >= 30_000)
     failures.push(`settings: HTML is ${htmlBytes} bytes, must be smaller than 30,000 bytes`)
   const stxScripts = new Set<string>()
+  const remoteHosts = new Set<string>()
+  function checkAssetUrl(value: string): void {
+    if (!value) return
+    const url = URL.parse(value, ASSET_BASE)
+    if (url && (url.protocol === 'http:' || url.protocol === 'https:') && url.origin !== ASSET_BASE.origin)
+      remoteHosts.add(url.host)
+  }
+
+  function checkImageCandidates(value: string | null): void {
+    if (!value) return
+    for (const url of imageCandidateUrls(decodeHTMLAttribute(value))) checkAssetUrl(url)
+  }
+
   new HTMLRewriter().on('script[data-stx-runtime], script[data-stx-router]', {
     element(element) {
       const part = element.hasAttribute('data-stx-router') ? 'router' : 'runtime'
@@ -71,7 +108,24 @@ for (const page of APP_PAGES) {
         failures.push(`${page}: STX ${part} must be deferred`)
       stxScripts.add(src)
     },
+  }).on('script[src], img[src], source[src], iframe[src]', {
+    element(element) {
+      checkAssetUrl(decodeHTMLAttribute(element.getAttribute('src') ?? ''))
+    },
+  }).on('img[srcset], source[srcset]', {
+    element(element) {
+      checkImageCandidates(element.getAttribute('srcset'))
+    },
+  }).on('link[rel]', {
+    element(element) {
+      const rels = (element.getAttribute('rel') ?? '').toLowerCase().split(/[\t\n\f\r ]+/)
+      if (rels.some(rel => ASSET_LINK_RELS.has(rel)))
+        checkAssetUrl(decodeHTMLAttribute(element.getAttribute('href') ?? ''))
+      if (rels.includes('preload') && element.getAttribute('as')?.toLowerCase() === 'image')
+        checkImageCandidates(element.getAttribute('imagesrcset'))
+    },
   }).transform(html)
+  for (const host of remoteHosts) failures.push(`${page}: loads from another origin (${host})`)
   if (locale !== undefined) {
     const language = html.match(/<html\b[^>]*\s+lang\s*=\s*["']([^"']+)["']/i)?.[1]
     if (language !== locale) failures.push(`${page}: expected document language ${locale}, found ${language ?? 'none'}`)
@@ -128,12 +182,6 @@ for (const page of APP_PAGES) {
     const href = match[0].match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1]
     const path = href ? local(href) : null
     if (path) fonts += readFileSync(path).length
-  }
-
-  // Anything a page fetches from another origin: a script, stylesheet, font
-  // or image. Links a person follows are not fetches.
-  for (const match of html.matchAll(/<(?:script|img|source|iframe)\b[^>]*\bsrc\s*=\s*["'](https?:)?\/\/([^"'/]+)[^"']*["']|<link\b(?=[^>]*rel\s*=\s*["'](?:stylesheet|preload|modulepreload|icon)["'])[^>]*\bhref\s*=\s*["'](https?:)?\/\/([^"'/]+)/gi)) {
-    failures.push(`${page}: loads from another origin (${match[2] || match[4]})`)
   }
 
   rows.push(`${page.padEnd(10)} script ${(script / KB).toFixed(1).padStart(6)} KB   STX ${(stx / KB).toFixed(1).padStart(5)} KB   css ${(css / KB).toFixed(1).padStart(5)} KB   fonts ${(fonts / KB).toFixed(1).padStart(5)} KB   HTML ${String(htmlBytes).padStart(6)} B`)

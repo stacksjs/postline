@@ -43,3 +43,37 @@ test('rejects a parser-blocking runtime, an async router, and an inline runtime'
   expect(result.output).toContain('composer: STX router must be deferred')
   expect(result.output).toContain('composer: STX runtime must load from a built script')
 })
+
+test('rejects remote responsive image candidates and responsive preloads', () => {
+  const result = checkBudget([
+    '<img src="/preview.webp" srcset="/small.webp 320w, https://images.example/large.webp 640w">',
+    '<picture><source srcset=&#47;&#47;art.example/large.avif><img src="/preview.webp"></picture>',
+    '<link rel="preload" as="image" imagesrcset="/first.webp, https://preload.example/second.webp 2x">',
+  ].join(''))
+  expect(result.code).toBe(1)
+  expect(result.output).toContain('composer: loads from another origin (images.example)')
+  expect(result.output).toContain('composer: loads from another origin (art.example)')
+  expect(result.output).toContain('composer: loads from another origin (preload.example)')
+})
+
+test('accepts local responsive images, embedded images, and external navigation links', () => {
+  const result = checkBudget([
+    '<img src="/preview.webp" srcset="data:image/svg+xml,%3Csvg%3E,https://data.example 1x, /large.webp 2x">',
+    '<picture><source srcset="/small,only.avif 320w, /large.avif 640w"><img src="/preview.webp"></picture>',
+    '<link rel="preload" as="image" imagesrcset="/small.webp 320w, /large.webp 640w">',
+    '<a href="https://docs.example">Read the documentation</a>',
+  ].join(''))
+  expect(result.code).toBe(0)
+})
+
+test('still rejects remote scripts, stylesheets, fonts, and fallback images', () => {
+  const result = checkBudget([
+    '<script src="https://scripts.example/runtime.js" defer></script>',
+    '<link rel="stylesheet" href="//styles.example/app.css">',
+    '<link rel="preload" as="font" href="https://fonts.example/type.woff2">',
+    '<img src="https://fallback.example/image.webp">',
+  ].join(''))
+  expect(result.code).toBe(1)
+  for (const host of ['scripts.example', 'styles.example', 'fonts.example', 'fallback.example'])
+    expect(result.output).toContain(`composer: loads from another origin (${host})`)
+})
