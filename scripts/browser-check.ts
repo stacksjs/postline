@@ -1062,8 +1062,8 @@ async function checkWorkspaceBootstrap(cdp: Cdp): Promise<void> {
 
 async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
   const copy = spanishWorkspace
-    ? { workspace: 'No se pudo cargar el espacio de trabajo.', failed: 'No se pudo completar la solicitud.', confirm: 'Confirmar', removed: 'Se quitó la llave de acceso.' }
-    : { workspace: 'Could not load the workspace.', failed: 'That did not work.', confirm: 'Confirm', removed: 'Passkey removed.' }
+    ? { workspace: 'No se pudo cargar el espacio de trabajo.', failed: 'No se pudo completar la solicitud.', confirm: 'Confirmar', removed: 'Se quitó la llave de acceso.', aiFailed: 'No se pudo cargar la configuración de IA.' }
+    : { workspace: 'Could not load the workspace.', failed: 'That did not work.', confirm: 'Confirm', removed: 'Passkey removed.', aiFailed: 'Could not load the AI settings.' }
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     const actualFetch = window.fetch.bind(window)
     let attempts = 0
@@ -1076,7 +1076,17 @@ async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
     window.fetch = (input, options) => {
       const request = new Request(input, options)
       const path = new URL(request.url).pathname
-      if (['/api/auth/passkeys', '/api/auth/two-factor', '/api/postline/system'].includes(path)) reads.push(path)
+      if (['/api/auth/passkeys', '/api/auth/two-factor', '/api/postline/system', '/api/postline/settings/ai'].includes(path)) reads.push(path)
+      if (path === '/api/postline/settings/ai' && request.method === 'GET') {
+        if (reads.filter(read => read === path).length === 1)
+          return Promise.resolve(new Response(null, { status: 503 }))
+        return new Promise(resolve => {
+          window.completeAiRead = () => resolve(Response.json({ ok: true, data: {
+            provider: 'openai', model: 'fixture-model', hasKey: false,
+            active: { provider: 'openai', model: 'fixture-model', configured: true },
+          } }))
+        })
+      }
       if (path === '/api/postline/bootstrap') {
         window.failedWorkspaceReads = (window.failedWorkspaceReads || 0) + 1
         return Promise.resolve(new Response('Service unavailable', { status: 503 }))
@@ -1137,7 +1147,7 @@ async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
     if (!await evaluate<boolean>(cdp, `document.documentElement.lang === ${JSON.stringify(spanishWorkspace ? 'es' : 'en')}`))
       throw new Error('Settings did not declare the workspace language on its document.')
     if (!await evaluate<boolean>(cdp, 'window.settingsPaneReads.length === 0'))
-      throw new Error('Settings loaded Account or Notifications data before opening those panes.')
+      throw new Error('Settings loaded Account, Notifications or AI data before opening those panes.')
     await evaluate(cdp, `${account}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('The fixture passkey can be removed', () => evaluate<boolean>(cdp, `Boolean(${remove}?.getClientRects().length)`), 5_000)
@@ -1169,6 +1179,27 @@ async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Notifications reads delivery settings on first visit', () => evaluate<boolean>(cdp, `
       window.settingsPaneReads.filter(path => path === '/api/postline/system').length === 1`), 5_000)
+    await evaluate(cdp, "document.querySelector('[data-settings-item=ai]').focus()")
+    await pressKey(cdp, 'Enter', 13)
+    const aiSave = "document.querySelector('button[data-ai-save]')"
+    const aiRetry = "document.querySelector('button[data-ai-load-retry]')"
+    await waitUntil('AI settings announces the first read failure and holds Save', () => evaluate<boolean>(cdp, `
+      ${aiSave}?.disabled && Boolean(${aiRetry}?.getClientRects().length)
+        && document.querySelector('[data-ai-message]')?.textContent === ${JSON.stringify(copy.aiFailed)}`), 5_000)
+    await evaluate(cdp, `${aiRetry}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('Retry reads the AI settings while Save remains disabled', () => evaluate<boolean>(cdp, `
+      typeof window.completeAiRead === 'function' && ${aiSave}.disabled`), 5_000)
+    await evaluate(cdp, 'window.completeAiRead()')
+    await waitUntil('The loaded AI settings enable Save', () => evaluate<boolean>(cdp, `
+      !${aiSave}.disabled && document.querySelector('[data-ai-active]')?.textContent === 'OpenAI, fixture-model'`), 5_000)
+    await evaluate(cdp, `${general}.click()`)
+    await waitUntil('General closes the AI pane', () => evaluate<boolean>(cdp, `
+      ${general}.getAttribute('aria-selected') === 'true' && !${aiSave}.getClientRects().length`), 5_000)
+    await evaluate(cdp, "document.querySelector('[data-settings-item=ai]').click()")
+    await waitUntil('Opening AI again reuses the loaded settings', () => evaluate<boolean>(cdp, `
+      Boolean(${aiSave}.getClientRects().length) && !${aiSave}.disabled
+        && window.settingsPaneReads.filter(path => path === '/api/postline/settings/ai').length === 2`), 5_000)
   }
   finally {
     await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier })

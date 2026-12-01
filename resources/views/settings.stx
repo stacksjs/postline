@@ -138,24 +138,26 @@ export const settingsAppearanceOptions = [
       <SettingsPane id="ai" title="{{ settingsText.ai }}" defer>
         <SettingsGroup footer="{{ settingsText.aiHelp }}">
           <SettingsRow label="{{ settingsText.provider }}" setting="ai-provider" keywords="anthropic openai ollama">
-            <Select variant="mac" v-model:value="aiProvider" placeholder="" :options="aiProviderOptions" data-ai-provider />
+            <Select variant="mac" v-model:value="aiProvider" placeholder="" :options="aiProviderOptions" :disabled="aiControlsDisabled()" data-ai-provider />
           </SettingsRow>
           <div x-show="aiProvider() === 'anthropic' || aiProvider() === 'openai'">
             <SettingsRow label="{{ settingsText.apiKey }}" :description="aiKeyDescription()" setting="ai-key" keywords="{{ settingsText.keyKeywords }}">
-              <TextInput variant="mac" type="password" autocomplete="off" v-model:value="aiKey" :placeholder="aiHasKey() ? copy.savedKey : copy.pasteKey" data-ai-key />
+              <TextInput variant="mac" type="password" autocomplete="off" v-model:value="aiKey" :placeholder="aiHasKey() ? copy.savedKey : copy.pasteKey" :disabled="aiControlsDisabled()" data-ai-key />
             </SettingsRow>
           </div>
           <div x-show="aiProvider()">
             <SettingsRow label="{{ settingsText.model }}" description="{{ settingsText.defaultModel }}" setting="ai-model" keywords="{{ settingsText.modelKeywords }}">
-              <TextInput variant="mac" v-model:value="aiModel" maxlength="120" :placeholder="aiModelPlaceholder()" data-ai-model />
+              <TextInput variant="mac" v-model:value="aiModel" maxlength="120" :placeholder="aiModelPlaceholder()" :disabled="aiControlsDisabled()" data-ai-model />
             </SettingsRow>
           </div>
           <SettingsRow label="{{ settingsText.planningUses }}" setting="ai-active"><span :text="aiActiveText()" data-ai-active>—</span></SettingsRow>
         </SettingsGroup>
         <div class="flex gap-2 items-center justify-end mt-3">
+          <p class="m-0 mr-auto text-muted text-xs" role="status" x-show="aiLoadState() === 'loading'">{{ settingsText.loadingPane }}</p>
           <p class="m-0 mr-auto text-xs" :data-tone="aiTone()" x-show="aiMessage()" :text="aiMessage()" role="status" aria-live="polite" data-ai-message></p>
-          <div x-show="aiHasKey()"><Button appearance="mac" :disabled="aiSaving()" @click="removeAiKey">{{ settingsText.removeKey }}</Button></div>
-          <Button appearance="mac" variant="primary" :disabled="aiSaving()" @click="saveAi">{{ settingsText.save }}</Button>
+          <div x-show="aiLoadState() === 'failed'"><Button appearance="mac" @click="loadAi" data-ai-load-retry>{{ settingsText.retryPane }}</Button></div>
+          <div x-show="aiHasKey()"><Button appearance="mac" :disabled="aiControlsDisabled()" @click="removeAiKey">{{ settingsText.removeKey }}</Button></div>
+          <Button appearance="mac" variant="primary" :disabled="aiControlsDisabled()" @click="saveAi" data-ai-save>{{ settingsText.save }}</Button>
         </div>
       </SettingsPane>
 
@@ -989,6 +991,8 @@ export const settingsAppearanceOptions = [
     const aiHasKey = state(false)
     const aiActive = state<{ provider?: string, model?: string, configured?: boolean } | null>(null)
     const aiSaving = state(false)
+    const aiLoadState = state<'idle' | 'loading' | 'ready' | 'failed'>('idle')
+    const aiControlsDisabled = derived(() => aiLoadState() !== 'ready' || aiSaving())
     const aiMessage = state('')
     const aiTone = state('neutral')
     const aiKeyDescription = derived(() => aiHasKey() ? copy.replaceKey : copy.encryptedKey)
@@ -1010,19 +1014,23 @@ export const settingsAppearanceOptions = [
     }
 
     const loadAi = async (): Promise<void> => {
+      if (aiLoadState() === 'loading') return
+      aiLoadState.set('loading')
+      aiMessage.set('')
       try {
-        const response = await fetch('/api/postline/settings/ai')
-        const payload = await response.json()
-        if (!response.ok || !payload.ok) throw new Error(payload.error || copy.loadAiFailed)
+        const payload = await requestJson('/api/postline/settings/ai', {}, copy.loadAiFailed)
         applyAi(payload.data)
+        aiLoadState.set('ready')
       }
       catch (error) {
-        aiMessage.set(error instanceof Error ? error.message : String(error))
+        aiMessage.set(error instanceof WorkspaceResponseError ? error.message : copy.loadAiFailed)
         aiTone.set('error')
+        aiLoadState.set('failed')
       }
     }
 
     const sendAi = async (fields: Record<string, string>, done: string): Promise<void> => {
+      if (aiControlsDisabled()) return
       aiSaving.set(true)
       try {
         const body = new FormData()
@@ -1214,6 +1222,7 @@ export const settingsAppearanceOptions = [
 
     const firstPaneReads = new Map<string, () => Promise<void>>([
       ['notifications', loadDelivery],
+      ['ai', loadAi],
       ownWindow() ? ['about', requestDesktopUpdate] : ['account', loadSecurity],
     ])
     effect(() => {
@@ -1227,7 +1236,6 @@ export const settingsAppearanceOptions = [
     onMount(() => {
       void loadWorkspace()
       void loadRetention()
-      void loadAi()
       onDestroy(() => workspace?.close())
       onDestroy(bindWorkspaceChanges())
 
