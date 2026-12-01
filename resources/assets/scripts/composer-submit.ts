@@ -3,13 +3,15 @@ import type { QueueEditView } from '../../../app/Services/Social/QueueService'
 import type { ComposerImage } from '../../functions/composer-media'
 import type { ComposerPreviewImage } from '../../functions/composer-preview'
 import type { ComposerSegment } from '../../functions/composer-thread'
+import type { ComposerTarget } from '../../functions/composer-targets'
 import { instantFromWallTime } from '../../../app/Support/time'
 import type { ComposerVariants } from '../../functions/composer-variants'
 import { previewImageUrl } from '../../functions/composer-preview'
+import { composerKeyForSpec } from '../../functions/composer-targets'
 import type { POST_OPTION_FIELDS } from '../../../app/Support/Social/post-options'
 import en from '../../../locales/composer-submit/en.json'
 import es from '../../../locales/composer-submit/es.json'
-import { readNetworkOptions } from './composer-network-options'
+import { readNetworkOptions, restoreNetworkOptions } from './composer-network-options'
 
 type ComposerSubmitCopy = typeof en
 
@@ -249,6 +251,26 @@ export function composerScheduleIso(timestamp: string | null): string | null {
 
 export function composerQueueTimestamp(iso: string): string {
   return new Date(iso).toISOString().slice(0, 19).replace('T', ' ')
+}
+
+/** Normalize saved targets, options and content before restoring the editor. */
+export function prepareQueuedEdit(item: QueueEditView, targets: readonly ComposerTarget[], emptyFields: ComposerNetworkFields, locale: string) {
+  const selected = (item.targets || item.providers || [])
+    .map(spec => composerKeyForSpec(targets, String(spec)))
+    .filter((key): key is string => Boolean(key))
+  const options = item.options
+  return {
+    ...readQueuedAttachments(item, locale),
+    selected: [...new Set(selected)],
+    variants: readQueuedVariants(item),
+    schedule: composerScheduleIso(item.scheduledAt),
+    networkFields: options?.mastodon || options?.bluesky ? restoreNetworkOptions(options, emptyFields) : emptyFields,
+    language: options?.language || '',
+    visibility: options?.mastodon?.visibility || 'public',
+    spoiler: options?.mastodon?.spoilerText || '',
+    linkedinComment: options?.firstComments?.linkedin || '',
+    instagramComment: options?.firstComments?.instagram || '',
+  }
 }
 
 export { composerVariantRows } from '../../functions/composer-variants'

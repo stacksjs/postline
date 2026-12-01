@@ -329,14 +329,16 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
   <script client>
     import { showNotification } from '../functions/notification'
     import { CHANNELS_PATH } from '../../app/Support/settings-paths'
+    import type { QueueEditView } from '../../app/Services/Social/QueueService'
     import { countText } from '../../app/Support/Social/count-text'
     import { systemTimeZone } from '../../app/Support/time'
     import type { ComposerNetworkFields } from '../assets/scripts/composer-network-options'
+    import type { prepareQueuedEdit as prepareQueuedEditor } from '../assets/scripts/composer-submit'
     import type { ComposerAction, ComposerDraft, ComposerFormat } from '../functions/composer-draft'
     import { COMPOSER_AUTOSAVE_KEY, COMPOSER_DEFAULT_FORMAT_KEY, COMPOSER_DRAFT_KEY, readComposerDraft, writeComposerDraft } from '../functions/composer-draft'
     import type { ComposerImage } from '../functions/composer-media'
     import { previewImageUrl } from '../functions/composer-preview'
-    import { composerKeyForSpec, composerSelectAllKeys, composerSelection, composerTargetRows, composerTargets, uniqueComposerNetworks } from '../functions/composer-targets'
+    import { composerSelectAllKeys, composerSelection, composerTargetRows, composerTargets, uniqueComposerNetworks } from '../functions/composer-targets'
     import type { ComposerVariants } from '../functions/composer-variants'
     import { composerVariantsPayload } from '../functions/composer-variants'
     import type { ComposerPreviewImage } from '../functions/composer-preview'
@@ -1018,19 +1020,13 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       event.returnValue = ''
     })
 
-    const enterEditMode = async (item) => {
-      const { composerScheduleIso, readQueuedAttachments, readQueuedVariants } = await loadComposerModule('submit')
-      const external = item.external
-      const linkPreview = external?.uri ? await loadComposerModule('previews').then((module) => {
-        const text = item.thread?.texts[0] ?? item.text ?? ''
-        const source = firstComposerLink(text) ?? external.uri
-        return module.composerLinkPreview(source, { ...external, url: external.uri })
-      }).catch(() => null) : null
-      const { images, previews } = readQueuedAttachments(item, locale)
-      if (images.length) await loadAttachmentRules()
-      networkFields.set(item.options?.mastodon || item.options?.bluesky
-        ? (await loadComposerModule('networkOptions')).restoreNetworkOptions(item.options, emptyNetworkFields)
-        : emptyNetworkFields)
+    const enterEditMode = async (item: QueueEditView, prepareQueuedEdit: typeof prepareQueuedEditor) => {
+      const linkPreview = item.external?.uri
+        ? await loadComposerModule('previews').then(module => module.queuedPostLinkPreview(item)).catch(() => null)
+        : null
+      if (item.video || item.images?.length || item.image) await loadAttachmentRules()
+      const edit = prepareQueuedEdit(item, publishTargets(), emptyNetworkFields, locale)
+      networkFields.set(edit.networkFields)
       editingId.set(item.id)
       editingDraft.set(item.status === 'draft')
       editHeading.set(item.thread ? copy.editingThread : numberedPost(copy.editingPost, item.id))
@@ -1044,22 +1040,20 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       }
       postTitle.set(item.title || '')
 
-      variants.set(readQueuedVariants(item))
-      selectedList.set([...new Set<string>((item.targets || item.providers || [])
-        .map(spec => composerKeyForSpec(publishTargets(), String(spec)))
-        .filter(Boolean))])
-      scheduledIso.set(composerScheduleIso(item.scheduledAt))
-      postAction.set(scheduledIso() ? 'schedule' : item.status === 'draft' ? 'draft' : 'publish')
+      variants.set(edit.variants)
+      selectedList.set(edit.selected)
+      scheduledIso.set(edit.schedule)
+      postAction.set(edit.schedule ? 'schedule' : item.status === 'draft' ? 'draft' : 'publish')
       if (linkPreview) segments.update(([lead, ...rest]) => [{ ...lead, preview: linkPreview }, ...rest])
 
       editRemoveImage = false
-      savedPreviewImages.set(previews)
-      attachedImages.set(images)
-      postLanguage.set(item.options?.language || '')
-      mastodonVisibility.set(item.options?.mastodon?.visibility || 'public')
-      mastodonSpoiler.set(item.options?.mastodon?.spoilerText || '')
-      linkedinFirstComment.set(item.options?.firstComments?.linkedin || '')
-      instagramFirstComment.set(item.options?.firstComments?.instagram || '')
+      savedPreviewImages.set(edit.previews)
+      attachedImages.set(edit.images)
+      postLanguage.set(edit.language)
+      mastodonVisibility.set(edit.visibility)
+      mastodonSpoiler.set(edit.spoiler)
+      linkedinFirstComment.set(edit.linkedinComment)
+      instagramFirstComment.set(edit.instagramComment)
 
       for (const post of segments()) void updateLinkPreview(post.id)
     }
@@ -1067,11 +1061,11 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const loadEditPost = async (id: string) => {
       let message = copy.editLoadFailed
       try {
-        const { fetchQueuedPost } = await loadComposerModule('submit')
+        const { fetchQueuedPost, prepareQueuedEdit } = await loadComposerModule('submit')
         const { item, error } = await fetchQueuedPost(id)
         if (item) {
           await zoneReady
-          await enterEditMode(item)
+          await enterEditMode(item, prepareQueuedEdit)
           return
         }
         if (error) message = error

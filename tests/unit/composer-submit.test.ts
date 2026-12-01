@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
-import { composerCalendarTime, composerSubmitCopy, postForm, publishingNotice, summarizePublish } from '../../resources/assets/scripts/composer-submit'
+import { composerCalendarTime, composerSubmitCopy, postForm, prepareQueuedEdit, publishingNotice, summarizePublish } from '../../resources/assets/scripts/composer-submit'
+import { composerTargets } from '../../resources/functions/composer-targets'
 
 test('a calendar link starts the Composer at nine in the workspace time zone', () => {
   expect(composerCalendarTime('2026-07-17', 'America/Los_Angeles')).toBe('2026-07-17T16:00:00.000Z')
@@ -23,6 +24,28 @@ test('queue edits explicitly remove old media and clear saved overrides', () => 
     mastodon_spoiler: '',
     linkedin_first_comment: '',
   })
+})
+
+test('restores the saved account, schedule, options, and image when opening a queued edit', () => {
+  const targets = composerTargets([{
+    provider: 'mastodon', connected: true, canPublish: true, authStatus: 'connected', handle: '@author@example.org', characterLimit: 500,
+  }])
+  const edit = prepareQueuedEdit({
+    id: 12, status: 'scheduled', text: 'First', title: null, scheduledAt: '2026-12-01 14:00:00',
+    providers: ['mastodon'], targets: ['mastodon', 'mastodon', 'mastodon:99'], external: null, image: null,
+    images: [{ kind: 'file', url: null, altText: 'Caption', previewUrl: '/media/first.png' }],
+    video: null, variants: { mastodon: 'Alternative' }, thread: null,
+    options: { language: 'es', mastodon: { visibility: 'unlisted', spoilerText: 'Aviso', quote: 'https://social.example.org/posts/one' } },
+  }, targets, {
+    pollChoices: '', pollMinutes: '60', pollMultiple: false, pollHideTotals: false, mastodonQuote: '', blueskyQuote: '', blueskyLabels: '',
+  }, 'es')
+
+  expect(edit.selected).toEqual(['mastodon'])
+  expect(edit.schedule).toBe('2026-12-01T14:00:00.000Z')
+  expect(edit.variants).toEqual({ mastodon: { text: 'Alternative', shared: 'First' } })
+  expect(edit.previews).toEqual([{ id: 'saved-0', src: '/media/first.png', alt: 'Caption' }])
+  expect(edit.networkFields.mastodonQuote).toBe('https://social.example.org/posts/one')
+  expect([edit.language, edit.visibility, edit.spoiler]).toEqual(['es', 'unlisted', 'Aviso'])
 })
 
 test('queueing at the next slot sends new attachments and their alt text', () => {

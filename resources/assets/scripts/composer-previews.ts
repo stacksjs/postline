@@ -1,11 +1,13 @@
 import type { ComposerPreviewImage } from '../../functions/composer-preview'
 import type { ComposerTarget } from '../../functions/composer-targets'
 import type { ComposerLinkPreview, ComposerSegment } from '../../functions/composer-thread'
+import type { QueueEditView } from '../../../app/Services/Social/QueueService'
 import { blogArticle } from '../../../app/Support/Social/blog-article'
 import { countText, textWithinLimit } from '../../../app/Support/Social/count-text'
 import { providerIcon, providerLabel } from '../../functions/networks'
 import { formatHandle } from '../../functions/social-client'
 import { requestJson } from '../../functions/postline-client'
+import { firstComposerLink } from '../../functions/composer-thread'
 
 export async function fetchBlogPreview(texts: string[], title: string | undefined, signal: AbortSignal): Promise<ReadonlyMap<string, string>> {
   const bodies = [...new Set(texts.map((text, index) => blogArticle(text.trim(), index === 0 ? title : undefined).body).filter(Boolean))]
@@ -99,6 +101,13 @@ export function composerLinkPreview(source: string, data?: Record<string, unknow
     description: typeof data?.description === 'string' ? data.description : '',
     image: httpUrl(data?.image)?.href ?? null,
   }
+}
+
+export function queuedPostLinkPreview(item: Pick<QueueEditView, 'external' | 'text' | 'thread'>): ComposerLinkPreview | null {
+  const external = item.external
+  if (!external?.uri) return null
+  const text = item.thread?.texts[0] ?? item.text ?? ''
+  return composerLinkPreview(firstComposerLink(text) ?? external.uri, { ...external, url: external.uri })
 }
 
 export async function resolveLinkPreview(source: string): Promise<ComposerLinkPreview | null> {
