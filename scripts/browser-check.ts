@@ -6328,16 +6328,29 @@ async function checkSpanishChannels(cdp: Cdp): Promise<void> {
     Boolean(document.querySelector('[data-purge-card] summary')?.getClientRects().length)`), 5_000)
   await evaluate(cdp, `document.querySelector('[data-purge-card] summary').focus()`)
   await pressKey(cdp, 'Enter', 13)
+  const previewButton = "document.querySelector('[data-purge-preview-actions] button')"
   await waitUntil('Spanish cleanup controls are ready', () => evaluate<boolean>(cdp, `
-    Boolean(document.querySelector('[data-purge-preview-actions] button')?.getClientRects().length)`), 5_000)
-  await evaluate(cdp, `document.querySelector('[data-purge-preview-actions] button').focus()`)
+    Boolean(${previewButton}?.getClientRects().length) && !${previewButton}.disabled`), 5_000)
+  await evaluate(cdp, `${previewButton}.focus()`)
   await pressKey(cdp, 'Enter', 13)
-  await waitUntil('Spanish cleanup preview uses the workspace result and keeps deletion locked', () => evaluate<boolean>(cdp, `
-    document.querySelector('[data-purge-summary]')?.innerText === 'Se encontraron 0 publicaciones.'
-      && document.querySelector('[data-purge-phrase]')?.innerText === 'DELETE 0 POSTS'
-      && document.querySelector('[data-purge-confirmation-actions] button')?.disabled === true
-      && document.querySelector('[data-purge-hint]')?.innerText === 'La vista previa no encontró publicaciones para eliminar.'
-  `), 5_000)
+  try {
+    await waitUntil('Spanish cleanup preview uses the workspace result and keeps deletion locked', () => evaluate<boolean>(cdp, `
+      document.querySelector('[data-purge-summary]')?.innerText === 'Se encontraron 0 publicaciones.'
+        && document.querySelector('[data-purge-phrase]')?.innerText === 'DELETE 0 POSTS'
+        && document.querySelector('[data-purge-confirmation-actions] button')?.disabled === true
+        && document.querySelector('[data-purge-hint]')?.innerText === 'La vista previa no encontró publicaciones para eliminar.'
+    `), 5_000)
+  }
+  catch (error) {
+    const state = await evaluate(cdp, `({
+      summary: document.querySelector('[data-purge-summary]')?.innerText,
+      phrase: document.querySelector('[data-purge-phrase]')?.innerText,
+      hint: document.querySelector('[data-purge-hint]')?.innerText,
+      feedback: Array.from(document.querySelectorAll('[data-purge-feedback]'), node => node.innerText).filter(Boolean),
+      deleteDisabled: document.querySelector('[data-purge-confirmation-actions] button')?.disabled,
+    })`)
+    throw new Error(`Spanish Cleanup did not show the empty preview. State: ${JSON.stringify(state)}`, { cause: error })
+  }
   const rejection = await evaluate<{ status: number, error: string }>(cdp, `(async () => {
     const preview = await fetch('/api/postline/purge/preview?scope=tracked&providers=blog').then(response => response.json())
     if (preview.data?.matched !== 0 || preview.data?.confirmation !== 'DELETE 0 POSTS'
