@@ -175,13 +175,21 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
       throw new Error(`Settings downloaded ${cssBytes} bytes of new CSS. Expected a nonempty sheet under 5 KiB.`)
     phase = 'open Settings Cleanup'
     await craft.window._call('loadURL', { url: `${origin}/settings?pane=deletion` }, name)
-    await waitFor('hydrate Cleanup', `document.readyState === 'complete' &&
-      Boolean(document.querySelector('[data-purge-card] summary')?.getClientRects().length)`)
-    if (!await evaluate(`!document.querySelector('[data-purge-card]').open &&
-      !performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname.startsWith('/api/postline/purge'))`))
-      throw new Error('Manual cleanup opens collapsed and does not request a preview until asked.')
+    const cleanupCard = "document.querySelector('[data-purge-card]')"
+    const cleanupRequests = `performance.getEntriesByType('resource')
+      .map(entry => new URL(entry.name))
+      .filter(url => url.origin === location.origin &&
+        (url.pathname === '/api/postline/purge' || url.pathname.startsWith('/api/postline/purge/')))`
+    const isRecoveryLookup = "(url => url.pathname === '/api/postline/purge/status' && !url.search)"
+    await waitFor('hydrate Cleanup and check for an unfinished run', `document.readyState === 'complete' &&
+      Boolean(${cleanupCard}?.querySelector('summary')?.getClientRects().length) &&
+      ${cleanupRequests}.some(${isRecoveryLookup})`)
+    if (!await evaluate(`!${cleanupCard}.open && ${cleanupRequests}.every(${isRecoveryLookup})`))
+      throw new Error('Idle Cleanup should stay collapsed and only check for an unfinished run.')
     await activate('[data-purge-card] summary')
     await waitFor('load the cleanup preview control', `Boolean(document.querySelector('[data-purge-preview-actions] button')?.getClientRects().length)`)
+    if (!await evaluate(`${cleanupRequests}.every(${isRecoveryLookup})`))
+      throw new Error('Opening Cleanup should wait for the owner to request a preview.')
 
     phase = 'reuse the named Settings window for a Channels link'
     await craft.window._call('loadURL', { url: `${origin}/composer` }, name)
