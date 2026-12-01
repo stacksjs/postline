@@ -700,6 +700,7 @@ async function checkActivityAlertFocus(cdp: Cdp): Promise<void> {
   const mark = `${attention}.querySelector('button')`
   const heading = "document.getElementById('activity-sends-heading')"
   const filter = "document.querySelector('[data-testid=activity-page] [aria-pressed=true]')"
+  const fragment = `${attention}.querySelector('[data-stx-defer-fragment="activity-alerts"]')`
 
   for (const moveFocus of [false, true]) {
     {
@@ -712,6 +713,8 @@ async function checkActivityAlertFocus(cdp: Cdp): Promise<void> {
     await waitUntil('Activity displays an unread alert', () => evaluate<boolean>(cdp, `
       Boolean(${mark}?.getClientRects().length) && ${attention}.innerText.includes('An unread activity fixture')
     `), 5_000)
+    if (production && !await evaluate<boolean>(cdp, `Boolean(${fragment}?.childElementCount)`))
+      throw new Error('Activity did not load its unread alerts through the deferred panel.')
     await evaluate(cdp, `(() => {
       const original = window.fetch.bind(window)
       window.fetch = (target, options) => {
@@ -5610,6 +5613,13 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       data: { items: [] },
     },
     {
+      route: 'activity', path: '/api/postline/activity', fragments: ['activity-send-results'],
+      stateFragment: 'activity-send-state',
+      title: spanishWorkspace ? 'Aún no se ha enviado nada' : 'Nothing has been sent yet',
+      loading: spanishWorkspace ? 'Cargando actividad' : 'Loading activity',
+      data: { events: [], jobs: [], nextCursor: null },
+    },
+    {
       route: 'listening', path: '/api/postline/listening',
       fragments: ['listening-watches', 'listening-mentions', 'listening-clear-watch', 'listening-delete-watch'],
       stateFragment: 'listening-inbox-state',
@@ -5624,6 +5634,7 @@ async function checkListStates(cdp: Cdp): Promise<void> {
   const queueListLabel = spanishWorkspace ? 'Lista' : 'List'
   for (const view of views) {
     const queue = view.route === 'queue'
+    const activity = view.route === 'activity'
     const fragments = view.fragments ?? []
     const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
       const actualFetch = window.fetch.bind(window)
@@ -5644,6 +5655,13 @@ async function checkListStates(cdp: Cdp): Promise<void> {
         if (${queue}) {
           window.listRetryStarted = true
           await heldRetry
+        }
+        if (${activity} && url.searchParams.get('kind') === 'failed') {
+          const older = url.searchParams.has('before')
+          return Response.json({ ok: true, data: {
+            events: [{ id: older ? 2 : 3, kind: 'failed', provider: 'bluesky', excerpt: older ? 'Older send' : 'Latest send' }],
+            jobs: [], nextCursor: older ? null : 3,
+          } })
         }
         return Response.json({ ok: true, data: ${JSON.stringify(view.data)} })
       }
@@ -5696,6 +5714,21 @@ async function checkListStates(cdp: Cdp): Promise<void> {
         window.resultFragmentReads === 0 && ${JSON.stringify(fragments)}.every(name =>
           document.querySelector('[data-stx-fragment="request:' + name + '"]')?.childNodes.length === 0)
       `)) fail(view.route, 'empty', 'the empty view requested its result panels')
+      if (activity) {
+        const failed = spanishWorkspace ? 'Fallido' : 'Failed'
+        const older = spanishWorkspace ? 'Cargar actividad anterior' : 'Load older activity'
+        const button = (label: string) => `[...document.querySelectorAll('${container} button')].find(button => button.textContent.trim() === ${JSON.stringify(label)})`
+        await evaluate(cdp, `${button(failed)}.click()`)
+        await waitUntil('Activity mounts failed sends when the filter finds results', () => evaluate<boolean>(cdp, `
+          Boolean(${button(older)}?.getClientRects().length)
+            && document.querySelector('[data-activity-row]')?.textContent.includes('Latest send')`), 5_000)
+        await evaluate(cdp, `${button(older)}.click()`)
+        await waitUntil('Activity appends older sends to the same panel', () => evaluate<boolean>(cdp, `
+          Array.from(document.querySelectorAll('[data-activity-row]')).map(row => row.textContent.includes('Older send')).join() === 'false,true'
+            && !${button(older)}?.getClientRects().length`), 5_000)
+        if (production && !await evaluate<boolean>(cdp, 'window.resultFragmentReads === 1'))
+          throw new Error('Activity requested the populated panel more than once.')
+      }
     }
     finally {
       await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier })

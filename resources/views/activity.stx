@@ -32,20 +32,22 @@ export const errorStateText = workspaceErrorStateText
     {{-- Unread alerts: what will not sort itself out. Read ones are dropped
         from the page; the sends below remain the full record. --}}
     <section class="hidden overflow-hidden bg-panel border border-warning-line rounded-2xl shadow-sm" :class="{ 'hidden': attention().length === 0 }" aria-label="{{ activityText.attention }}" data-activity-attention ref="attentionPanel">
-      <div class="flex items-center justify-between px-4 py-3 bg-warning-soft border-b border-warning-line">
-        <strong class="font-semibold text-sm text-warning">{{ activityText.attention }}</strong>
-        <Button variant="secondary" size="xs" :loading="marking()" @click="markAllRead()">{{ activityText.markRead }}</Button>
-      </div>
-      <div>
-        <article class="grid gap-0.5 px-4 py-3 border-b border-line last:border-b-0" x-for="alert in attention()" :data-command-context="alert.title" data-activity-alert>
-          <div class="flex gap-2 items-center justify-between">
-            <span class="font-medium text-ink text-ui" :text="alert.title"></span>
-            <span class="shrink-0 text-muted text-xs" :text="alert.when"></span>
-          </div>
-          <p class="m-0 text-body text-xs" x-show="alert.body" :text="alert.body"></p>
-          <a class="text-muted text-xs underline hover:text-ink" x-show="alert.link" :href="alert.link" data-stx-link :text="alert.action"></a>
-        </article>
-      </div>
+      <WorkspaceDeferredContent name="activity-alerts" revealAfterLoad :active="attention().length > 0">
+        <div class="flex items-center justify-between px-4 py-3 bg-warning-soft border-b border-warning-line">
+          <strong class="font-semibold text-sm text-warning">{{ activityText.attention }}</strong>
+          <Button variant="secondary" size="xs" :loading="marking()" @click="markAllRead()">{{ activityText.markRead }}</Button>
+        </div>
+        <div>
+          <article class="grid gap-0.5 px-4 py-3 border-b border-line last:border-b-0" x-for="alert in attention()" :data-command-context="alert.title" data-activity-alert>
+            <div class="flex gap-2 items-center justify-between">
+              <span class="font-medium text-ink text-ui" :text="alert.title"></span>
+              <span class="shrink-0 text-muted text-xs" :text="alert.when"></span>
+            </div>
+            <p class="m-0 text-body text-xs" x-show="alert.body" :text="alert.body"></p>
+            <a class="text-muted text-xs underline hover:text-ink" x-show="alert.link" :href="alert.link" data-stx-link :text="alert.action"></a>
+          </article>
+        </div>
+      </WorkspaceDeferredContent>
     </section>
 
     <div class="grid gap-5 items-start lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -56,25 +58,29 @@ export const errorStateText = workspaceErrorStateText
             <span class="text-muted text-xs" :text="countText()"></span>
           </div>
           <WorkspaceListSkeleton :show="!loaded()" label="{{ activityText.loadingActivity }}" />
-          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="loadError() && loaded()" title="{{ activityText.loadFailure }}" :message="loadError()" @retry="retryWorkspaceRequest(sendsHeading.current, refresh)" />
-          <EmptyState :show="showEmpty()" variant="bare" :title="filter() === 'failed' ? copy.emptyFailed : copy.emptySends" description="{{ activityText.emptyDescription }}">
-            <StxLink class="text-info text-ui underline" to="/composer" :show="filter() !== 'failed'">{{ activityText.writePost }}</StxLink>
-          </EmptyState>
-          <div>
-            <article class="grid gap-1 px-4 py-3 border-b border-line last:border-b-0" x-for="row in rows()" data-activity-row>
-              <div class="flex flex-wrap gap-2 items-center">
-                <span class="px-2 py-0.5 font-semibold text-xs rounded-full" :class="row.failed ? 'text-danger bg-danger-soft' : 'text-success bg-success-soft'" :text="row.outcome"></span>
-                <span class="font-medium text-ink text-ui" :text="row.where"></span>
-                <span class="ml-auto text-muted text-xs" :text="row.when" :title="row.whenFull"></span>
-              </div>
-              <p class="m-0 text-body text-ui truncate" :text="row.excerpt"></p>
-              <p class="m-0 text-danger text-xs" x-show="row.reason" :text="row.reason"></p>
-              <div class="flex gap-3 items-center" x-show="row.url || row.failed">
-                <a class="text-muted text-xs underline hover:text-ink" x-show="row.url" :href="row.url" target="_blank" rel="noopener noreferrer">{{ activityText.viewOnNetwork }}</a>
-                <a class="text-muted text-xs underline hover:text-ink" x-show="row.failed" href="/queue" data-stx-link>{{ activityText.retryInQueue }}</a>
-              </div>
-            </article>
-          </div>
+          <WorkspaceDeferredContent name="activity-send-state" :active="loaded() && (Boolean(loadError()) || showEmpty())">
+            <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="loadError() && loaded()" title="{{ activityText.loadFailure }}" :message="loadError()" @retry="retryWorkspaceRequest(sendsHeading.current, refresh)" />
+            <EmptyState :show="showEmpty()" variant="bare" :title="filter() === 'failed' ? copy.emptyFailed : copy.emptySends" description="{{ activityText.emptyDescription }}">
+              <StxLink class="text-info text-ui underline" to="/composer" :show="filter() !== 'failed'">{{ activityText.writePost }}</StxLink>
+            </EmptyState>
+          </WorkspaceDeferredContent>
+          <WorkspaceDeferredContent name="activity-send-results" revealAfterLoad :active="rows().length > 0">
+            <div>
+              <article class="grid gap-1 px-4 py-3 border-b border-line last:border-b-0" x-for="row in rows()" :key="row.id" data-activity-row>
+                <div class="flex flex-wrap gap-2 items-center">
+                  <span class="px-2 py-0.5 font-semibold text-xs rounded-full" :class="row.failed ? 'text-danger bg-danger-soft' : 'text-success bg-success-soft'" :text="row.outcome"></span>
+                  <span class="font-medium text-ink text-ui" :text="row.where"></span>
+                  <span class="ml-auto text-muted text-xs" :text="row.when" :title="row.whenFull"></span>
+                </div>
+                <p class="m-0 text-body text-ui truncate" :text="row.excerpt"></p>
+                <p class="m-0 text-danger text-xs" x-show="row.reason" :text="row.reason"></p>
+                <div class="flex gap-3 items-center" x-show="row.url || row.failed">
+                  <a class="text-muted text-xs underline hover:text-ink" x-show="row.url" :href="row.url" target="_blank" rel="noopener noreferrer">{{ activityText.viewOnNetwork }}</a>
+                  <a class="text-muted text-xs underline hover:text-ink" x-show="row.failed" href="/queue" data-stx-link>{{ activityText.retryInQueue }}</a>
+                </div>
+              </article>
+            </div>
+          </WorkspaceDeferredContent>
           <div class="flex justify-center p-3" x-show="nextCursor()">
             <Button variant="secondary" size="sm" :loading="loadingMore()" :label="loadingMore() ? copy.loading : copy.loadOlder" @click="loadMore()">{{ activityText.loadOlder }}</Button>
           </div>
