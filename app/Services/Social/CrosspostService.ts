@@ -706,7 +706,13 @@ export class CrosspostService {
       // The network fetches the image while the post is created, so the
       // converted copies and the temporary link are done with once it answers.
       for (const file of fitted.tempFiles) await removeTempMedia(file)
-      await share?.close()
+      try {
+        await share?.close()
+      }
+      catch {
+        // The local image server has stopped. Preserve the provider's result.
+        log.warn(`[postline] could not close the temporary media relay for post=${post.id} provider=${target.provider}`)
+      }
     }
     const identityId = result.identityId ?? target.identityId ?? undefined
     // One line per network call: which post, where, how it ended and how long it took.

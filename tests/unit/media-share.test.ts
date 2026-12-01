@@ -140,6 +140,26 @@ describe('at publish, for a network that fetches images from an address', () => 
     await expect(fetch(seen[0]!)).rejects.toThrow()
   })
 
+  test('a relay shutdown failure preserves the confirmed publication and stops serving the image', async () => {
+    const { db } = await import('@stacksjs/database')
+    const { CrosspostService } = await import('../../app/Services/Social/CrosspostService')
+    const seen: Array<string | undefined> = []
+    const close = async () => { throw new Error('fixture relay disconnected') }
+    const service = new CrosspostService({ instagram: instagram(seen) } as never, images => openMediaShare(images, async port => ({
+      url: `http://127.0.0.1:${port}`,
+      close,
+    })), async () => true)
+
+    const published = await service.publish('published despite relay timeout', ['instagram'], {
+      media: [{ bytes: new Uint8Array([0xFF, 0xD8, 0xFF]), mimeType: 'image/jpeg' }],
+    })
+    expect(published.results).toMatchObject([{ provider: 'instagram', ok: true }])
+    expect(await db.selectFrom('posts').select('status').where('id', '=', published.postId).executeTakeFirst())
+      .toEqual({ status: 'published' })
+    expect(seen).toHaveLength(1)
+    await expect(fetch(seen[0]!)).rejects.toThrow()
+  })
+
   test('without it, the post is refused with both fixes named, and nothing is opened', async () => {
     const { CrosspostService } = await import('../../app/Services/Social/CrosspostService')
     const log: string[] = []
