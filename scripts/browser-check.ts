@@ -2,7 +2,7 @@
  * Open every workspace view in a real browser and fail on what a person
  * would see break (#80).
  *
- *   bun scripts/browser-check.ts [--production] [--marketing-screenshots] [--workspace-spanish]
+ *   bun scripts/browser-check.ts [--production] [--marketing-screenshots] [--workspace-spanish] [--workspace-bootstrap]
  *
  * Starts the API and the site on ports of their own against a fresh, migrated
  * database in a temporary directory, creates the workspace account, signs in,
@@ -15,7 +15,7 @@
  * Unit tests render nothing; this is what would have caught a Settings window
  * whose bindings all went dead, or an editor that never mounted.
  */
-import type { OwnedProcess } from '@stacksjs/cli/owned-process'
+import type { OwnedProcess, OwnedProcessExit } from '@stacksjs/cli/owned-process'
 import type { Cdp } from '@stacksjs/testing/browser'
 import { Database } from 'bun:sqlite'
 import { randomBytes } from 'node:crypto'
@@ -36,6 +36,7 @@ const out = join(root, 'storage/framework/browser-check')
 const productImages = join(root, 'public/images/product')
 const marketingScreenshots = process.argv.includes('--marketing-screenshots')
 const spanishWorkspace = process.argv.includes('--workspace-spanish')
+const workspaceBootstrapOnly = process.argv.includes('--workspace-bootstrap')
 const ports = [0, 0].map(() => Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() }))
 const API_PORT = Number(process.env.BROWSER_CHECK_API_PORT) || ports[0]!.port
 const SITE_PORT = Number(process.env.BROWSER_CHECK_PORT) || ports[1]!.port
@@ -1004,25 +1005,53 @@ async function checkNetworkComponents(cdp: Cdp): Promise<void> {
 }
 
 async function checkWorkspaceBootstrap(cdp: Cdp): Promise<void> {
-  await auditPage(`${site}/composer`, { cdp })
-  const reads = `performance.getEntriesByType('resource')
-    .map(entry => new URL(entry.name).pathname)
-    .filter(path => /^\\/api\\/postline\\/(bootstrap|providers|accounts|unread|settings\\/workspace|(bluesky|twitter|mastodon|linkedin|instagram|threads)\\/status)$/.test(path))`
-  await waitUntil('The shared workspace bootstrap', () => evaluate<boolean>(cdp, `${reads}.includes('/api/postline/bootstrap')`), 5_000)
-  for (const view of ['queue', 'campaigns', 'timeline', 'listening', 'composer']) {
-    await evaluate(cdp, `window.stx.navigate('/${view}')`)
-    await waitUntil(`Client navigation to ${view}`, () => evaluate<boolean>(cdp, `location.pathname === '/${view}' && !!document.querySelector('[data-postline-page="${view}"]')`), 5_000)
-  }
-  const requests = await evaluate<string[]>(cdp, reads)
-  if (requests.length !== 1 || requests[0] !== '/api/postline/bootstrap')
-    fail('workspace', 'bootstrap', `expected one bootstrap request across five views, saw ${requests.join(', ') || 'none'}`)
+  const bootstrap = '/api/postline/bootstrap'
+  const workspaceRead = /^\/api\/postline\/(bootstrap|providers|accounts|unread|settings\/workspace|(bluesky|twitter|mastodon|linkedin|instagram|threads)\/status)$/
+  const requests: string[] = []
+  const bootstrapRequests = new Set<string>()
+  let completed = 0
+  // Observe requests on the Chrome session, where they survive a document swap.
+  const stopRequests = cdp.on('Network.requestWillBeSent', ({ requestId, request }) => {
+    if (request.method !== 'GET') return
+    const url = new URL(request.url)
+    if (url.origin !== site || !workspaceRead.test(url.pathname)) return
+    requests.push(url.pathname)
+    if (url.pathname === bootstrap) bootstrapRequests.add(requestId)
+  })
+  const stopCompleted = cdp.on('Network.loadingFinished', ({ requestId }) => {
+    if (bootstrapRequests.delete(requestId)) completed++
+  })
 
-  await evaluate(cdp, `(() => {
-    const settingsWindow = new BroadcastChannel('postline:workspace')
-    settingsWindow.postMessage('changed')
-    settingsWindow.close()
-  })()`)
-  await waitUntil('The bootstrap after a change in another window', () => evaluate<boolean>(cdp, `${reads}.length === ${requests.length + 1}`), 5_000)
+  try {
+    await auditPage(`${site}/composer`, { cdp })
+    const initialDocument = await evaluate<number>(cdp, 'performance.timeOrigin')
+    await waitUntil('The shared workspace bootstrap', async () => completed > 0, 5_000)
+    for (const view of ['queue', 'campaigns', 'timeline', 'listening', 'composer']) {
+      await evaluate(cdp, `window.stx.navigate('/${view}')`)
+      await waitUntil(`Client navigation to ${view}`, () => evaluate<boolean>(cdp, `location.pathname === '/${view}' && !!document.querySelector('[data-postline-page="${view}"]')`), 5_000)
+      const currentDocument = await evaluate<number>(cdp, 'performance.timeOrigin')
+      if (currentDocument !== initialDocument)
+        throw new Error(`Workspace navigation to /${view} replaced the document. Recorded workspace requests: ${requests.join(', ') || 'none'}.`)
+    }
+    if (requests.length !== 1 || requests[0] !== bootstrap)
+      fail('workspace', 'bootstrap', `expected one bootstrap request across five views, saw ${requests.join(', ') || 'none'}`)
+
+    const requestCount = requests.length
+    const completedCount = completed
+    await evaluate(cdp, `(() => {
+      const settingsWindow = new BroadcastChannel('postline:workspace')
+      settingsWindow.postMessage('changed')
+      settingsWindow.close()
+    })()`)
+    await waitUntil('The bootstrap after a change in another window', async () => completed > completedCount, 5_000)
+    const refreshes = requests.slice(requestCount)
+    if (refreshes.length !== 1 || refreshes[0] !== bootstrap)
+      fail('workspace', 'bootstrap', `expected one bootstrap refresh after a workspace change, saw ${refreshes.join(', ') || 'none'}`)
+  }
+  finally {
+    stopCompleted()
+    stopRequests()
+  }
 }
 
 async function checkWorkspaceRequestErrors(cdp: Cdp): Promise<void> {
@@ -7415,7 +7444,7 @@ interface FixtureServer {
 }
 
 const servers: FixtureServer[] = []
-function startServer(label: string, command: string[]): void {
+function startServer(label: string, command: string[]): FixtureServer {
   const log = join(work, `${label}.stderr.log`)
   const stderr = openSync(log, 'w')
   // Buddy's production relay gives its independently owned worker 15 seconds
@@ -7424,11 +7453,20 @@ function startServer(label: string, command: string[]): void {
   const buddyGrace = Number.isFinite(configuredGrace) && configuredGrace > 0 ? configuredGrace : 15_000
   try {
     const child = spawnOwnedProcess(command, { cwd: root, env, stdout: 'ignore', stderr, stopGraceMs: buddyGrace + 2_000 })
-    servers.push({ label, process: child, log })
+    const server = { label, process: child, log }
+    servers.push(server)
+    return server
   }
   finally {
     closeSync(stderr)
   }
+}
+
+async function waitForFixtureServer(server: FixtureServer, ready: () => Promise<boolean>): Promise<void> {
+  let exit: OwnedProcessExit | undefined
+  void server.process.exited.then((result) => { exit = result })
+  await waitUntil(`The ${server.label}`, async () => Boolean(exit) || await ready())
+  if (exit) throw new Error(`${server.label} exited before it was ready (${exit.signal ?? `exit ${exit.code}`}).`)
 }
 
 let exitCode = 0
@@ -7438,22 +7476,25 @@ try {
     throw new Error(`Could not migrate the browser fixture.
 ${migration.stdout.toString()}
 ${migration.stderr.toString()}`)
-  startServer('API', production ? ['./buddy', 'serve:api', '--port', String(API_PORT)] : ['./buddy', 'dev:api'])
-  startServer('site', ['./buddy', production ? 'serve' : 'dev:frontend'])
-  await waitUntil('The API', async () => (await fetch(`http://localhost:${API_PORT}/api/postline/health`)).status < 500)
-  await waitUntil('The site', async () => (await fetch(`${site}/login`)).ok)
+  const api = startServer('API', production ? ['./buddy', 'serve:api', '--port', String(API_PORT)] : ['./buddy', 'dev:api'])
+  const frontend = startServer('site', ['./buddy', production ? 'serve' : 'dev:frontend'])
+  await Promise.all([
+    waitForFixtureServer(api, async () => (await fetch(`http://localhost:${API_PORT}/api/postline/health`)).status < 500),
+    waitForFixtureServer(frontend, async () => (await fetch(`${site}/login`)).ok),
+  ])
   mkdirSync(out, { recursive: true })
 
   const { cdp, close } = await launch({ viewport: { width: 1280, height: 800 } })
   try {
     if (production) await watchPageSecurity(cdp)
     await checkFirstRun(cdp)
-    if (!marketingScreenshots) {
+    if (!marketingScreenshots && !workspaceBootstrapOnly) {
       await checkRejectedPublishInputs(cdp)
       await checkWorkspaceRequestErrors(cdp)
       await checkDeferredGeneralSettings(cdp)
     }
-    if (marketingScreenshots) await captureMarketingScreenshots(cdp)
+    if (workspaceBootstrapOnly) await checkWorkspaceBootstrap(cdp)
+    else if (marketingScreenshots) await captureMarketingScreenshots(cdp)
     else if (spanishWorkspace) {
       await checkSpanishShell(cdp)
       await checkSpanishWorkspace(cdp)
@@ -7505,7 +7546,9 @@ if (failures.length) {
 }
 else {
   // eslint-disable-next-line no-console
-  console.log(marketingScreenshots
+  console.log(workspaceBootstrapOnly
+    ? 'Workspace bootstrap was reused across client navigation and refreshed after a workspace change.'
+    : marketingScreenshots
     ? `Product screenshots written to ${productImages}.`
     : spanishWorkspace ? 'Spanish workspace navigation, Queue, Activity, Timeline, Blog, Inbox, Listening, Analytics, Channels, Campaigns, Settings, and Composer passed.'
     : `Every view opened clean in ${MODES.map(mode => mode.name).join(', ')}. Screenshots in ${out}.`)
