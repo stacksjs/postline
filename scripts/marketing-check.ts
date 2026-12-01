@@ -65,6 +65,17 @@ for (const path of paths) {
     if (networkRows !== 6 || hiddenNetworkRows)
       throw new Error('The initial homepage must include each supported network once.')
 
+    const screenshotPreloads = new Map<string, { type: string | null, srcset: string | null, sizes: string | null }>()
+    new HTMLRewriter().on('head link[rel=preload][as=image]', {
+      element(element) {
+        const media = element.getAttribute('media') || ''
+        if (screenshotPreloads.has(media) || element.getAttribute('fetchpriority') !== 'high' || element.hasAttribute('href'))
+          throw new Error('Each Composer image preload must be responsive and target one desktop color scheme.')
+        screenshotPreloads.set(media, { type: element.getAttribute('type'), srcset: element.getAttribute('imagesrcset'), sizes: element.getAttribute('imagesizes') })
+      },
+    }).transform(html)
+    if (screenshotPreloads.size !== 2) throw new Error('The homepage needs light and dark desktop Composer image preloads.')
+
     for (const view of ['composer', 'queue']) {
       const picture = `picture[data-product-screenshot="${view}"]`
       const photo = `${picture} img`
@@ -72,14 +83,21 @@ for (const path of paths) {
       const fallback = attribute(photo, 'src')
       const sizes = attribute(photo, 'sizes')
       const light = attribute(photo, 'srcset')
-      const sources: Array<{ media: string | null, srcset: string, sizes: string | null }> = []
+      const sources: Array<{ media: string | null, type: string | null, srcset: string, sizes: string | null }> = []
       new HTMLRewriter().on(`${picture} source`, {
         element(element) {
           sources.push({
             media: element.getAttribute('media'),
+            type: element.getAttribute('type'),
             srcset: element.getAttribute('srcset') || '',
             sizes: element.getAttribute('sizes'),
           })
+        },
+      }).on(photo, {
+        element(element) {
+          const lazy = element.getAttribute('loading') === 'lazy'
+          if (element.getAttribute('fetchpriority') === 'high' || lazy !== (view === 'queue'))
+            throw new Error(`The ${view} screenshot needs its viewport-specific loading policy.`)
         },
       }).transform(html)
 
@@ -88,6 +106,14 @@ for (const path of paths) {
         throw new Error(`The ${view} screenshot needs descriptive text and dark sources before the light sources.`)
       if (sources.some(source => source.sizes !== sizes))
         throw new Error(`Every ${view} source must describe the same display widths.`)
+      if (view === 'composer') {
+        for (const scheme of ['light', 'dark']) {
+          const source = sources.find(source => source.media === (scheme === 'light' ? null : '(prefers-color-scheme: dark)'))
+          const preload = screenshotPreloads.get(`(min-width: 640px) and (prefers-color-scheme: ${scheme})`)
+          if (!source?.type || !preload || preload.type !== source.type || preload.srcset !== source.srcset || preload.sizes !== sizes)
+            throw new Error(`The ${scheme} desktop preload must match the Composer picture source.`)
+        }
+      }
 
       const assets = new Set([fallback])
       for (const srcset of [light, ...sources.map(source => source.srcset)]) {

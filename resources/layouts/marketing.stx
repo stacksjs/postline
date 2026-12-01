@@ -30,6 +30,7 @@
   <meta name="twitter:description" content="@yield('description', 'One draft, six networks. Queue, campaigns, inbox and analytics in one open-source app that runs with your keys.')">
 
   <FontFaces />
+  @yield('image-preloads')
   <link rel="stylesheet" href="/assets/styles/marketing.css">
   <script type="module" src="/assets/scripts/site-interactions.ts"></script>
 @endhead

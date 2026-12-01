@@ -1,0 +1,15 @@
+<script server>
+import { deliveredImage } from '@stacksjs/stx'
+
+const light = deliveredImage($props.lightSrc)?.sources[0]
+const dark = deliveredImage($props.darkSrc)?.sources[0]
+const sizes = $props.sizes
+</script>
+
+{{-- The screenshot is the largest element on desktop. Give the phone's text and font priority. --}}
+@if(light)
+  <link rel="preload" as="image" type="{{ light.type }}" fetchpriority="high" media="(min-width: 640px) and (prefers-color-scheme: light)" imagesrcset="{{ light.srcset }}" imagesizes="{{ sizes }}">
+@endif
+@if(dark)
+  <link rel="preload" as="image" type="{{ dark.type }}" fetchpriority="high" media="(min-width: 640px) and (prefers-color-scheme: dark)" imagesrcset="{{ dark.srcset }}" imagesizes="{{ sizes }}">
+@endif

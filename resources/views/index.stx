@@ -9,6 +9,11 @@ import { marketingHead } from '../../app/Support/Marketing/head'
 import { urlTo } from '../../config/domains'
 
 const marketingPath = '/'
+const composerScreenshot = {
+  light: '/images/product/composer-light.webp',
+  dark: '/images/product/composer-dark.webp',
+  sizes: '(min-width: 1040px) 976px, (min-width: 640px) calc(100vw - 64px), calc(100vw - 40px)',
+}
 
 const features = FEATURES
 const useCases = USE_CASES
@@ -61,6 +66,10 @@ useHead({
 })
 </script>
 
+@section('image-preloads')
+  <ProductScreenshotPreloads lightSrc="{{ composerScreenshot.light }}" darkSrc="{{ composerScreenshot.dark }}" sizes="{{ composerScreenshot.sizes }}" />
+@endsection
+
 @section('content')
   {{-- Hero --}}
   <section class="overflow-hidden relative">
@@ -97,9 +106,9 @@ useHead({
     <div class="relative mx-auto pb-20 px-5 sm:px-8 max-w-[1040px]">
       <ProductScreenshot
         shot="composer"
-        lightSrc="/images/product/composer-light.webp"
-        darkSrc="/images/product/composer-dark.webp"
-        sizes="(min-width: 1040px) 976px, (min-width: 640px) calc(100vw - 64px), calc(100vw - 40px)"
+        lightSrc="{{ composerScreenshot.light }}"
+        darkSrc="{{ composerScreenshot.dark }}"
+        sizes="{{ composerScreenshot.sizes }}"
         width="1280"
         height="685"
         alt="Postline Composer showing one draft and live previews for Bluesky and LinkedIn"

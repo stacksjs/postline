@@ -23,5 +23,5 @@ export const lazy = $bool($props.lazy, false)
   @foreach (lightSources as source)
     <source type="{{ source.type }}" srcset="{{ source.srcset }}" sizes="{{ sizes }}">
   @endforeach
-  <img class="block h-auto w-full" src="{{ lightSrc }}" srcset="{{ lightSrcset }}" sizes="{{ sizes }}" width="{{ width }}" height="{{ height }}" alt="{{ alt }}" @if(lazy)loading="lazy"@else fetchpriority="high"@endif decoding="async">
+  <img class="block h-auto w-full" src="{{ lightSrc }}" srcset="{{ lightSrcset }}" sizes="{{ sizes }}" width="{{ width }}" height="{{ height }}" alt="{{ alt }}" @if(lazy)loading="lazy"@endif decoding="async">
 </picture>
