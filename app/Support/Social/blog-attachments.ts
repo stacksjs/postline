@@ -2,7 +2,7 @@ import type { PublishContent } from './types'
 import { mkdir, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { UserFacingError } from '../Http/user-error'
-import { workspaceText } from '../Localization/workspace'
+import { workspaceBlogErrors, workspaceText } from '../Localization/workspace'
 import { checkImageBytes, fetchRemoteImage } from './image-input'
 import { MAX_POST_IMAGES } from './media-rules'
 import { MEDIA_DIR } from './uploads'
@@ -18,11 +18,17 @@ export function isBlogAttachmentFile(file: string): boolean {
 
 export function readBlogAttachments(value: unknown): BlogAttachment[] {
   if (value === undefined || value === null || value === '') return []
-  const entries: unknown = typeof value === 'string' ? JSON.parse(value) : value
-  if (!Array.isArray(entries) || entries.length > MAX_POST_IMAGES) throw new Error('Invalid Blog attachments.')
+  let entries: unknown
+  try {
+    entries = typeof value === 'string' ? JSON.parse(value) : value
+  }
+  catch {
+    throw new UserFacingError(workspaceBlogErrors.savedImagesUnreadable)
+  }
+  if (!Array.isArray(entries) || entries.length > MAX_POST_IMAGES) throw new UserFacingError(workspaceBlogErrors.savedImagesUnreadable)
   return entries.map((entry) => {
     if (typeof entry?.file !== 'string' || !isBlogAttachmentFile(entry.file) || typeof entry.alt !== 'string')
-      throw new Error('Invalid Blog attachment reference.')
+      throw new UserFacingError(workspaceBlogErrors.savedImagesUnreadable)
     return { file: entry.file, alt: entry.alt.trim().slice(0, 1000) }
   })
 }

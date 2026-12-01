@@ -38,7 +38,7 @@ export function referencedMediaFiles(raw: unknown): string[] {
   const paths: string[] = []
   for (const item of parseStoredContent(raw)?.media ?? []) {
     if (!item.path) continue
-    if (!isSafeMediaFilename(item.path)) throw new Error('A post contains an invalid stored attachment reference.')
+    if (!isSafeMediaFilename(item.path)) throw new UserFacingError(workspaceQueueErrors.invalidSavedAttachmentReference)
     paths.push(item.path)
   }
   return paths

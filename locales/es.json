@@ -1410,6 +1410,7 @@
     "blogErrors": {
       "attachmentLimit": "Un artículo puede tener hasta {count} imágenes.",
       "attachmentInvalid": "No se pudo adjuntar la imagen {number} al blog. Revisa la imagen o su dirección.",
+      "savedImagesUnreadable": "No se pudieron leer las imágenes guardadas de esta entrada del blog.",
       "eraseFilesFailed": "No se pudieron eliminar los archivos del blog del espacio de trabajo. Revisa la carpeta del blog e inténtalo de nuevo.",
       "idRequired": "Indica el ID de la publicación del blog.",
       "titleRequired": "La publicación del blog necesita un título.",
@@ -1922,6 +1923,7 @@
       "xPublishedTarget": "Selecciona una publicación enviada desde el navegador de X.",
       "xDeleteOperation": "Postline no pudo leer la operación de eliminación en X.",
       "savedImageMissing": "Falta la imagen adjunta y la publicación no se envió. Vuelve a adjuntarla o elimínala de la publicación.",
+      "invalidSavedAttachmentReference": "Una publicación guardada contiene una referencia a un archivo adjunto no válida.",
       "savedVideoUnreadable": "No se pudo leer el video adjunto guardado. Vuelve a adjuntarlo en el editor.",
       "savedVideoMissing": "Falta el video guardado. Vuelve a adjuntarlo en el editor.",
       "savedVideoTooLarge": "El video guardado supera el límite de carga. Adjunta un MP4 más pequeño en el editor.",

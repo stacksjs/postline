@@ -73,6 +73,23 @@ describe('the blog', () => {
     await expect(blog.unpublish(id)).rejects.toThrow(workspaceBlogErrors.notFound)
   })
 
+  test('an unreadable saved image list leaves the Blog post and its published file in place', async () => {
+    const { id, file } = await publish('Keep this article public.', 'Unreadable saved images')
+    await database.updateTable('blog_posts').set({ attachments: '[' }).where('id', '=', id).execute()
+    const message = workspaceLocale === 'es'
+      ? 'No se pudieron leer las imágenes guardadas de esta entrada del blog.'
+      : 'The saved images for this Blog post could not be read.'
+
+    try {
+      await expect(blog.remove(id)).rejects.toThrow(message)
+      expect((await blog.list(500)).some(post => post.id === id)).toBe(true)
+      expect(readFileSync(file, 'utf8')).toContain('Keep this article public.')
+    }
+    finally {
+      await database.updateTable('blog_posts').set({ attachments: null }).where('id', '=', id).execute()
+    }
+  })
+
   test('publishes images in order and serves them only while the article is public', async () => {
     const { id, slug, attachments } = await publish('The article', 'Images', [
       { bytes: png, altText: 'First photo' },

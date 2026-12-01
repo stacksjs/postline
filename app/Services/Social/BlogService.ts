@@ -317,9 +317,10 @@ export class BlogService {
   /** Delete a post for good: its page and its record. */
   async remove(id: number): Promise<void> {
     const row = await this.find(id)
+    const attachments = readBlogAttachments(row.attachments)
     await rm(blogFile(String(row.slug)), { force: true })
     await database.deleteFrom('blog_posts').where('id', '=', row.id).execute()
-    await removeBlogAttachments(readBlogAttachments(row.attachments))
+    await removeBlogAttachments(attachments)
   }
 
   private async find(id: number): Promise<any> {
