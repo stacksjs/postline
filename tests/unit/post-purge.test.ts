@@ -1,7 +1,10 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
 import { db } from '@stacksjs/database'
+import { ThreadsApiError, ThreadsDriver } from '../../app/Services/Social/Drivers/ThreadsDriver'
+import { upsertIdentityRow } from '../../app/Services/Social/identities'
 import { ensureAccount } from '../../app/Services/Social/support'
 import { PurgeService, postPurge, PURGEABLE_PROVIDERS, purgeConfirmationFor, readPreviewToken } from '../../app/Services/Social/PurgeService'
+import { workspaceLocale } from '../../app/Support/Localization/workspace'
 
 /**
  * Purge safeguards. The per-provider delete and enumeration calls moved into
@@ -288,6 +291,55 @@ describe('a run in the background', () => {
 })
 
 describe('a network with a daily cap', () => {
+  test('confirmed Threads Cleanup preserves a refused post and uses the reconnected account', async () => {
+    const database = db as any
+    const handle = 'postline-threads-delete-fixture'
+    const externalId = '204804'
+    const connection = { handle, external_id: externalId, auth_status: 'connected' as const }
+    const identity = await upsertIdentityRow('threads', { externalId }, { ...connection, access_token: 'publishing-fixture-token' })
+    const accountId = await ensureAccount()
+    const uri = '204805'
+    const post = await database.insertInto('posts').values({
+      uuid: crypto.randomUUID(), body: 'Threads cleanup fixture', timezone: 'UTC', source: 'composer', status: 'published', account_id: accountId,
+    }).returning('id').executeTakeFirstOrThrow()
+    const target = await database.insertInto('post_targets').values({
+      uuid: crypto.randomUUID(), provider: 'threads', remote_uri: uri, status: 'published', post_id: post.id, social_identity_id: identity.id,
+    }).returning('id').executeTakeFirstOrThrow()
+    const remove = spyOn(ThreadsDriver.prototype, 'deletePost').mockRejectedValueOnce(
+      new ThreadsApiError('Threads refused deletion', 403, '{"error":{"message":"Missing permission: threads_delete"}}'),
+    ).mockResolvedValueOnce()
+    const scope = { providers: ['threads' as const], identityIds: [Number(identity.id)], scope: 'tracked' as const }
+    try {
+      const preview = await postPurge.preview(scope)
+      expect(preview.providers[0]).toMatchObject({ matched: 1, dailyLimit: { limit: 100, remaining: 100 } })
+      await expect(postPurge.purge({ ...scope, previewToken: preview.previewToken, confirmation: 'wrong' })).rejects.toThrow()
+      expect(remove).not.toHaveBeenCalled()
+
+      const denied = await postPurge.purge({ ...scope, previewToken: preview.previewToken, confirmation: preview.confirmation })
+      expect(denied).toMatchObject({ deleted: 0, failed: 1 })
+      expect(denied.providers[0]?.errors).toContain(workspaceLocale === 'es'
+        ? `${uri}: Habilita threads_delete en tu aplicación de Meta y el permiso de Limpieza de Threads en Canales. Después, vuelve a conectar esta cuenta.`
+        : `${uri}: Enable threads_delete in your Meta app and Threads Cleanup permission in Channels, then reconnect this Threads account.`)
+      expect(await database.selectFrom('post_targets').select('id').where('id', '=', target.id).executeTakeFirst()).toEqual({ id: target.id })
+
+      await upsertIdentityRow('threads', { externalId }, { ...connection, access_token: 'deletion-fixture-token' })
+      const retry = await postPurge.preview(scope)
+      expect((await postPurge.purge({ ...scope, previewToken: retry.previewToken, confirmation: retry.confirmation })).deleted).toBe(1)
+      expect(remove.mock.calls).toEqual([
+        [expect.objectContaining({ accessToken: 'publishing-fixture-token' }), { uri, cid: undefined }],
+        [expect.objectContaining({ accessToken: 'deletion-fixture-token' }), { uri, cid: undefined }],
+      ])
+      expect(await database.selectFrom('post_targets').select('id').where('id', '=', target.id).executeTakeFirst()).toBeUndefined()
+    }
+    finally {
+      remove.mockRestore()
+      await database.deleteFrom('purge_runs').where('provider', '=', 'threads').where('handle', '=', handle).execute()
+      await database.deleteFrom('post_targets').where('id', '=', target.id).execute()
+      await database.deleteFrom('posts').where('id', '=', post.id).execute()
+      await database.deleteFrom('social_identities').where('id', '=', identity.id).execute()
+    }
+  })
+
   test('Threads deletes no more than what is left of its 100 a day, and says so', async () => {
     await (db as any).insertInto('purge_runs').values({
       uuid: crypto.randomUUID(),

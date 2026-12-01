@@ -86,5 +86,13 @@ export default defineModel({
       validation: { rule: schema.boolean() },
       factory: () => false,
     },
+    /** Threads only. Request permission to delete posts through Cleanup. */
+    threadsCleanup: {
+      required: false,
+      fillable: true,
+      default: false,
+      validation: { rule: schema.boolean() },
+      factory: () => false,
+    },
   },
 } as const)

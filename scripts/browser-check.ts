@@ -3484,6 +3484,44 @@ async function checkXPublicAppSettings(cdp: Cdp): Promise<void> {
   }
 }
 
+async function checkThreadsCleanupSettings(cdp: Cdp): Promise<void> {
+  const app = "document.querySelector('[data-network-app=threads]')"
+  const permission = `${app}.querySelector('[data-app-threads-cleanup]')`
+  const save = `${app}.querySelector('form button[type=submit]')`
+  const label = spanishWorkspace ? 'Solicitar permiso de Limpieza de Threads' : 'Request Threads Cleanup permission'
+  const settings = '/api/postline/network-apps'
+  const read = `fetch('${settings}').then(async response => (await response.json()).data.apps.find(app => app.provider === 'threads')?.threadsCleanup)`
+  await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
+  await waitUntil('Channels offers the Threads developer app form', () => evaluate<boolean>(cdp, `Boolean(${app})`), 5_000)
+  try {
+    await evaluate(cdp, `(async () => {
+      const response = await fetch('${settings}', {
+        method: 'POST', body: new URLSearchParams({ provider: 'threads', client_id: 'threads-cleanup-fixture', client_secret: 'fixture-secret' }),
+      })
+      if (!response.ok) throw new Error('Could not save the Threads fixture app.')
+    })()`)
+    await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
+    await waitUntil('Channels loads the saved Threads developer app', () => evaluate<boolean>(cdp, `Boolean(${app})`), 5_000)
+    await evaluate(cdp, `${app}.querySelector('summary').click()`)
+    await waitUntil('Threads offers the localized cleanup option, unchecked', () => evaluate<boolean>(cdp, `
+      ${permission}.getClientRects().length > 0 && !${permission}.checked
+        && ${permission}.closest('label').innerText.includes(${JSON.stringify(label)})
+    `), 5_000)
+    await evaluate(cdp, `${permission}.focus()`)
+    await pressKey(cdp, ' ', 32)
+    await evaluate(cdp, `${save}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('The Threads cleanup option is persisted', () => evaluate<boolean>(cdp, read), 5_000)
+    await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
+    await waitUntil('Threads cleanup stays checked after reload', () => evaluate<boolean>(cdp, `${permission}?.checked === true`), 5_000)
+  }
+  finally {
+    await evaluate(cdp, `fetch('${settings}/clear', {
+      method: 'POST', body: new URLSearchParams({ provider: 'threads' }),
+    })`)
+  }
+}
+
 async function checkDesktopNetworkConsent(cdp: Cdp): Promise<void> {
   const copy = spanishWorkspace
     ? {
@@ -7080,6 +7118,7 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     await checkSpanishListeningPagination(cdp)
     await checkSpanishAnalytics(cdp)
     await checkSpanishChannels(cdp)
+    await checkThreadsCleanupSettings(cdp)
     await checkSpanishCampaigns(cdp)
     await checkSpanishSettings(cdp)
     const composer = await auditPage(`${site}/composer`, { cdp })
@@ -7335,6 +7374,7 @@ async function checkWorkspace(cdp: Cdp): Promise<void> {
   await checkChannels(cdp)
   await checkUnreadableNetworkApp(cdp)
   await checkXPublicAppSettings(cdp)
+  await checkThreadsCleanupSettings(cdp)
   await checkCleanupPreview(cdp)
   await checkDesktopNetworkConsent(cdp)
   await checkPublicInbox(cdp)

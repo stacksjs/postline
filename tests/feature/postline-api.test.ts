@@ -83,6 +83,40 @@ test('retrying a first comment requires the owner and a refused target', async (
   ;(await client.post(path, { target_id: 2147483647 })).assertStatus(409)
 })
 
+test('Threads requests deletion consent only when the owner enables it in Channels', async () => {
+  const client = featureTest().actingAs(await actingUser())
+  const settings = '/api/postline/network-apps'
+  const app = { provider: 'threads', client_id: 'threads-consent-fixture' }
+  async function scopes() {
+    const consent = await client.get('/api/postline/threads/auth')
+    consent.assertStatus(302)
+    const url = new URL(consent.headers.get('location')!)
+    expect(url.hostname).toMatch(/^threads\.(net|com)$/)
+    expect(url.searchParams.get('state')).toBeTruthy()
+    return url.searchParams.get('scope')?.split(/[, ]+/)
+  }
+
+  try {
+    (await client.post(settings, { ...app, client_secret: 'fixture-secret' })).assertStatus(200)
+    expect(await scopes()).toEqual(['threads_basic', 'threads_content_publish'])
+    const enabled = await client.post(settings, { ...app, threads_cleanup: true })
+    enabled.assertStatus(200)
+    expect(await enabled.json()).toMatchObject({ data: { threadsCleanup: true, hasSecret: true } })
+    expect(await scopes()).toEqual(['threads_basic', 'threads_content_publish', 'threads_delete'])
+
+    const withMetrics = await client.post(settings, { ...app, engagement_metrics: true })
+    withMetrics.assertStatus(200)
+    expect(await scopes()).toEqual(['threads_basic', 'threads_content_publish', 'threads_manage_insights', 'threads_delete'])
+    const disabled = await client.post(settings, { ...app, threads_cleanup: false })
+    disabled.assertStatus(200)
+    expect(await disabled.json()).toMatchObject({ data: { threadsCleanup: false } })
+    expect(await scopes()).toEqual(['threads_basic', 'threads_content_publish', 'threads_manage_insights'])
+  }
+  finally {
+    (await client.post(settings + '/clear', { provider: 'threads' })).assertStatus(200)
+  }
+})
+
 describe('tracked links', () => {
   test('the authenticated owner issues and disables a link, and only GET increments the total', async () => {
     type LinkWithUrl = TrackedLink & { shortUrl: string }

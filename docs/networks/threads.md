@@ -25,8 +25,12 @@ Channels. Postline keeps any existing Threads connection.
 - **Limits:** 500 characters, up to four images. Threads fetches images from a
   public address: on a laptop or in the Mac app, switch on **Settings >
   General > Share images through a temporary link**.
-- **Deleting:** Threads allows 100 deletions a day per profile; cleanup stops
-  at that and says so.
+- **Deleting:** To remove posts sent from Postline, enable `threads_delete` in
+  your Meta app. In Postline, open **Settings > Channels > Your network apps >
+  Threads**, turn on **Request Threads Cleanup permission**, save, and
+  reconnect the account. In **Cleanup**, choose **Posts Postline published**.
+  Threads allows 100 deletions per account per day.
+  [Meta deletion permissions](https://developers.facebook.com/documentation/threads/posts/delete-posts).
 - **No inbox:** Threads has no messaging API.
 
 ## Engagement metrics

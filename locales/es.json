@@ -541,6 +541,7 @@
     "cleanupErrors": {
       "instagramUnsupported": "La API Graph de Instagram no permite eliminar publicaciones del perfil. Elimínalas en la aplicación de Instagram.",
       "threadsHistoryUnavailable": "Threads no permite a Postline consultar todo tu historial de publicaciones. Elige «{scope}» para eliminarlas.",
+      "threadsDeletePermission": "Habilita threads_delete en tu aplicación de Meta y el permiso de Limpieza de Threads en Canales. Después, vuelve a conectar esta cuenta.",
       "facebookUnsupported": "Facebook no es un destino conectado para publicar.",
       "tiktokUnsupported": "TikTok no es un destino conectado para publicar.",
       "blogUnsupported": "Gestiona las entradas desde el Blog.",
@@ -803,6 +804,7 @@
       "engagement": "Consultar métricas de interacción. Habilita el permiso en tu aplicación de desarrollador y vuelve a conectar la cuenta.",
       "paidMessages": "Habilitar los mensajes directos de pago mediante la API de X. Guarda la configuración y vuelve a conectar cada cuenta para dar acceso a la bandeja de entrada.",
       "firstComments": "Publicar el primer comentario. Habilita el permiso de comentarios en tu aplicación de Meta y vuelve a conectar Instagram.",
+      "threadsCleanup": "Solicitar permiso de Limpieza de Threads. Habilita threads_delete en tu aplicación de Meta y vuelve a conectar Threads.",
       "remove": "Quitar",
       "testConnection": "Probar conexión",
       "save": "Guardar",

@@ -541,6 +541,7 @@
     "cleanupErrors": {
       "instagramUnsupported": "The Instagram Graph API cannot delete feed posts — remove them in the Instagram app.",
       "threadsHistoryUnavailable": "Threads cannot list your whole post history to Postline. Choose \"{scope}\" to remove those.",
+      "threadsDeletePermission": "Enable threads_delete in your Meta app and Threads Cleanup permission in Channels, then reconnect this Threads account.",
       "facebookUnsupported": "Facebook is not a connected publishing target.",
       "tiktokUnsupported": "TikTok is not a connected publishing target.",
       "blogUnsupported": "Blog posts are managed from the blog, not the purge tool.",
@@ -803,6 +804,7 @@
       "engagement": "Read engagement metrics. Enable the permission in your developer app, then reconnect the account.",
       "paidMessages": "Enable paid X API direct messages. Save this setting and reconnect each account to grant Inbox access.",
       "firstComments": "Publish first comments. Enable the comment permission in your Meta app, then reconnect Instagram.",
+      "threadsCleanup": "Request Threads Cleanup permission. Enable threads_delete in your Meta app, then reconnect Threads.",
       "remove": "Remove",
       "testConnection": "Test connection",
       "save": "Save",

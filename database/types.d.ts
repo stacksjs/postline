@@ -1224,6 +1224,7 @@ declare module '@stacksjs/database' {
       engagement_metrics: number
       direct_messages: number
       first_comments: number
+      threads_cleanup: number
     }
     notification_deliveries: {
       // columns

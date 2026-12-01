@@ -30,6 +30,7 @@ export default new Action({
         engagementMetrics: flag('engagement_metrics'),
         directMessages: flag('direct_messages'),
         firstComments: flag('first_comments'),
+        threadsCleanup: flag('threads_cleanup'),
       })
       return response.json({ ok: true, data })
     }

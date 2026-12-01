@@ -17,7 +17,7 @@ Postline conserva la conexión existente con Threads.
 [Documentación de los tokens de Threads](https://developers.facebook.com/documentation/threads/get-started/long-lived-tokens).
 
 - **Límites.** Cada publicación admite 500 caracteres y hasta cuatro imágenes. Threads descarga las imágenes desde una dirección pública. Si usas un portátil o la aplicación para Mac, activa **Configuración > General > Compartir imágenes mediante un enlace temporal**.
-- **Eliminación.** Threads permite 100 eliminaciones al día por perfil. Limpieza se detiene al llegar al límite y te informa.
+- **Eliminación.** Para eliminar publicaciones hechas desde Postline, habilita `threads_delete` en tu aplicación de Meta. En Postline, abre **Configuración > Canales > Tus aplicaciones de redes sociales > Threads**, marca **Solicitar permiso de Limpieza de Threads**, guarda y vuelve a conectar la cuenta. En **Limpieza**, elige **Publicaciones hechas desde Postline**. Threads permite 100 eliminaciones por cuenta al día. [Permisos de eliminación de Meta](https://developers.facebook.com/documentation/threads/posts/delete-posts).
 - **Bandeja de entrada.** Threads carece de una API de mensajería.
 
 ## Métricas de interacción

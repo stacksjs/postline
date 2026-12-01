@@ -3047,6 +3047,15 @@
             "isNullable": true,
             "hasDefault": true,
             "defaultValue": false
+          },
+          {
+            "name": "threads_cleanup",
+            "type": "boolean",
+            "isPrimaryKey": false,
+            "isUnique": false,
+            "isNullable": true,
+            "hasDefault": true,
+            "defaultValue": false
           }
         ],
         "indexes": [
@@ -4456,7 +4465,7 @@
       }
     ]
   },
-  "hash": "be8484c710ea785a1339666c0bf65644eeeb24f9a79a49d5c2922fd73989cc23",
+  "hash": "bfce54b04c6c193119eecad68bc88a61dd361b7a9dc1ee322aeef1adeaa85692",
   "dialect": "sqlite",
-  "updatedAt": "2026-11-30T20:03:48.044Z"
+  "updatedAt": "2026-12-01T00:57:30.318Z"
 }

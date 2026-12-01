@@ -32,6 +32,7 @@ export interface NetworkAppCredentials {
   engagementMetrics: boolean
   directMessages: boolean
   firstComments: boolean
+  threadsCleanup: boolean
   /** Where the id and secret came from. */
   source: 'settings' | 'environment' | 'none'
 }
@@ -51,6 +52,7 @@ export interface NetworkAppSummary {
   engagementMetrics: boolean
   directMessages: boolean
   firstComments: boolean
+  threadsCleanup: boolean
   readUsage?: Awaited<ReturnType<typeof twitterReadUsage>>
 }
 
@@ -92,6 +94,7 @@ export class NetworkAppService {
         engagementMetrics: Boolean(Number(row.engagement_metrics ?? 0)),
         directMessages: network === 'twitter' && Boolean(Number(row.direct_messages ?? 0)),
         firstComments: network === 'instagram' && Boolean(Number(row.first_comments ?? 0)),
+        threadsCleanup: network === 'threads' && Boolean(Number(row.threads_cleanup ?? 0)),
         source: 'settings',
       }
     }
@@ -107,6 +110,7 @@ export class NetworkAppService {
       engagementMetrics: env('ENGAGEMENT_METRICS').toLowerCase() === 'true',
       directMessages: network === 'twitter' && env('DIRECT_MESSAGES').toLowerCase() === 'true',
       firstComments: network === 'instagram' && env('FIRST_COMMENTS').toLowerCase() === 'true',
+      threadsCleanup: network === 'threads' && env('CLEANUP').toLowerCase() === 'true',
       source: clientId ? 'environment' : 'none',
     }
   }
@@ -142,7 +146,7 @@ export class NetworkAppService {
    * Store a network's app. A blank secret keeps the stored one, so the id can
    * be corrected without pasting the secret again.
    */
-  async save(network: AppNetwork, input: { clientId: string, clientSecret?: string, publicClient?: boolean, redirectUrl?: string, organizationPages?: boolean, engagementMetrics?: boolean, directMessages?: boolean, firstComments?: boolean }): Promise<NetworkAppSummary> {
+  async save(network: AppNetwork, input: { clientId: string, clientSecret?: string, publicClient?: boolean, redirectUrl?: string, organizationPages?: boolean, engagementMetrics?: boolean, directMessages?: boolean, firstComments?: boolean, threadsCleanup?: boolean }): Promise<NetworkAppSummary> {
     if (!APP_NETWORKS.includes(network)) throw new UserFacingError(workspaceNetworkAppErrors.unsupported)
     const clientId = input.clientId.trim()
     if (!clientId || clientId.length > 255 || /\s/.test(clientId)) throw new UserFacingError(workspaceNetworkAppErrors.invalidClientId)
@@ -172,6 +176,7 @@ export class NetworkAppService {
       ...(input.engagementMetrics === undefined ? {} : { engagement_metrics: input.engagementMetrics }),
       ...(network === 'twitter' && input.directMessages !== undefined ? { direct_messages: input.directMessages } : {}),
       ...(network === 'instagram' && input.firstComments !== undefined ? { first_comments: input.firstComments } : {}),
+      ...(network === 'threads' && input.threadsCleanup !== undefined ? { threads_cleanup: input.threadsCleanup } : {}),
       updated_at: now(),
     }
     if (existing)

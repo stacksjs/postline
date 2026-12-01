@@ -13,7 +13,7 @@ import { ensureAccount, expiresAt, now, uuid } from './support'
 import { explainNetworkError } from '../../Support/Social/network-errors'
 import { networkApps } from '../NetworkAppService'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { workspaceChannelsText, workspaceNetworkConsentText, workspaceText } from '../../Support/Localization/workspace'
+import { workspaceChannelsText, workspaceCleanupErrors, workspaceNetworkConsentText, workspaceText } from '../../Support/Localization/workspace'
 import { classifyFailure } from '../../Support/Social/retry'
 
 const database = db as any
@@ -73,7 +73,12 @@ export class ThreadsService {
       accessToken: String(env.THREADS_ACCESS_TOKEN || '').trim(),
       userId: String(env.THREADS_USER_ID || '').trim(),
       username: String(env.THREADS_USERNAME || '').trim(),
-      scopes: ['threads_basic', 'threads_content_publish', ...(app.engagementMetrics ? ['threads_manage_insights'] : [])],
+      scopes: [
+        'threads_basic',
+        'threads_content_publish',
+        ...(app.engagementMetrics ? ['threads_manage_insights'] : []),
+        ...(app.threadsCleanup ? ['threads_delete'] : []),
+      ],
     }
   }
 
@@ -311,7 +316,16 @@ export class ThreadsService {
       listPage: async () => {
         throw new UserFacingError(workspaceText('workspace.cleanupErrors.threadsHistoryUnavailable', { scope: workspaceChannelsText.trackedPosts }))
       },
-      deletePost: ref => this.driver.deletePost(credentials, ref),
+      deletePost: async (ref) => {
+        try {
+          await this.driver.deletePost(credentials, ref)
+        }
+        catch (error) {
+          if (explainNetworkError('threads', error, 'delete').kind === 'permission')
+            throw new UserFacingError(workspaceCleanupErrors.threadsDeletePermission)
+          throw error
+        }
+      },
     }
   }
 

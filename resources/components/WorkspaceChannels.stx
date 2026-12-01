@@ -112,11 +112,13 @@ const appRows = derived(() => networkApps().map((app) => {
   const engagementMetrics = draft.engagementMetrics ?? Boolean(app.engagementMetrics)
   const directMessages = draft.directMessages ?? Boolean(app.directMessages)
   const firstComments = draft.firstComments ?? Boolean(app.firstComments)
+  const threadsCleanup = draft.threadsCleanup ?? Boolean(app.threadsCleanup)
   const hasChanges = clientId.trim() !== app.clientId || (!publicClient && Boolean(clientSecret.trim()))
     || publicClient !== Boolean(app.publicClient)
     || organizationPages !== Boolean(app.organizationPages) || engagementMetrics !== Boolean(app.engagementMetrics)
     || directMessages !== Boolean(app.directMessages)
     || firstComments !== Boolean(app.firstComments)
+    || threadsCleanup !== Boolean(app.threadsCleanup)
   return {
     provider: app.provider,
     label: guide?.label ?? app.provider,
@@ -138,6 +140,7 @@ const appRows = derived(() => networkApps().map((app) => {
     engagementMetrics,
     directMessages,
     firstComments,
+    threadsCleanup,
     secretPlaceholder: app.hasSecret && !app.secretUnreadable ? copy.keepSecret : copy.pasteSecret,
     removable: app.source === 'settings',
     testReady: app.configured && !hasChanges,
@@ -175,6 +178,7 @@ async function changeApp(provider: string, action: AppAction) {
       if (row.allowsPublicClient) body.set('public_client', row.publicClient ? '1' : '0')
       if (provider === 'twitter') body.set('direct_messages', row.directMessages ? '1' : '0')
       if (provider === 'instagram') body.set('first_comments', row.firstComments ? '1' : '0')
+      if (provider === 'threads') body.set('threads_cleanup', row.threadsCleanup ? '1' : '0')
       await requestJson('/api/postline/network-apps', { method: 'POST', body }, copy.saveFailed)
       const drafts = { ...appDrafts() }
       delete drafts[provider]
@@ -335,6 +339,10 @@ onMount(() => {
                   <label class="gap-2 items-start sm:col-span-2 text-body text-xs" :class="app.provider === 'instagram' ? 'flex' : 'hidden'">
                     <input class="mt-0.5" type="checkbox" :checked="app.firstComments" @change="setAppFlag(app.provider, 'firstComments', $event)">
                     <span>{{ channelsText.firstComments }}</span>
+                  </label>
+                  <label class="gap-2 items-start sm:col-span-2 text-body text-xs" :class="app.provider === 'threads' ? 'flex' : 'hidden'">
+                    <input class="mt-0.5" type="checkbox" :checked="app.threadsCleanup" @change="setAppFlag(app.provider, 'threadsCleanup', $event)" data-app-threads-cleanup>
+                    <span>{{ channelsText.threadsCleanup }}</span>
                   </label>
                   <div class="flex flex-wrap gap-2 items-center sm:col-span-2">
                     <p class="m-0 mr-auto text-muted text-xs" :text="app.note"></p>
