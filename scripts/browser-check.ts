@@ -5688,7 +5688,7 @@ async function checkListStates(cdp: Cdp): Promise<void> {
     },
     {
       route: 'listening', path: '/api/postline/listening',
-      fragments: ['listening-watches', 'listening-mentions', 'listening-clear-watch', 'listening-delete-watch'],
+      fragments: ['listening-watches', 'listening-mentions', 'listening-clear-watch', 'listening-delete-watch', 'listening-scan', 'listening-inbox-controls'],
       stateFragment: 'listening-inbox-state',
       title: spanishWorkspace ? 'Crea tu primera regla de escucha' : 'Create your first listening rule',
       loading: spanishWorkspace ? 'Cargando menciones' : 'Loading mentions',
@@ -6057,6 +6057,7 @@ async function checkSpanishListening(cdp: Cdp): Promise<void> {
   for (const request of withoutMentions.failed) fail('listening', 'Spanish empty mentions', request)
   await waitUntil('Listening shows a saved watch while its mentions are empty', () => evaluate<boolean>(cdp, `
     Boolean(${watch}?.getClientRects().length && ${mentions}?.querySelector('[data-stx-empty-state]')?.getClientRects().length)
+      && Boolean(${mentions}?.querySelector('select[aria-label="Regla"]')?.getClientRects().length)
   `), 5_000)
   if (production && !await evaluate<boolean>(cdp, `
     document.querySelector('[data-stx-fragment="request:listening-mentions"]')?.childNodes.length === 0
@@ -6137,6 +6138,7 @@ async function checkSpanishListening(cdp: Cdp): Promise<void> {
     const name = ${listening}?.querySelector('input[placeholder="Menciones de la marca"]')
     return name?.value === '' && document.activeElement === name && !${watch}
       && ${mentions}?.querySelector('select[aria-label="Regla"]')?.value === '0'
+      && !${mentions}?.querySelector('select[aria-label="Regla"]')?.getClientRects().length
   })()`), 5_000)
   await checkSpanishRejectedPosts(cdp, [
     { path: '/listening', fields: { name: 'a' }, message: 'Dale un nombre a la regla de escucha.' },

@@ -32,7 +32,11 @@ export const errorStateText = workspaceErrorStateText
           <span class="h-4 w-4 i-hugeicons-notification-01" aria-hidden="true"></span>
           {{ listeningText.alertLocation }}
         </a>
-        <Button size="sm" leftIcon="<span class='i-hugeicons-radar-02' aria-hidden='true'></span>" :disabled="!canScan()" :loading="scanning()" :label="scanning() ? copy.scanning : copy.scan" @click="runScan">{{ listeningText.scan }}</Button>
+        <div x-show="monitors().length">
+          <WorkspaceDeferredContent name="listening-scan" :active="monitors().length > 0" revealAfterLoad>
+            <Button size="sm" leftIcon="<span class='i-hugeicons-radar-02' aria-hidden='true'></span>" :disabled="!canScan()" :loading="scanning()" :label="scanning() ? copy.scanning : copy.scan" @click="runScan">{{ listeningText.scan }}</Button>
+          </WorkspaceDeferredContent>
+        </div>
       </div>
     </WorkspacePageHeader>
 
@@ -112,12 +116,16 @@ export const errorStateText = workspaceErrorStateText
         <Card padding="none" className="min-h-[34rem] shadow-sm">
           <header class="flex flex-wrap gap-3 items-center justify-between px-4 py-3.5 border-b border-line">
             <div><h2 class="m-0 font-semibold text-ink text-sm" id="listening-mentions-heading" ref="mentionsHeading" tabindex="-1">{{ listeningText.mentionInbox }}</h2><p class="m-0 mt-1 text-muted text-xs" :text="inboxSummary()">{{ listeningText.newMatches }}</p></div>
-            <div class="flex gap-2 items-center">
-              <select class="px-3 h-8 text-ink text-xs bg-panel-2 border border-field-line rounded-lg" aria-label="{{ listeningText.watch }}" @change="selectMentionFilter(Number($event.target.value))">
-                <option value="0" :selected="filterMonitorId() === 0">{{ listeningText.allWatches }}</option>
-                <option x-for="monitor in monitors()" :value="monitor.id" :selected="monitor.id === filterMonitorId()" :text="monitor.name"></option>
-              </select>
-              <Button variant="secondary" size="xs" :disabled="selectedUnreadCount() === 0" @click="markAllRead">{{ listeningText.markAllRead }}</Button>
+            <div x-show="showInboxControls()">
+              <WorkspaceDeferredContent name="listening-inbox-controls" :active="showInboxControls()" revealAfterLoad>
+                <div class="flex gap-2 items-center">
+                  <select class="px-3 h-8 text-ink text-xs bg-panel-2 border border-field-line rounded-lg" aria-label="{{ listeningText.watch }}" @change="selectMentionFilter(Number($event.target.value))">
+                    <option value="0" :selected="filterMonitorId() === 0">{{ listeningText.allWatches }}</option>
+                    <option x-for="monitor in monitors()" :value="monitor.id" :selected="monitor.id === filterMonitorId()" :text="monitor.name"></option>
+                  </select>
+                  <Button variant="secondary" size="xs" :disabled="selectedUnreadCount() === 0" @click="markAllRead">{{ listeningText.markAllRead }}</Button>
+                </div>
+              </WorkspaceDeferredContent>
             </div>
           </header>
 
@@ -233,6 +241,7 @@ export const errorStateText = workspaceErrorStateText
       && (!filterMonitorId() || monitor.id === filterMonitorId())
       && monitor.providers.some(provider => provider !== 'twitter' || monitor.twitterReadSource !== 'browser')))
     const showEmpty = derived(() => loaded() && !loading() && !mentionLoadError() && mentions().length === 0)
+    const showInboxControls = derived(() => monitors().length > 0 || mentions().length > 0)
     const inboxSummary = derived(() => {
       const rows = mentions()
       return words.tc('mentionSummary', rows.length, { unread: rows.filter(item => item.status === 'unread').length })
