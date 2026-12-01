@@ -47,20 +47,26 @@ if (publishing) {
     throw new Error('Check out the approved tag from GitHub before building.')
   git('fetch', '--quiet', '--no-tags', repository, 'main')
   git('merge-base', '--is-ancestor', revision, 'FETCH_HEAD')
-  await run('Check ReviewOS CI on the approved tag', [process.execPath, 'scripts/publication-check.ts', '--ci-only'])
+  await run('Check GitHub Actions CI on the approved tag', [process.execPath, 'scripts/publication-check.ts', '--ci-only'])
 }
 
 const identity = process.env.DESKTOP_SIGNING_IDENTITY ?? ''
 if (!/^[a-f0-9]{40}$/i.test(identity) && !identity.startsWith('Developer ID Application: '))
   throw new Error('Set DESKTOP_SIGNING_IDENTITY to the approved Developer ID certificate name or fingerprint.')
-if (publishing && !process.env.DESKTOP_NOTARY_PROFILE)
-  throw new Error('Set DESKTOP_NOTARY_PROFILE to the approved notarytool profile.')
+const hasNotaryApiKey = ['1', 'true', 'yes'].includes((process.env.DESKTOP_NOTARIZE ?? '').trim().toLowerCase())
+  && Boolean(process.env.APP_STORE_CONNECT_API_KEY_ID?.trim())
+  && Boolean(process.env.APP_STORE_CONNECT_API_ISSUER_ID?.trim())
+  && Boolean(process.env.APP_STORE_CONNECT_API_KEY?.trim() || process.env.APP_STORE_CONNECT_API_KEY_PATH?.trim())
+if (publishing && !process.env.DESKTOP_NOTARY_PROFILE && !hasNotaryApiKey)
+  throw new Error('Set DESKTOP_NOTARY_PROFILE or DESKTOP_NOTARIZE=1 with APP_STORE_CONNECT_API_KEY_ID, APP_STORE_CONNECT_API_ISSUER_ID, and APP_STORE_CONNECT_API_KEY.')
 if (publishing && !process.env.POSTLINE_UPDATES_BUCKET)
   throw new Error('Set POSTLINE_UPDATES_BUCKET to the Postline update bucket.')
 
-async function updateSecret(name: string): Promise<string> {
+async function updateSecret(name: string, envName: string): Promise<string> {
+  const fromEnv = process.env[envName]?.trim()
+  if (fromEnv) return fromEnv
   const value = await Bun.secrets.get({ service: 'postline-desktop-updates', name })
-  if (!value) throw new Error(`The release Keychain entry ${name} is missing.`)
+  if (!value) throw new Error(`Missing release secret ${envName} (and Keychain entry ${name}).`)
   return value
 }
 
@@ -87,7 +93,7 @@ await mkdir(dirname(destination), { recursive: true })
 const stage = await mkdtemp(join(dirname(destination), '.postline-release-'))
 try {
   if (publishing) await run('Check the production update feed', [process.execPath, 'scripts/desktop-feed-check.ts'])
-  const signingEnv = { ...process.env, DESKTOP_UPDATE_PRIVATE_KEY: await updateSecret('main') }
+  const signingEnv = { ...process.env, DESKTOP_UPDATE_PRIVATE_KEY: await updateSecret('main', 'DESKTOP_UPDATE_PRIVATE_KEY') }
   await run(publishing ? 'Notarize and publish the signed update' : 'Prepare the local release preview', [
     './buddy', 'release:desktop', '--target', 'darwin-arm64', '--skip-build', '--channel', 'stable',
     ...(publishing ? [] : ['--dry-run']),
@@ -95,8 +101,8 @@ try {
     ...signingEnv,
     DESKTOP_RELEASE_DRY_RUN: publishing ? '0' : '1',
     ...(publishing ? {
-      POSTLINE_UPDATES_ACCESS_KEY_ID: await updateSecret('storage-access-key-id'),
-      POSTLINE_UPDATES_SECRET_ACCESS_KEY: await updateSecret('storage-secret-access-key'),
+      POSTLINE_UPDATES_ACCESS_KEY_ID: await updateSecret('storage-access-key-id', 'POSTLINE_UPDATES_ACCESS_KEY_ID'),
+      POSTLINE_UPDATES_SECRET_ACCESS_KEY: await updateSecret('storage-secret-access-key', 'POSTLINE_UPDATES_SECRET_ACCESS_KEY'),
     } : {}),
   })
   if (publishing) await run('Verify the published update', [process.execPath, 'scripts/desktop-feed-check.ts', version])

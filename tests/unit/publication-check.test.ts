@@ -6,14 +6,17 @@ import process from 'node:process'
 import { ciState } from '../../scripts/publication-check'
 
 const root = join(import.meta.dir, '../..')
-const workflow = Bun.YAML.parse(readFileSync(join(root, '.reviewos/workflows/release.yml'), 'utf8')) as {
-  on: Record<string, unknown>
-  jobs: { desktop: { reviewos: { secrets: string[] }, steps: Array<{ name: string, run?: string }> } }
+const workflow = Bun.YAML.parse(readFileSync(join(root, '.github/workflows/release.yml'), 'utf8')) as {
+  on: { push: { tags: string[] }, workflow_dispatch: unknown }
+  jobs: {
+    ci: { uses: string }
+    desktop: { steps: Array<{ name?: string, run?: string, uses?: string, with?: Record<string, string> }> }
+  }
 }
 
 function releaseStep(name: string): string {
   const shell = workflow.jobs.desktop.steps.find(step => step.name === name)?.run
-  if (!shell) throw new Error('Missing release workflow step ' + name)
+  if (!shell) throw new Error(`Missing release workflow step ${name}`)
   return shell
 }
 
@@ -64,7 +67,7 @@ function artifactFixture(run: (fixture: {
     mkdirSync(join(checkout, 'scripts'))
     writeFileSync(script, readFileSync(join(root, 'scripts/desktop-release-assets.ts')))
     writeFileSync(join(checkout, 'scripts/macos-deployment-target.ts'), readFileSync(join(root, 'scripts/macos-deployment-target.ts')))
-    writeFileSync(join(checkout, 'scripts/publication-check.ts'), "throw new Error('ReviewOS verdict fixture')\n")
+    writeFileSync(join(checkout, 'scripts/publication-check.ts'), "throw new Error('GitHub Actions CI verdict fixture')\n")
     writeFileSync(join(checkout, 'package.json'), '{"version":"1.0.0"}\n')
     git('add', 'scripts', 'package.json')
     git('commit', '-m', 'Add the artifact command')
@@ -87,10 +90,19 @@ function artifactFixture(run: (fixture: {
 }
 
 describe('the release gate (#234)', () => {
-  test('reads the latest ReviewOS verdict, which GitHub lists first', () => {
-    expect(ciState([{ context: 'ReviewOS / CI', state: 'failure' }, { context: 'ReviewOS / CI', state: 'success' }])).toBe('failure')
-    expect(ciState([{ context: 'ReviewOS / CI', state: 'success' }, { context: 'ReviewOS / CI', state: 'pending' }])).toBe('success')
-    expect(ciState([{ context: 'something else', state: 'success' }])).toBe('missing')
+  test('reads the latest GitHub Actions CI verdict from check runs', () => {
+    expect(ciState([
+      { id: 1, name: 'CI', status: 'completed', conclusion: 'success', completed_at: '2026-11-30T10:00:00Z' },
+      { id: 2, name: 'CI', status: 'completed', conclusion: 'failure', completed_at: '2026-11-30T11:00:00Z' },
+    ])).toBe('failure')
+    expect(ciState([
+      { id: 1, name: 'CI', status: 'completed', conclusion: 'failure', completed_at: '2026-11-30T10:00:00Z' },
+      { id: 2, name: 'CI / CI', status: 'completed', conclusion: 'success', completed_at: '2026-11-30T11:00:00Z' },
+    ])).toBe('success')
+    expect(ciState([
+      { id: 3, name: 'CI', status: 'in_progress', conclusion: null, started_at: '2026-11-30T12:00:00Z' },
+    ])).toBe('pending')
+    expect(ciState([{ name: 'something else', status: 'completed', conclusion: 'success' }])).toBe('missing')
     expect(ciState([])).toBe('missing')
   })
 
@@ -99,39 +111,50 @@ describe('the release gate (#234)', () => {
     expect(pkg.scripts['publication:check']).toBe('bun scripts/publication-check.ts')
   })
 
-  test('release tags keep full CI in their own queue and publishing stays manual', () => {
-    const ci = Bun.YAML.parse(readFileSync(join(root, '.reviewos/workflows/ci.yml'), 'utf8')) as {
-      on: { push: { branches: string[], tags: string[] } }
+  test('GitHub Actions CI and release workflows replace ReviewOS cleanly', () => {
+    expect(existsSync(join(root, '.reviewos/workflows'))).toBe(false)
+    const ci = Bun.YAML.parse(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')) as {
+      on: { push: { branches: string[], tags: string[] }, workflow_call: unknown }
       concurrency: { group: string, 'cancel-in-progress': string }
     }
     expect(ci.on.push).toEqual({ branches: ['main'], tags: ['v*'] })
     expect(ci.concurrency.group).toBe('ci-${{ github.ref }}')
     expect(ci.concurrency['cancel-in-progress']).toBe("${{ github.event_name == 'pull_request' }}")
-    expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch'])
+    expect(workflow.on.push.tags).toEqual(['v*'])
+    expect(workflow.jobs.ci.uses).toBe('./.github/workflows/ci.yml')
   })
 
-  test('the workflow writes outputs only for a valid tag on the checked main revision', () => {
+  test('the workflow writes outputs only for a valid tag push or checked main dispatch', () => {
     releaseFixture(({ directory, checkout, env, git }) => {
       const output = join(directory, 'outputs')
       const revision = git('rev-parse', 'HEAD')
-      const run = (tag: string, ref = 'refs/heads/main', sha = revision) => {
+      const runDispatch = (tag: string, ref = 'refs/heads/main', sha = revision) => {
         writeFileSync(output, '')
         return Bun.spawnSync(['/bin/bash', '-c', releaseStep('Resolve tag and version')], {
           cwd: checkout,
-          env: { ...env, TAG: tag, RELEASE_REF: ref, RELEASE_SHA: sha, GITHUB_OUTPUT: output },
+          env: { ...env, EVENT_NAME: 'workflow_dispatch', INPUT_TAG: tag, RELEASE_REF: ref, RELEASE_SHA: sha, GITHUB_OUTPUT: output },
+        })
+      }
+      const runTagPush = (tag: string, sha = revision) => {
+        writeFileSync(output, '')
+        return Bun.spawnSync(['/bin/bash', '-c', releaseStep('Resolve tag and version')], {
+          cwd: checkout,
+          env: { ...env, EVENT_NAME: 'push', INPUT_TAG: '', RELEASE_REF: `refs/tags/${tag}`, RELEASE_SHA: sha, GITHUB_OUTPUT: output },
         })
       }
       for (const tag of ['v1.0.0', 'v1.0.0-rc.1+mac']) {
-        expect(run(tag).exitCode).toBe(0)
-        expect(readFileSync(output, 'utf8')).toBe('tag=' + tag + '\nversion=' + tag.slice(1) + '\n')
+        expect(runDispatch(tag).exitCode).toBe(0)
+        expect(readFileSync(output, 'utf8')).toBe(`tag=${tag}\nversion=${tag.slice(1)}\n`)
+        expect(runTagPush(tag).exitCode).toBe(0)
+        expect(readFileSync(output, 'utf8')).toBe(`tag=${tag}\nversion=${tag.slice(1)}\n`)
       }
       for (const tag of ['1.0.0', 'v1', 'v01.0.0', 'v1.0.0-01', 'v1.0.0\nextra line', 'v1.0.0\n']) {
-        expect(run(tag).exitCode).toBe(1)
+        expect(runDispatch(tag).exitCode).toBe(1)
         expect(readFileSync(output, 'utf8')).toBe('')
       }
-      expect(run('v1.0.0', 'refs/heads/preview').exitCode).toBe(1)
+      expect(runDispatch('v1.0.0', 'refs/heads/preview').exitCode).toBe(1)
       expect(readFileSync(output, 'utf8')).toBe('')
-      expect(run('v1.0.0', 'refs/heads/main', '0'.repeat(40)).exitCode).toBe(1)
+      expect(runDispatch('v1.0.0', 'refs/heads/main', '0'.repeat(40)).exitCode).toBe(1)
       expect(readFileSync(output, 'utf8')).toBe('')
     })
   })
@@ -144,7 +167,7 @@ describe('the release gate (#234)', () => {
       const unmerged = git('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'Unmerged fixture')
       git('tag', 'v0.1.1', unmerged)
       const shallow = join(directory, 'runner')
-      git('clone', '--branch', 'main', '--depth=1', '--no-tags', 'file://' + checkout, shallow)
+      git('clone', '--branch', 'main', '--depth=1', '--no-tags', `file://${checkout}`, shallow)
       expect(git('-C', shallow, 'rev-parse', '--is-shallow-repository')).toBe('true')
       const run = (tag: string) => Bun.spawnSync(['/bin/bash', '-c', releaseStep('Prepare the approved tag')], {
         cwd: shallow,
@@ -164,7 +187,7 @@ describe('the release gate (#234)', () => {
   test('publication rejects untracked source while allowing ignored build output', () => {
     releaseFixture(({ directory, checkout, env }) => {
       const preload = join(directory, 'ci-fixture.ts')
-      writeFileSync(preload, "globalThis.fetch = async () => Response.json({ statuses: [{ context: 'ReviewOS / CI', state: 'success' }] })")
+      writeFileSync(preload, "globalThis.fetch = async () => Response.json({ check_runs: [{ id: 1, name: 'CI', status: 'completed', conclusion: 'success' }] })")
       const run = () => Bun.spawnSync([
         process.execPath, '--no-env-file', '--preload', preload, join(root, 'scripts/publication-check.ts'), '--ci-only',
       ], { cwd: checkout, env })
@@ -186,10 +209,10 @@ describe('the release gate (#234)', () => {
     })
   })
 
-  test('the artifact command checks ReviewOS after verifying an approved tag on main', () => {
+  test('the artifact command checks GitHub Actions CI after verifying an approved tag on main', () => {
     artifactFixture(({ git, output, runArtifact }) => {
       git('push', 'origin', 'refs/tags/v1.0.0')
-      expect(runArtifact()).toContain('ReviewOS verdict fixture')
+      expect(runArtifact()).toContain('GitHub Actions CI verdict fixture')
       expect(existsSync(output)).toBe(false)
     })
   })
@@ -215,34 +238,38 @@ describe('the release gate (#234)', () => {
     })
   })
 
-  test('the release requires both publication credentials before building', () => {
-    const { reviewos, steps } = workflow.jobs.desktop
-    expect(reviewos.secrets).toEqual(['GH_RELEASE_TOKEN', 'PANTRY_TOKEN'])
+  test('the release requires all signing, notarization, update, and Pantry secrets before building', () => {
+    const { steps } = workflow.jobs.desktop
     const check = steps.findIndex(step => step.name === 'Check release secrets')
     expect(check).toBeGreaterThanOrEqual(0)
     expect(check).toBeLessThan(steps.findIndex(step => step.name === 'Build and verify the release artifacts'))
     const shell = releaseStep('Check release secrets')
-    const run = (github: string, pantry: string) => Bun.spawnSync(['/bin/bash', '-c', shell], {
-      env: { GH_RELEASE_TOKEN: github, PANTRY_TOKEN: pantry },
-    })
-    const absentGithub = run('', 'pantry-fixture')
-    expect(absentGithub.exitCode).toBe(1)
-    expect(absentGithub.stderr.toString()).toContain('GH_RELEASE_TOKEN')
-    const absentPantry = run('github-fixture', '')
+    const fullEnv = {
+      PANTRY_TOKEN: 'pantry-fixture',
+      APPLE_APPLICATION_CERTIFICATE: 'cert-fixture',
+      APPLE_CERTIFICATE_PASSWORD: 'pass-fixture',
+      APP_STORE_CONNECT_API_KEY_ID: 'keyid-fixture',
+      APP_STORE_CONNECT_ISSUER_ID: 'issuer-fixture',
+      APP_STORE_CONNECT_PRIVATE_KEY: 'key-fixture',
+      DESKTOP_UPDATE_PRIVATE_KEY: 'update-key-fixture',
+      POSTLINE_UPDATES_ACCESS_KEY_ID: 's3-key-fixture',
+      POSTLINE_UPDATES_SECRET_ACCESS_KEY: 's3-secret-fixture',
+    }
+    const absentPantry = Bun.spawnSync(['/bin/bash', '-c', shell], { env: { ...fullEnv, PANTRY_TOKEN: '' } })
     expect(absentPantry.exitCode).toBe(1)
     expect(absentPantry.stderr.toString()).toContain('PANTRY_TOKEN')
-    const ready = run('github-fixture', 'pantry-fixture')
+    const ready = Bun.spawnSync(['/bin/bash', '-c', shell], { env: fullEnv })
     expect(ready.exitCode).toBe(0)
     expect(ready.stdout.toString() + ready.stderr.toString()).toBe('')
   })
 
   test('the release workflow publishes the DMG to the Pantry registry and GitHub via Pantry action', () => {
-    const steps = workflow.jobs.desktop.steps as Array<{ name: string, uses?: string, with?: Record<string, string> }>
+    const { steps } = workflow.jobs.desktop
     const publish = steps.find(step => step.name === 'Publish to Pantry registry and GitHub release')
     expect(publish?.uses).toMatch(/^pantry-pm\/pantry\/packages\/action@[a-f0-9]{40}$/)
     expect(publish?.with?.release).toBe('true')
     expect(publish?.with?.token).toBe('${{ secrets.PANTRY_TOKEN }}')
-    expect(publish?.with?.['release-token']).toBe('${{ secrets.GH_RELEASE_TOKEN }}')
+    expect(publish?.with?.['release-token']).toBe('${{ secrets.GITHUB_TOKEN }}')
     expect(publish?.with?.['release-pantry']).toBe('true')
     expect(publish?.with?.['release-pantry-domain']).toBe('github.com/stacksjs/postline')
     expect(publish?.with?.['release-pantry-artifact']).toBe('${{ steps.dmg.outputs.path }}')

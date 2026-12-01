@@ -1,21 +1,3 @@
-# CI on ReviewOS (reviewos.org/stacks/postline).
-#
-# Postline's code lives on GitHub; ReviewOS mirrors it, runs this file on every
-# commit the mirror fetches, and posts the verdict back to the commit as the
-# status "ReviewOS / CI", so it shows on GitHub where the code is pushed.
-#
-# ReviewOS reads `.reviewos/workflows` instead of `.github/workflows` when it
-# exists, so nothing under `.github/workflows` runs there.
-#
-# Every job runs on Postline's own Mac runner,
-# `[self-hosted, macos-arm64, postline]`. A runner takes a job only when it
-# carries every label the job asks for, so no other project's runner picks
-# these up and this one picks up nothing else. The instance's Linux pools
-# serve other repositories and are not used here.
-#
-# Bun comes from the pinned Pantry action, the same way on every runner. The
-# checkout is done by the runner before the first step, so there is no
-# checkout step to write.
 name: CI
 
 on:
@@ -25,33 +7,38 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+  workflow_call:
 
-# Main and each release tag have separate queues. A newer main push can replace
-# a waiting main run while the release tag retains its exact CI run.
+# Main and each release tag have separate queues. A newer PR push cancels an
+# in-flight PR run while main and release tags retain their exact CI runs.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 env:
   BUN_VERSION: 1.4.4
 
 jobs:
   lint:
-    reviewos:
-      secrets: []
-    runs-on: [self-hosted, macos-arm64, postline]
+    name: Lint
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@be9f7a5b0af91351f5c0b7ea3b2fa98e267753a8 # v0.11.207
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          version: 0.11.207
+          persist-credentials: false
+      - name: Set up Pantry and Bun
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        with:
+          version: 0.11.231
           install: 'false'
           packages: bun.sh@${{ env.BUN_VERSION }}
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Lint
-        # Buddy uses the runner's system Git to list files in the checkout.
         run: bun run lint
       # The stx conformance checks against config/lint.ts baselines: a new
       # document.querySelector or inline style in a view fails here (#77).
@@ -59,15 +46,17 @@ jobs:
         run: ./buddy lint --stx
 
   typecheck:
-    reviewos:
-      secrets: []
-    runs-on: [self-hosted, macos-arm64, postline]
+    name: Type check
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@be9f7a5b0af91351f5c0b7ea3b2fa98e267753a8 # v0.11.207
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          version: 0.11.207
+          persist-credentials: false
+      - name: Set up Pantry and Bun
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        with:
+          version: 0.11.231
           install: 'false'
           packages: bun.sh@${{ env.BUN_VERSION }}
       - name: Install dependencies
@@ -76,44 +65,43 @@ jobs:
         run: bun run typecheck:app
 
   test:
-    reviewos:
-      secrets: []
-    runs-on: [self-hosted, macos-arm64, postline]
+    name: Test suite
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
-    # The database the suite runs on. Postline runs on SQLite, and a runner has
-    # no `.env`, so without these the connection defaults to MySQL with no
-    # password and every test that reaches the database fails.
     env:
       DB_CONNECTION: sqlite
       DB_DATABASE_PATH: database/postline_ci.sqlite
     steps:
-      - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@be9f7a5b0af91351f5c0b7ea3b2fa98e267753a8 # v0.11.207
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          version: 0.11.207
+          persist-credentials: false
+      - name: Set up Pantry and Bun
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        with:
+          version: 0.11.231
           install: 'false'
           packages: bun.sh@${{ env.BUN_VERSION }}
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      # The feature tests exercise real routes, and a route needs its tables.
       - name: Create the test database
         run: bun node_modules/@stacksjs/buddy/dist/cli.js migrate
       - name: Test suite
-        # The release fixtures use the same Git available to the runner checkout.
         run: bun run test
 
   # Exercise the compiled agent from an empty directory, including its
   # native view and client-module pipeline.
   desktop-browser:
-    reviewos:
-      secrets: []
-    runs-on: [self-hosted, macos-arm64, postline]
+    name: Desktop browser check
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
-      - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@be9f7a5b0af91351f5c0b7ea3b2fa98e267753a8 # v0.11.207
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          version: 0.11.207
+          persist-credentials: false
+      - name: Set up Pantry and Bun
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        with:
+          version: 0.11.231
           install: 'false'
           packages: bun.sh@${{ env.BUN_VERSION }} git-scm.org@2.53.0
       - name: Install dependencies
@@ -124,15 +112,17 @@ jobs:
   # Package the Mac app with its scanner. The cold build also compiles
   # ClamAV and its dependencies within this job's budget.
   desktop:
-    reviewos:
-      secrets: []
-    runs-on: [self-hosted, macos-arm64, postline]
+    name: Desktop bundle
+    runs-on: macos-15
     timeout-minutes: 75
     steps:
-      - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@be9f7a5b0af91351f5c0b7ea3b2fa98e267753a8 # v0.11.207
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          version: 0.11.207
+          persist-credentials: false
+      - name: Set up Pantry and Bun
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        with:
+          version: 0.11.231
           install: 'false'
           packages: bun.sh@${{ env.BUN_VERSION }} git-scm.org@2.53.0 cmake.org@4.5.0 ninja-build.org@1.12.1 rust-lang.org/rustup@1.29.0
       - name: Install the pinned Rust toolchain
@@ -168,25 +158,27 @@ jobs:
   # The site as a static host serves it (#179): every page built, every client
   # script bundled to JavaScript, and no TypeScript left for a browser to fetch.
   site:
-    reviewos:
-      secrets: []
-      artifact-paths:
-        - test-results/marketing-lighthouse/*
-        - public/images/product/*.webp
-    runs-on: [self-hosted, macos-arm64, postline]
-    timeout-minutes: 20
-    # As for the tests: a runner has no `.env`, and anything the build reads
-    # from the database must not default to MySQL.
+    name: Site and budgets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     env:
       DB_CONNECTION: sqlite
       DB_DATABASE_PATH: database/postline_ci_site.sqlite
     steps:
-      - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@be9f7a5b0af91351f5c0b7ea3b2fa98e267753a8 # v0.11.207
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          version: 0.11.207
+          persist-credentials: false
+      - name: Set up Pantry and Bun
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        with:
+          version: 0.11.231
           install: 'false'
-          packages: bun.sh@${{ env.BUN_VERSION }} git-scm.org@2.53.0
+          packages: bun.sh@${{ env.BUN_VERSION }}
+      - name: Configure Chrome
+        run: |
+          chrome_path="$(command -v google-chrome)"
+          "$chrome_path" --version
+          echo "CHROME_PATH=$chrome_path" >> "$GITHUB_ENV"
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Capture current Composer and Queue screenshots
@@ -212,31 +204,47 @@ jobs:
         run: |
           LEFT="$(find dist -name '*.ts')"
           if [ -n "$LEFT" ]; then echo "TypeScript left in dist/:"; echo "$LEFT"; exit 1; fi
-      # Script, CSS and font weight per app page, and nothing fetched from
-      # another origin (#188).
       - name: English workspace production budgets
         run: bun scripts/budget-check.ts --locale en
       - name: Marketing Lighthouse budgets
         run: bun scripts/marketing-lighthouse.ts
+      - name: Save site artifacts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: site-checks
+          path: |
+            test-results/marketing-lighthouse/
+            public/images/product/*.webp
+          if-no-files-found: ignore
+          retention-days: 14
 
   # Every workspace view in a real browser, signed in, light, dark and on a
   # phone (#80): fails on console errors, failed requests and pages wider than
-  # the screen. The screenshots stay with the run.
+  # the screen.
   browser:
-    reviewos:
-      secrets: []
-      artifact-paths:
-        - storage/framework/browser-check/*.png
-        - share-to-postline-*.zip
-    runs-on: [self-hosted, macos-arm64, postline]
-    timeout-minutes: 25
+    name: Browser checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@be9f7a5b0af91351f5c0b7ea3b2fa98e267753a8 # v0.11.207
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          version: 0.11.207
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Pantry and Bun
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        with:
+          version: 0.11.231
           install: 'false'
-          packages: bun.sh@${{ env.BUN_VERSION }} git-scm.org@2.53.0
+          packages: bun.sh@${{ env.BUN_VERSION }}
+      - name: Install Chrome for Testing
+        run: |
+          set -euo pipefail
+          chrome_line="$(bunx @puppeteer/browsers install chrome@stable --path "$RUNNER_TEMP/chrome-for-testing" | tail -n 1)"
+          chrome_bin="${chrome_line#* }"
+          test -x "$chrome_bin"
+          "$chrome_bin" --version
+          echo "CHROME_PATH=$chrome_bin" >> "$GITHUB_ENV"
       - name: Follow the README on the clean checkout
         run: |
           set -eu
@@ -258,3 +266,35 @@ jobs:
         run: bun scripts/browser-check.ts --production
       - name: Check the Spanish workspace under the production security policy
         run: bun scripts/browser-check.ts --production --workspace-spanish
+      - name: Save browser check artifacts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-check
+          path: |
+            storage/framework/browser-check/*.png
+            share-to-postline-*.zip
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Single canonical CI verdict checked by `scripts/publication-check.ts`.
+  ci:
+    name: CI
+    needs: [lint, typecheck, test, desktop-browser, desktop, site, browser]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify all CI jobs succeeded
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          set -euo pipefail
+          bun -e '
+            const results = JSON.parse(process.env.RESULTS || "[]");
+            if (!results.length || results.some((r) => r !== "success")) {
+              console.error("CI failed:", results);
+              process.exit(1);
+            }
+            console.log("All CI jobs passed:", results.length);
+          '

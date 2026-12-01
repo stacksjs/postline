@@ -1,11 +1,11 @@
 /**
  * Stacks runs `publication:check` before shipping. Website deployment requires
- * the checked commit's CI verdict. Desktop and GitHub releases also rerun the
- * local checks before publishing an artifact or creating a tag (#234).
+ * the checked commit's GitHub Actions CI verdict. Desktop and GitHub releases
+ * also rerun the local checks before publishing an artifact or creating a tag (#234).
  *
  * Two things must hold:
  *
- * 1. The commit being released is on GitHub and ReviewOS CI passed on it. A
+ * 1. The commit being released is on GitHub and GitHub Actions CI passed on it. A
  *    release is a commit CI has already judged; v0.1.0 was tagged on a red
  *    commit, reverted and tagged again.
  * 2. The checks CI runs pass here too, plus the compiled desktop check that
@@ -16,7 +16,15 @@ import { spawnSync } from 'node:child_process'
 import process from 'node:process'
 
 const REPOSITORY = 'stacksjs/postline'
-const CI_CONTEXT = 'ReviewOS / CI'
+
+export interface GitHubCheckRun {
+  name?: string
+  status?: string
+  conclusion?: string | null
+  completed_at?: string | null
+  started_at?: string | null
+  id?: number
+}
 
 function run(label: string, command: string, args: string[]): void {
   console.log(`\n▸ ${label}`)
@@ -37,22 +45,46 @@ function fail(message: string): never {
   process.exit(1)
 }
 
-/** The CI verdict GitHub holds for a commit: 'success', 'failure', 'pending', or 'missing'. */
-export function ciState(statuses: Array<{ context?: string, state?: string }>): string {
-  const ours = statuses.find(status => status.context === CI_CONTEXT)
-  return ours?.state || 'missing'
+function isCanonicalCiCheck(name: string | undefined): boolean {
+  return name === 'CI' || name === 'CI / CI'
+}
+
+function checkRunTimestamp(check: GitHubCheckRun): number {
+  const raw = check.completed_at || check.started_at
+  if (raw) {
+    const parsed = Date.parse(raw)
+    if (Number.isFinite(parsed)) return parsed
+  }
+  return check.id ?? 0
+}
+
+/** The latest GitHub Actions CI verdict for a commit: 'success', 'failure', 'pending', or 'missing'. */
+export function ciState(checkRuns: GitHubCheckRun[]): string {
+  const ours = checkRuns.filter(check => isCanonicalCiCheck(check.name))
+  if (!ours.length) return 'missing'
+  // Prefer the newest run when multiple CI attempts exist on the same commit.
+  const latest = [...ours].sort((a, b) => checkRunTimestamp(b) - checkRunTimestamp(a) || (b.id ?? 0) - (a.id ?? 0))[0]!
+  if (latest.status !== 'completed') return 'pending'
+  if (latest.conclusion === 'success') return 'success'
+  return 'failure'
 }
 
 async function checkCi(sha: string): Promise<void> {
-  const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/commits/${sha}/status`, {
-    headers: { accept: 'application/vnd.github+json' },
+  const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || ''
+  const headers: Record<string, string> = {
+    'accept': 'application/vnd.github+json',
+    'user-agent': 'postline-publication-check',
+  }
+  if (token) headers.authorization = `Bearer ${token}`
+  const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/commits/${sha}/check-runs?per_page=100`, {
+    headers,
     signal: AbortSignal.timeout(10_000),
   })
-  if (!response.ok) fail(`GitHub could not return the status for ${sha.slice(0, 9)} (HTTP ${response.status}).`)
-  const data = await response.json() as { statuses?: Array<{ context?: string, state?: string }> }
-  const state = ciState(data.statuses ?? [])
-  if (state !== 'success') fail(`ReviewOS CI on ${sha.slice(0, 9)} is ${state}. Publish a commit CI passed.`)
-  console.log(`▸ CI status: ${CI_CONTEXT} passed on ${sha.slice(0, 9)}`)
+  if (!response.ok) fail(`GitHub could not return the check runs for ${sha.slice(0, 9)} (HTTP ${response.status}).`)
+  const data = await response.json() as { check_runs?: GitHubCheckRun[] }
+  const state = ciState(data.check_runs ?? [])
+  if (state !== 'success') fail(`GitHub Actions CI on ${sha.slice(0, 9)} is ${state}. Publish a commit CI passed.`)
+  console.log(`▸ CI status: GitHub Actions CI passed on ${sha.slice(0, 9)}`)
 }
 
 if (import.meta.main) {

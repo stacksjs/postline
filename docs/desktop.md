@@ -130,23 +130,22 @@ overnight, run Postline on a machine that stays on.
 bun run release:minor
 ```
 
-That bumps `package.json`, writes the changelog, commits, tags `vX.Y.Z` and
-pushes. After CI passes, dispatch the approved tag. ReviewOS builds
-`Postline-X.Y.Z-macos-arm64.dmg` on the Mac runner and publishes it to GitHub
-through Pantry. [Release checklist](releasing.md).
+That bumps `package.json`, writes the changelog, commits, tags `vX.Y.Z`, and
+pushes. Pushing the tag triggers GitHub Actions (`.github/workflows/release.yml`),
+which runs CI, builds and notarizes `Postline-X.Y.Z-macos-arm64.dmg` on a hosted
+macOS runner, publishes Postline to the Pantry registry (`github.com/stacksjs/postline`),
+and publishes the GitHub release via the Pantry action. [Release checklist](releasing.md).
 
-The release requires the `DESKTOP_SIGNING_IDENTITY` repository variable to
-identify the approved Developer ID Application certificate. Use its
-fingerprint when the Keychain has more than one certificate under that name.
-The Mac runner verifies the signed app before packaging the DMG.
+The release workflow imports the Developer ID Application certificate through
+the Pantry action (`apple-signing: 'true'`) and notarizes with the configured
+App Store Connect API key secrets.
 
 ## Mac distribution and updates
 
-- **Notarization.** Apple accepted a Developer ID–signed test DMG, and
-  Gatekeeper verified the stapled image. The release workflow uses
-  `buddy release:desktop` with the approved notarytool profile. First launch
-  on a Mac that has never installed Postline is still pending.
-  [Release workflow tracking](https://github.com/stacksjs/postline/issues/191).
+- **Notarization.** The release workflow builds, signs, notarizes, and staples
+  the DMG through `buddy release:desktop` using the configured App Store Connect
+  API key secrets (or `DESKTOP_NOTARY_PROFILE` for local builds), and verifies
+  Gatekeeper acceptance before publishing.
 - **The Mac App Store.** A web view app is built unsandboxed, because the
   agent is a server and a sandboxed app cannot be one this way. The Store
   requires the sandbox. Shipping there means the framework's `macos` desktop

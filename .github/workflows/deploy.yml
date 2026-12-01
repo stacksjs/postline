@@ -13,14 +13,20 @@ concurrency:
   group: postline-production
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   production:
     environment: production
-    runs-on: [self-hosted, macos-arm64, postline]
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
-    reviewos:
-      secrets: [POSTLINE_HETZNER_TOKEN, DOTENV_PRIVATE_KEY_PRODUCTION]
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Require the checked main commit
         env:
           DEPLOY_REF: ${{ github.ref }}
@@ -32,10 +38,21 @@ jobs:
           test "$DEPLOY_SHA" = "$(git rev-parse HEAD)"
           case "$DEPLOY_OPERATION" in deploy|rollback) ;; *) exit 1 ;; esac
 
+      - name: Configure SSH deploy key
+        env:
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+        run: |
+          set -eu
+          test -n "$DEPLOY_SSH_PRIVATE_KEY"
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+
       - name: Set up Bun
-        uses: pantry-pm/pantry/packages/action@be9f7a5b0af91351f5c0b7ea3b2fa98e267753a8 # v0.11.207
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
         with:
-          version: 0.11.207
+          version: 0.11.231
           install: 'false'
           packages: bun.sh@1.4.4
 
@@ -51,6 +68,8 @@ jobs:
 
       - name: Require passing CI before deploying
         if: ${{ inputs.operation == 'deploy' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd "$RUNNER_TEMP/postline-deploy"
           STACKS_PUBLICATION_CHANNEL=web bun run publication:check
@@ -59,7 +78,7 @@ jobs:
         id: deploy
         if: ${{ inputs.operation == 'deploy' }}
         env:
-          HCLOUD_TOKEN: ${{ secrets.POSTLINE_HETZNER_TOKEN }}
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
           DOTENV_PRIVATE_KEY_PRODUCTION: ${{ secrets.DOTENV_PRIVATE_KEY_PRODUCTION }}
         run: |
           cd "$RUNNER_TEMP/postline-deploy"
@@ -73,7 +92,6 @@ jobs:
           public_request() {
             curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 5 --retry-max-time 60 --connect-timeout 5 --max-time 15 "$@"
           }
-          # Each hostname can become ready independently while the gateway obtains TLS certificates.
           healthy=false
           for attempt in $(seq 1 18); do
             if health=$(curl --fail --silent --max-time 5 https://postline.theopentimes.org/api/postline/health) \
@@ -106,7 +124,7 @@ jobs:
       - name: Roll back sites switched by a failed deployment
         if: ${{ failure() && (steps.deploy.outcome == 'failure' || steps.verify.outcome == 'failure') }}
         env:
-          HCLOUD_TOKEN: ${{ secrets.POSTLINE_HETZNER_TOKEN }}
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
           DOTENV_PRIVATE_KEY_PRODUCTION: ${{ secrets.DOTENV_PRIVATE_KEY_PRODUCTION }}
         run: |
           cd "$RUNNER_TEMP/postline-deploy"
@@ -115,7 +133,7 @@ jobs:
       - name: Restore the previous release
         if: ${{ inputs.operation == 'rollback' }}
         env:
-          HCLOUD_TOKEN: ${{ secrets.POSTLINE_HETZNER_TOKEN }}
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
           DOTENV_PRIVATE_KEY_PRODUCTION: ${{ secrets.DOTENV_PRIVATE_KEY_PRODUCTION }}
         run: |
           cd "$RUNNER_TEMP/postline-deploy"

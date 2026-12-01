@@ -1,0 +1,212 @@
+# The desktop release, on GitHub Actions.
+#
+# `bun run release:minor` (or patch/major) verifies passing CI on main, bumps
+# package.json, writes CHANGELOG.md, commits, tags vX.Y.Z, and pushes. Pushing
+# a v* tag automatically runs full CI on the tag commit, then builds, signs,
+# notarizes, and staples the macOS DMG, publishes the signed desktop update
+# feed, publishes Postline to the Pantry binary registry
+# (github.com/stacksjs/postline), and publishes the GitHub release with the DMG
+# and all signed artifacts via the Pantry action.
+#
+# You can also dispatch this workflow manually with `tag=vX.Y.Z` for an
+# approved tag whose commit already passed GitHub Actions CI.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and publish, e.g. v0.2.0
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  BUN_VERSION: 1.4.4
+
+jobs:
+  ci:
+    name: CI
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/ci.yml
+
+  desktop:
+    name: Desktop DMG (macOS arm64)
+    needs: [ci]
+    if: ${{ !failure() && !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Resolve tag and version
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          RELEASE_REF: ${{ github.ref }}
+          RELEASE_SHA: ${{ github.sha }}
+          LC_ALL: C
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            if [[ "$RELEASE_REF" != refs/tags/v* || "$RELEASE_SHA" != "$(git rev-parse HEAD)" ]]; then
+              echo '::error::Tag push release must run on the exact tag commit.' >&2
+              exit 1
+            fi
+            TAG="${RELEASE_REF#refs/tags/}"
+          else
+            if [[ "$RELEASE_REF" != refs/heads/main || "$RELEASE_SHA" != "$(git rev-parse HEAD)" ]]; then
+              echo '::error::Dispatch the release workflow on the checked main commit.' >&2
+              exit 1
+            fi
+            TAG="$INPUT_TAG"
+          fi
+          number='(0|[1-9][0-9]*)'
+          prerelease="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+          build='[0-9A-Za-z-]+'
+          tag_pattern="^v$number\.$number\.$number(-$prerelease(\.$prerelease)*)?(\+$build(\.$build)*)?$"
+          if [[ ! "$TAG" =~ $tag_pattern ]]; then
+            echo '::error::Use the approved release tag in vX.Y.Z format.' >&2
+            exit 1
+          fi
+          printf 'tag=%s\nversion=%s\n' "$TAG" "${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Check release secrets
+        env:
+          PANTRY_TOKEN: ${{ secrets.PANTRY_TOKEN }}
+          APPLE_APPLICATION_CERTIFICATE: ${{ secrets.APPLE_APPLICATION_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          DESKTOP_UPDATE_PRIVATE_KEY: ${{ secrets.DESKTOP_UPDATE_PRIVATE_KEY }}
+          POSTLINE_UPDATES_ACCESS_KEY_ID: ${{ secrets.POSTLINE_UPDATES_ACCESS_KEY_ID }}
+          POSTLINE_UPDATES_SECRET_ACCESS_KEY: ${{ secrets.POSTLINE_UPDATES_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          for name in \
+            PANTRY_TOKEN \
+            APPLE_APPLICATION_CERTIFICATE \
+            APPLE_CERTIFICATE_PASSWORD \
+            APP_STORE_CONNECT_API_KEY_ID \
+            APP_STORE_CONNECT_ISSUER_ID \
+            APP_STORE_CONNECT_PRIVATE_KEY \
+            DESKTOP_UPDATE_PRIVATE_KEY \
+            POSTLINE_UPDATES_ACCESS_KEY_ID \
+            POSTLINE_UPDATES_SECRET_ACCESS_KEY; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Set the GitHub Actions release secret $name." >&2
+              exit 1
+            fi
+          done
+
+      - name: Set up Pantry, Bun, and Apple signing
+        id: signing
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        with:
+          version: 0.11.231
+          install: 'false'
+          packages: bun.sh@${{ env.BUN_VERSION }} git-scm.org@2.53.0 cmake.org@4.5.0 ninja-build.org@1.12.1 rust-lang.org/rustup@1.29.0
+          apple-signing: 'true'
+          apple-signing-application-certificate: ${{ secrets.APPLE_APPLICATION_CERTIFICATE }}
+          apple-signing-certificate-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.98.1 --profile minimal
+          dirname "$(rustup which --toolchain 1.98.1 cargo)" >> "$GITHUB_PATH"
+
+      - name: Prepare the approved tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
+            git fetch --unshallow --tags --force origin main
+          else
+            git fetch --tags --force origin main
+          fi
+          tag_commit="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
+          if ! git merge-base --is-ancestor "$tag_commit" origin/main; then
+            echo '::error::The approved tag must point to a commit on main.' >&2
+            exit 1
+          fi
+          git worktree add --detach "$RUNNER_TEMP/postline-release" "$tag_commit"
+
+      - name: Build and verify the release artifacts
+        id: dmg
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DESKTOP_SIGNING_IDENTITY: ${{ steps.signing.outputs.apple-signing-identity }}
+          DESKTOP_NOTARIZE: '1'
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          POSTLINE_UPDATES_BUCKET: postline-desktop-updates-923076644019
+          DESKTOP_UPDATE_PRIVATE_KEY: ${{ secrets.DESKTOP_UPDATE_PRIVATE_KEY }}
+          POSTLINE_UPDATES_ACCESS_KEY_ID: ${{ secrets.POSTLINE_UPDATES_ACCESS_KEY_ID }}
+          POSTLINE_UPDATES_SECRET_ACCESS_KEY: ${{ secrets.POSTLINE_UPDATES_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          target="$(pwd)/storage/framework/desktop-dmg"
+          release_driver="$(pwd)/scripts/desktop-release-assets.ts"
+          cd "$RUNNER_TEMP/postline-release"
+          bun "$release_driver" release "$TAG" "$target"
+          echo "path=storage/framework/desktop-dmg/Postline-$VERSION-macos-arm64.dmg" >> "$GITHUB_OUTPUT"
+
+      # Published to the Pantry binary registry and GitHub through the Pantry
+      # action: verifies the notarized DMG, staples and publishes Postline.app
+      # to https://registry.pantry.dev under github.com/stacksjs/postline, then
+      # attaches the DMG, notarized tarball, Pantry receipt, checksums,
+      # signature, and signed manifest to the GitHub release with notes from
+      # CHANGELOG.md.
+      - name: Publish to Pantry registry and GitHub release
+        id: publish
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        with:
+          version: 0.11.231
+          install: 'false'
+          token: ${{ secrets.PANTRY_TOKEN }}
+          release: 'true'
+          release-tag: ${{ steps.version.outputs.tag }}
+          release-files: |
+            ${{ steps.dmg.outputs.path }}
+            storage/framework/desktop-dmg/checksums.txt
+            storage/framework/desktop-dmg/checksums.txt.sig
+            storage/framework/desktop-dmg/release-manifest.json
+          release-changelog: CHANGELOG.md
+          release-notes: Postline ${{ steps.version.outputs.version }} for macOS (Apple Silicon).
+          release-token: ${{ secrets.GITHUB_TOKEN }}
+          release-pantry: 'true'
+          release-pantry-domain: github.com/stacksjs/postline
+          release-pantry-artifact: ${{ steps.dmg.outputs.path }}
+
+      - name: Preserve release artifacts
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: postline-desktop-${{ steps.version.outputs.tag }}
+          path: |
+            storage/framework/desktop-dmg/*.dmg
+            storage/framework/desktop-dmg/checksums.txt
+            storage/framework/desktop-dmg/checksums.txt.sig
+            storage/framework/desktop-dmg/release-manifest.json
+            ${{ steps.publish.outputs.release-pantry-receipt }}
+          if-no-files-found: ignore
+          retention-days: 14
