@@ -35,6 +35,9 @@ html.marketing :where(h1, h2, h3, h4) {
 /* Reserve each section's approximate content height until its first layout.
    The browser remembers the actual height for subsequent scrolls. */
 @media (width < 640px) {
+  /* Small labels and code use the device’s mono face on phones. */
+  html.marketing { --font-mono: ui-monospace, 'SF Mono', Menlo, monospace; }
+
   html.marketing [data-home-section] {
     content-visibility: auto;
     contain-intrinsic-block-size: auto var(--home-section-block-size);

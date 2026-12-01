@@ -64,6 +64,15 @@ try {
   })
   if (results.length !== 2 || results.some(result => !result.passed || result.finalUrl !== url))
     throw new Error('The marketing homepage must score at least 95 in every Lighthouse category on desktop and mobile.')
+
+  const mobile = results.find(result => result.device === 'mobile')
+  if (!mobile) throw new Error('The marketing homepage is missing its mobile Lighthouse report.')
+  const report = await Bun.file(mobile.json).json()
+  const requests = report.audits?.['network-requests']?.details?.items
+  if (!Array.isArray(requests) || requests.length === 0)
+    throw new Error('The mobile Lighthouse report is missing its network requests.')
+  if (requests.some(request => request?.resourceType === 'Font' && typeof request.url === 'string' && request.url.includes('/GeistMono-Variable')))
+    throw new Error('The mobile marketing homepage must use the system monospace font.')
 }
 finally {
   await server?.stop()
