@@ -44,9 +44,11 @@ Used for every release. Each step either passes or stops the release.
    The workflow verifies the tag points to a commit from main and checks its
    CI verdict before building on the Mac runner.
    `buddy release:desktop` notarizes and staples the DMG, then publishes the
-   signed stable update through the Postline feed. The GitHub release includes
-   the DMG, `checksums.txt`, its `checksums.txt.sig` signature, and the signed
-   `release-manifest.json`.
+   signed stable update through the Postline feed. The Pantry action then
+   verifies the notarized DMG, staples and publishes `Postline.app` to the
+   Pantry binary registry (`github.com/stacksjs/postline`), and publishes the
+   GitHub release with the DMG, notarized tarball, Pantry registry receipt,
+   `checksums.txt`, `checksums.txt.sig`, and `release-manifest.json`.
 
    The runner's `DESKTOP_NOTARY_PROFILE` variable must name an approved
    notarytool Keychain profile. Its `postline-desktop-updates` Keychain

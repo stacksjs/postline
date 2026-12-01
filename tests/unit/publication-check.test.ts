@@ -214,4 +214,15 @@ describe('the release gate (#234)', () => {
       expect(existsSync(output)).toBe(false)
     })
   })
+
+  test('the release workflow publishes the DMG to the Pantry registry and GitHub via Pantry action', () => {
+    const steps = workflow.jobs.desktop.steps as Array<{ name: string, uses?: string, with?: Record<string, string> }>
+    const publish = steps.find(step => step.name === 'Publish to Pantry registry and GitHub release')
+    expect(publish?.uses).toMatch(/^pantry-pm\/pantry\/packages\/action@[a-f0-9]{40}$/)
+    expect(publish?.with?.release).toBe('true')
+    expect(publish?.with?.['release-pantry']).toBe('true')
+    expect(publish?.with?.['release-pantry-domain']).toBe('github.com/stacksjs/postline')
+    expect(publish?.with?.['release-pantry-artifact']).toBe('${{ steps.dmg.outputs.path }}')
+    expect(publish?.with?.['release-files']).toContain('${{ steps.dmg.outputs.path }}')
+  })
 })

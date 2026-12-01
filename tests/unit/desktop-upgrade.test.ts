@@ -49,6 +49,14 @@ describe('upgrading the Mac app from v0.1.1', () => {
       expect(db.query('SELECT thread_key FROM thread_publish_claims').all()).toEqual([])
       expect(db.query('SELECT lease_key FROM social_operation_leases').all()).toEqual([])
       expect(db.query('SELECT snapshot FROM purge_previews').all()).toEqual([])
+      expect(db.query('SELECT profile, handle, composer_status FROM twitter_browser_sessions').all()).toEqual([])
+      const compositeIndexes = (db.query("SELECT name FROM sqlite_master WHERE type = 'index' ORDER BY name").all() as Array<{ name: string }>).map(row => row.name)
+      expect(compositeIndexes).toEqual(expect.arrayContaining([
+        'posts_status_published_at_id_index',
+        'posts_thread_key_status_id_index',
+        'post_targets_status_id_index',
+        'post_targets_social_identity_status_index',
+      ]))
       // Columns added since v0.1.1 are there, with their defaults.
       expect(db.query('SELECT publishing_paused, twitter_browser_handle, twitter_browser_needs_check, twitter_browser_needs_layout_check FROM accounts WHERE id = 1').get()).toEqual({ publishing_paused: 0, twitter_browser_handle: null, twitter_browser_needs_check: 0, twitter_browser_needs_layout_check: 0 })
       expect(db.query('SELECT twitter_browser_composer_attempted_at, twitter_browser_composer_claim, twitter_browser_composer_status FROM accounts WHERE id = 1').get()).toEqual({

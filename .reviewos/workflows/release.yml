@@ -81,9 +81,9 @@ jobs:
           printf 'tag=%s\nversion=%s\n' "$TAG" "${TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@be9f7a5b0af91351f5c0b7ea3b2fa98e267753a8 # v0.11.207
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
         with:
-          version: 0.11.207
+          version: 0.11.231
           install: 'false'
           packages: bun.sh@${{ env.BUN_VERSION }} git-scm.org@2.53.0 cmake.org@4.5.0 ninja-build.org@1.12.1 rust-lang.org/rustup@1.29.0
 
@@ -126,14 +126,17 @@ jobs:
           bun "$release_driver" release "$TAG" "$target"
           echo "path=storage/framework/desktop-dmg/Postline-$VERSION-macos-arm64.dmg" >> "$GITHUB_OUTPUT"
 
-      # Published on GitHub through the Pantry action: notes from this
-      # version's section of CHANGELOG.md, the DMG and a checksums file. The
-      # three variables below name GitHub explicitly, because the ones a
-      # ReviewOS job inherits name ReviewOS.
-      - name: Publish the GitHub release
-        uses: pantry-pm/pantry/packages/action@be9f7a5b0af91351f5c0b7ea3b2fa98e267753a8 # v0.11.207
+      # Published to the Pantry binary registry and GitHub through the Pantry
+      # action: verifies the notarized DMG, staples and publishes Postline.app
+      # to https://registry.pantry.dev under github.com/stacksjs/postline, then
+      # attaches the DMG, notarized tarball, Pantry receipt, checksums,
+      # signature, and signed manifest to the GitHub release with notes from
+      # CHANGELOG.md. The three GITHUB_* variables name GitHub explicitly,
+      # because the ones a ReviewOS job inherits name ReviewOS.
+      - name: Publish to Pantry registry and GitHub release
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
         with:
-          version: 0.11.207
+          version: 0.11.231
           install: 'false'
           release: 'true'
           release-tag: ${{ steps.version.outputs.tag }}
@@ -145,6 +148,9 @@ jobs:
           release-changelog: CHANGELOG.md
           release-notes: Postline ${{ steps.version.outputs.version }} for macOS (Apple Silicon).
           release-token: ${{ secrets.GH_RELEASE_TOKEN }}
+          release-pantry: 'true'
+          release-pantry-domain: github.com/stacksjs/postline
+          release-pantry-artifact: ${{ steps.dmg.outputs.path }}
         env:
           GITHUB_API_URL: https://api.github.com
           GITHUB_SERVER_URL: https://github.com
