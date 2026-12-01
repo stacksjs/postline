@@ -225,6 +225,22 @@ jobs:
           chrome_line="$(bunx @puppeteer/browsers install chrome@stable --path "$RUNNER_TEMP/chrome-for-testing" | tail -n 1)"
           chrome_bin="${chrome_line#* }"
           test -x "$chrome_bin"
+          # Ubuntu's Chrome profile covers the system binary. Allow this
+          # separately installed browser to start its own renderer sandbox.
+          chrome_dir=/opt/postline-chrome-for-testing
+          sudo install -d -m 755 "$chrome_dir"
+          sudo cp -R "$(dirname "$chrome_bin")/." "$chrome_dir/"
+          chrome_bin="$chrome_dir/chrome"
+          if [[ -r /proc/sys/kernel/apparmor_restrict_unprivileged_userns && $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns) == 1 ]]; then
+            sudo tee /etc/apparmor.d/postline-chrome-for-testing > /dev/null <<'APPARMOR'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile postline-chrome-for-testing /opt/postline-chrome-for-testing/chrome flags=(unconfined) {
+            userns,
+          }
+          APPARMOR
+            sudo apparmor_parser -r /etc/apparmor.d/postline-chrome-for-testing
+          fi
           "$chrome_bin" --version
           echo "CHROME_PATH=$chrome_bin" >> "$GITHUB_ENV"
       - name: Follow the README on the clean checkout

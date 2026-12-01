@@ -42,12 +42,16 @@ const chrome = spawnOwnedProcess([
   chromePath, '--headless=new', '--no-first-run', '--no-default-browser-check',
   '--disable-background-networking', '--remote-debugging-port=0', '--enable-unsafe-extension-debugging',
   `--user-data-dir=${profile}`, source,
-], { stdout: 'ignore', stderr: 'ignore' })
+], { stdout: 'ignore', stderr: 'inherit' })
+let chromeExit: Awaited<typeof chrome.exited> | undefined
+void chrome.exited.then((result) => { chromeExit = result })
 let browser: Cdp | undefined
 let article: Cdp | undefined
 let popup: Cdp | undefined
 try {
+  await chrome.started
   const port = await waitFor(async () => {
+    if (chromeExit) throw new Error(`Chrome for Testing exited before exposing its debugging port (status ${chromeExit.code}).`)
     const file = Bun.file(join(profile, 'DevToolsActivePort'))
     return (await file.exists()) && Number((await file.text()).split('\n')[0])
   }, 15000, { label: 'Chrome debugging port' })
