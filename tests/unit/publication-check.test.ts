@@ -6,11 +6,13 @@ import process from 'node:process'
 import { ciState } from '../../scripts/publication-check'
 
 const root = join(import.meta.dir, '../..')
+type WorkflowStep = { name?: string, run?: string, uses?: string, with?: Record<string, string> }
 const workflow = Bun.YAML.parse(readFileSync(join(root, '.github/workflows/release.yml'), 'utf8')) as {
   on: { push: { tags: string[] }, workflow_dispatch: unknown }
   jobs: {
     ci: { uses: string }
-    desktop: { steps: Array<{ name?: string, run?: string, uses?: string, with?: Record<string, string> }> }
+    desktop: { steps: WorkflowStep[] }
+    publish: { needs: string, steps: WorkflowStep[] }
   }
 }
 
@@ -163,13 +165,15 @@ describe('the release gate (#234)', () => {
       const shallow = join(directory, 'runner')
       git('clone', '--branch', 'main', '--depth=1', '--no-tags', `file://${checkout}`, shallow)
       expect(git('-C', shallow, 'rev-parse', '--is-shallow-repository')).toBe('true')
+      const githubOutput = join(directory, 'github-output')
       const run = (tag: string, eventName: string) => Bun.spawnSync(['/bin/bash', '-c', releaseStep('Prepare the approved tag')], {
         cwd: shallow,
-        env: { ...env, TAG: tag, RUNNER_TEMP: directory, EVENT_NAME: eventName, RELEASE_SHA: main },
+        env: { ...env, TAG: tag, RUNNER_TEMP: directory, GITHUB_OUTPUT: githubOutput, EVENT_NAME: eventName, RELEASE_SHA: main },
       })
       const worktree = join(directory, 'postline-release')
       expect(run('v0.1.0', 'push').exitCode).toBe(0)
       expect(git('-C', worktree, 'rev-parse', 'HEAD')).toBe(main)
+      expect(readFileSync(githubOutput, 'utf8')).toBe(`revision=${main}\n`)
       git('-C', shallow, 'worktree', 'remove', worktree)
       const rejected = run('v0.1.1', 'workflow_dispatch')
       expect(rejected.exitCode).toBe(1)
@@ -290,8 +294,21 @@ describe('the release gate (#234)', () => {
     expect(ready.stdout.toString() + ready.stderr.toString()).toBe('')
   })
 
-  test('the release workflow publishes the DMG to the Pantry registry and GitHub via Pantry action', () => {
-    const { steps } = workflow.jobs.desktop
+  test('a failed Pantry or GitHub publication can retry against the original verified artifact', () => {
+    const { desktop, publish: publication } = workflow.jobs
+    const { steps } = publication
+    expect(publication.needs).toBe('desktop')
+    const save = desktop.steps.find(step => step.name === 'Preserve the verified release artifacts')
+    expect(save?.with?.name).toBe('postline-desktop-${{ steps.version.outputs.tag }}')
+    expect(save?.with?.path).toContain('storage/framework/desktop-dmg/release-manifest.json')
+    const download = steps.findIndex(step => step.name === 'Download the verified release artifacts')
+    const verify = steps.findIndex(step => step.name === 'Recheck the tag and signed disk image')
+    expect(download).toBeGreaterThanOrEqual(0)
+    expect(steps[download]?.with?.name).toBe('postline-desktop-${{ needs.desktop.outputs.tag }}')
+    expect(verify).toBeGreaterThan(download)
+    expect(steps[verify]?.run).toContain('bun scripts/release-checksums.ts verify')
+    expect(steps[verify]?.run).toContain('bun scripts/desktop-feed-check.ts --manifest')
+    expect(steps.findIndex(step => step.name === 'Publish to Pantry registry and GitHub release')).toBeGreaterThan(verify)
     const publish = steps.find(step => step.name === 'Publish to Pantry registry and GitHub release')
     expect(publish?.uses).toMatch(/^pantry-pm\/pantry\/packages\/action@[a-f0-9]{40}$/)
     expect(publish?.with?.release).toBe('true')
@@ -299,7 +316,7 @@ describe('the release gate (#234)', () => {
     expect(publish?.with?.['release-token']).toBe('${{ secrets.GITHUB_TOKEN }}')
     expect(publish?.with?.['release-pantry']).toBe('true')
     expect(publish?.with?.['release-pantry-domain']).toBe('github.com/stacksjs/postline')
-    expect(publish?.with?.['release-pantry-artifact']).toBe('${{ steps.dmg.outputs.path }}')
-    expect(publish?.with?.['release-files']).toContain('${{ steps.dmg.outputs.path }}')
+    expect(publish?.with?.['release-pantry-artifact']).toBe('${{ needs.desktop.outputs.dmg }}')
+    expect(publish?.with?.['release-files']).toContain('${{ needs.desktop.outputs.dmg }}')
   })
 })

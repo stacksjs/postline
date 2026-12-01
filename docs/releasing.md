@@ -32,6 +32,8 @@ Used for every release. Each step either passes or stops the release.
    - Publishes the verified, stapled `Postline.app` from the DMG to the Pantry binary registry (`github.com/stacksjs/postline`) via the Pantry action (`release-pantry: 'true'`).
    - Publishes the GitHub release with `Postline-X.Y.Z-macos-arm64.dmg`, `Postline-X.Y.Z-darwin-arm64.tar.gz`, `pantry-registry-receipt.json`, `checksums.txt`, `checksums.txt.sig`, and `release-manifest.json`.
 
+   If the feed job passes and the Pantry or GitHub publication job fails, use **Re-run failed jobs** on that GitHub Actions run while its desktop artifact is available. The retry downloads the original notarized image and checks its signed checksum, manifest, and tag before resuming publication.
+
    You can also manually dispatch `release.yml` for an existing approved tag whose commit passed GitHub Actions `CI`:
 
    ```bash

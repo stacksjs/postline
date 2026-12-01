@@ -39,14 +39,19 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   desktop:
-    name: Desktop DMG (macOS arm64)
+    name: Build the Mac DMG and publish the signed feed
     needs: [ci]
     if: ${{ !failure() && !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') }}
     runs-on: macos-15
     timeout-minutes: 90
     permissions:
       actions: read
-      contents: write
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      revision: ${{ steps.source.outputs.revision }}
+      dmg: ${{ steps.dmg.outputs.path }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -132,6 +137,7 @@ jobs:
           dirname "$(rustup which --toolchain 1.98.1 cargo)" >> "$GITHUB_PATH"
 
       - name: Prepare the approved tag
+        id: source
         env:
           TAG: ${{ steps.version.outputs.tag }}
           EVENT_NAME: ${{ github.event_name }}
@@ -153,6 +159,7 @@ jobs:
             exit 1
           fi
           git worktree add --detach "$RUNNER_TEMP/postline-release" "$tag_commit"
+          printf 'revision=%s\n' "$tag_commit" >> "$GITHUB_OUTPUT"
 
       - name: Build and verify the release artifacts
         id: dmg
@@ -177,6 +184,65 @@ jobs:
           bun "$release_driver" release "$TAG" "$target"
           echo "path=storage/framework/desktop-dmg/Postline-$VERSION-macos-arm64.dmg" >> "$GITHUB_OUTPUT"
 
+      - name: Preserve the verified release artifacts
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: postline-desktop-${{ steps.version.outputs.tag }}
+          path: |
+            ${{ steps.dmg.outputs.path }}
+            storage/framework/desktop-dmg/checksums.txt
+            storage/framework/desktop-dmg/checksums.txt.sig
+            storage/framework/desktop-dmg/release-manifest.json
+          if-no-files-found: error
+          retention-days: 14
+
+  # GitHub can rerun this job using the original notarized DMG if Pantry or
+  # GitHub publication fails after the feed is live.
+  publish:
+    name: Publish the verified Mac app to Pantry and GitHub
+    needs: desktop
+    runs-on: macos-15
+    timeout-minutes: 35
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Pantry and Bun
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        with:
+          version: 0.11.231
+          install: 'false'
+          packages: bun.sh@${{ env.BUN_VERSION }} git-scm.org@2.53.0
+
+      - name: Download the verified release artifacts
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: postline-desktop-${{ needs.desktop.outputs.tag }}
+          path: storage/framework/desktop-dmg
+
+      - name: Recheck the tag and signed disk image
+        env:
+          TAG: ${{ needs.desktop.outputs.tag }}
+          VERSION: ${{ needs.desktop.outputs.version }}
+          REVISION: ${{ needs.desktop.outputs.revision }}
+          DMG: ${{ needs.desktop.outputs.dmg }}
+        run: |
+          set -euo pipefail
+          tag_ref="refs/tags/$TAG"
+          listing="$(git ls-remote --exit-code origin "$tag_ref" "$tag_ref^{}")"
+          actual="$(printf '%s\n' "$listing" | awk -v ref="$tag_ref" '$2 == ref { tag = $1 } $2 == ref "^{}" { peeled = $1 } END { print (peeled ? peeled : tag) }')"
+          test "$actual" = "$REVISION"
+          bun install --frozen-lockfile
+          bun scripts/release-checksums.ts verify "$DMG"
+          bun scripts/desktop-feed-check.ts --manifest "$(dirname "$DMG")/release-manifest.json" "$VERSION" "$REVISION"
+          xcrun stapler validate "$DMG"
+          git fetch --depth=1 --no-tags origin "$REVISION"
+          git show "$REVISION:CHANGELOG.md" > "$RUNNER_TEMP/postline-release-changelog.md"
+
       # Published to the Pantry binary registry and GitHub through the Pantry
       # action: verifies the notarized DMG, staples and publishes Postline.app
       # to https://registry.pantry.dev under github.com/stacksjs/postline, then
@@ -191,29 +257,24 @@ jobs:
           install: 'false'
           token: ${{ secrets.PANTRY_TOKEN }}
           release: 'true'
-          release-tag: ${{ steps.version.outputs.tag }}
+          release-tag: ${{ needs.desktop.outputs.tag }}
           release-files: |
-            ${{ steps.dmg.outputs.path }}
+            ${{ needs.desktop.outputs.dmg }}
             storage/framework/desktop-dmg/checksums.txt
             storage/framework/desktop-dmg/checksums.txt.sig
             storage/framework/desktop-dmg/release-manifest.json
-          release-changelog: CHANGELOG.md
-          release-notes: Postline ${{ steps.version.outputs.version }} for macOS (Apple Silicon).
+          release-changelog: ${{ runner.temp }}/postline-release-changelog.md
+          release-notes: Postline ${{ needs.desktop.outputs.version }} for macOS (Apple Silicon).
           release-token: ${{ secrets.GITHUB_TOKEN }}
           release-pantry: 'true'
           release-pantry-domain: github.com/stacksjs/postline
-          release-pantry-artifact: ${{ steps.dmg.outputs.path }}
+          release-pantry-artifact: ${{ needs.desktop.outputs.dmg }}
 
-      - name: Preserve release artifacts
-        if: always()
+      - name: Preserve the Pantry publication receipt
+        if: ${{ always() && steps.publish.outputs.release-pantry-receipt != '' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: postline-desktop-${{ steps.version.outputs.tag }}
-          path: |
-            storage/framework/desktop-dmg/*.dmg
-            storage/framework/desktop-dmg/checksums.txt
-            storage/framework/desktop-dmg/checksums.txt.sig
-            storage/framework/desktop-dmg/release-manifest.json
-            ${{ steps.publish.outputs.release-pantry-receipt }}
-          if-no-files-found: ignore
+          name: postline-pantry-${{ needs.desktop.outputs.tag }}
+          path: ${{ steps.publish.outputs.release-pantry-receipt }}
+          if-no-files-found: error
           retention-days: 14
