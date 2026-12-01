@@ -80,31 +80,29 @@ export const errorStateText = workspaceErrorStateText
                 </div>
               </article>
             </div>
+            <div class="flex justify-center p-3" x-show="nextCursor()">
+              <Button variant="secondary" size="sm" :loading="loadingMore()" :label="loadingMore() ? copy.loading : copy.loadOlder" @click="loadMore()">{{ activityText.loadOlder }}</Button>
+            </div>
           </WorkspaceDeferredContent>
-          <div class="flex justify-center p-3" x-show="nextCursor()">
-            <Button variant="secondary" size="sm" :loading="loadingMore()" :label="loadingMore() ? copy.loading : copy.loadOlder" @click="loadMore()">{{ activityText.loadOlder }}</Button>
-          </div>
         </Card>
       </section>
 
-      <section aria-label="{{ activityText.jobs }}">
-        <Card padding="none" className="shadow-sm">
-          <div class="px-4 py-3 border-b border-line">
-            <strong class="font-semibold text-ink text-sm">{{ activityText.jobs }}</strong>
-            <p class="m-0 mt-0.5 text-muted text-xs" :text="schedulerText()"></p>
-          </div>
-          <p class="m-0 p-4 text-muted text-ui" x-show="showNoJobs()">{{ activityText.noJobs }}</p>
-          <div>
-            <div class="grid gap-0.5 px-4 py-2.5 border-b border-line last:border-b-0" x-for="job in jobRows()" data-activity-job>
-              <div class="flex gap-2 items-center justify-between">
-                <span class="font-medium text-ink text-ui" :text="job.label"></span>
-                <span class="px-2 py-0.5 font-semibold text-xs rounded-full" :class="job.failed ? 'text-danger bg-danger-soft' : 'text-success bg-success-soft'" :text="job.status"></span>
-              </div>
-              <p class="m-0 text-muted text-xs" :text="job.detail"></p>
-              <p class="m-0 text-danger text-xs" x-show="job.error" :text="job.error"></p>
+      <section class="rounded-panel overflow-hidden bg-panel border border-line shadow-sm" aria-label="{{ activityText.jobs }}">
+        <div class="px-4 py-3 border-b border-line">
+          <strong class="font-semibold text-ink text-sm">{{ activityText.jobs }}</strong>
+          <p class="m-0 mt-0.5 text-muted text-xs" data-activity-scheduler :text="schedulerText()">{{ activityText.loading }}</p>
+        </div>
+        <p class="m-0 p-4 text-muted text-ui" data-activity-no-jobs x-cloak x-show="showNoJobs()">{{ activityText.noJobs }}</p>
+        <WorkspaceDeferredContent name="activity-job-rows" :active="jobs().length > 0">
+          <div class="grid gap-0.5 px-4 py-2.5 border-b border-line last:border-b-0" x-for="job in jobRows()" data-activity-job>
+            <div class="flex gap-2 items-center justify-between">
+              <span class="font-medium text-ink text-ui" :text="job.label"></span>
+              <span class="px-2 py-0.5 font-semibold text-xs rounded-full" :class="job.failed ? 'text-danger bg-danger-soft' : 'text-success bg-success-soft'" :text="job.status"></span>
             </div>
+            <p class="m-0 text-muted text-xs" :text="job.detail"></p>
+            <p class="m-0 text-danger text-xs" x-show="job.error" :text="job.error"></p>
           </div>
-        </Card>
+        </WorkspaceDeferredContent>
       </section>
     </div>
   </section>
@@ -145,7 +143,7 @@ export const errorStateText = workspaceErrorStateText
 
     const events = state<ActivityEvent[]>([])
     const jobs = state<JobBeat[]>([])
-    const scheduler = state<{ state: string, lastRunAt: string | null }>({ state: 'ok', lastRunAt: null })
+    const scheduler = state<{ state: string, lastRunAt: string | null } | null>(null)
     const filter = state('')
     const loaded = state(false)
     let activityRequest = 0
@@ -280,17 +278,21 @@ export const errorStateText = workspaceErrorStateText
     }
 
     const showEmpty = derived(() => loaded() && !loadError() && events().length === 0)
-    const showNoJobs = derived(() => loaded() && jobs().length === 0)
+    const showNoJobs = derived(() => scheduler() !== null && jobs().length === 0)
     const countText = derived(() => !loaded() ? copy.loading : words.t('shown', { count: `${events().length}${nextCursor() ? '+' : ''}` }))
 
     const schedulerWarning = derived(() => {
       const status = scheduler()
-      if (status.state === 'ok') return ''
+      if (!status || status.state === 'ok') return ''
       if (status.state === 'never') return copy.schedulerNever
       const time = full(status.lastRunAt)
       return time ? words.t('schedulerStoppedSince', { time }) : copy.schedulerStopped
     })
-    const schedulerText = derived(() => scheduler().state === 'ok' ? copy.schedulerRunning : copy.schedulerNotRunning)
+    const schedulerText = derived(() => {
+      const status = scheduler()
+      if (!status) return loaded() ? copy.schedulerUnavailable : copy.loading
+      return status.state === 'ok' ? copy.schedulerRunning : copy.schedulerNotRunning
+    })
 
     const url = (before = 0): string => {
       const query = new URLSearchParams()

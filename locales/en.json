@@ -182,7 +182,8 @@
       "openListening": "Open Listening",
       "shown": "{count} shown",
       "schedulerRunning": "The scheduler is running.",
-      "schedulerNotRunning": "The scheduler is not running."
+      "schedulerNotRunning": "The scheduler is not running.",
+      "schedulerUnavailable": "Scheduler status is unavailable."
     },
     "networkErrors": {
       "blog": "The blog",

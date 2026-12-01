@@ -182,7 +182,8 @@
       "openListening": "Abrir Escucha",
       "shown": "{count} en pantalla",
       "schedulerRunning": "El programador está en funcionamiento.",
-      "schedulerNotRunning": "El programador está detenido."
+      "schedulerNotRunning": "El programador está detenido.",
+      "schedulerUnavailable": "El estado del programador no está disponible."
     },
     "networkErrors": {
       "blog": "El blog",
