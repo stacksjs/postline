@@ -53,6 +53,10 @@ browser job runs the production checks in both workspace languages.
   commit. The runners refuse an action that is not pinned.
 - **SQLite for tests.** A runner has no `.env`, so the test job sets
   `DB_CONNECTION=sqlite` and migrates a fresh database before the suite.
+- **Vendored Stacks defaults.** Run `./buddy upgrade` when updating Stacks and
+  commit the refreshed `storage/framework/defaults` with the lockfile.
+  `bun test tests/unit/app.test.ts` checks the defaults version against the
+  installed package using the same check as Buddy's development servers.
 - **The release publishes to GitHub by name.** Inside a ReviewOS job
   `GITHUB_TOKEN`, `GITHUB_API_URL` and `GITHUB_REPOSITORY` are ReviewOS's. The
   publish step sets the last two to GitHub's and uses the `GH_RELEASE_TOKEN`

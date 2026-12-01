@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test'
+import { resolve } from 'node:path'
+import { inspectDefaultsProvenance } from '@stacksjs/path'
 
-test('2 + 2', () => {
-  expect(2 + 2).toBe(4)
+test('vendored Stacks defaults match the frozen install', () => {
+  const defaults = inspectDefaultsProvenance(resolve(import.meta.dir, '../..'))
+  expect(defaults).toMatchObject({ status: 'current' })
 })
