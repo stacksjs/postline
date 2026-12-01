@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
@@ -52,20 +52,26 @@ test.skipIf(process.platform !== 'darwin')('checks the declared minimum against 
     </dict></plist>`)
     const source = join(app, 'main.c')
     writeFileSync(source, 'int main(void) { return 0; }')
-    const compile = (name: string, target: string) => {
-      const result = Bun.spawnSync(['/usr/bin/xcrun', '--sdk', 'macosx', 'clang', '-target', target, source, '-o', join(binaries, name)])
+    const compile = (target: string) => {
+      const executable = join(app, target)
+      const result = Bun.spawnSync(['/usr/bin/xcrun', '--sdk', 'macosx', 'clang', '-target', target, source, '-o', executable])
       if (result.exitCode !== 0) throw new Error(result.stderr.toString())
+      return executable
     }
 
-    compile('Postline', 'arm64-apple-macos13.0')
-    compile('craft-runtime', 'arm64-apple-macos15.0')
+    const supported = compile('arm64-apple-macos13.0')
+    const newer = compile('arm64-apple-macos15.0')
+    const launcher = join(binaries, 'Postline')
+    const runtime = join(binaries, 'craft-runtime')
+    copyFileSync(supported, launcher)
+    copyFileSync(newer, runtime)
     expect(() => verifyAppDeploymentTarget(app)).toThrow('craft-runtime requires macOS 15.0')
-    compile('craft-runtime', 'arm64-apple-macos13.0')
+    copyFileSync(supported, runtime)
     expect(() => verifyAppDeploymentTarget(app)).not.toThrow()
-    compile('Postline', 'arm64-apple-macos15.0')
+    copyFileSync(newer, launcher)
     expect(() => verifyAppDeploymentTarget(app)).toThrow('Postline requires macOS 15.0')
   }
   finally {
     rmSync(app, { recursive: true, force: true })
   }
-})
+}, 30_000)

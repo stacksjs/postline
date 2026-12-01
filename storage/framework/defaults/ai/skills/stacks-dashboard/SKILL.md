@@ -1,6 +1,6 @@
 ---
 name: stacks-dashboard
-description: Use when building or customizing the Stacks admin dashboard, including dashboard pages, model management views, analytics widgets, commerce dashboards, content management, settings panels, deployment monitoring, job/queue management, or the 458 built-in dashboard components. Covers the dashboard system at storage/framework/defaults/.
+description: Use when building or customizing the Stacks admin dashboard, including dashboard pages, model management views, analytics widgets, commerce dashboards, content management, settings panels, deployment monitoring, job/queue management, or the 459 built-in dashboard components. Covers the dashboard system at storage/framework/defaults/.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -8,7 +8,7 @@ allowed-tools: Read Edit Write Bash Grep Glob
 
 # Stacks Dashboard
 
-The Stacks admin dashboard provides a full-featured admin panel with 100+ route views, 458 components, and a multi-section layout.
+The Stacks admin dashboard provides a full-featured admin panel with 100+ route views, 459 components, and a multi-section layout.
 
 ## Key Paths
 - Dashboard components: `storage/framework/defaults/resources/components/Dashboard/`
@@ -1843,6 +1843,15 @@ uses the local viewer. Writes are atomic and owner-readable; API reads are
 private/no-store. These preferences survive framework upgrades and runtime
 cache cleanup. They belong on the machine serving the dashboard, so browsers
 and Craft windows connected to that project share the saved order.
+
+Who gets it follows the routes' `guard()`: anyone on a local deployment, and
+only `admin` anywhere else. `GET /api/dashboard/auth/me` reports this as
+`capabilities.sidebarOrder`, and the layout loads the order, adds the grips and
+shows the footer controls only when it is true (`authStore.canOrderSidebar`).
+A hosted viewer admitted to an application's own dashboard pages without the
+admin role gets the default navigation, with no preference request and no
+retry button. A new shell feature served by a guarded route should report its
+capability the same way in `Dashboard/Auth/dashboard-capabilities.ts`.
 
 The current Inbox SDK requires the S3 mailbox provider. Native IMAP/SMTP mail
 servers do not publish Inbox/Mail Activity links; captured outgoing mail remains

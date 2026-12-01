@@ -414,6 +414,19 @@ html[data-appearance="arc"]:where(:not([data-dashboard-layout])) [data-sidebar-s
   z-index: 30;
 }
 
+/* Native macOS traffic-light spacer. Inside a frameless Craft window, Craft
+   publishes `--craft-window-controls-width` (~78px), opening a 38px strip
+   above the project switcher. In a regular browser (or titled window), that
+   variable is unset (0px), so the empty strip collapses and the project
+   switcher sits at the top aligned with the 48px workspace header. */
+.dashboard-sidebar-chrome [class*="h-[52px]"] {
+  height: min(38px, var(--craft-window-controls-width, 0px));
+  min-height: 0;
+}
+.dashboard-sidebar-chrome:not(:has(~ [data-project-switcher])) [class*="h-[52px]"] {
+  height: max(12px, min(38px, var(--craft-window-controls-width, 0px)));
+}
+
 /* A viewer can hide navigation sections they never use. Kept as CSS on an
    attribute rather than a DOM removal so the rows stay hydrated and a later
    change re-shows them without a re-render - the same approach the role
@@ -548,9 +561,16 @@ function sidebarPanes(): HTMLElement[] {
 function applyRoleFilter() {
   const roleList = auth.roles()
   const unauth = auth.unauthenticated()
+  const entries = Object.entries(sidebarRoles)
+  if (!entries.length) return
   for (const pane of sidebarPanes()) {
-    for (const [itemId, required] of Object.entries(sidebarRoles)) {
-      const row = pane.querySelector<HTMLElement>(`[data-sidebar-row][data-item-id="${itemId}"]`)
+    const rowsById = new Map<string, HTMLElement>()
+    for (const row of pane.querySelectorAll<HTMLElement>('[data-sidebar-row][data-item-id]')) {
+      const id = row.dataset.itemId
+      if (id) rowsById.set(id, row)
+    }
+    for (const [itemId, required] of entries) {
+      const row = rowsById.get(itemId)
       if (!row) continue
       // Unauthenticated viewers see everything, which keeps the dev dashboard
       // usable. Once authenticated, role membership is authoritative. CSS
@@ -566,6 +586,31 @@ effect(() => {
   // Re-runs whenever `auth.roles()` / `auth.unauthenticated()` change,
   // including the first run after the auth fetch resolves.
   applyRoleFilter()
+})
+
+// Sidebar order is loaded, and its reorder handles added, only for a viewer
+// the sidebar-order routes allow: anyone on a local deployment, an admin
+// anywhere else. A hosted viewer admitted to the app's own dashboard pages
+// without the admin role was refused on every page, with the error and a
+// "Retry loading order" button in the footer (stacksjs/stacks#3526,
+// stacksjs/stacks#3519). They now get the default navigation. Identity comes
+// first, so nothing is asked for until it says yes.
+const shellMounted = state(false)
+let sidebarOrderStarted = false
+function startSidebarOrder() {
+  // Both signals are read before any return, so the effect below stays
+  // subscribed to each (the same trap as applySectionVisibility).
+  const allowed = auth.canOrderSidebar()
+  const mounted = shellMounted()
+  if (!allowed || !mounted || sidebarOrderStarted)
+    return
+  sidebarOrderStarted = true
+  sidebarOrder.attach()
+  void sidebarOrder.load()
+}
+
+effect(() => {
+  startSidebarOrder()
 })
 
 // ---------------------------------------------------------------------------
@@ -660,13 +705,38 @@ function syncActiveSidebarRow(url?: string): void {
     if (bestMatch) {
       bestMatch.setAttribute('data-active', 'true')
       bestMatch.setAttribute('aria-current', 'page')
+      // Expand any collapsed ancestor dropdowns so an active nested page
+      // stays visible in the sidebar after navigation or a direct reload.
+      const activeRow = bestMatch.closest<HTMLElement>('[data-sidebar-row]')
+      const ancestors = (activeRow?.dataset.parents || '').split('/').filter(Boolean)
+      for (const ancestorId of ancestors) {
+        const ancestorRow = pane.querySelector<HTMLElement>(`[data-sidebar-row][data-item-id="${ancestorId}"][data-expanded="false"]`)
+        ancestorRow?.querySelector<HTMLElement>('[data-sidebar-disclosure]')?.click()
+      }
     }
   }
 }
 
-function handleSidebarItemClick(payload: { item?: { href?: string }, event?: { preventDefault: () => void } } | undefined): void {
+function handleSidebarItemClick(payload: { item?: { id?: string, href?: string }, event?: { preventDefault: () => void, target?: EventTarget | null } } | undefined): void {
   const href = payload?.item?.href
-  if (!href || href.startsWith('http')) return
+  if (!href) {
+    // Group-only expandable row (no direct route): clicking anywhere on the
+    // row label toggles its dropdown instead of requiring a click on the
+    // small disclosure chevron.
+    const itemId = payload?.item?.id
+    if (itemId) {
+      for (const pane of sidebarPanes()) {
+        const row = pane.querySelector<HTMLElement>(`[data-sidebar-row][data-item-id="${itemId}"]`)
+        const disclosure = row?.querySelector<HTMLElement>('[data-sidebar-disclosure]')
+        if (disclosure) {
+          disclosure.click()
+          return
+        }
+      }
+    }
+    return
+  }
+  if (href.startsWith('http')) return
   payload.event?.preventDefault()
   if (!openDashboardSettings(href))
     navigate(href)
@@ -738,8 +808,7 @@ useEventListener('craft:ready', () => {
 
 onMount(() => {
   themes.sync()
-  sidebarOrder.attach()
-  void sidebarOrder.load()
+  shellMounted.set(true)
   syncActiveSidebarRow()
   applyRoleFilter()
   applySectionVisibility()
@@ -770,10 +839,10 @@ onDestroy(() => {
           measures its own window: the far edge of the real buttons where they
           float over this sidebar, and nothing where they do not: a window
           that keeps them in a titlebar, a fullscreen one whose titlebar has
-          slid away, or a browser, which has no window buttons at all. It is also the window drag
-          region, and in a browser it is the same empty strip macOS sidebars
-          carry above their first row. -->
-      <SidebarHeader windowControls="native" />
+          slid away, or a browser, which has no window buttons at all. -->
+      <div class="dashboard-sidebar-chrome">
+        <SidebarHeader windowControls="native" />
+      </div>
       @if(dashboardProject.enabled)
         <ProjectSwitcher :name="dashboardProject.name" />
       @endif
@@ -783,7 +852,7 @@ onDestroy(() => {
     </div>
     <DashboardSectionSidebar :sectionHubs="sectionHubs" />
     <template #footer>
-      <div class="px-3 py-2 text-neutral-600 text-xs dark:text-neutral-300" data-sidebar-order-controls data-dashboard-muted :data-sidebar-order-editing="sidebarReordering() ? 'true' : 'false'">
+      <div :if="auth.canOrderSidebar()" class="px-3 py-2 text-neutral-600 text-xs dark:text-neutral-300" data-sidebar-order-controls data-dashboard-muted :data-sidebar-order-editing="sidebarReordering() ? 'true' : 'false'">
         <p role="status" aria-live="polite" :text="sidebarOrderStatus.message"></p>
         <Button :if="sidebarOrderStatus.ready" class="dashboard-sidebar-order-mode" variant="ghost" size="xs" @click="sidebarReordering.set(!sidebarReordering())">
           <span :text="sidebarReordering() ? 'Done reordering' : 'Reorder sidebar'">Reorder sidebar</span>
@@ -822,9 +891,10 @@ onDestroy(() => {
 
 <GlobalSearch />
 
-<!-- Global toast container. Top-right stack, newest at the bottom.
-    Pointer-events-none on the wrapper + auto on individual toasts so
-    surrounding UI stays clickable while a toast is up. -->
+<!-- Global toast container. Top-right stack, newest at the bottom, over the
+    workspace bar rather than the sidebar's project switcher. Pointer-events-none
+    on the wrapper + auto on individual toasts so surrounding UI stays clickable
+    while a toast is up. -->
 <div class="flex fixed right-4 top-4 z-[60] flex-col gap-2 max-w-sm w-full pointer-events-none">
   <div :for="toast in toasts" role="alert" aria-live="assertive" :class="toastWrapperClass(toast.type)">
     <div class="flex gap-3 items-start p-4">

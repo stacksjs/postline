@@ -1,6 +1,6 @@
 ---
 name: stacks-migrations
-description: Use when working with database migrations in a Stacks application - creating migration files, running migrations, fresh migration (drop + recreate), seeding after migration, migration file naming conventions, or the 257 built-in migration files. For the database API itself (queries, connections, SQL helpers), see stacks-database.
+description: Use when working with database migrations in a Stacks application - creating migration files, running migrations, fresh migration (drop + recreate), seeding after migration, migration file naming conventions, or the 259 built-in migration files. For the database API itself (queries, connections, SQL helpers), see stacks-database.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript, SQLite >= 3.47.2
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -260,7 +260,7 @@ duplicate.
 - Do not commit a second snapshot under `.qb/`; that indicates a missing `snapshotDir` configuration
 - If a generated SQLite migration rebuilds tables, test it against a copy of the current database and run `PRAGMA integrity_check` plus `PRAGMA foreign_key_check`
 - `--seed` flag after `migrate:fresh` seeds the database with factory data
-- 257 migration files exist by default for all framework models
+- 259 migration files exist by default for all framework models
 - SQLite >= 3.47.2 is required (system requirement)
 - For the database API (queries, connections), see the `stacks-database` skill
 
@@ -272,3 +272,13 @@ enforced. If that key is missing, the first pass adds it after an orphan check;
 a later pass can remove the obsolete key. It never makes
 nullable data required or relaxes primary keys. Inspect the plan, then add `--apply`
 to run it. The default continues to report these differences without changing them.
+
+## SQLite missing-column alignment
+
+Use `migrate:align` or `alignSchema()` for safe missing columns in an existing
+local SQLite file. The [migration guide](https://stacksjs.com/docs/guide/buddy/migrate#align-missing-columns-in-an-existing-sqlite-file)
+owns the eligibility, transaction and preservation contract. Broader drift stays
+reported. Keep a backup and inspect the plan before applying it; do not weaken a
+required relation or skip a seeder to hide drift. Verify a disposable real
+database through `core/database/tests/schema-align-sqlite.test.ts`, including
+rollback, preserved custom objects and a no-op second apply.

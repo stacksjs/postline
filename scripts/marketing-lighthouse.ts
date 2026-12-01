@@ -58,6 +58,7 @@ try {
     urls: [url],
     device: 'both',
     minimum: 95,
+    saveAssets: true,
     outputDir: join(root, 'test-results/marketing-lighthouse'),
     onResult: result => console.log(formatLighthouseResult(result)),
   })

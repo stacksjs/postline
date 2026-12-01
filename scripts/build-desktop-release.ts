@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import process from 'node:process'
 import { fetchCraftRuntime, installedCraftVersion } from '@stacksjs/desktop-build'
 import { bundleMacScanner } from './bundle-mac-scanner'
+import { verifyAppDeploymentTarget } from './macos-deployment-target'
 
 const root = join(import.meta.dir, '..')
 const app = join(root, 'storage/framework/desktop/webview/darwin-arm64/Postline.app')
@@ -13,9 +14,8 @@ if (!version) throw new Error('Install the locked Craft SDK before building Post
 
 const runtimeDirectory = await mkdtemp(join(tmpdir(), 'postline-craft-release-'))
 try {
-  // Use the verified archive for the SDK in bun.lock even when another Craft
-  // version is installed on the release machine.
-  const runtime = await fetchCraftRuntime({ target: 'darwin-arm64', version, directory: runtimeDirectory })
+  // The dedicated WebView has a lower macOS minimum than the full Craft binary.
+  const runtime = await fetchCraftRuntime({ target: 'darwin-arm64', version, profile: 'webview', directory: runtimeDirectory })
   const build = Bun.spawn([process.execPath, 'node_modules/@stacksjs/buddy/dist/cli.js', 'build:desktop', '--target', 'darwin-arm64'], {
     cwd: root,
     env: { ...process.env, CRAFT_BIN_DARWIN_ARM64: runtime.binary, DESKTOP_SIGNING_IDENTITY: signingIdentity },
@@ -23,6 +23,7 @@ try {
     stderr: 'inherit',
   })
   if (await build.exited !== 0) throw new Error('The Postline desktop build failed.')
+  verifyAppDeploymentTarget(app)
 
   const bundled = join(app, 'Contents', 'MacOS', 'craft-runtime')
   const probe = Bun.spawnSync([bundled, '--version'], { cwd: root, stderr: 'inherit' })
