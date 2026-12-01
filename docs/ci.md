@@ -4,11 +4,11 @@ Postline's CI, desktop releases, and production deployments run on **GitHub Acti
 
 | File | Runs |
 |---|---|
-| `.github/workflows/ci.yml` | lint, type checks, tests, desktop checks and builds, site builds and budgets, and browser checks on pushes and pull requests to main |
+| `.github/workflows/ci.yml` | lint, type checks, tests, desktop checks and builds, site builds and budgets including Lighthouse, and browser checks on pushes and pull requests to main |
 | `.github/workflows/release.yml` | runs full CI on `v*` tags, builds/signs/notarizes the macOS DMG, publishes the signed update feed, publishes Postline to the Pantry registry (`github.com/stacksjs/postline`), and publishes the GitHub release via the Pantry action |
 | `.github/workflows/deploy.yml` | deploys a passing `main` commit or rolls back Postline's production server on manual dispatch |
 | `.github/workflows/container.yml` | builds the self-hosting Linux container image and verifies first run, scheduler health, and data retention |
-| `.github/workflows/marketing-lighthouse.yml` | builds the English marketing site and checks 95+ desktop and mobile Lighthouse scores |
+| `.github/workflows/marketing-lighthouse.yml` | manually builds and audits the English marketing site with the same 95+ desktop and mobile Lighthouse thresholds as CI |
 
 ## Reading a run
 

@@ -1,10 +1,6 @@
 name: Marketing Lighthouse
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -12,7 +8,6 @@ permissions:
 
 concurrency:
   group: marketing-lighthouse-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lighthouse:
