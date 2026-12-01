@@ -288,7 +288,7 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
         run: |
           set -euo pipefail
-          bun -e '
+          node -e '
             const results = JSON.parse(process.env.RESULTS || "[]");
             if (!results.length || results.some((r) => r !== "success")) {
               console.error("CI failed:", results);
