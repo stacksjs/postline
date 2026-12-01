@@ -5,8 +5,13 @@ create. The person at the Mac is the owner.
 
 ## What it needs
 
-- macOS 13 (Ventura) or later
 - A Mac with Apple silicon (M1 or newer). Intel builds are tracked in #205.
+- The published 0.1.1 download requires macOS 15 (Sequoia) or later. The source
+  build targets macOS 13 (Ventura), with installation on Ventura tracked in
+  [#287](https://github.com/stacksjs/postline/issues/287).
+
+Gatekeeper rejected the published 0.1.1 installer in verification. For a
+browser-based installation, follow [Running Postline on a server](./self-hosting.md).
 
 ## Install
 

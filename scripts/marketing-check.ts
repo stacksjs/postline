@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { desktopRelease } from '../app/Support/Marketing/desktop-release'
 import { marketingPaths } from '../app/Support/Marketing/site'
 import { url, urlTo } from '../config/domains'
 
@@ -136,12 +137,14 @@ for (const path of paths) {
     if (!application || application.url !== canonical
       || !graph.some(entry => entry['@type'] === 'FAQPage' && Array.isArray(entry.mainEntity) && entry.mainEntity.length))
       throw new Error('The home page is missing application or FAQ structured data.')
-    if (application.operatingSystem !== 'macOS 13 or later' || application.processorRequirements !== 'Apple silicon (ARM64)')
+    if (application.operatingSystem !== desktopRelease.operatingSystem || application.processorRequirements !== 'Apple silicon (ARM64)')
       throw new Error('The software listing must describe the Apple silicon macOS desktop release.')
   }
   if (path === '/download') {
-    if (!attribute('a[data-download-dmg]', 'href').endsWith('-macos-arm64.dmg')
-      || !html.includes('Needs macOS 13 or later on Apple silicon') || !html.includes('Self-host and open in a browser'))
+    if (attribute('a[data-download-dmg]', 'href') !== desktopRelease.download
+      || !html.includes(`Needs ${desktopRelease.operatingSystem} on Apple silicon`)
+      || !html.includes('docker compose -f cloud/compose.yml up --build --detach')
+      || html.includes('data-legacy-installer') !== desktopRelease.legacyInstaller)
       throw new Error('The download page must identify the Mac build and describe browser access.')
   }
 }

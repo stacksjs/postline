@@ -5,10 +5,12 @@
 
 <script server>
 import { FEATURES, USE_CASES } from '../../app/Support/Marketing/catalog'
+import { desktopRelease } from '../../app/Support/Marketing/desktop-release'
 import { marketingHead } from '../../app/Support/Marketing/head'
 import { urlTo } from '../../config/domains'
 
 const marketingPath = '/'
+const { operatingSystem } = desktopRelease
 const composerScreenshot = {
   light: '/images/product/composer-light.webp',
   dark: '/images/product/composer-dark.webp',
@@ -37,7 +39,7 @@ const faqs = [
   { q: 'Is Postline free?', a: 'Yes. Postline is MIT licensed and free to run yourself, with no limit on accounts or posts. A hosted plan is in development. Leave your address below to hear when it opens.' },
   { q: 'Which networks does it publish to?', a: 'Bluesky, X, LinkedIn, Instagram, Threads and Mastodon, plus long-form posts to a blog on your own site. You can connect several accounts on the same network.' },
   { q: 'Where are my access tokens kept?', a: 'In your own database, encrypted with a key your instance generates. Postline has no service in the middle, so there is nobody else who could hold a copy.' },
-  { q: 'Do I need a server?', a: 'You can run the desktop app on an Apple silicon Mac with macOS 13 or later. For overnight publishing or access from another device, self-host Postline on an always-on server and use it in your browser. On a Mac, you can switch on temporary image links in Settings so Instagram and Threads can fetch your images.' },
+  { q: 'Do I need a server?', a: `The current desktop download requires an Apple silicon Mac with ${operatingSystem}. For overnight publishing or access from another device, self-host Postline on an always-on server and use it in your browser. On a Mac, you can switch on temporary image links in Settings so Instagram and Threads can fetch your images.` },
   { q: 'What does X charge?', a: 'X charges for API calls. Postline adds no fee. The Mac browser session uses your sign-in on X.' },
 ]
 
@@ -47,7 +49,7 @@ const structuredData = [
     '@type': 'SoftwareApplication',
     'name': 'Postline',
     'applicationCategory': 'BusinessApplication',
-    'operatingSystem': 'macOS 13 or later',
+    'operatingSystem': operatingSystem,
     'processorRequirements': 'Apple silicon (ARM64)',
     'description': 'Write a post once and publish it to Bluesky, X, LinkedIn, Instagram, Threads and Mastodon. Open source, and it runs with your own keys.',
     'url': urlTo(marketingPath),
@@ -100,7 +102,7 @@ useHead({
           Get the source
         </a>
       </div>
-      <p class="m-0 mt-4 text-[13px] text-muted">Requires Apple silicon and macOS 13 or later. You can also self-host and use Postline in a browser.</p>
+      <p class="m-0 mt-4 text-[13px] text-muted">The current download requires Apple silicon and {{ operatingSystem }}. You can also self-host and use Postline in a browser.</p>
     </div>
 
     <div class="relative mx-auto pb-20 px-5 sm:px-8 max-w-[1040px]">

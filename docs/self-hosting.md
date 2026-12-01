@@ -85,9 +85,9 @@ scan, or recursion limits.
 See [ClamAV's configuration guide](https://docs.clamav.net/manual/Usage/Configuration.html)
 for the daemon and signature updater setup.
 
-Postline refuses new attachments if the configured daemon cannot answer.
-With neither socket set, Stacks discovers local scanners automatically and
-can accept uploads without scanning if no daemon answers.
+With neither socket set, Stacks discovers local scanners automatically.
+In production, Postline refuses new attachments if the configured scanner
+is unavailable or discovery cannot find one.
 
 ## The address it answers on
 
