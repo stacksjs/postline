@@ -4,25 +4,40 @@ const marquee = document.querySelector('[data-network-marquee]')
 const track = marquee?.querySelector('.marquee-track')
 if (marquee && track) {
   const desktopMotion = matchMedia('(width >= 640px) and (prefers-reduced-motion: no-preference)')
-  const networks = [...track.children]
+  let observer: IntersectionObserver | undefined
+  const copies: Element[] = []
 
-  const sync = () => {
-    const enabled = desktopMotion.matches
-    marquee.toggleAttribute('data-marquee-animated', enabled)
-    if (enabled && track.children.length === networks.length) {
-      const copies = document.createDocumentFragment()
+  const showAnimation = (visible: boolean) => {
+    if (visible && copies.length === 0) {
+      const networks = [...track.children]
       for (let repeat = 0; repeat < 3; repeat++) {
         for (const network of networks) {
           const copy = network.cloneNode(true) as Element
           copy.setAttribute('aria-hidden', 'true')
-          copies.append(copy)
+          copies.push(copy)
         }
       }
-      track.append(copies)
+      track.append(...copies)
+      marquee.setAttribute('data-marquee-animated', '')
     }
-    if (!enabled) {
-      for (const copy of [...track.children].slice(networks.length)) copy.remove()
+    marquee.toggleAttribute('data-marquee-in-view', visible)
+  }
+
+  const sync = () => {
+    if (!desktopMotion.matches) {
+      observer?.disconnect()
+      observer = undefined
+      marquee.removeAttribute('data-marquee-animated')
+      marquee.removeAttribute('data-marquee-in-view')
+      for (const copy of copies.splice(0)) copy.remove()
+      return
     }
+    if (observer || typeof IntersectionObserver === 'undefined') return
+    const current = new IntersectionObserver(([entry]) => {
+      if (entry && observer === current && desktopMotion.matches) showAnimation(entry.isIntersecting)
+    })
+    observer = current
+    current.observe(marquee)
   }
 
   sync()

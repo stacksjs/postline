@@ -158,7 +158,7 @@ html.marketing .marquee:has(.marquee-toggle input:checked) .marquee-when-paused 
 html.marketing .marquee-toggle { display: none; }
 html.marketing .marquee-toggle:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 @media (width >= 640px) and (prefers-reduced-motion: no-preference) {
-  /* The static row reserves the same height while the animation module loads. */
+  /* The static row reserves the same height before the animation starts. */
   html.marketing .marquee-track {
     flex-wrap: nowrap;
     gap: 1rem;
@@ -171,6 +171,7 @@ html.marketing .marquee-toggle:has(input:focus-visible) { outline: 2px solid var
     width: max-content;
     animation: marquee 36s linear infinite;
   }
+  html.marketing .marquee[data-marquee-animated]:not([data-marquee-in-view]) .marquee-track { animation-play-state: paused; }
   html.marketing .marquee[data-marquee-animated] .marquee-toggle { display: flex; }
   html.marketing .marquee[data-marquee-animated] .marquee-mask {
     mask-image: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent);
