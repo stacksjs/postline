@@ -4,6 +4,22 @@ Run by hand on a release candidate, in the app with a workspace that has at
 least one connected network. Each step is something the automated checks
 cannot see. Add a step when a fix can only be confirmed by using the app.
 
+## Install and scan on macOS 13
+
+1. Use a clean local account on an Apple Silicon Mac running macOS 13. Download
+   the signed, notarized candidate, record its SHA-256, and follow the
+   [Mac install guide](install-mac.md). Confirm Postline opens from
+   Applications and shows the Composer.
+2. Open Settings from the workspace toolbar. Confirm a native Settings window
+   opens, stays signed into the workspace, and closes without closing Composer.
+3. With internet access on the first launch, allow the bundled scanner to
+   download its definitions. In Composer, select Blog, write a draft, and
+   attach a known-clean PNG. Choose **Save draft** as the publishing action
+   and press the primary **Save draft** button. In **Queue > Drafts**, reopen
+   the saved draft and confirm it still contains the PNG.
+4. Record the candidate checksum, macOS build, and the results of all three
+   checks in the [macOS 13 verification issue](https://github.com/stacksjs/postline/issues/287).
+
 ## Composer
 
 1. **Long-form editor after navigation.** Open Queue, then the composer from

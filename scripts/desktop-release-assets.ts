@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
-import { verifyDeploymentTarget } from './macos-deployment-target'
+import { verifyAppDeploymentTarget } from './macos-deployment-target'
 
 const root = process.cwd()
 const [mode, tag, output] = process.argv.slice(2)
@@ -73,14 +73,7 @@ await run('Build the app', [process.execPath, 'scripts/build-desktop-release.ts'
 
 const app = join(root, 'storage/framework/desktop/webview/darwin-arm64/Postline.app')
 const plist = join(app, 'Contents/Info.plist')
-const plistMinimum = Bun.spawnSync(['/usr/libexec/PlistBuddy', '-c', 'Print :LSMinimumSystemVersion', plist])
-const minimum = plistMinimum.stdout.toString().trim()
-if (plistMinimum.exitCode !== 0 || !/^\d+(?:\.\d+){0,2}$/.test(minimum))
-  throw new Error('The built app needs a valid minimum macOS version.')
-for (const name of ['Postline', 'craft-runtime']) {
-  const executable = join(app, 'Contents', 'MacOS', name)
-  verifyDeploymentTarget(executable, minimum, ['/usr/bin/vtool', '-arch', 'arm64', '-show-build', executable])
-}
+verifyAppDeploymentTarget(app)
 
 await run('Verify the app signature', ['codesign', '--verify', '--deep', '--strict', app])
 const signature = Bun.spawnSync(['codesign', '--display', '--verbose=4', app], { cwd: root })
