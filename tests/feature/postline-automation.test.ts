@@ -42,7 +42,11 @@ describe('Postline automation API', () => {
       denied.assertStatus(403)
       expect(JSON.stringify(await denied.json())).toContain(workspaceAutomationText.api.missingScope)
       ;(await featureTest().withHeaders({ cookie: `${authCookieName()}=${scoped.plainTextToken}` }).post(endpoint, draft)).assertStatus(401)
-      ;(await submit(scoped.plainTextToken).get('/api/postline/inbox')).assertStatus(403)
+      const deniedInbox = await submit(scoped.plainTextToken).get('/api/postline/inbox')
+      deniedInbox.assertStatus(403)
+      expect(await deniedInbox.json()).toMatchObject({ message: workspaceLocale === 'es'
+        ? 'Se requiere una sesión del espacio de trabajo.'
+        : 'A workspace session is required.' })
       ;(await submit(scoped.plainTextToken).post('/api/logout-all', {})).assertStatus(403)
       ;(await featureTest().withHeaders({ cookie: `${authCookieName()}=${scoped.plainTextToken}` }).get('/api/postline/queue')).assertStatus(403)
       ;(await submit(session.plainTextToken).get('/api/postline/queue')).assertStatus(200)

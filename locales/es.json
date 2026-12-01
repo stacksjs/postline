@@ -228,6 +228,7 @@
       "blueskyServerHttps": "Utiliza una dirección HTTPS para el servidor de Bluesky.",
       "blueskyServerResponseTooLarge": "El servidor de Bluesky devolvió demasiados datos.",
       "blueskyServerUnavailable": "Postline no pudo encontrar el servidor de esta cuenta de Bluesky. Vuelve a intentarlo en unos instantes.",
+      "blueskyImageUnavailable": "Postline no pudo leer la imagen en {url} y no envió la publicación. Revisa la dirección o adjunta el archivo.",
       "instagramMetricsAccess": "Vuelve a conectar Instagram en Canales para permitir el acceso a las métricas de interacción.",
       "postTextRequired": "Escribe el texto de la publicación.",
       "publishTargetRequired": "Selecciona al menos una red conectada para publicar.",
@@ -539,6 +540,7 @@
     },
     "cleanupErrors": {
       "instagramUnsupported": "La API Graph de Instagram no permite eliminar publicaciones del perfil. Elimínalas en la aplicación de Instagram.",
+      "threadsHistoryUnavailable": "Threads no permite a Postline consultar todo tu historial de publicaciones. Elige «{scope}» para eliminarlas.",
       "facebookUnsupported": "Facebook no es un destino conectado para publicar.",
       "tiktokUnsupported": "TikTok no es un destino conectado para publicar.",
       "blogUnsupported": "Gestiona las entradas desde el Blog.",
@@ -682,7 +684,8 @@
         "idempotencyKey": "Envía un encabezado Idempotency-Key válido.",
         "bearerRequired": "Se requiere un token de automatización de Postline como credencial Bearer.",
         "invalidToken": "Acceso no autorizado. El token no es válido o ha caducado.",
-        "missingScope": "Este token no permite crear publicaciones en Postline."
+        "missingScope": "Este token no permite crear publicaciones en Postline.",
+        "workspaceSessionRequired": "Se requiere una sesión del espacio de trabajo."
       },
       "token": {
         "setup": "Configura el espacio de trabajo antes de crear un token de automatización.",
@@ -836,7 +839,7 @@
       "allPosts": "Todas las publicaciones de la cuenta",
       "allPostsDescription": "Incluye todas las publicaciones de la cuenta, también las que hayas hecho fuera de Postline.",
       "accounts": "Cuentas",
-      "deletionLimits": "En LinkedIn puedes eliminar las publicaciones hechas desde Postline. Consultar todo el historial exige un permiso de socio que pocas aplicaciones tienen. Para eliminar publicaciones de Instagram o Threads, usa la aplicación de cada red.",
+      "deletionLimits": "Consultar todo el historial de LinkedIn exige un permiso de socio. En Threads, Limpieza solo actúa sobre publicaciones hechas desde Postline y requiere permiso para eliminarlas. Elimina las publicaciones de Instagram desde su aplicación.",
       "preview": "Ver qué publicaciones se eliminarían",
       "noPreview": "Aún no hay una vista previa.",
       "type": "Escribe",

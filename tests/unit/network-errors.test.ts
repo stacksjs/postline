@@ -6,10 +6,12 @@ import { MastodonDriver } from '../../app/Services/Social/Drivers/MastodonDriver
 import { instagram } from '../../app/Services/Social/InstagramService'
 import { linkedin } from '../../app/Services/Social/LinkedInService'
 import { mastodon } from '../../app/Services/Social/MastodonService'
+import { postPurge } from '../../app/Services/Social/PurgeService'
 import { threads } from '../../app/Services/Social/ThreadsService'
 import { twitter } from '../../app/Services/Social/TwitterService'
 import { findIdentityRow, revokeIdentityRow, upsertIdentityRow } from '../../app/Services/Social/identities'
 import { UserFacingError } from '../../app/Support/Http/user-error'
+import * as safeFetch from '../../app/Support/Http/safe-fetch'
 import { workspaceLocale } from '../../app/Support/Localization/workspace'
 import { describeNetworkError, explainNetworkError, networkReason } from '../../app/Support/Social/network-errors'
 
@@ -123,6 +125,52 @@ describe('the same failure, named for what Postline was doing (#134)', () => {
     // Postline's own sentences pass through as they are.
     expect(describeNetworkError('threads', new Error('Threads cannot list your whole post history to Postline.'), 'delete')).toBe('Threads cannot list your whole post history to Postline.')
   })
+})
+
+test('an unavailable Bluesky attachment gives recovery guidance in the workspace language', async () => {
+  const handle = 'postline-image-guidance.bsky.social'
+  const url = 'https://example.org/missing-image.png'
+  const identity = await upsertIdentityRow('bluesky', { handle }, {
+    handle, external_id: 'did:plc:image-guidance', auth_status: 'connected', access_token: 'fixture',
+  })
+  const fetch = spyOn(safeFetch, 'safeFetch').mockResolvedValue({
+    url: new URL(url), status: 404, contentType: 'text/plain', bytes: new Uint8Array(), truncated: false,
+  })
+  try {
+    const result = await bluesky.publishToPost({ id: 1, body: 'Post with an attachment' }, { media: [{ url }] }, Number(identity.id))
+    expect(result).toMatchObject({
+      ok: false,
+      identityId: Number(identity.id),
+      retry: { kind: 'transient' },
+      error: workspaceLocale === 'es'
+        ? `Postline no pudo leer la imagen en ${url} y no envió la publicación. Revisa la dirección o adjunta el archivo.`
+        : `Postline could not read the image at ${url}, so the post was not sent. Check the address, or attach the file instead.`,
+    })
+  }
+  finally {
+    fetch.mockRestore()
+    await db.deleteFrom('social_identities').where('id', '=', Number(identity.id)).execute()
+  }
+})
+
+test('Threads cleanup points to the localized tracked-posts option', async () => {
+  const handle = 'postline-cleanup-guidance'
+  const identity = await upsertIdentityRow('threads', { handle }, {
+    handle, external_id: '204803', auth_status: 'connected', access_token: 'fixture',
+  })
+  try {
+    const preview = await postPurge.preview({ providers: ['threads'], identityIds: [Number(identity.id)], scope: 'all' })
+    expect(preview.deleted).toBe(0)
+    expect(preview.providers).toMatchObject([{
+      connected: true,
+      skippedReason: workspaceLocale === 'es'
+        ? 'Threads no permite a Postline consultar todo tu historial de publicaciones. Elige «Publicaciones hechas desde Postline» para eliminarlas.'
+        : 'Threads cannot list your whole post history to Postline. Choose "Posts Postline published" to remove those.',
+    }])
+  }
+  finally {
+    await db.deleteFrom('social_identities').where('id', '=', Number(identity.id)).execute()
+  }
 })
 
 test('providers explain how to recover when no account is connected', async () => {

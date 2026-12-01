@@ -290,7 +290,7 @@ export class BlueskyService {
             return {
               provider: 'bluesky',
               ok: false,
-              error: `Postline could not read the image at ${item.url}, so the post was not sent. Check the address, or attach the file instead.`,
+              error: workspaceText('workspace.networkErrors.blueskyImageUnavailable', { url: item.url }),
               ...account,
               retry: { kind: 'transient' as const },
             }

@@ -5,6 +5,7 @@ import { log } from '@stacksjs/logging'
 import { Middleware, parseBearerToken } from '@stacksjs/router'
 import FrameworkAuth from '@stacksjs/defaults/app/Middleware/Auth.ts'
 import { allowsNativeAppWithoutLogin } from '../Support/Auth/native'
+import { workspaceAutomationText } from '../Support/Localization/workspace'
 
 /**
  * Authenticate the request: the framework's own middleware, plus one check.
@@ -40,6 +41,6 @@ export default new Middleware({
     // context. Legacy session IDs use the framework's session stack instead.
     const tokenCredential = bearer || request.cookie?.(authCookieName())
     if (tokenCredential && !(await Auth.currentAccessToken())?.abilities.includes('*'))
-      throw new HttpError(403, 'A workspace session is required.')
+      throw new HttpError(403, workspaceAutomationText.api.workspaceSessionRequired)
   },
 })

@@ -13,7 +13,7 @@ import { ensureAccount, expiresAt, now, uuid } from './support'
 import { explainNetworkError } from '../../Support/Social/network-errors'
 import { networkApps } from '../NetworkAppService'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { workspaceNetworkConsentText, workspaceText } from '../../Support/Localization/workspace'
+import { workspaceChannelsText, workspaceNetworkConsentText, workspaceText } from '../../Support/Localization/workspace'
 import { classifyFailure } from '../../Support/Social/retry'
 
 const database = db as any
@@ -309,7 +309,7 @@ export class ThreadsService {
       identityId: Number(identity.id),
       handle: identity.handle,
       listPage: async () => {
-        throw new Error('Threads cannot list your whole post history to Postline. Choose "Posts Postline published" to remove those.')
+        throw new UserFacingError(workspaceText('workspace.cleanupErrors.threadsHistoryUnavailable', { scope: workspaceChannelsText.trackedPosts }))
       },
       deletePost: ref => this.driver.deletePost(credentials, ref),
     }

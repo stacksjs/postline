@@ -228,6 +228,7 @@
       "blueskyServerHttps": "Use an HTTPS address for the Bluesky server.",
       "blueskyServerResponseTooLarge": "The Bluesky server returned too much data.",
       "blueskyServerUnavailable": "Postline could not find the server for this Bluesky account. Try again shortly.",
+      "blueskyImageUnavailable": "Postline could not read the image at {url}, so the post was not sent. Check the address, or attach the file instead.",
       "instagramMetricsAccess": "Reconnect Instagram in Channels to grant access to engagement metrics.",
       "postTextRequired": "Post text is required.",
       "publishTargetRequired": "Select at least one connected provider to publish.",
@@ -539,6 +540,7 @@
     },
     "cleanupErrors": {
       "instagramUnsupported": "The Instagram Graph API cannot delete feed posts — remove them in the Instagram app.",
+      "threadsHistoryUnavailable": "Threads cannot list your whole post history to Postline. Choose \"{scope}\" to remove those.",
       "facebookUnsupported": "Facebook is not a connected publishing target.",
       "tiktokUnsupported": "TikTok is not a connected publishing target.",
       "blogUnsupported": "Blog posts are managed from the blog, not the purge tool.",
@@ -682,7 +684,8 @@
         "idempotencyKey": "Send a valid Idempotency-Key header.",
         "bearerRequired": "A Postline automation bearer token is required.",
         "invalidToken": "Unauthorized. Invalid or expired token.",
-        "missingScope": "This token cannot create Postline posts."
+        "missingScope": "This token cannot create Postline posts.",
+        "workspaceSessionRequired": "A workspace session is required."
       },
       "token": {
         "setup": "Set up the workspace before creating an automation token.",
@@ -836,7 +839,7 @@
       "allPosts": "Everything on the account",
       "allPostsDescription": "Every post the account ever made, including posts created outside Postline.",
       "accounts": "Accounts",
-      "deletionLimits": "LinkedIn can delete the posts Postline published; listing its full history needs a partner permission most apps don't hold. Instagram and Threads can't delete posts at all through their APIs — remove those in their own apps.",
+      "deletionLimits": "Listing all LinkedIn posts requires a partner permission. For Threads, Cleanup is limited to posts published through Postline and requires deletion permission. Remove Instagram posts in the Instagram app.",
       "preview": "Preview what would be deleted",
       "noPreview": "No preview yet.",
       "type": "Type",
