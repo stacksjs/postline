@@ -5,7 +5,7 @@ import { ThreadsApiError, ThreadsDriver } from '../../app/Services/Social/Driver
 import { upsertIdentityRow } from '../../app/Services/Social/identities'
 import { ensureAccount } from '../../app/Services/Social/support'
 import { PurgeService, postPurge, PURGEABLE_PROVIDERS, purgeConfirmationFor, readPreviewToken } from '../../app/Services/Social/PurgeService'
-import { workspaceCleanupErrors, workspaceLocale } from '../../app/Support/Localization/workspace'
+import { workspaceCleanupErrors, workspaceLocale, workspaceText } from '../../app/Support/Localization/workspace'
 
 /**
  * Purge safeguards. The per-provider delete and enumeration calls moved into
@@ -30,11 +30,11 @@ describe('purge safeguards', () => {
 
   test('refuses to execute without a preview, whatever phrase is sent', async () => {
     for (const confirmation of ['', 'DELETE ALL POSTS', 'DELETE 0 POSTS', 'yes'])
-      await expect(postPurge.purge({ scope: 'all', confirmation })).rejects.toThrow('Run a preview first')
+      await expect(postPurge.purge({ scope: 'all', confirmation })).rejects.toThrow(workspaceCleanupErrors.previewRequired)
   })
 
   test('rejects an unknown provider before doing anything', async () => {
-    await expect(postPurge.preview({ providers: ['myspace' as any] })).rejects.toThrow(/Unknown provider/)
+    await expect(postPurge.preview({ providers: ['myspace' as any] })).rejects.toThrow(workspaceText('workspace.cleanupErrors.unknownNetworks', { providers: 'myspace' }))
   })
 
   test('reports why an unsupported provider is skipped instead of deleting', async () => {
@@ -108,10 +108,10 @@ describe('a run acts on the preview the owner saw', () => {
     expect(preview.confirmation).toBe('DELETE 3 POSTS')
     expect(preview.previewToken).toBeString()
 
-    await expect(service.purge({ providers: ['bluesky'], scope: 'all', confirmation: 'DELETE ALL POSTS', previewToken: preview.previewToken })).rejects.toThrow('Type "DELETE 3 POSTS"')
+    await expect(service.purge({ providers: ['bluesky'], scope: 'all', confirmation: 'DELETE ALL POSTS', previewToken: preview.previewToken })).rejects.toThrow(workspaceText('workspace.cleanupErrors.confirmPhrase', { phrase: preview.confirmation }))
     expect(deleted).toEqual([])
 
-    const result = await service.purge({ providers: ['bluesky'], scope: 'all', confirmation: 'DELETE 3 POSTS', previewToken: preview.previewToken })
+    const result = await service.purge({ providers: ['bluesky'], scope: 'all', confirmation: preview.confirmation, previewToken: preview.previewToken })
     expect(result.deleted).toBe(3)
   })
 
@@ -125,7 +125,7 @@ describe('a run acts on the preview the owner saw', () => {
 
     expect(result.deleted).toBe(2)
     expect(network.deleted).toEqual(['at://me/post/0', 'at://me/post/1'])
-    await expect(network.service.purge(input)).rejects.toThrow('was used or has expired')
+    await expect(network.service.purge(input)).rejects.toThrow(workspaceCleanupErrors.previewUsed)
     expect(network.deleted).toHaveLength(2)
   })
 
@@ -214,10 +214,10 @@ describe('a run acts on the preview the owner saw', () => {
     const fresh = { scope: 'all', providers: ['bluesky'], olderThanDays: null, matched: 5, issuedAt: Date.now() }
 
     expect(readPreviewToken(sign(fresh), expected).matched).toBe(5)
-    expect(() => readPreviewToken(sign({ ...fresh, providers: ['twitter'] }), expected)).toThrow('selection changed')
-    expect(() => readPreviewToken(sign({ ...fresh, issuedAt: Date.now() - 16 * 60_000 }), expected)).toThrow('more than 15 minutes old')
-    expect(() => readPreviewToken(`${sign(fresh).split('.')[0]}.forged`, expected)).toThrow('not one this Postline made')
-    expect(() => readPreviewToken('', expected)).toThrow('Run a preview first')
+    expect(() => readPreviewToken(sign({ ...fresh, providers: ['twitter'] }), expected)).toThrow(workspaceCleanupErrors.selectionChanged)
+    expect(() => readPreviewToken(sign({ ...fresh, issuedAt: Date.now() - 16 * 60_000 }), expected)).toThrow(workspaceCleanupErrors.previewOld)
+    expect(() => readPreviewToken(`${sign(fresh).split('.')[0]}.forged`, expected)).toThrow(workspaceCleanupErrors.previewUnknown)
+    expect(() => readPreviewToken('', expected)).toThrow(workspaceCleanupErrors.previewRequired)
   })
 })
 
@@ -254,7 +254,7 @@ describe('a run in the background', () => {
     const preview = await service.preview({ providers: ['bluesky'], scope: 'all' })
     const first = service.start({ providers: ['bluesky'], scope: 'all', confirmation: preview.confirmation, previewToken: preview.previewToken })
 
-    expect(() => service.start({ providers: ['bluesky'], scope: 'all', confirmation: preview.confirmation, previewToken: preview.previewToken })).toThrow('already in progress')
+    expect(() => service.start({ providers: ['bluesky'], scope: 'all', confirmation: preview.confirmation, previewToken: preview.previewToken })).toThrow(workspaceCleanupErrors.runInProgress)
     await settle(service, first.runId)
   }, 30_000)
 
@@ -263,7 +263,7 @@ describe('a run in the background', () => {
     const scheduled = fakeNetwork(3)
     const preview = await manual.service.preview({ providers: ['bluesky'], scope: 'all' })
     const running = manual.service.start({ providers: ['bluesky'], scope: 'all', confirmation: preview.confirmation, previewToken: preview.previewToken })
-    await expect(scheduled.service.purgeOlderThan({ providers: ['bluesky'], scope: 'all', olderThanDays: 30 })).rejects.toThrow('already in progress')
+    await expect(scheduled.service.purgeOlderThan({ providers: ['bluesky'], scope: 'all', olderThanDays: 30 })).rejects.toThrow(workspaceCleanupErrors.runInProgress)
     expect(scheduled.deleted).toEqual([])
     expect((await settle(manual.service, running.runId)).deleted).toBe(3)
   })
@@ -341,7 +341,7 @@ describe('a run in the background', () => {
 
   test('a run with the wrong phrase never starts', () => {
     const { service } = fakeNetwork(1)
-    expect(() => service.start({ providers: ['bluesky'], scope: 'all', confirmation: 'DELETE ALL POSTS' })).toThrow('Run a preview first')
+    expect(() => service.start({ providers: ['bluesky'], scope: 'all', confirmation: 'DELETE ALL POSTS' })).toThrow(workspaceCleanupErrors.previewRequired)
   })
 })
 
@@ -493,7 +493,7 @@ describe('per-account selection, batch deletes, and rate-limit retries', () => {
       scope: 'all',
       confirmation: preview.confirmation,
       previewToken: preview.previewToken,
-    })).rejects.toThrow('selection changed')
+    })).rejects.toThrow(workspaceCleanupErrors.selectionChanged)
 
     const result = await service.purge({
       providers: ['bluesky'],
@@ -573,38 +573,63 @@ describe('per-account selection, batch deletes, and rate-limit retries', () => {
   })
 
   test('previews and executes multiple independent networks concurrently while preserving deterministic order', async () => {
-    const service = new PurgeService() as any
-    service.deleteDelayMs = 0
-    service.accountsFor = async () => [{ id: 1, isDefault: true }]
-    service.adapterFor = async (provider: string) => ({
+    const providers = ['bluesky', 'linkedin', 'mastodon'] as const
+
+    function providerBarrier(phase: string) {
+      const reached = new Set<string>()
+      const allStarted = Promise.withResolvers<void>()
+      const release = Promise.withResolvers<void>()
+      return {
+        async arrive(provider: string) {
+          reached.add(provider)
+          if (reached.size === providers.length) allStarted.resolve()
+          await release.promise
+        },
+        async verify<T>(work: Promise<T>): Promise<T> {
+          const timeout = setTimeout(() => allStarted.reject(new Error(`Cleanup ${phase} did not reach every provider before the first finished`)), 5_000)
+          try {
+            await Promise.race([allStarted.promise, work])
+            expect([...reached].sort()).toEqual([...providers].sort())
+          }
+          finally {
+            clearTimeout(timeout)
+            release.resolve()
+            await work.catch(() => {})
+          }
+          return work
+        },
+      }
+    }
+
+    const previewBarrier = providerBarrier('preview')
+    const deleteBarrier = providerBarrier('deletion')
+    const service = new PurgeService()
+    const fixture = service as any
+    fixture.deleteDelayMs = 0
+    fixture.accountsFor = async () => [{ id: 1, isDefault: true }]
+    fixture.adapterFor = async (provider: string) => ({
       provider,
       identityId: 1,
       handle: `${provider}.example`,
       listPage: async (cursor?: string) => {
         if (cursor) return { posts: [] }
-        await Bun.sleep(70)
+        await previewBarrier.arrive(provider)
         return { posts: [{ uri: `${provider}:1`, postedAt: '2025-01-01T00:00:00Z' }] }
       },
-      deletePost: async () => { await Bun.sleep(70) },
+      deletePost: async () => { await deleteBarrier.arrive(provider) },
     })
 
-    const t0 = performance.now()
-    const preview = await service.preview({ providers: ['bluesky', 'linkedin', 'mastodon'], scope: 'all' })
-    const previewMs = performance.now() - t0
-    expect(preview.providers.map((p: { provider: string }) => p.provider)).toEqual(['bluesky', 'linkedin', 'mastodon'])
+    const selection = { providers: [...providers], scope: 'all' as const }
+    const preview = await previewBarrier.verify(service.preview(selection))
+    expect(preview.providers.map(result => result.provider)).toEqual([...providers])
     expect(preview.matched).toBe(3)
-    expect(previewMs).toBeLessThan(180)
 
-    const t1 = performance.now()
-    const result = await service.purge({
-      providers: ['bluesky', 'linkedin', 'mastodon'],
-      scope: 'all',
+    const result = await deleteBarrier.verify(service.purge({
+      ...selection,
       confirmation: preview.confirmation,
       previewToken: preview.previewToken,
-    })
-    const purgeMs = performance.now() - t1
-    expect(result.providers.map((p: { provider: string }) => p.provider)).toEqual(['bluesky', 'linkedin', 'mastodon'])
+    }))
+    expect(result.providers.map(item => item.provider)).toEqual([...providers])
     expect(result.deleted).toBe(3)
-    expect(purgeMs).toBeLessThan(180)
-  })
+  }, 30_000)
 })
