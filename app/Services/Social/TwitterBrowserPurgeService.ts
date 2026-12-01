@@ -39,16 +39,62 @@ function isValidResult(result: unknown): result is XBrowserPurgeResult {
 
 export class TwitterBrowserPurgeService {
   private pending: PendingPurge | null = null
+  private readonly waiters = new Set<() => void>()
 
   constructor(
     private readonly listTimeoutMs = LIST_TIMEOUT_MS,
     private readonly deleteTimeoutMs = DELETE_TIMEOUT_MS,
   ) {}
 
+  private notifyWaiters(): void {
+    for (const wake of [...this.waiters]) {
+      this.waiters.delete(wake)
+      wake()
+    }
+  }
+
   claim(): XBrowserPurgeWork | null {
     if (!this.pending || this.pending.claimed) return null
     this.pending.claimed = true
     return this.pending.work
+  }
+
+  /**
+   * Claim pending purge work immediately if available, or long-poll until work
+   * arrives (instant wakeup) or `waitMs` elapses.
+   */
+  async waitForClaim(waitMs: number, signal?: AbortSignal): Promise<XBrowserPurgeWork | null> {
+    const immediate = this.claim()
+    if (immediate || waitMs <= 0 || signal?.aborted) return immediate
+
+    const capped = Math.min(waitMs, 25_000)
+    return await new Promise<XBrowserPurgeWork | null>((resolve) => {
+      const done = () => {
+        clearTimeout(timer)
+        this.waiters.delete(onWake)
+        signal?.removeEventListener('abort', onAbort)
+      }
+      const onWake = () => {
+        const work = this.claim()
+        if (work) {
+          done()
+          resolve(work)
+        }
+        else {
+          this.waiters.add(onWake)
+        }
+      }
+      const onAbort = () => {
+        done()
+        resolve(null)
+      }
+      const timer = setTimeout(() => {
+        done()
+        resolve(this.claim())
+      }, capped)
+      this.waiters.add(onWake)
+      signal?.addEventListener('abort', onAbort, { once: true })
+    })
   }
 
   async settle(token: unknown, result: unknown): Promise<boolean> {
@@ -75,6 +121,7 @@ export class TwitterBrowserPurgeService {
     const deferred = Promise.withResolvers<XBrowserPurgeResult>()
     const entry: PendingPurge = { work, claimed: false, resolve: deferred.resolve }
     this.pending = entry
+    this.notifyWaiters()
     const timer = setTimeout(() => deferred.resolve({ state: 'unavailable' }), timeoutMs)
     try {
       return await deferred.promise

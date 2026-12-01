@@ -65,12 +65,14 @@ export class ActivityService {
 
     const postIds = [...new Set(rows.map((row: any) => Number(row.post_id)).filter(Boolean))]
     const identityIds = [...new Set(rows.map((row: any) => Number(row.social_identity_id)).filter(Boolean))]
-    const posts = postIds.length
-      ? await database.selectFrom('posts').select(['id', 'title', 'body']).where('id', 'in', postIds).execute()
-      : []
-    const identities = identityIds.length
-      ? await database.selectFrom('social_identities').select(['id', 'handle']).where('id', 'in', identityIds).execute()
-      : []
+    const [posts, identities] = await Promise.all([
+      postIds.length
+        ? database.selectFrom('posts').select(['id', 'title', 'body']).where('id', 'in', postIds).execute()
+        : Promise.resolve([]),
+      identityIds.length
+        ? database.selectFrom('social_identities').select(['id', 'handle']).where('id', 'in', identityIds).execute()
+        : Promise.resolve([]),
+    ])
     const postById = new Map<number, any>(posts.map((post: any) => [Number(post.id), post]))
     const handleById = new Map<number, string>(identities.map((row: any) => [Number(row.id), String(row.handle)]))
 

@@ -19,9 +19,13 @@ export default new Action({
       const operation = request.get('operation')
       let data: unknown
       switch (operation) {
-        case 'claim':
-          data = twitterBrowserPurge.claim()
+        case 'claim': {
+          const waitMs = Math.max(0, Math.min(25_000, Number(request.get('waitMs')) || 0))
+          data = waitMs > 0
+            ? await twitterBrowserPurge.waitForClaim(waitMs, (request as { signal?: AbortSignal }).signal)
+            : twitterBrowserPurge.claim()
           break
+        }
         case 'result':
           data = await twitterBrowserPurge.settle(request.get('token'), request.get('result'))
           break

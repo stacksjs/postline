@@ -599,4 +599,29 @@ describe('X session browser reads', () => {
       await rememberTwitterBrowserHandle(previous.handle)
     }
   })
+
+  test('TwitterBrowserPurgeService.waitForClaim wakes up immediately when work is enqueued', async () => {
+    const previous = await twitterBrowserSession()
+    const savedDesktop = process.env.POSTLINE_DESKTOP_AGENT
+    process.env.POSTLINE_DESKTOP_AGENT = '1'
+    const service = new TwitterBrowserPurgeService(5_000, 5_000)
+    try {
+      await rememberTwitterBrowserHandle('wakeup_x_acct')
+      const waiter = service.waitForClaim(5_000)
+      const t0 = performance.now()
+      const delPromise = service.deletePost('wakeup_x_acct', '1888000111999')
+      const claimed = await waiter
+      const wakeMs = performance.now() - t0
+      expect(claimed).toMatchObject({ operation: 'delete', handle: 'wakeup_x_acct', tweetId: '1888000111999' })
+      expect(wakeMs).toBeLessThan(250)
+      expect(await service.settle(claimed!.token, { state: 'deleted' })).toBe(true)
+      await delPromise
+    }
+    finally {
+      if (savedDesktop === undefined) delete process.env.POSTLINE_DESKTOP_AGENT
+      else process.env.POSTLINE_DESKTOP_AGENT = savedDesktop
+      await db.unsafe('DELETE FROM social_identities WHERE provider = ? AND auth_transport = ? AND handle = ?', ['twitter', 'browser', 'wakeup_x_acct'])
+      await rememberTwitterBrowserHandle(previous.handle)
+    }
+  })
 })

@@ -55,8 +55,8 @@ export class MastodonService {
    * (unchanged for existing callers), `accounts` lists every connected one —
    * which, on Mastodon, may span several instances.
    */
-  async status() {
-    const rows = await listIdentityRows<SocialIdentityRow>('mastodon')
+  async status(preloaded?: { rows?: SocialIdentityRow[] }) {
+    const rows = preloaded?.rows ?? await listIdentityRows<SocialIdentityRow>('mastodon', { statusOnly: true })
     const identity = pickDefaultIdentity(rows)
     const cfg = this.config()
     const connected = identity?.auth_status === 'connected' && Boolean(identity.access_token)

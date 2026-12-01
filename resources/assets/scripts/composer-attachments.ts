@@ -60,3 +60,55 @@ export function attachmentImageRows(images: readonly ComposerImage[], locale: st
     videoLabel: image.alt || text('videoPreview'),
   }))
 }
+
+function focusedButton(event: Event): HTMLButtonElement | null {
+  const button = event.target instanceof Element ? event.target.closest('button') : null
+  return button?.ownerDocument.activeElement === button ? button : null
+}
+
+function restoreFocus(button: HTMLButtonElement | null, target: HTMLElement | null | undefined, schedule: (fn: () => void) => void): void {
+  if (!button || !target) return
+  schedule(() => {
+    const owner = button.ownerDocument
+    if (owner.activeElement === button || owner.activeElement === owner.body) target.focus()
+  })
+}
+
+export function removeAttachedImage(
+  images: readonly ComposerImage[],
+  id: string,
+  event: Event,
+  attachInput: HTMLElement | null | undefined,
+  schedule: (fn: () => void) => void,
+): { images: ComposerImage[], removedKept: boolean } | null {
+  const removed = images.find(image => image.id === id)
+  if (!removed) return null
+  const button = focusedButton(event)
+  const row = button?.closest('[data-attached-image]')
+  const neighbor = row?.nextElementSibling ?? row?.previousElementSibling
+  const nextButton = neighbor?.querySelector<HTMLButtonElement>('[data-image-remove] button')
+    ?? attachInput?.parentElement?.querySelector<HTMLButtonElement>('[data-attach-button] button')
+  if (removed.file && removed.preview) URL.revokeObjectURL(removed.preview)
+  restoreFocus(button, nextButton, schedule)
+  return { images: images.filter(image => image.id !== id), removedKept: Boolean(removed.kept) }
+}
+
+export function moveAttachedImage(
+  images: readonly ComposerImage[],
+  id: string,
+  offset: -1 | 1,
+  event: Event,
+  schedule: (fn: () => void) => void,
+): ComposerImage[] | null {
+  const nextList = [...images]
+  const index = nextList.findIndex(image => image.id === id)
+  const next = index + offset
+  if (index < 0 || next < 0 || next >= nextList.length) return null
+  const button = focusedButton(event)
+  const atEdge = next === (offset === -1 ? 0 : nextList.length - 1)
+  const nextFocus = atEdge ? button?.closest('[data-attached-image]')?.querySelector<HTMLInputElement>('[data-image-alt]') : button
+  const [moved] = nextList.splice(index, 1)
+  nextList.splice(next, 0, moved!)
+  restoreFocus(button, nextFocus, schedule)
+  return nextList
+}

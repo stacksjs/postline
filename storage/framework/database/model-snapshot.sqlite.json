@@ -1386,6 +1386,24 @@
               "queue_undo_until"
             ],
             "type": "index"
+          },
+          {
+            "name": "posts_status_published_at_id_index",
+            "columns": [
+              "status",
+              "published_at",
+              "id"
+            ],
+            "type": "index"
+          },
+          {
+            "name": "posts_thread_key_status_id_index",
+            "columns": [
+              "thread_key",
+              "status",
+              "id"
+            ],
+            "type": "index"
           }
         ]
       },
@@ -1665,6 +1683,22 @@
             "columns": [
               "first_comment_status",
               "first_comment_started_at"
+            ],
+            "type": "index"
+          },
+          {
+            "name": "post_targets_status_id_index",
+            "columns": [
+              "status",
+              "id"
+            ],
+            "type": "index"
+          },
+          {
+            "name": "post_targets_social_identity_status_index",
+            "columns": [
+              "social_identity_id",
+              "status"
             ],
             "type": "index"
           }
@@ -4465,7 +4499,7 @@
       }
     ]
   },
-  "hash": "bfce54b04c6c193119eecad68bc88a61dd361b7a9dc1ee322aeef1adeaa85692",
+  "hash": "ee34cda3475fc4e8f96a09967bd5370a8247c32f8e7dd183fde6e4274d78ecf3",
   "dialect": "sqlite",
-  "updatedAt": "2026-12-01T00:57:30.318Z"
+  "updatedAt": "2026-12-01T01:12:50.128Z"
 }

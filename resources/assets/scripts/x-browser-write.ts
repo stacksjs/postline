@@ -281,14 +281,22 @@ export function bindXBrowserWrites(
 
   async function poll(): Promise<void> {
     while (!signal.aborted) {
+      let failed = false
       try {
-        await withXBrowserProfile(async () => {
-          const { data } = await requestJson(endpoint, { method: 'POST', body: JSON.stringify({ operation: 'claim' }), signal })
-          if (data) await execute(data)
-        }, signal)
+        // Long-poll outside the WebKit window mutex so health/listening/purge
+        // never block waiting for idle publish work, while real publishes wake
+        // up in milliseconds instead of waiting up to 4 seconds.
+        const { data } = await requestJson(endpoint, {
+          method: 'POST',
+          body: JSON.stringify({ operation: 'claim', waitMs: 25_000 }),
+          signal,
+        })
+        if (data) await withXBrowserProfile(() => execute(data), signal)
       }
-      catch {}
-      if (!signal.aborted) await sleep(4000, { signal })
+      catch {
+        failed = true
+      }
+      if (!signal.aborted && failed) await sleep(5_000, { signal })
     }
   }
   void poll().catch(() => {})

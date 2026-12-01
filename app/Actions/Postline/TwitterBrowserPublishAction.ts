@@ -19,7 +19,13 @@ export default new Action({
       const token = request.get('token')
       let data: unknown
       switch (request.get('operation')) {
-        case 'claim': data = twitterBrowserDispatch.claim(); break
+        case 'claim': {
+          const waitMs = Math.max(0, Math.min(25_000, Number(request.get('waitMs')) || 0))
+          data = waitMs > 0
+            ? await twitterBrowserDispatch.waitForClaim(waitMs, (request as { signal?: AbortSignal }).signal)
+            : twitterBrowserDispatch.claim()
+          break
+        }
         case 'authorize': data = await twitterBrowserDispatch.authorizeSubmit(token); break
         case 'result': data = await twitterBrowserDispatch.settle(token, request.get('result')); break
         default: throw new UserFacingError(workspaceXBrowserErrors.invalidPublishOperation)

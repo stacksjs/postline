@@ -251,6 +251,8 @@ export function composerQueueTimestamp(iso: string): string {
   return new Date(iso).toISOString().slice(0, 19).replace('T', ' ')
 }
 
+export { composerVariantRows } from '../../functions/composer-variants'
+
 export async function fetchQueuedPost(id: string): Promise<{ item: QueueEditView, error?: never } | { item?: never, error?: string }> {
   const response = await fetch(`/api/postline/queue/item?id=${encodeURIComponent(id)}`)
   const payload = await response.json()

@@ -98,17 +98,10 @@ async function fitContentFor(provider: string, content: PublishContent | undefin
   if (!rule || !content?.media?.length) return { content, tempFiles }
   if (content.media.every(item => !item.bytes?.length || suits({ bytes: item.bytes, mimeType: item.mimeType || '' }, rule))) return { content, tempFiles }
 
-  const media: NonNullable<PublishContent['media']> = []
-  for (const item of content.media) {
-    if (!item.bytes?.length) {
-      media.push(item)
-      continue
-    }
+  const media = await Promise.all(content.media.map(async (item) => {
+    if (!item.bytes?.length) return item
     const fitted = await fitImage({ bytes: item.bytes, mimeType: item.mimeType || '' }, rule, NETWORK_NAMES[provider] || provider)
-    if (!fitted.changed) {
-      media.push(item)
-      continue
-    }
+    if (!fitted.changed) return item
     let url: string | undefined
     if (FETCHES_BY_ADDRESS.has(provider)) {
       const temp = await persistTempMedia(fitted.bytes, fitted.mimeType)
@@ -117,8 +110,8 @@ async function fitContentFor(provider: string, content: PublishContent | undefin
         url = temp.url
       }
     }
-    media.push({ bytes: fitted.bytes, mimeType: fitted.mimeType, altText: item.altText, ...(url ? { url } : {}) })
-  }
+    return { bytes: fitted.bytes, mimeType: fitted.mimeType, altText: item.altText, ...(url ? { url } : {}) }
+  }))
   return { content: { ...content, media }, tempFiles }
 }
 
@@ -154,12 +147,12 @@ export class CrosspostService {
       .map(target => parseTarget(target, Object.keys(this.registry)))
       .filter((target): target is PublishTarget => Boolean(target))
 
-    const defaults: Partial<Record<SocialProvider, number | null>> = {}
-    for (const target of parsed) {
-      if (target.identityId || target.provider in defaults) continue
-      const lookup = this.registry[target.provider]?.defaultIdentityId
-      defaults[target.provider] = lookup ? await lookup().catch(() => null) : null
-    }
+    const bareProviders = [...new Set(parsed.filter(target => !target.identityId).map(target => target.provider))]
+    const entries = await Promise.all(bareProviders.map(async (provider) => {
+      const lookup = this.registry[provider]?.defaultIdentityId
+      return [provider, lookup ? await lookup().catch(() => null) : null] as const
+    }))
+    const defaults: Partial<Record<SocialProvider, number | null>> = Object.fromEntries(entries)
 
     return resolveTargets(parsed, defaults)
   }
@@ -271,10 +264,10 @@ export class CrosspostService {
       // a hole in it, or as unrelated posts. Other accounts carry on.
       const halted = new Map<string, number>()
 
+      const timezone = await workspace.timezone()
       for (const [index, body] of segments.entries()) {
         const postUuid = uuid()
         const createdAt = now()
-        const timezone = await workspace.timezone()
         // On resume, the lead keeps its video and each segment keeps its options.
         const stored: StoredContent = { options: threadPostOptions(index, content?.options) }
         if (index === 0 && content?.video) stored.media = await storeAttachments(postUuid, [content.video])
@@ -304,26 +297,24 @@ export class CrosspostService {
           .selectAll()
           .where('uuid', '=', postUuid)
           .executeTakeFirstOrThrow()
-        postIds.push(Number(post.id))
+        const postId = Number(post.id)
+        postIds.push(postId)
 
-        const segmentResults: CrosspostTargetResult[] = []
-        for (const target of selected) {
-          await refreshThreadClaim(claim)
+        await refreshThreadClaim(claim)
+        const fitCache = new Map<string, Promise<Awaited<ReturnType<typeof fitContentFor>>>>()
+        const segmentResults = await Promise.all(selected.map(async (target) => {
           const key = targetKey(target)
           const chain = chains.get(key)
-
           const stoppedAt = halted.get(key)
-          if (stoppedAt !== undefined) {
-            segmentResults.push(await this.recordHeldBack(target, Number(post.id), stoppedAt, segments.length))
-            continue
-          }
+          if (stoppedAt !== undefined)
+            return await this.recordHeldBack(target, postId, stoppedAt, segments.length)
 
           const result = await this.publishTarget(
             target,
-            { id: Number(post.id), body },
+            { id: postId, body },
             threadSegmentContent(index, content, chain),
+            fitCache,
           )
-          segmentResults.push(result)
           if (!result.ok)
             halted.set(key, index)
 
@@ -331,10 +322,11 @@ export class CrosspostService {
           // stays undefined and its segments publish independently.
           const advanced = advanceChain(chain, result)
           if (advanced) chains.set(key, advanced)
-        }
+          return result
+        }))
 
         results.push(...segmentResults)
-        await this.finishAttempt(Number(post.id), segmentResults)
+        await this.finishAttempt(postId, segmentResults)
       }
 
       return { postIds, results }
@@ -564,10 +556,13 @@ export class CrosspostService {
     validateVideo(selected, content)
     const twitterIds = selected.flatMap(target => target.provider === 'twitter' && target.identityId ? [target.identityId] : [])
     const conflicting = new Set<number>()
-    if (twitterIds.length > 1) {
+    const browserTwitterIds = new Set<number>()
+    if (twitterIds.length > 0) {
       const accounts: Array<{ id: number, handle: string, auth_transport: string }> = await database
         .selectFrom('social_identities').select(['id', 'handle', 'auth_transport']).where('id', 'in', twitterIds).execute()
-      for (const browser of accounts.filter(account => account.auth_transport === 'browser')) {
+      const browserAccounts = accounts.filter(account => account.auth_transport === 'browser')
+      for (const browser of browserAccounts) {
+        browserTwitterIds.add(Number(browser.id))
         const repeated = accounts.filter(account => account.auth_transport === 'api'
           && normalizeIdentityHandle(account.handle) === normalizeIdentityHandle(browser.handle))
         if (repeated.length) {
@@ -576,14 +571,26 @@ export class CrosspostService {
         }
       }
     }
-    for (const target of selected) {
-      if (target.provider === 'twitter' && target.identityId && conflicting.has(target.identityId)) {
-        results.push(await this.recordTargetFailure(target, post.id, workspaceXBrowserErrors.conflictingConnections))
-        continue
-      }
+    // Share media fitting across multiple accounts on the same API network,
+    // and publish independent targets concurrently while serializing X browser
+    // writes on the single desktop WebKit bridge.
+    const fitCache = new Map<string, Promise<Awaited<ReturnType<typeof fitContentFor>>>>()
+    let browserChain: Promise<void> = Promise.resolve()
+
+    const ordered = await Promise.all(selected.map(async (target) => {
+      if (target.provider === 'twitter' && target.identityId && conflicting.has(target.identityId))
+        return await this.recordTargetFailure(target, post.id, workspaceXBrowserErrors.conflictingConnections)
+
       const body = resolveVariantBody(post.body, target.provider, content)
-      results.push(await this.publishTarget(target, { id: post.id, body }, content))
-    }
+      const send = () => this.publishTarget(target, { id: post.id, body }, content, fitCache)
+      if (target.provider === 'twitter' && target.identityId && browserTwitterIds.has(target.identityId)) {
+        const turn = browserChain.then(send, send)
+        browserChain = turn.then(() => undefined, () => undefined)
+        return await turn
+      }
+      return await send()
+    }))
+    results.push(...ordered)
     return results
   }
 
@@ -634,6 +641,7 @@ export class CrosspostService {
     target: PublishTarget,
     post: { id: number, body: string },
     content?: PublishContent,
+    fitCache?: Map<string, Promise<Awaited<ReturnType<typeof fitContentFor>>>>,
   ): Promise<CrosspostTargetResult> {
     const publisher = this.registry[target.provider]
     if (!publisher) {
@@ -645,7 +653,18 @@ export class CrosspostService {
     let fitted: Awaited<ReturnType<typeof fitContentFor>>
     try {
       if (content?.video) assertVideoAllowed([target.provider], Boolean(content.media?.length), content.options)
-      fitted = await fitContentFor(target.provider, content)
+      if (fitCache && !FETCHES_BY_ADDRESS.has(target.provider) && content?.media?.length) {
+        let cached = fitCache.get(target.provider)
+        if (!cached) {
+          cached = fitContentFor(target.provider, content)
+          fitCache.set(target.provider, cached)
+        }
+        const shared = await cached
+        fitted = { content: shared.content ? { ...content, media: shared.content.media } : content, tempFiles: [] }
+      }
+      else {
+        fitted = await fitContentFor(target.provider, content)
+      }
     }
     catch (error) {
       return { provider: target.provider, ok: false, error: error instanceof Error ? error.message : String(error), target: targetKey(target), identityId: target.identityId ?? undefined }

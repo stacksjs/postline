@@ -486,4 +486,40 @@ describe('per-account selection, batch deletes, and rate-limit retries', () => {
     expect(result.deleted).toBe(1)
     expect(result.failed).toBe(0)
   })
+
+  test('previews and executes multiple independent networks concurrently while preserving deterministic order', async () => {
+    const service = new PurgeService() as any
+    service.deleteDelayMs = 0
+    service.accountsFor = async () => [{ id: 1, isDefault: true }]
+    service.adapterFor = async (provider: string) => ({
+      provider,
+      identityId: 1,
+      handle: `${provider}.example`,
+      listPage: async (cursor?: string) => {
+        if (cursor) return { posts: [] }
+        await Bun.sleep(70)
+        return { posts: [{ uri: `${provider}:1`, postedAt: '2025-01-01T00:00:00Z' }] }
+      },
+      deletePost: async () => { await Bun.sleep(70) },
+    })
+
+    const t0 = performance.now()
+    const preview = await service.preview({ providers: ['bluesky', 'linkedin', 'mastodon'], scope: 'all' })
+    const previewMs = performance.now() - t0
+    expect(preview.providers.map((p: { provider: string }) => p.provider)).toEqual(['bluesky', 'linkedin', 'mastodon'])
+    expect(preview.matched).toBe(3)
+    expect(previewMs).toBeLessThan(180)
+
+    const t1 = performance.now()
+    const result = await service.purge({
+      providers: ['bluesky', 'linkedin', 'mastodon'],
+      scope: 'all',
+      confirmation: preview.confirmation,
+      previewToken: preview.previewToken,
+    })
+    const purgeMs = performance.now() - t1
+    expect(result.providers.map((p: { provider: string }) => p.provider)).toEqual(['bluesky', 'linkedin', 'mastodon'])
+    expect(result.deleted).toBe(3)
+    expect(purgeMs).toBeLessThan(180)
+  })
 })

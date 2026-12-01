@@ -91,12 +91,14 @@ export class TwitterService {
    * The network card's state: top-level fields describe the default account
    * (unchanged for existing callers), `accounts` lists every connected one.
    */
-  async status() {
-    const rows = await listIdentityRows<SocialIdentityRow>('twitter')
+  async status(preloaded?: { rows?: SocialIdentityRow[], app?: Awaited<ReturnType<typeof networkApps.status>> }) {
+    const [rows, app, browserAccounts] = await Promise.all([
+      preloaded?.rows ? Promise.resolve(preloaded.rows) : listIdentityRows<SocialIdentityRow>('twitter', { statusOnly: true }),
+      preloaded?.app ? Promise.resolve(preloaded.app) : networkApps.status('twitter'),
+      twitterBrowserPublishingAccounts(),
+    ])
     const identity = pickDefaultIdentity(rows)
-    const app = await networkApps.status('twitter')
     const apiConnected = identity?.auth_status === 'connected' && Boolean(identity.access_token)
-    const browserAccounts = await twitterBrowserPublishingAccounts()
     const accounts = [
       ...rows.map(row => toPublicAccount(row, { isDefault: Number(row.id) === Number(identity?.id) })),
       ...browserAccounts,

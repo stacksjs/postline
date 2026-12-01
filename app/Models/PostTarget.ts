@@ -12,6 +12,10 @@ export default defineModel({
     // Every queue row reads its targets by post, and with thousands of
     // posts that was a scan of the whole table per row.
     { name: 'post_targets_post_id_index', columns: ['post_id'] },
+    // Activity feed pages published/failed targets in reverse id order.
+    { name: 'post_targets_status_id_index', columns: ['status', 'id'] },
+    // Tracked purge and account filters look up targets by identity + status.
+    { name: 'post_targets_social_identity_status_index', columns: ['social_identity_id', 'status'] },
     // The scheduler asks each minute which failed targets are due again.
     { name: 'post_targets_status_next_attempt_at_index', columns: ['status', 'next_attempt_at'] },
     { name: 'post_targets_first_comment_status_index', columns: ['first_comment_status', 'first_comment_started_at'] },

@@ -73,8 +73,7 @@ function allowsPublicClient(network: AppNetwork): boolean {
 }
 
 export class NetworkAppService {
-  private async readConfiguration(network: AppNetwork): Promise<NetworkAppCredentials & { secretUnreadable: boolean }> {
-    const row = await database.selectFrom('network_apps').selectAll().where('provider', '=', network).executeTakeFirst()
+  private async configurationFromRow(network: AppNetwork, row: any): Promise<NetworkAppCredentials & { secretUnreadable: boolean }> {
     const env = (name: string): string => String(process.env[`${ENV_PREFIX[network]}_${name}`] || '').trim()
     // An imported workspace may carry the callback of its previous host.
     // OAuth on the Mac always returns to this agent's own listener.
@@ -115,15 +114,12 @@ export class NetworkAppService {
     }
   }
 
-  async credentials(network: AppNetwork): Promise<NetworkAppCredentials> {
-    const { secretUnreadable, ...credentials } = await this.readConfiguration(network)
-    if (secretUnreadable) throw new UserFacingError(workspaceNetworkAppErrors.unreadableClientSecret)
-    return credentials
+  private async readConfiguration(network: AppNetwork): Promise<NetworkAppCredentials & { secretUnreadable: boolean }> {
+    const row = await database.selectFrom('network_apps').selectAll().where('provider', '=', network).executeTakeFirst()
+    return await this.configurationFromRow(network, row)
   }
 
-  /** Read settings without letting an unreadable secret make the repair form unavailable. */
-  async status(provider: AppNetwork): Promise<NetworkAppSummary> {
-    const { clientSecret, ...configuration } = await this.readConfiguration(provider)
+  private statusFromConfig(provider: AppNetwork, { clientSecret, ...configuration }: NetworkAppCredentials & { secretUnreadable: boolean }): NetworkAppSummary {
     return {
       provider,
       ...configuration,
@@ -133,13 +129,40 @@ export class NetworkAppService {
     }
   }
 
+  async credentials(network: AppNetwork): Promise<NetworkAppCredentials> {
+    const { secretUnreadable, ...credentials } = await this.readConfiguration(network)
+    if (secretUnreadable) throw new UserFacingError(workspaceNetworkAppErrors.unreadableClientSecret)
+    return credentials
+  }
+
+  /** Read settings without letting an unreadable secret make the repair form unavailable. */
+  async status(provider: AppNetwork): Promise<NetworkAppSummary> {
+    return this.statusFromConfig(provider, await this.readConfiguration(provider))
+  }
+
+  /**
+   * Load all 4 OAuth network app summaries in a single SQLite query instead of
+   * 4–8 separate lookups across provider status and settings bootstrap.
+   */
+  async allStatuses(): Promise<Record<AppNetwork, NetworkAppSummary>> {
+    const rows = await database.selectFrom('network_apps').selectAll().execute() as Array<{ provider: string }>
+    const byProvider = new Map(rows.map(row => [row.provider, row]))
+    const entries = await Promise.all(APP_NETWORKS.map(async (provider) => {
+      const config = await this.configurationFromRow(provider, byProvider.get(provider))
+      return [provider, this.statusFromConfig(provider, config)] as const
+    }))
+    return Object.fromEntries(entries) as Record<AppNetwork, NetworkAppSummary>
+  }
+
   private async appSummary(provider: AppNetwork): Promise<NetworkAppSummary> {
     const status = await this.status(provider)
     return provider === 'twitter' ? { ...status, readUsage: await twitterReadUsage() } : status
   }
 
-  async summary(): Promise<NetworkAppSummary[]> {
-    return await Promise.all(APP_NETWORKS.map(provider => this.appSummary(provider)))
+  async summary(preloaded?: Record<AppNetwork, NetworkAppSummary>): Promise<NetworkAppSummary[]> {
+    const statuses = preloaded ?? await this.allStatuses()
+    const readUsage = await twitterReadUsage()
+    return APP_NETWORKS.map(provider => provider === 'twitter' ? { ...statuses[provider], readUsage } : statuses[provider])
   }
 
   /**

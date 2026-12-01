@@ -99,9 +99,9 @@ function updateCurrentIdentity(identity: IdentityLike, values: Record<string, un
  * are stored sealed. A token this install cannot read is treated as absent, so
  * the account shows as needing a reconnect instead of failing every listing.
  */
-export async function openIdentityRow<T>(row: T): Promise<T>
-export async function openIdentityRow<T>(row: T | undefined): Promise<T | undefined>
-export async function openIdentityRow<T>(row: T | undefined): Promise<T | undefined> {
+export async function openIdentityRow<T>(row: T, columns?: readonly (typeof TOKEN_COLUMNS)[number][]): Promise<T>
+export async function openIdentityRow<T>(row: T | undefined, columns?: readonly (typeof TOKEN_COLUMNS)[number][]): Promise<T | undefined>
+export async function openIdentityRow<T>(row: T | undefined, columns: readonly (typeof TOKEN_COLUMNS)[number][] = TOKEN_COLUMNS): Promise<T | undefined> {
   if (!row)
     return row
 
@@ -112,7 +112,7 @@ export async function openIdentityRow<T>(row: T | undefined): Promise<T | undefi
     insights_access_token: typeof opened.insights_access_token === 'string' ? opened.insights_access_token : null,
     instagram_comments_access_token: typeof opened.instagram_comments_access_token === 'string' ? opened.instagram_comments_access_token : null,
   })
-  for (const column of TOKEN_COLUMNS) {
+  for (const column of columns) {
     if (typeof opened[column] !== 'string')
       continue
     try {
@@ -197,7 +197,7 @@ export async function saveIdentityTokens<T extends IdentityLike>(identity: T, va
  */
 export async function listIdentityRows<T extends IdentityLike>(
   provider: string,
-  options: { includeRevoked?: boolean } = {},
+  options: { includeRevoked?: boolean, statusOnly?: boolean } = {},
 ): Promise<T[]> {
   let query = database
     .selectFrom('social_identities')
@@ -208,7 +208,33 @@ export async function listIdentityRows<T extends IdentityLike>(
 
   await sealStoredTokens()
   const rows = await query.orderBy('updated_at', 'desc').execute() as T[]
-  return await Promise.all(rows.map(row => openIdentityRow(row)))
+  const columns = options.statusOnly ? (['access_token'] as const) : TOKEN_COLUMNS
+  return await Promise.all(rows.map(row => openIdentityRow(row, columns)))
+}
+
+/**
+ * Fetch every non-revoked API identity across all networks in a single SQLite
+ * query, opening only `access_token` so status/bootstrap checks avoid 6 separate
+ * queries and 75% of AES-GCM decryptions.
+ */
+export async function listAllActiveStatusRows(): Promise<Map<string, any[]>> {
+  await sealStoredTokens()
+  const rows = await database
+    .selectFrom('social_identities')
+    .selectAll()
+    .where('auth_status', '!=', 'revoked')
+    .orderBy('updated_at', 'desc')
+    .execute() as Array<IdentityLike & { auth_transport?: string | null }>
+
+  const opened = await Promise.all(rows.map(row => openIdentityRow(row, ['access_token'])))
+  const grouped = new Map<string, any[]>()
+  for (const row of opened) {
+    if (row.provider === 'twitter' && row.auth_transport !== 'api') continue
+    const list = grouped.get(row.provider)
+    if (list) list.push(row)
+    else grouped.set(row.provider, [row])
+  }
+  return grouped
 }
 
 /**

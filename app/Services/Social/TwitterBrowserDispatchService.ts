@@ -41,8 +41,16 @@ export class TwitterBrowserDispatchService {
   // a process. The payload lives here only while the window prepares the post.
   // Authorization to click Post and the actual receipt must survive a restart.
   private pending: Pending | null = null
+  private readonly waiters = new Set<() => void>()
 
   constructor(private readonly deadlineMs = SUBMISSION_TIMEOUT) {}
+
+  private notifyWaiters(): void {
+    for (const wake of [...this.waiters]) {
+      this.waiters.delete(wake)
+      wake()
+    }
+  }
 
   private async receipt(postId: number, handle: string): Promise<XBrowserWriteResult | null> {
     const receipt = await database.selectFrom('twitter_browser_dispatches')
@@ -105,6 +113,7 @@ export class TwitterBrowserDispatchService {
       resolve: answer.resolve,
     }
     this.pending = pending
+    this.notifyWaiters()
     const extra = replies ? Math.min(replies.length, 50) * 1200 + 15_000 : 0
     const timeout = setTimeout(() => answer.resolve({ state: 'unavailable' }), this.deadlineMs + extra)
     try {
@@ -125,6 +134,45 @@ export class TwitterBrowserDispatchService {
     if (!this.pending || this.pending.claimed) return null
     this.pending.claimed = true
     return this.pending.work
+  }
+
+  /**
+   * Claim pending work immediately if available, or long-poll until work is
+   * enqueued (waking up in <1 ms) or `waitMs` elapses. Eliminates tight idle
+   * polling while giving instant publish pickup.
+   */
+  async waitForClaim(waitMs: number, signal?: AbortSignal): Promise<XBrowserWrite | null> {
+    const immediate = this.claim()
+    if (immediate || waitMs <= 0 || signal?.aborted) return immediate
+
+    const capped = Math.min(waitMs, 25_000)
+    return await new Promise<XBrowserWrite | null>((resolve) => {
+      const done = () => {
+        clearTimeout(timer)
+        this.waiters.delete(onWake)
+        signal?.removeEventListener('abort', onAbort)
+      }
+      const onWake = () => {
+        const work = this.claim()
+        if (work) {
+          done()
+          resolve(work)
+        }
+        else {
+          this.waiters.add(onWake)
+        }
+      }
+      const onAbort = () => {
+        done()
+        resolve(null)
+      }
+      const timer = setTimeout(() => {
+        done()
+        resolve(this.claim())
+      }, capped)
+      this.waiters.add(onWake)
+      signal?.addEventListener('abort', onAbort, { once: true })
+    })
   }
 
   async authorizeSubmit(token: unknown): Promise<boolean> {

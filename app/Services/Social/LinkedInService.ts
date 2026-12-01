@@ -97,10 +97,12 @@ export class LinkedInService {
    * The network card's state: top-level fields describe the default account
    * (unchanged for existing callers), `accounts` lists every connected one.
    */
-  async status() {
-    const rows = await listIdentityRows<SocialIdentityRow>('linkedin')
+  async status(preloaded?: { rows?: SocialIdentityRow[], app?: Awaited<ReturnType<typeof networkApps.status>> }) {
+    const [rows, app] = await Promise.all([
+      preloaded?.rows ? Promise.resolve(preloaded.rows) : listIdentityRows<SocialIdentityRow>('linkedin', { statusOnly: true }),
+      preloaded?.app ? Promise.resolve(preloaded.app) : networkApps.status('linkedin'),
+    ])
     const identity = pickDefaultIdentity(rows)
-    const app = await networkApps.status('linkedin')
     const connected = identity?.auth_status === 'connected' && Boolean(identity.access_token)
 
     return {

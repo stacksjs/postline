@@ -9,6 +9,10 @@ export default defineModel({
 
   indexes: [
     { name: 'posts_status_scheduled_at_index', columns: ['status', 'scheduled_at'] },
+    // Analytics ranges filter published/publishing posts by published_at descending.
+    { name: 'posts_status_published_at_id_index', columns: ['status', 'published_at', 'id'] },
+    // Queue pages and thread resumption look up all non-archived segments of a thread.
+    { name: 'posts_thread_key_status_id_index', columns: ['thread_key', 'status', 'id'] },
     { name: 'posts_queue_undo_token_index', columns: ['queue_undo_token'] },
     { name: 'posts_queue_undo_until_index', columns: ['queue_undo_until'] },
   ],

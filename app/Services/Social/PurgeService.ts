@@ -521,29 +521,68 @@ export class PurgeService {
       progress,
       cancelled,
     }
-    const results: PurgeProviderResult[] = []
-
-    // One pass per connected account, so a network with two accounts is
-    // purged on both. A network with none still gets one pass, which records
-    // why it was skipped.
-    for (const provider of providers) {
-      if (context.cancelled?.()) break
+    // Resolve account lists across all requested providers concurrently.
+    const providerTasks = await Promise.all(providers.map(async (provider) => {
       if (input.approved) {
-        for (const snapshot of input.approved.filter(account => account.provider === provider)) {
-          if (context.cancelled?.()) break
-          results.push(await this.runProvider(provider, context, undefined, snapshot))
+        return {
+          provider,
+          snapshots: input.approved.filter(account => account.provider === provider),
+          accounts: null as PurgeAccount[] | null,
         }
-        continue
       }
       const allAccounts = await this.accountsFor(provider)
       const accounts = allowedIds ? allAccounts.filter(account => allowedIds.has(account.id)) : allAccounts
-      if (!accounts.length) {
-        if (!allowedIds) results.push(await this.runProvider(provider, context))
-        continue
+      return { provider, snapshots: null as CleanupPreviewAccount[] | null, accounts }
+    }))
+
+    const results: PurgeProviderResult[] = []
+
+    if (input.dryRun) {
+      // Enumerate independent networks concurrently, then allocate the global
+      // MAX_DELETIONS_PER_RUN budget deterministically in provider/account order.
+      const preparedByProvider = await Promise.all(providerTasks.map(async ({ provider, accounts }) => {
+        const list = accounts ?? []
+        if (!list.length) {
+          if (allowedIds) return []
+          return [await this.prepareProviderPreview(provider, context)]
+        }
+        const entries = []
+        for (const account of list) {
+          entries.push(await this.prepareProviderPreview(provider, context, account))
+        }
+        return entries
+      }))
+
+      for (const entry of preparedByProvider.flat()) {
+        results.push(await this.finalizeProviderPreview(entry, context))
       }
-      for (const account of accounts) {
-        results.push(await this.runProvider(provider, context, account))
-      }
+    }
+    else {
+      // Execute independent networks concurrently while keeping sibling accounts
+      // on the same provider sequential (respecting per-network pacing and the
+      // single desktop X WebKit bridge). Budget claims happen synchronously before
+      // each delete so the global cap holds atomically across concurrent providers.
+      const perProvider = await Promise.all(providerTasks.map(async ({ provider, snapshots, accounts }) => {
+        const out: PurgeProviderResult[] = []
+        if (snapshots) {
+          for (const snapshot of snapshots) {
+            if (context.cancelled?.()) break
+            out.push(await this.runProvider(provider, context, undefined, snapshot))
+          }
+          return out
+        }
+        const list = accounts ?? []
+        if (!list.length) {
+          if (!allowedIds) out.push(await this.runProvider(provider, context))
+          return out
+        }
+        for (const account of list) {
+          if (context.cancelled?.()) break
+          out.push(await this.runProvider(provider, context, account))
+        }
+        return out
+      }))
+      results.push(...perProvider.flat())
     }
 
     const matched = results.reduce((total, result) => total + result.matched, 0)
@@ -594,6 +633,113 @@ export class PurgeService {
     catch {
       return []
     }
+  }
+
+  private async prepareProviderPreview(
+    provider: SocialProvider,
+    context: RunContext,
+    account?: PurgeAccount,
+  ): Promise<{ result: PurgeProviderResult, candidates: PurgeCandidate[] | null, adapterIdentityId?: number, skipped?: boolean, skipError?: string }> {
+    const { scope, cutoff } = context
+    const result: PurgeProviderResult = {
+      provider,
+      handle: null,
+      supported: PURGEABLE_PROVIDERS.includes(provider),
+      connected: false,
+      matched: 0,
+      deleted: 0,
+      failed: 0,
+      localRemoved: 0,
+      truncated: false,
+      sample: [],
+      errors: [],
+    }
+
+    if (!result.supported) {
+      result.skippedReason = UNSUPPORTED_REASONS[provider] || workspaceText('workspace.cleanupErrors.unsupportedNetwork', { provider })
+      return { result, candidates: null, skipped: true }
+    }
+
+    let adapter: ProviderPurgeAdapter
+    try {
+      adapter = await this.adapterFor(provider, account?.id)
+    }
+    catch (error) {
+      result.skippedReason = describeNetworkError(provider, error, 'delete')
+      return { result, candidates: null, skipped: true }
+    }
+
+    result.connected = true
+    result.identityId = adapter.identityId
+    result.handle = adapter.handle
+    if (adapter.transport) result.transport = adapter.transport
+
+    let candidates: PurgeCandidate[]
+    try {
+      const includeUnassigned = account?.isDefault ?? true
+      candidates = scope === 'all'
+        ? await this.collectRemote(adapter, result, includeUnassigned, cutoff)
+        : await this.collectTracked(provider, adapter.identityId, includeUnassigned)
+      if (cutoff) candidates = candidates.filter(candidate => isOlderThan(candidate.postedAt, cutoff))
+    }
+    catch (error) {
+      const message = describeNetworkError(provider, error, 'delete')
+      result.skippedReason = message
+      result.errors.push(message)
+      return { result, candidates: null, skipped: true, skipError: message }
+    }
+
+    if (candidates.length > MAX_DELETIONS_PER_RUN) {
+      result.truncated = true
+      candidates = candidates.slice(0, MAX_DELETIONS_PER_RUN)
+    }
+
+    const dailyCap = DAILY_DELETE_LIMITS[provider]
+    if (dailyCap) {
+      const remaining = Math.max(0, dailyCap - await this.deletedInLastDay(provider, result.handle))
+      result.dailyLimit = { limit: dailyCap, remaining }
+      if (candidates.length > remaining) {
+        result.truncated = true
+        candidates = candidates.slice(0, remaining)
+      }
+    }
+
+    return { result, candidates, adapterIdentityId: adapter.identityId }
+  }
+
+  private async finalizeProviderPreview(
+    prepared: Awaited<ReturnType<PurgeService['prepareProviderPreview']>>,
+    context: RunContext,
+  ): Promise<PurgeProviderResult> {
+    const { result, skipped, skipError, adapterIdentityId } = prepared
+    if (skipped || !prepared.candidates) {
+      if (skipError || !result.supported || context.trigger !== 'schedule')
+        await this.recordRun(result, context, 'skipped', skipError)
+      return result
+    }
+
+    let candidates = prepared.candidates
+    if (candidates.length > context.budget.left) {
+      result.truncated = true
+      candidates = candidates.slice(0, context.budget.left)
+    }
+    result.matched = candidates.length
+    result.sample = candidates.slice(0, 5).map(candidate => ({
+      uri: candidate.uri,
+      text: candidate.text,
+      postedAt: candidate.postedAt,
+    }))
+    context.budget.left -= candidates.length
+    if (candidates.length && adapterIdentityId !== undefined) {
+      context.preview?.push({
+        provider: result.provider,
+        identityId: adapterIdentityId,
+        truncated: result.truncated,
+        candidates: candidates.map(({ uri, cid, targetId }) => ({ uri, cid, targetId })),
+      })
+    }
+    await this.recordRun(result, context, 'previewed')
+    return result
   }
 
   private async runProvider(provider: SocialProvider, context: RunContext, account?: PurgeAccount, snapshot?: CleanupPreviewAccount): Promise<PurgeProviderResult> {

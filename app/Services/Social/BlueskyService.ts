@@ -117,10 +117,12 @@ export class BlueskyService {
    * account, exactly as they did when Bluesky held one account, so existing
    * callers keep working; `accounts` lists every connected one.
    */
-  async status() {
-    const rows = await listIdentityRows<SocialIdentityRow>('bluesky')
+  async status(preloaded?: { rows?: SocialIdentityRow[] }) {
+    const [rows, driver] = await Promise.all([
+      preloaded?.rows ? Promise.resolve(preloaded.rows) : listIdentityRows<SocialIdentityRow>('bluesky', { statusOnly: true }),
+      this.ensureDriver(),
+    ])
     const identity = pickDefaultIdentity(rows)
-    const driver = await this.ensureDriver()
 
     return {
       ...publicIdentity(identity),

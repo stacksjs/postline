@@ -51,29 +51,31 @@ export default new Action({
       const comparisonStart = new Date(twoWeeksAgo).toISOString().slice(0, 19).replace('T', ' ')
       const firstKey = comparisonStart < sinceKey ? comparisonStart : sinceKey
 
-      const publications = await database
-        .selectFrom('posts')
-        .select(['id', 'published_at'])
-        .where('status', 'in', PUBLICATION_STATES)
-        .where('published_at', '>=', firstKey)
-        .where('published_at', '<=', untilKey)
-        .execute() as PublishedPost[]
-
-      // A destination can publish in a later range than its parent. Legacy
-      // destinations without a date still inherit the parent's first send.
-      const deliveries = await database
-        .selectFrom('post_targets')
-        .innerJoin('posts', 'posts.id', '=', 'post_targets.post_id')
-        .leftJoin('social_identities', 'social_identities.id', '=', 'post_targets.social_identity_id')
-        .select([
-          'post_targets.id', 'post_targets.post_id', 'post_targets.provider',
-          raw`COALESCE(post_targets.published_at, posts.published_at) AS published_at`,
-          'post_targets.metrics', 'post_targets.remote_uri', 'social_identities.handle',
-        ])
-        .where('post_targets.status', '=', 'published')
-        .where('posts.status', 'in', PUBLICATION_STATES)
-        .whereRaw(raw`COALESCE(post_targets.published_at, posts.published_at) BETWEEN ${firstKey} AND ${untilKey}`)
-        .execute() as Array<{ id: number, post_id: number, provider: string, published_at: string, metrics: string | null, remote_uri: string | null, handle: string | null }>
+      const [publications, deliveries, timezone] = await Promise.all([
+        database
+          .selectFrom('posts')
+          .select(['id', 'published_at'])
+          .where('status', 'in', PUBLICATION_STATES)
+          .where('published_at', '>=', firstKey)
+          .where('published_at', '<=', untilKey)
+          .execute() as Promise<PublishedPost[]>,
+        // A destination can publish in a later range than its parent. Legacy
+        // destinations without a date still inherit the parent's first send.
+        database
+          .selectFrom('post_targets')
+          .innerJoin('posts', 'posts.id', '=', 'post_targets.post_id')
+          .leftJoin('social_identities', 'social_identities.id', '=', 'post_targets.social_identity_id')
+          .select([
+            'post_targets.id', 'post_targets.post_id', 'post_targets.provider',
+            raw`COALESCE(post_targets.published_at, posts.published_at) AS published_at`,
+            'post_targets.metrics', 'post_targets.remote_uri', 'social_identities.handle',
+          ])
+          .where('post_targets.status', '=', 'published')
+          .where('posts.status', 'in', PUBLICATION_STATES)
+          .whereRaw(raw`COALESCE(post_targets.published_at, posts.published_at) BETWEEN ${firstKey} AND ${untilKey}`)
+          .execute() as Promise<Array<{ id: number, post_id: number, provider: string, published_at: string, metrics: string | null, remote_uri: string | null, handle: string | null }>>,
+        workspace.timezone(),
+      ])
 
       const targets = deliveries.filter(target => target.published_at >= sinceKey)
       const datesByPost = new Map<number, string>()
@@ -94,7 +96,6 @@ export default new Action({
       }
       const posts = [...datesByPost].map(([id, published_at]) => ({ id, published_at }))
         .sort((a, b) => b.published_at.localeCompare(a.published_at) || b.id - a.id)
-
       // Fill each UTC calendar day, so a gap stays visible as zero.
       const byDay = new Map<string, number>()
       for (const post of posts) {
@@ -125,22 +126,23 @@ export default new Action({
           share: totalTargets ? Math.round((count / totalTargets) * 100) : 0,
         }))
 
-      const timezone = await workspace.timezone()
-      const xMetricsEnabled = byProvider.has('twitter') && (await networkApps.status('twitter')).engagementMetrics
-      const { engagement, providers, countsByProvider, minSample, bestChannel, bestHour, windows } = summarizeEngagement(targets, timezone)
-
       const pageCount = Math.ceil(posts.length / PAGE_SIZE)
       const page = Math.min(requestedPage, Math.max(1, pageCount))
       const first = (page - 1) * PAGE_SIZE
       const pagePosts = pageParameter == null ? [] : posts.slice(first, first + PAGE_SIZE)
       const pageIds = pagePosts.map(post => post.id)
-      const postContent = pageIds.length
-        ? await database.selectFrom('posts').select(['id', 'title', 'body']).where('id', 'in', pageIds).execute() as Array<{ id: number, title: string | null, body: string }>
-        : []
+
+      const [xMetricsEnabled, postContent, sessions] = await Promise.all([
+        byProvider.has('twitter') ? networkApps.status('twitter').then(app => app.engagementMetrics) : Promise.resolve(false),
+        pageIds.length
+          ? database.selectFrom('posts').select(['id', 'title', 'body']).where('id', 'in', pageIds).execute() as Promise<Array<{ id: number, title: string | null, body: string }>>
+          : Promise.resolve([] as Array<{ id: number, title: string | null, body: string }>),
+        pageIds.length && byProvider.has('twitter') && supportsLocalTwitterBrowser()
+          ? listTwitterBrowserSessions()
+          : Promise.resolve([]),
+      ])
+      const { engagement, providers, countsByProvider, minSample, bestChannel, bestHour, windows } = summarizeEngagement(targets, timezone)
       const titles = new Map(postContent.map(post => [post.id, (post.title?.trim() || post.body.trim()).slice(0, 160)]))
-      const sessions = pageIds.length && byProvider.has('twitter') && supportsLocalTwitterBrowser()
-        ? await listTwitterBrowserSessions()
-        : []
       const browserHandles = new Set(
         sessions
           .filter(session => !session.needsCheck && !session.needsLayoutCheck && session.handle)

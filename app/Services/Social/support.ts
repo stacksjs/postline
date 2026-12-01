@@ -23,19 +23,32 @@ export function uuid(): string {
   return crypto.randomUUID()
 }
 
+let cachedAccount: { id: number, dbPath: string } | null = null
+
+/** For tests or workspace resets: drop the cached workspace account id. */
+export function resetCachedAccount(): void {
+  cachedAccount = null
+}
+
 /**
  * Postline is currently single-account. Return the existing account id, or
  * create the default workspace on first use. Shared by every social service
  * so a crosspost groups all of its targets under one account/post.
  */
 export async function ensureAccount(): Promise<number> {
+  const dbPath = String(process.env.DB_DATABASE_PATH || '')
+  if (cachedAccount && cachedAccount.dbPath === dbPath) return cachedAccount.id
+
   const existing = await database
     .selectFrom('accounts')
     .select(['id'])
     .orderBy('id', 'asc')
     .executeTakeFirst()
 
-  if (existing?.id) return Number(existing.id)
+  if (existing?.id) {
+    cachedAccount = { id: Number(existing.id), dbPath }
+    return cachedAccount.id
+  }
 
   const accountUuid = uuid()
   await database.insertInto('accounts').values({
@@ -58,5 +71,6 @@ export async function ensureAccount(): Promise<number> {
     .where('uuid', '=', accountUuid)
     .executeTakeFirstOrThrow()
 
-  return Number(account.id)
+  cachedAccount = { id: Number(account.id), dbPath }
+  return cachedAccount.id
 }

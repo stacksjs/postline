@@ -806,18 +806,31 @@ export class QueueService {
     if (posts.length === 0)
       return { items: [], nextCursor: null }
 
-    const targets = await database
-      .selectFrom('post_targets')
-      .selectAll()
-      .where('post_id', 'in', posts.map((post: any) => post.id))
-      .execute()
+    const postIds = posts.map((post: any) => post.id)
+    const threadKeys = [...new Set(posts.map((post: any) => post.thread_key).filter(Boolean))]
+    const [targets, segments] = await Promise.all([
+      database
+        .selectFrom('post_targets')
+        .selectAll()
+        .where('post_id', 'in', postIds)
+        .execute(),
+      threadKeys.length
+        ? database.selectFrom('posts').select(['id', 'thread_key']).where('thread_key', 'in', threadKeys)
+            .where('status', '!=', 'archived').orderBy('id', 'asc').execute()
+        : Promise.resolve([]),
+    ])
 
     // Handles for the accounts these targets name — disconnected ones included,
     // since a published post still went out through them.
     const identityIds = [...new Set(targets.map((target: any) => Number(target.social_identity_id)).filter(Boolean))]
-    const identities = identityIds.length
-      ? await database.selectFrom('social_identities').select(['id', 'handle', 'auth_transport']).where('id', 'in', identityIds).execute()
-      : []
+    const [identities, segmentTargets] = await Promise.all([
+      identityIds.length
+        ? database.selectFrom('social_identities').select(['id', 'handle', 'auth_transport']).where('id', 'in', identityIds).execute()
+        : Promise.resolve([]),
+      segments.length
+        ? database.selectFrom('post_targets').select(['post_id', 'status']).where('post_id', 'in', segments.map((row: any) => row.id)).execute()
+        : Promise.resolve([]),
+    ])
     const handles = new Map<number, string>(identities.map((row: any) => [Number(row.id), String(row.handle)]))
     const browserIdentities = new Set(identities.filter((row: any) => row.auth_transport === 'browser').map((row: any) => Number(row.id)))
     const nativeX = supportsLocalTwitterBrowser()
@@ -826,22 +839,24 @@ export class QueueService {
       && (target.archived_account || browserIdentities.has(Number(target.social_identity_id))))
     const receipts: Array<{ post_id: number, handle: string, state: string, remote_id: string | null, deleted_at: string | null, delete_token: string | null }> =
       checkable ? await database.selectFrom('twitter_browser_dispatches').select(['post_id', 'handle', 'state', 'remote_id', 'deleted_at', 'delete_token'])
-        .where('post_id', 'in', posts.map((post: any) => post.id)).where('state', 'in', ['submitting', 'published']).execute() : []
+        .where('post_id', 'in', postIds).where('state', 'in', ['submitting', 'published']).execute() : []
     const browserReceipts = new Map(receipts.map(receipt => [`${receipt.post_id}:${receipt.handle}`, receipt]))
 
     // Threads on this page: each segment's position, and where a resume
     // would start, from every segment of the thread (not only this page's).
-    const threadKeys = [...new Set(posts.map((post: any) => post.thread_key).filter(Boolean))]
     const threadInfo = new Map<string, { ids: number[], resumeFrom: number | null }>()
     if (threadKeys.length) {
-      const segments = await database.selectFrom('posts').select(['id', 'thread_key']).where('thread_key', 'in', threadKeys)
-        .where('status', '!=', 'archived').orderBy('id', 'asc').execute()
-      const segmentTargets = segments.length
-        ? await database.selectFrom('post_targets').select(['post_id', 'status']).where('post_id', 'in', segments.map((row: any) => row.id)).execute()
-        : []
+      const failedPostIds = new Set(segmentTargets.filter((target: any) => target.status === 'failed').map((target: any) => Number(target.post_id)))
+      const idsByKey = new Map<string, number[]>()
+      for (const row of segments) {
+        const key = String(row.thread_key)
+        const list = idsByKey.get(key)
+        if (list) list.push(Number(row.id))
+        else idsByKey.set(key, [Number(row.id)])
+      }
       for (const key of threadKeys) {
-        const ids = segments.filter((row: any) => row.thread_key === key).map((row: any) => Number(row.id))
-        const first = ids.findIndex((id: number) => segmentTargets.some((target: any) => Number(target.post_id) === id && target.status === 'failed'))
+        const ids = idsByKey.get(String(key)) ?? []
+        const first = ids.findIndex(id => failedPostIds.has(id))
         threadInfo.set(String(key), { ids, resumeFrom: first === -1 ? null : first + 1 })
       }
     }
