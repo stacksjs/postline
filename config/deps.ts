@@ -14,15 +14,13 @@ export const config: PantryConfig = {
    * These are binary tools and system packages required for development
    */
   dependencies: {
+    // Desktop builds fetch Craft at the version pinned in package.json.
     "bun.com": "^1.3.14",
     // Pantry publishes no pinned versions for sqlite.org, so its type admits
     // only "*"/"latest" — a "^3.47.2" range was never resolvable and silently
     // meant nothing. "latest" is the strongest thing expressible here, and it
     // satisfies the >= 3.47.2 floor this project requires.
     "sqlite.org": "latest",
-    // `craft` is Pantry's alias for craft-native.org, the runtime the Mac app is
-    // built with. A 0.0.x caret is an exact version, so this names the one in use.
-    craft: "^0.0.499",
     // Uncomment as needed:
     // 'redis.io': '^7.4.1',
     // 'mailpit.axllent.org': '^1.21.8',
