@@ -9,6 +9,7 @@ const root = join(import.meta.dir, '../..')
 type WorkflowStep = { name?: string, run?: string, uses?: string, with?: Record<string, string> }
 const workflow = Bun.YAML.parse(readFileSync(join(root, '.github/workflows/release.yml'), 'utf8')) as {
   on: { push: { tags: string[] }, workflow_dispatch: unknown }
+  concurrency: { group: string, queue: string, 'cancel-in-progress': boolean }
   jobs: {
     ci: { uses: string }
     desktop: { steps: WorkflowStep[] }
@@ -292,6 +293,14 @@ describe('the release gate (#234)', () => {
     const ready = Bun.spawnSync(['/bin/bash', '-c', shell], { env: fullEnv })
     expect(ready.exitCode).toBe(0)
     expect(ready.stdout.toString() + ready.stderr.toString()).toBe('')
+  })
+
+  test('queues approved tags and manual retries on the same stable feed', () => {
+    expect(workflow.concurrency).toEqual({
+      group: 'postline-desktop-stable',
+      queue: 'max',
+      'cancel-in-progress': false,
+    })
   })
 
   test('a failed Pantry or GitHub publication can retry against the original verified artifact', () => {

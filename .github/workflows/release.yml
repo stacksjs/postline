@@ -22,8 +22,10 @@ on:
         required: true
         type: string
 
+# Every tag publishes to the same stable desktop feed and registry package.
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: postline-desktop-stable
+  queue: max
   cancel-in-progress: false
 
 permissions:
