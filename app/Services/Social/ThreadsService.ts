@@ -127,7 +127,7 @@ export class ThreadsService {
     return toPublicAccount(await revokeIdentityRow('threads', identityId))
   }
 
-  async prepareAuthorization(): Promise<{ url: string }> {
+  async prepareAuthorization(): Promise<{ url: string, requestedScopes: string[] }> {
     const cfg = (await this.config())
     if (!cfg.clientId || !cfg.clientSecret) {
       throw new UserFacingError(workspaceText('workspace.networkConsent.addCredentials', { network: 'Threads' }))
@@ -142,10 +142,10 @@ export class ThreadsService {
       scopes: cfg.scopes,
       state: '',
     })
-    return { url }
+    return { url, requestedScopes: cfg.scopes }
   }
 
-  async exchangeAuthorizationCode(code: string, { testOnly }: NetworkOAuthExchangeOptions = {}) {
+  async exchangeAuthorizationCode(code: string, { testOnly, requestedScopes }: NetworkOAuthExchangeOptions = {}) {
     const cfg = (await this.config())
     if (!code) throw new UserFacingError(workspaceNetworkConsentText.missingCode)
 
@@ -169,7 +169,7 @@ export class ThreadsService {
       threadsUserId: account.threadsUserId,
       username: account.username,
       expiresIn: longLived.expiresIn,
-      deleteConsent: cfg.scopes.includes('threads_delete'),
+      deleteConsent: requestedScopes?.includes('threads_delete'),
     })
     return this.publicIdentity(identity)
   }
@@ -331,9 +331,8 @@ export class ThreadsService {
         }
         catch (error) {
           if (explainNetworkError('threads', error, 'delete').kind !== 'permission') throw error
-          // The grant was declined at consent or removed in Meta since. The
-          // next preview asks for a reconnect instead of trying again.
-          await database.updateTable('social_identities').set({ threads_delete_consent: false, updated_at: now() }).where('id', '=', identity.id).execute()
+          // This refusal only describes the credential used for this delete.
+          await saveIdentityTokens(identity, { threads_delete_consent: false, updated_at: now() })
           throw new UserFacingError(workspaceCleanupErrors.threadsDeletePermission)
         }
       },
