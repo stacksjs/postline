@@ -5,7 +5,8 @@
  *
  * Run after `bun run build:frontend`. It measures the gzip size of the
  * page's inline scripts, including inert island setup, and its initial
- * local script assets. It also counts linked and inline stylesheets and
+ * local script assets, including the deferred STX runtime and router (#186).
+ * It also counts linked and inline stylesheets and
  * preloaded fonts, the initial HTML (#187), and the new CSS on workspace
  * navigations (#185).
  * The CI site job uses it to enforce budgets and flag
@@ -25,6 +26,7 @@ const { values: { locale }, positionals: [directory = 'dist'] } = parseArgs({
 const dist = resolve(import.meta.dir, '..', directory)
 const KB = 1024
 export const BUDGETS = { script: 150 * KB, css: 30 * KB, fonts: 60 * KB, navigationCss: 5 * KB }
+const REMOTE_ASSET = /^(?:https?:)?\/\//i
 const SCRIPT_TYPES = new Set(['module', 'text/javascript', 'application/javascript', 'stx/island'])
 
 /** The workspace pages, which carry the app's scripts. */
@@ -34,7 +36,7 @@ const DOCUMENT_NAVIGATION_PAGES = new Set(['login', 'setup', 'settings'])
 
 const gz = (text: string | Uint8Array): number => gzipSync(typeof text === 'string' ? Buffer.from(text) : text).length
 function local(path: string): string | null {
-  if (/^(?:https?:)?\/\//.test(path)) return null
+  if (REMOTE_ASSET.test(path)) return null
   const file = join(dist, path.split(/[?#]/)[0]!)
   return existsSync(file) ? file : null
 }
@@ -53,14 +55,30 @@ for (const page of APP_PAGES) {
   const htmlBytes = Buffer.byteLength(html)
   if (page === 'settings' && htmlBytes >= 30_000)
     failures.push(`settings: HTML is ${htmlBytes} bytes, must be smaller than 30,000 bytes`)
-  if (DOCUMENT_NAVIGATION_PAGES.has(page) && /<script\b[^>]*\sdata-stx-router(?:\s|=|>)/i.test(html))
-    failures.push(`${page}: document navigation should not load the workspace router`)
+  const stxScripts = new Set<string>()
+  new HTMLRewriter().on('script[data-stx-runtime], script[data-stx-router]', {
+    element(element) {
+      const part = element.hasAttribute('data-stx-router') ? 'router' : 'runtime'
+      if (part === 'router' && DOCUMENT_NAVIGATION_PAGES.has(page))
+        failures.push(`${page}: document navigation should not load the workspace router`)
+      const src = element.getAttribute('src')
+      if (!src) {
+        failures.push(`${page}: STX ${part} must load from a built script`)
+        return
+      }
+      const module = element.getAttribute('type')?.trim().toLowerCase() === 'module'
+      if (element.hasAttribute('async') || (!module && !element.hasAttribute('defer')))
+        failures.push(`${page}: STX ${part} must be deferred`)
+      stxScripts.add(src)
+    },
+  }).transform(html)
   if (locale !== undefined) {
     const language = html.match(/<html\b[^>]*\s+lang\s*=\s*["']([^"']+)["']/i)?.[1]
     if (language !== locale) failures.push(`${page}: expected document language ${locale}, found ${language ?? 'none'}`)
   }
 
   let script = 0
+  let stx = 0
   const inlineScripts: string[] = []
   for (const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     const attrs = match[1]!
@@ -69,7 +87,12 @@ for (const page of APP_PAGES) {
     const src = attrs.match(/(?:^|\s)src\s*=\s*["']([^"']+)["']/i)?.[1]
     if (src) {
       const path = local(src)
-      if (path) script += gz(readFileSync(path))
+      if (path) {
+        const bytes = gz(readFileSync(path))
+        script += bytes
+        if (stxScripts.has(src)) stx += bytes
+      }
+      else if (!REMOTE_ASSET.test(src)) failures.push(`${page}: script missing from the build (${src})`)
     }
     else if (match[2]!.trim()) inlineScripts.push(match[2]!)
   }
@@ -113,7 +136,7 @@ for (const page of APP_PAGES) {
     failures.push(`${page}: loads from another origin (${match[2] || match[4]})`)
   }
 
-  rows.push(`${page.padEnd(10)} script ${(script / KB).toFixed(1).padStart(6)} KB   css ${(css / KB).toFixed(1).padStart(5)} KB   fonts ${(fonts / KB).toFixed(1).padStart(5)} KB   HTML ${String(htmlBytes).padStart(6)} B`)
+  rows.push(`${page.padEnd(10)} script ${(script / KB).toFixed(1).padStart(6)} KB   STX ${(stx / KB).toFixed(1).padStart(5)} KB   css ${(css / KB).toFixed(1).padStart(5)} KB   fonts ${(fonts / KB).toFixed(1).padStart(5)} KB   HTML ${String(htmlBytes).padStart(6)} B`)
   const limit = BUDGETS
   if (script > limit.script) failures.push(`${page}: scripts ${(script / KB).toFixed(1)} KB gzipped, budget ${limit.script / KB} KB`)
   if (css > limit.css) failures.push(`${page}: CSS ${(css / KB).toFixed(1)} KB gzipped, budget ${limit.css / KB} KB`)

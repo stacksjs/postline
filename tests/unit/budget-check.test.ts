@@ -1,0 +1,45 @@
+import { expect, test } from 'bun:test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import process from 'node:process'
+
+const script = join(import.meta.dir, '../../scripts/budget-check.ts')
+const pages = ['composer', 'queue', 'timeline', 'analytics', 'campaigns', 'listening', 'inbox', 'activity', 'writing', 'settings', 'login', 'setup']
+
+function checkBudget(tags: string): { code: number, output: string } {
+  const directory = mkdtempSync(join(tmpdir(), 'postline-budget-'))
+  try {
+    writeFileSync(join(directory, 'runtime.js'), 'console.log("runtime")')
+    for (const page of pages)
+      writeFileSync(join(directory, page + '.html'), page === 'composer' ? `<html><head>${tags}</head></html>` : '<html></html>')
+    const result = Bun.spawnSync([process.execPath, '--no-env-file', script, directory], { cwd: directory })
+    return { code: result.exitCode, output: result.stdout.toString() + result.stderr.toString() }
+  }
+  finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+}
+
+test('accepts an external deferred STX runtime', () => {
+  const result = checkBudget('<script data-stx-runtime src="/runtime.js" defer></script>')
+  expect(result.code).toBe(0)
+})
+
+test('rejects a script absent from the built output', () => {
+  const result = checkBudget('<script src="/absent.js"></script>')
+  expect(result.code).toBe(1)
+  expect(result.output).toContain('composer: script missing from the build (/absent.js)')
+})
+
+test('rejects a parser-blocking runtime, an async router, and an inline runtime', () => {
+  const result = checkBudget([
+    '<script data-stx-runtime src="/runtime.js"></script>',
+    '<script data-stx-router src="/runtime.js" async defer></script>',
+    '<script data-stx-runtime>console.log("inline")</script>',
+  ].join(''))
+  expect(result.code).toBe(1)
+  expect(result.output).toContain('composer: STX runtime must be deferred')
+  expect(result.output).toContain('composer: STX router must be deferred')
+  expect(result.output).toContain('composer: STX runtime must load from a built script')
+})
