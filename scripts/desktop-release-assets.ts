@@ -79,7 +79,7 @@ if (plistMinimum.exitCode !== 0 || !/^\d+(?:\.\d+){0,2}$/.test(minimum))
   throw new Error('The built app needs a valid minimum macOS version.')
 for (const name of ['Postline', 'craft-runtime']) {
   const executable = join(app, 'Contents', 'MacOS', name)
-  verifyDeploymentTarget(executable, minimum, ['/usr/bin/vtool', '-show-build', executable])
+  verifyDeploymentTarget(executable, minimum, ['/usr/bin/vtool', '-arch', 'arm64', '-show-build', executable])
 }
 
 await run('Verify the app signature', ['codesign', '--verify', '--deep', '--strict', app])
