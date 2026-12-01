@@ -31,50 +31,54 @@ export const errorStateText = workspaceErrorStateText
           <span class="px-2.5 py-1 font-semibold text-info text-xs bg-info-soft border border-info-line rounded-full">Bluesky</span>
         </div>
         <div class="grid">
-          <WorkspaceListSkeleton :show="busy()" label="{{ timelineText.loadingTimeline }}" />
-          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="feedError()" title="{{ timelineText.loadError }}" :message="feedError()" @retry="retryWorkspaceRequest(timelineResults.current, refresh)" />
-          <EmptyState :show="showEmpty() && !busy()" variant="bare" title="{{ timelineText.emptyFeed }}" description="{{ timelineText.emptyDescription }}">
-            <Button variant="secondary" size="sm" @click="refresh()">{{ timelineText.refresh }}</Button>
-          </EmptyState>
-          <EmptyState :show="notConnected() && !busy() && !feedError()" variant="bare" title="{{ timelineText.connectBluesky }}">
-            <a class="text-info text-ui underline" href="/settings?pane=channels" data-stx-link data-no-router>{{ timelineText.openChannels }}</a>
-          </EmptyState>
+          <WorkspaceListSkeleton :show="busy() || !loaded()" label="{{ timelineText.loadingTimeline }}" />
+          <WorkspaceDeferredContent name="timeline-state" :active="!busy() && (Boolean(feedError()) || showEmpty() || notConnected())">
+            <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="feedError()" title="{{ timelineText.loadError }}" :message="feedError()" @retry="retryWorkspaceRequest(timelineResults.current, refresh)" />
+            <EmptyState :show="showEmpty() && !busy()" variant="bare" title="{{ timelineText.emptyFeed }}" description="{{ timelineText.emptyDescription }}">
+              <Button variant="secondary" size="sm" @click="refresh()">{{ timelineText.refresh }}</Button>
+            </EmptyState>
+            <EmptyState :show="notConnected() && !busy() && !feedError()" variant="bare" title="{{ timelineText.connectBluesky }}">
+              <a class="text-info text-ui underline" href="/settings?pane=channels" data-stx-link data-no-router>{{ timelineText.openChannels }}</a>
+            </EmptyState>
+          </WorkspaceDeferredContent>
 
-          <article class="grid px-4 py-3.5 hover:bg-hover border-b border-line last:border-b-0 transition-colors" x-for="item in items()">
-            <div class="grid gap-3 grid-cols-[2.75rem_minmax(0,1fr)] items-start">
-              <a class="grid overflow-hidden place-items-center h-11 w-11 font-semibold text-info text-ui bg-info-soft border border-line rounded-full" :href="profileUrl(item.handle)" target="_blank" rel="noopener noreferrer" data-timeline-avatar :aria-label="item.name">
-                <Avatar :src="item.avatar" :name="item.name" :handle="item.handle" />
-              </a>
-              <div class="grid gap-2 min-w-0">
-                <div class="flex gap-2 items-start justify-between">
-                  <div class="grid gap-0.5 min-w-0">
-                    <div class="flex flex-wrap gap-x-1.5 gap-y-0.5 items-baseline min-w-0">
-                      <a class="break-words font-semibold text-ink text-sm hover:underline" :href="profileUrl(item.handle)" target="_blank" rel="noopener noreferrer">{{ item.name }}</a>
-                      <a class="break-all text-muted text-ui hover:underline" :href="profileUrl(item.handle)" target="_blank" rel="noopener noreferrer">@{{ item.handle }}</a>
-                      <span class="text-muted text-ui">·</span>
-                      <time class="text-muted text-ui" :datetime="item.postedAt">{{ item.relativeTime }}</time>
+          <WorkspaceDeferredContent name="timeline-posts" revealAfterLoad :active="items().length > 0">
+            <article class="grid px-4 py-3.5 hover:bg-hover border-b border-line last:border-b-0 transition-colors" x-for="item in items()">
+              <div class="grid gap-3 grid-cols-[2.75rem_minmax(0,1fr)] items-start">
+                <a class="grid overflow-hidden place-items-center h-11 w-11 font-semibold text-info text-ui bg-info-soft border border-line rounded-full" :href="profileUrl(item.handle)" target="_blank" rel="noopener noreferrer" data-timeline-avatar :aria-label="item.name">
+                  <Avatar :src="item.avatar" :name="item.name" :handle="item.handle" />
+                </a>
+                <div class="grid gap-2 min-w-0">
+                  <div class="flex gap-2 items-start justify-between">
+                    <div class="grid gap-0.5 min-w-0">
+                      <div class="flex flex-wrap gap-x-1.5 gap-y-0.5 items-baseline min-w-0">
+                        <a class="break-words font-semibold text-ink text-sm hover:underline" :href="profileUrl(item.handle)" target="_blank" rel="noopener noreferrer">{{ item.name }}</a>
+                        <a class="break-all text-muted text-ui hover:underline" :href="profileUrl(item.handle)" target="_blank" rel="noopener noreferrer">@{{ item.handle }}</a>
+                        <span class="text-muted text-ui">·</span>
+                        <time class="text-muted text-ui" :datetime="item.postedAt">{{ item.relativeTime }}</time>
+                      </div>
+                      <span class="font-semibold text-info text-xs tracking-wider uppercase">Bluesky</span>
                     </div>
-                    <span class="font-semibold text-info text-xs tracking-wider uppercase">Bluesky</span>
+                    <a class="inline-flex items-center justify-center shrink-0 h-8 w-8 text-muted hover:text-ink hover:bg-panel-2 rounded-lg transition-colors" :href="item.url" target="_blank" rel="noopener noreferrer" aria-label="{{ timelineText.openPost }}" title="{{ timelineText.openOnBluesky }}">
+                      <span class="h-4 w-4 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span>
+                    </a>
                   </div>
-                  <a class="inline-flex items-center justify-center shrink-0 h-8 w-8 text-muted hover:text-ink hover:bg-panel-2 rounded-lg transition-colors" :href="item.url" target="_blank" rel="noopener noreferrer" aria-label="{{ timelineText.openPost }}" title="{{ timelineText.openOnBluesky }}">
-                    <span class="h-4 w-4 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span>
-                  </a>
-                </div>
-                <p class="m-0 break-words text-base text-body whitespace-pre-wrap" data-timeline-copy><template x-for="part in item.body"><a class="break-all text-info underline-offset-2 hover:underline" x-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer" :text="part.text"></a><span x-else :text="part.text"></span></template></p>
-                <div class="flex flex-wrap gap-x-4 gap-y-1 items-center">
-                  <a class="inline-flex gap-1.5 items-center px-1.5 py-1 font-semibold text-muted text-xs hover:text-info hover:bg-info-soft rounded-lg transition-colors" :href="item.url" target="_blank" rel="noopener noreferrer">
-                    <span class="h-4 w-4 i-hugeicons-comment-02" aria-hidden="true"></span><span>{{ item.replies }}</span><span class="sr-only"> {{ timelineText.replies }}</span>
-                  </a>
-                  <span class="inline-flex gap-1.5 items-center px-1.5 py-1 font-semibold text-muted text-xs rounded-lg">
-                    <span class="h-4 w-4 i-hugeicons-repeat" aria-hidden="true"></span><span>{{ item.reposts }}</span><span class="sr-only"> {{ timelineText.reposts }}</span>
-                  </span>
-                  <span class="inline-flex gap-1.5 items-center px-1.5 py-1 font-semibold text-muted text-xs rounded-lg">
-                    <span class="h-4 w-4 i-hugeicons-favourite" aria-hidden="true"></span><span>{{ item.likes }}</span><span class="sr-only"> {{ timelineText.likes }}</span>
-                  </span>
+                  <p class="m-0 break-words text-base text-body whitespace-pre-wrap" data-timeline-copy><template x-for="part in item.body"><a class="break-all text-info underline-offset-2 hover:underline" x-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer" :text="part.text"></a><span x-else :text="part.text"></span></template></p>
+                  <div class="flex flex-wrap gap-x-4 gap-y-1 items-center">
+                    <a class="inline-flex gap-1.5 items-center px-1.5 py-1 font-semibold text-muted text-xs hover:text-info hover:bg-info-soft rounded-lg transition-colors" :href="item.url" target="_blank" rel="noopener noreferrer">
+                      <span class="h-4 w-4 i-hugeicons-comment-02" aria-hidden="true"></span><span>{{ item.replies }}</span><span class="sr-only"> {{ timelineText.replies }}</span>
+                    </a>
+                    <span class="inline-flex gap-1.5 items-center px-1.5 py-1 font-semibold text-muted text-xs rounded-lg">
+                      <span class="h-4 w-4 i-hugeicons-repeat" aria-hidden="true"></span><span>{{ item.reposts }}</span><span class="sr-only"> {{ timelineText.reposts }}</span>
+                    </span>
+                    <span class="inline-flex gap-1.5 items-center px-1.5 py-1 font-semibold text-muted text-xs rounded-lg">
+                      <span class="h-4 w-4 i-hugeicons-favourite" aria-hidden="true"></span><span>{{ item.likes }}</span><span class="sr-only"> {{ timelineText.likes }}</span>
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
-          </article>
+            </article>
+          </WorkspaceDeferredContent>
         </div>
       </Card>
     </section>

@@ -826,6 +826,7 @@ async function checkNetworkComponents(cdp: Cdp): Promise<void> {
     const publishGate = new Promise(resolve => { window.finishPublish = resolve })
     const timelineGate = new Promise(resolve => { window.finishTimelineRefresh = resolve })
     let timelineLoads = 0
+    window.timelineFragments = []
     let inboxUnread = 3
     const conversations = [
       { id: 1, provider: 'bluesky', participantName: 'Alice Example', participantHandle: 'alice.example', lastMessageAt: postedAt, lastMessagePreview: 'Hello' },
@@ -836,6 +837,8 @@ async function checkNetworkComponents(cdp: Cdp): Promise<void> {
     window.fetch = (input, options) => {
       const request = new Request(input, options)
       const path = new URL(request.url).pathname
+      const fragment = request.headers.get('X-STX-Deferred-Fragment')
+      if (fragment?.startsWith('timeline-')) window.timelineFragments.push(fragment)
       if (path === '/api/postline/bootstrap') return actualFetch(input, options).then(async response => {
         if (!response.ok) return response
         const payload = await response.json()
@@ -911,6 +914,8 @@ async function checkNetworkComponents(cdp: Cdp): Promise<void> {
     await evaluate(cdp, 'window.finishTimelineRefresh()')
     await waitUntil('Timeline refresh is available again when the request finishes', () => evaluate<boolean>(cdp, `
       !${refresh}.disabled && ${refresh}.getAttribute('aria-busy') === 'false' && ${refresh}.innerText.trim() === 'Refresh'`), 5_000)
+    if (production && !await evaluate<boolean>(cdp, `window.timelineFragments.join() === 'timeline-posts'`))
+      throw new Error('A populated Timeline should request its posts panel once across refreshes.')
 
     await auditPage(`${site}/composer`, { cdp })
     const target = `document.querySelector('[data-provider-toggle="bluesky:101"]')`
@@ -5620,6 +5625,13 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       data: { events: [], jobs: [], nextCursor: null },
     },
     {
+      route: 'timeline', path: '/api/postline/bluesky/timeline', fragments: ['timeline-posts'],
+      stateFragment: 'timeline-state',
+      title: spanishWorkspace ? 'Aún no hay publicaciones en tu cronología' : 'No posts in your feed yet',
+      loading: spanishWorkspace ? 'Cargando cronología' : 'Loading timeline',
+      data: { connected: true, items: [] },
+    },
+    {
       route: 'listening', path: '/api/postline/listening',
       fragments: ['listening-watches', 'listening-mentions', 'listening-clear-watch', 'listening-delete-watch'],
       stateFragment: 'listening-inbox-state',
@@ -5635,6 +5647,7 @@ async function checkListStates(cdp: Cdp): Promise<void> {
   for (const view of views) {
     const queue = view.route === 'queue'
     const activity = view.route === 'activity'
+    const timeline = view.route === 'timeline'
     const fragments = view.fragments ?? []
     const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
       const actualFetch = window.fetch.bind(window)
@@ -5663,6 +5676,8 @@ async function checkListStates(cdp: Cdp): Promise<void> {
             jobs: [], nextCursor: older ? null : 3,
           } })
         }
+        if (${timeline} && reads > 2)
+          return Response.json({ ok: true, data: { connected: false, items: [] } })
         return Response.json({ ok: true, data: ${JSON.stringify(view.data)} })
       }
     ` })
@@ -5728,6 +5743,14 @@ async function checkListStates(cdp: Cdp): Promise<void> {
             && !${button(older)}?.getClientRects().length`), 5_000)
         if (production && !await evaluate<boolean>(cdp, 'window.resultFragmentReads === 1'))
           throw new Error('Activity requested the populated panel more than once.')
+      }
+      if (timeline) {
+        const connect = spanishWorkspace ? 'Conecta Bluesky para ver tu cronología' : 'Connect Bluesky to see your timeline'
+        await evaluate(cdp, `document.querySelector('[data-timeline-refresh]').click()`)
+        await waitUntil('Timeline shows the connection link when there is no account', () => evaluate<boolean>(cdp, `
+          Array.from(document.querySelectorAll('${container} [data-stx-empty-state]')).some(panel =>
+            panel.getClientRects().length && panel.textContent.includes(${JSON.stringify(connect)})
+              && panel.querySelector('a')?.getAttribute('href') === '/settings?pane=channels')`), 5_000)
       }
     }
     finally {
