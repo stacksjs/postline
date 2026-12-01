@@ -409,6 +409,7 @@ export const errorStateText = workspaceErrorStateText
     const searchText = state('')
     const activeSearch = state('')
     const queueRequest = state(0)
+    let restoredPendingRemovals = false
     /** The cursor for the next page of older posts; 0 when there are none. */
     const nextCursor = state(0)
     const loadingMore = state(false)
@@ -711,8 +712,10 @@ export const errorStateText = workspaceErrorStateText
     })
 
     const setView = (next: 'calendar' | 'list') => {
-      if (next !== view()) closeSelection()
+      if (next === view()) return
+      closeSelection()
       view.set(next)
+      if (next === 'list' && !loaded() && !readingQueue()) void refresh()
     }
 
     function shiftCalendar(by: number) {
@@ -737,6 +740,7 @@ export const errorStateText = workspaceErrorStateText
       const { signal } = controller
       const { start, days } = calRange()
       const query = new URLSearchParams({ calendar_from: utcKey(start), calendar_to: utcKey(calendarDay(start, days)), limit: '200' })
+      if (!restoredPendingRemovals) query.set('include_undo', '1')
       const posts: QueueApiItem[] = []
       calendarBusy.set(true)
       calendarError.set('')
@@ -745,8 +749,11 @@ export const errorStateText = workspaceErrorStateText
         let before: number | null
         do {
           const { data } = await requestJson(`/api/postline/queue?${query}`, { signal, cache: 'no-store' }, queueCopy.calendarRequestError)
+          if (signal.aborted) return
+          restorePendingRemovals(data.removals)
           posts.push(...data.items)
           before = data.nextCursor
+          query.delete('include_undo')
           if (before) query.set('before', String(before))
         } while (before && !signal.aborted)
         if (!signal.aborted) calendarItems.set(posts)
@@ -828,7 +835,7 @@ export const errorStateText = workspaceErrorStateText
       return payload.data
     }
 
-    const refresh = async (includeUndo = false) => {
+    const refresh = async () => {
       const request = queueRequest() + 1
       queueRequest.set(request)
       readingQueue.set(true)
@@ -838,11 +845,11 @@ export const errorStateText = workspaceErrorStateText
         // does not throw away the older pages the owner had loaded.
         const page = await fetchQueuePage({
           limit: String(Math.max(50, items().length)),
-          ...(includeUndo ? { include_undo: '1' } : {}),
+          ...(!restoredPendingRemovals ? { include_undo: '1' } : {}),
         })
         if (request !== queueRequest()) return
         items.set(page.items || [])
-        if (includeUndo) for (const removal of page.removals ?? []) showRemoval(removal)
+        restorePendingRemovals(page.removals)
         nextCursor.set(page.nextCursor || 0)
         loadError.set('')
       }
@@ -863,6 +870,13 @@ export const errorStateText = workspaceErrorStateText
       }
     }
 
+    function invalidateListRead() {
+      queueRequest.update(value => value + 1)
+      readingQueue.set(false)
+      loadingMore.set(false)
+      loaded.set(false)
+    }
+
     function searchPosts() {
       const term = searchText().trim()
       if (activeSearch() !== term) {
@@ -873,7 +887,8 @@ export const errorStateText = workspaceErrorStateText
         items.set([])
         nextCursor.set(0)
       }
-      void refresh()
+      if (listVisible()) void refresh()
+      else invalidateListRead()
     }
 
     function clearSearch() {
@@ -1148,6 +1163,12 @@ export const errorStateText = workspaceErrorStateText
       })
     }
 
+    function restorePendingRemovals(removals?: QueueRemovalReceipt[]) {
+      if (restoredPendingRemovals || !removals) return
+      restoredPendingRemovals = true
+      for (const removal of removals) showRemoval(removal)
+    }
+
     async function undoRemoval(token: string) {
       try {
         const { data } = await requestJson('/api/postline/queue/undo-delete', { method: 'POST', body: JSON.stringify({ token }) })
@@ -1156,8 +1177,11 @@ export const errorStateText = workspaceErrorStateText
       catch (error) {
         showNotification({ title: queueCopy.undoFailed, message: error instanceof Error ? error.message : String(error), tone: 'error' })
       }
-      await refresh()
-      if (view() === 'calendar' && !activeSearch()) await loadCalendar()
+      if (listVisible()) await refresh()
+      else {
+        invalidateListRead()
+        await loadCalendar()
+      }
     }
 
     async function deletePosts(ids: number[]) {
@@ -1193,7 +1217,7 @@ export const errorStateText = workspaceErrorStateText
 
     onMount(() => {
       void loadZone()
-      void refresh(true)
+      if (listVisible()) void refresh()
       void refreshScheduler()
       void refreshAlerts()
     })

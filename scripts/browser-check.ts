@@ -4221,34 +4221,36 @@ async function checkQueueCalendar(cdp: Cdp): Promise<void> {
       text: 'Move this calendar post', providers: 'bluesky', scheduled_at: from + ' 15:00:00',
     }) })
     if (!response.ok) throw new Error('Could not schedule the calendar fixture.')
+    const pending = await fetch('/api/postline/queue', { method: 'POST', body: new URLSearchParams({
+      text: 'Restore this calendar post', providers: 'bluesky', scheduled_at: from + ' 16:00:00',
+    }) })
+    if (!pending.ok) throw new Error('Could not schedule the Calendar Undo fixture.')
+    const { data: { postId } } = await pending.json()
+    const removal = await fetch('/api/postline/queue/delete', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [postId] }),
+    })
+    if (!removal.ok) throw new Error('Could not remove the Calendar Undo fixture.')
     return { id: (await response.json()).data.postId, from, to }
   })()`)
   const savedView = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     localStorage.setItem('postline.queue.view.v2', JSON.stringify('calendar'))
     localStorage.setItem('postline.queue.tab', JSON.stringify('scheduled'))
     window.queueListRequests = 0
+    window.queueListDataRequests = 0
     const read = window.fetch.bind(window)
     window.fetch = async (input, options) => {
       if (new Headers(options?.headers).get('X-STX-Deferred-Fragment') === 'queue-list-results') window.queueListRequests++
       const url = new URL(input instanceof Request ? input.url : input, location.href)
       if (url.pathname === '/api/postline/queue' && url.searchParams.has('calendar_from') && !window.allowCalendarRead)
         return Response.json({ ok: false, error: 'Temporary calendar failure' }, { status: 503 })
-      const result = await read(input, options)
-      if (url.pathname === '/api/postline/queue' && !url.searchParams.has('calendar_from') && result.ok) {
-        const json = result.json.bind(result)
-        result.json = async () => {
-          const payload = await json()
-          window.calendarListDataRead = true
-          return payload
-        }
-      }
-      return result
+      if (url.pathname === '/api/postline/queue' && !url.searchParams.has('calendar_from') && (options?.method ?? 'GET') === 'GET')
+        window.queueListDataRequests++
+      return read(input, options)
     }
   ` })
   try {
     await auditPage(`${site}/queue`, { cdp })
     if (production) {
-      await waitUntil('Restoring Calendar reads Queue data', () => evaluate<boolean>(cdp, 'window.calendarListDataRead === true'), 5_000)
       if (!await evaluate<boolean>(cdp, `window.queueListRequests === 0
         && document.querySelector('[data-stx-fragment="request:queue-list-results"]')?.childNodes.length === 0`))
         fail('queue', 'calendar', 'restoring Calendar requested the hidden list results')
@@ -4267,6 +4269,23 @@ async function checkQueueCalendar(cdp: Cdp): Promise<void> {
   await waitUntil('Calendar retry restores the dates and retains focus in the calendar', () => evaluate<boolean>(cdp, `
     !${calendarError}?.getClientRects().length && ${calendar}.querySelector('[data-calendar-date]')
       && document.activeElement === ${calendar}`), 5_000)
+
+  const undo = "document.querySelector('#stx-toast-container button[data-stx-toast-action]')"
+  await waitUntil('Calendar restores the pending Undo notice', () => evaluate<boolean>(cdp, `${undo}?.textContent === 'Undo'`), 5_000)
+  await evaluate(cdp, `${undo}.click()`)
+  await waitUntil('Undo restores the post from the Calendar view', () => evaluate<boolean>(cdp, `
+    document.querySelector('#stx-toast-container')?.textContent.includes('Post restored to the queue.')
+  `), 5_000)
+  if (!await evaluate<boolean>(cdp, 'window.queueListDataRequests === 0'))
+    fail('queue', 'calendar', 'opening Calendar or undoing a removal requested the hidden list data')
+
+  const viewButton = (label: string) => `[...document.querySelectorAll('[aria-label="Queue view"] button')].find(button => button.textContent.trim() === ${JSON.stringify(label)})`
+  await evaluate(cdp, `${viewButton('List')}.click()`)
+  await waitUntil('Opening List fetches its data once and shows the restored post', () => evaluate<boolean>(cdp, `
+    window.queueListDataRequests === 1
+      && document.getElementById('queue-results')?.innerText.includes('Restore this calendar post')
+  `), 5_000)
+  await evaluate(cdp, `${viewButton('Calendar')}.click()`)
 
   const week = `[...document.querySelectorAll('[aria-label="Calendar period"] button')].find(button => button.textContent === 'Week')`
   await waitUntil('The Calendar period controls', () => evaluate<boolean>(cdp, `Boolean(${week}?.getClientRects().length)`), 5_000)
@@ -5690,17 +5709,21 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       const failedRead = new Promise(resolve => { window.failListLoad = resolve })
       const heldRetry = new Promise(resolve => { window.releaseListRetry = resolve })
       let reads = 0
+      let interceptReads = true
       window.listRetryStarted = false
       window.resultFragmentReads = 0
       window.restoreListFetch = () => {
-        window.fetch = actualFetch
+        interceptReads = false
         delete window.restoreListFetch
       }
       window.fetch = async (input, options) => {
+        if (!interceptReads) return actualFetch(input, options)
         const fragment = new Headers(options?.headers).get('X-STX-Deferred-Fragment')
         if (${JSON.stringify(fragments)}.includes(fragment)) window.resultFragmentReads++
         const url = new URL(input instanceof Request ? input.url : input, location.href)
-        if (url.pathname !== ${JSON.stringify(view.path)} || url.searchParams.has('calendar_from')) return actualFetch(input, options)
+        const method = options?.method ?? (input instanceof Request ? input.method : 'GET')
+        if (method !== 'GET' || url.pathname !== ${JSON.stringify(view.path)} || url.searchParams.has('calendar_from'))
+          return actualFetch(input, options)
         if (++reads === 1) {
           await failedRead
           return Response.json({ ok: false, error: 'Temporary list failure' }, { status: 503 })
