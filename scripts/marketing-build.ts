@@ -40,7 +40,9 @@ function page(entry: MarketingEntry, kind: 'feature' | 'use-case', siblings: Mar
 <script server>
 import { marketingHead } from '../../../app/Support/Marketing/head'
 
-useHead(marketingHead('${base}/${entry.slug}', '/images/og/${kind}-${entry.slug}.png'))
+const marketingPath = '${base}/${entry.slug}'
+
+useHead(marketingHead(marketingPath, '/images/og/${kind}-${entry.slug}.png'))
 </script>
 
 @section('content')
@@ -117,7 +119,9 @@ function indexPage(kind: 'feature' | 'use-case', entries: MarketingEntry[]): str
 <script server>
 import { marketingHead } from '../../../app/Support/Marketing/head'
 
-useHead(marketingHead('${base}', '/images/og/${kind}-index.png'))
+const marketingPath = '${base}'
+
+useHead(marketingHead(marketingPath, '/images/og/${kind}-index.png'))
 </script>
 
 @section('content')
