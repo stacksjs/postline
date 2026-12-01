@@ -4593,8 +4593,10 @@ async function checkDraftFeeds(cdp: Cdp): Promise<void> {
 }
 
 async function checkTrackedLinks(cdp: Cdp): Promise<void> {
-  await auditPage(`${site}/analytics`, { cdp })
+  const links = "document.querySelector('[data-tracked-links]')"
   const form = "document.querySelector('[data-tracked-link-form]')"
+  await auditPage(`${site}/analytics`, { cdp })
+  await evaluate(cdp, `${links}.scrollIntoView()`)
   const result = "document.querySelector('[data-tracked-link-result]')"
   await waitUntil('Tracking can build a tagged URL on a local install', () => evaluate<boolean>(cdp, `
     ${form}?.textContent.includes('Short links need a public HTTPS Postline server.')
@@ -4612,13 +4614,16 @@ async function checkTrackedLinks(cdp: Cdp): Promise<void> {
 
   const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', { source: `
     const send = window.fetch.bind(window)
-    const tracked = { creates: [], disables: [] }
+    const tracked = { reads: 0, creates: [], disables: [] }
     window.testTrackedLinks = tracked
     const response = data => Response.json({ ok: true, data })
     window.fetch = async (input, options) => {
       const url = new URL(input instanceof Request ? input.url : input, location.href)
       if (url.pathname === '/api/postline/analytics/links') {
-        if (options?.method !== 'POST') return response({ enabled: true, links: [] })
+        if (options?.method !== 'POST') {
+          tracked.reads++
+          return response({ enabled: true, links: [] })
+        }
         const fields = JSON.parse(options.body)
         tracked.creates.push(fields)
         await new Promise(resolve => { tracked.finishCreate = resolve })
@@ -4641,9 +4646,18 @@ async function checkTrackedLinks(cdp: Cdp): Promise<void> {
   const disable = `document.querySelector('button[aria-label="Disable Test link"]')`
   const copy = `document.querySelector('button[aria-label="Copy short link for Test link"]')`
   try {
+    if (production)
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 96, deviceScaleFactor: 1, mobile: false })
     await auditPage(`${site}/analytics`, { cdp })
+    if (production) {
+      if (!await evaluate<boolean>(cdp, `
+        ${links}?.getBoundingClientRect().top > innerHeight + 160 && !${form} && window.testTrackedLinks.reads === 0
+      `)) throw new Error('Analytics loaded tracked-link controls or data before the panel came into view.')
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false })
+    }
+    await evaluate(cdp, `${links}.scrollIntoView()`)
     await waitUntil('The short-link action is available on a public workspace', () => evaluate<boolean>(cdp, `
-      Boolean(${shorten}?.getClientRects().length && !${shorten}.disabled)
+      Boolean(${shorten}?.getClientRects().length && !${shorten}.disabled && window.testTrackedLinks.reads === 1)
     `), 5_000)
     await evaluate(cdp, `${shorten}.focus()`)
     await pressKey(cdp, 'Enter', 13)
@@ -4697,6 +4711,7 @@ async function checkTrackedLinks(cdp: Cdp): Promise<void> {
     `), 5_000)
   }
   finally {
+    if (production) await cdp.send('Emulation.clearDeviceMetricsOverride')
     await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier })
     await auditPage(`${site}/analytics`, { cdp })
   }
@@ -5619,6 +5634,7 @@ async function checkListStates(cdp: Cdp): Promise<void> {
     },
     {
       route: 'analytics', path: '/api/postline/analytics', fragments: ['analytics-results'],
+      stateFragment: 'analytics-state',
       title: spanishWorkspace ? 'Sin actividad de publicación en los últimos 30 días' : 'No publishing activity in the last 30 days',
       loading: spanishWorkspace ? 'Cargando estadísticas' : 'Loading analytics',
       data: { stats: { minSample: 3 }, totalPosts: 0, series: [], channelMix: [], windows: [], posts: [], page: 1, pageCount: 0 },
@@ -6354,6 +6370,10 @@ async function checkSpanishAnalytics(cdp: Cdp): Promise<void> {
   }
 
   const links = `${analytics}.querySelector('[data-tracked-links]')`
+  await evaluate(cdp, `${links}.scrollIntoView()`)
+  await waitUntil('The Spanish tracked-link form loads in view', () => evaluate<boolean>(cdp, `
+    Boolean(${links}.querySelector('input[name=destination]')?.getClientRects().length)
+  `), 5_000)
   await evaluate(cdp, `${links}.querySelector('input[name=destination]').focus()`)
   await cdp.send('Input.insertText', { text: 'ftp://example.org/articulo' })
   await pressKey(cdp, 'Enter', 13)

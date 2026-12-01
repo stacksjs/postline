@@ -1,10 +1,11 @@
 @extends('layouts/app')
 
 <script server cache>
-import { workspaceAnalyticsText, workspaceErrorStateText, workspaceLocale } from '../../app/Support/Localization/workspace'
+import { workspaceAnalyticsLinksText, workspaceAnalyticsText, workspaceErrorStateText, workspaceLocale } from '../../app/Support/Localization/workspace'
 
 export const analyticsLocale = workspaceLocale
 export const analyticsText = workspaceAnalyticsText
+export const linkToolsText = workspaceAnalyticsLinksText
 export const analyticsClient = { locale: workspaceLocale, messages: workspaceAnalyticsText }
 export const errorStateText = workspaceErrorStateText
 </script>
@@ -26,10 +27,12 @@ export const errorStateText = workspaceErrorStateText
     </WorkspacePageHeader>
 
     <WorkspaceListSkeleton :show="loading()" label="{{ analyticsText.loading }}" />
-    <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="!loading() && error()" title="{{ analyticsText.loadFailed }}" :message="error()" @retry="retryWorkspaceRequest(analyticsPage.current, () => loadAnalytics(page()))" />
-    <EmptyState :show="!loading() && !error() && total() === 0" :title="words.t('empty', { days: days() })" description="{{ analyticsText.emptyDescription }}">
-      <StxLink class="text-info text-ui underline" to="/composer">{{ analyticsText.write }}</StxLink>
-    </EmptyState>
+    <WorkspaceDeferredContent name="analytics-state" :active="!loading() && (Boolean(error()) || showEmpty())">
+      <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="!loading() && error()" title="{{ analyticsText.loadFailed }}" :message="error()" @retry="retryWorkspaceRequest(analyticsPage.current, () => loadAnalytics(page()))" />
+      <EmptyState :show="showEmpty()" :title="words.t('empty', { days: days() })" description="{{ analyticsText.emptyDescription }}">
+        <StxLink class="text-info text-ui underline" to="/composer">{{ analyticsText.write }}</StxLink>
+      </EmptyState>
+    </WorkspaceDeferredContent>
 
     <div class="min-w-0" ref="resultsRegion" x-cloak x-show="showResults()">
       <WorkspaceDeferredContent name="analytics-results" :active="showResults()" @loaded="onResultsLoaded($event)">
@@ -172,7 +175,15 @@ export const errorStateText = workspaceErrorStateText
         </div>
       </WorkspaceDeferredContent>
     </div>
-    <TrackedLinks />
+    <section class="grid gap-4 p-4 min-w-0 bg-panel border border-line rounded-2xl" aria-labelledby="tracked-links-title" ref="linkTools" data-tracked-links>
+      <div>
+        <h2 class="m-0 font-semibold text-base text-ink" id="tracked-links-title">{{ linkToolsText.title }}</h2>
+        <p class="m-0 mt-1 text-muted text-ui">{{ linkToolsText.description }}</p>
+      </div>
+      <WorkspaceDeferredContent name="analytics-link-tools" :active="showLinkTools()" revealAfterLoad>
+        <TrackedLinks />
+      </WorkspaceDeferredContent>
+    </section>
   </section>
 
   <script client>
@@ -195,6 +206,8 @@ export const errorStateText = workspaceErrorStateText
 
     const analyticsPage = useRef<HTMLElement>('analyticsPage')
     const resultsRegion = useRef<HTMLElement>('resultsRegion')
+    const linkTools = useRef<HTMLElement>('linkTools')
+    const showLinkTools = state(false)
     const data = state<AnalyticsPayload | null>(null)
     const days = state(30)
     const page = state(1)
@@ -218,6 +231,7 @@ export const errorStateText = workspaceErrorStateText
       ? { ...day, label: formatPostDate(day.date, locale, day.label) }
       : day))
     const enoughDays = derived(() => series().filter(point => point.value > 0).length >= 2)
+    const showEmpty = derived(() => !loading() && !error() && total() === 0)
     const showResults = derived(() => !loading() && !error() && total() > 0)
     const posts = derived(() => data()?.posts ?? [])
     const windows = derived(() => data()?.windows ?? [])
@@ -375,7 +389,19 @@ export const errorStateText = workspaceErrorStateText
       }
     }
 
-    onMount(() => { void loadAnalytics(1) })
+    onMount(() => {
+      void loadAnalytics(1)
+      if (typeof IntersectionObserver === 'undefined') {
+        showLinkTools.set(true)
+        return
+      }
+      const observer = useIntersectionObserver(
+        () => linkTools.current,
+        (entry) => { if (entry.isIntersecting) showLinkTools.set(true) },
+        { once: true, rootMargin: '160px 0px' },
+      )
+      onDestroy(() => observer.stop())
+    })
     onUnmounted(() => {
       xRead?.abort()
       request?.abort()

@@ -98,12 +98,7 @@ async function disable(link: LinkRow) {
 onMount(load)
 </script>
 
-<section class="grid gap-4 p-4 min-w-0 bg-panel border border-line rounded-2xl" aria-labelledby="tracked-links-title" data-tracked-links>
-  <div>
-    <h2 class="m-0 font-semibold text-base text-ink" id="tracked-links-title">{{ analyticsLinksText.title }}</h2>
-    <p class="m-0 mt-1 text-muted text-ui">{{ analyticsLinksText.description }}</p>
-  </div>
-
+<div class="grid gap-4 min-w-0">
   <form class="grid gap-3 text-ui" ref="linkForm" @submit.prevent="submitTagged" data-tracked-link-form>
     <fieldset class="grid gap-3 m-0 p-0 min-w-0 border-0" :disabled="pending()?.action === 'shorten'">
       <label class="grid gap-1">{{ analyticsLinksText.destination }} <input class="px-2 h-9 min-w-0 bg-panel-2 border border-line rounded-lg" type="url" name="destination" placeholder="https://example.com/article" maxlength="4096" required></label>
@@ -154,4 +149,4 @@ onMount(load)
       </li>
     </ul>
   </div>
-</section>
+</div>
