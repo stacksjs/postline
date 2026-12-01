@@ -6,6 +6,7 @@ import { describe, expect, spyOn, test } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { networkApps } from '../../app/Services/NetworkAppService'
 import { bluesky } from '../../app/Services/Social/BlueskyService'
+import { BlueskyDriver } from '../../app/Services/Social/Drivers/BlueskyDriver'
 import { InstagramDriver } from '../../app/Services/Social/Drivers/InstagramDriver'
 import { ThreadsDriver } from '../../app/Services/Social/Drivers/ThreadsDriver'
 import { syncEngagement } from '../../app/Services/Social/EngagementService'
@@ -15,6 +16,8 @@ import { threads } from '../../app/Services/Social/ThreadsService'
 import { mastodon } from '../../app/Services/Social/MastodonService'
 import { postQueue } from '../../app/Services/Social/QueueService'
 import { findIdentityRow, revokeIdentityRow, upsertIdentityRow } from '../../app/Services/Social/identities'
+import { workspaceNetworkErrors } from '../../app/Support/Localization/workspace'
+import * as blueskyServers from '../../app/Support/Social/bluesky-server'
 
 const database = db as any
 
@@ -33,6 +36,65 @@ describe('engagement sync', () => {
       if (before.password !== undefined) process.env.BLUESKY_APP_PASSWORD = before.password
     }
   })
+})
+
+test('Bluesky refreshes each account’s latest delivery even when another account posts more often', async () => {
+  const posts: number[] = []
+  const identities: number[] = []
+  const resolve = spyOn(blueskyServers, 'resolveBlueskyServer').mockResolvedValue(blueskyServers.DEFAULT_BLUESKY_SERVER)
+  const metrics = spyOn(BlueskyDriver.prototype, 'postMetrics').mockImplementation(async (_credentials, uris) =>
+    uris.map(uri => ({ uri, likeCount: 3, repostCount: 1, replyCount: 0 })))
+
+  async function connect(handle: string) {
+    const identity = await upsertIdentityRow('bluesky', { handle }, {
+      handle, auth_status: 'connected', access_token: 'test-' + handle,
+    })
+    identities.push(Number(identity.id))
+    return Number(identity.id)
+  }
+
+  async function send(identityId: number, key: string, publishedAt: string) {
+    const { postId } = await postQueue.save({ text: 'Bluesky engagement ' + key, providers: [`bluesky:${identityId}`] })
+    posts.push(postId)
+    const uri = `at://did:plc:fixture/app.bsky.feed.post/${key}`
+    await database.updateTable('post_targets').set({ status: 'published', remote_uri: uri, published_at: publishedAt })
+      .where('post_id', '=', postId).execute()
+    return uri
+  }
+
+  try {
+    const frequent = await connect('frequent-metrics.example')
+    const occasional = await connect('occasional-metrics.example')
+    const older = await send(occasional, 'earlier-account', '2026-01-01 09:00:00')
+    const retry = await send(frequent, 'late-retry', '2026-01-03 09:00:00')
+    await send(frequent, 'later-draft', '2026-01-02 09:00:00')
+    await send(frequent, 'latest-draft', '2026-01-02 12:00:00')
+
+    expect(await bluesky.syncMetrics(1)).toEqual({ synced: 2 })
+    expect(metrics.mock.calls.map(([credentials, uris]) => [credentials.accessToken, uris])).toEqual(expect.arrayContaining([
+      ['test-frequent-metrics.example', [retry]],
+      ['test-occasional-metrics.example', [older]],
+    ]))
+
+    const legacy = await send(frequent, 'public-legacy', '2026-01-04 09:00:00')
+    await database.updateTable('post_targets').set({ social_identity_id: null })
+      .where('post_id', '=', posts.at(-1)!).execute()
+    metrics.mockClear()
+    expect(await bluesky.syncMetrics(1)).toEqual({ synced: 2 })
+    expect(metrics.mock.calls.map(([credentials, uris]) => [credentials.accessToken, uris])).toEqual(expect.arrayContaining([
+      ['test-frequent-metrics.example', [legacy]],
+      ['test-occasional-metrics.example', [older]],
+    ]))
+  }
+  finally {
+    resolve.mockRestore()
+    metrics.mockRestore()
+    if (posts.length) {
+      await database.deleteFrom('post_targets').where('post_id', 'in', posts).execute()
+      await database.deleteFrom('posts').where('id', 'in', posts).execute()
+    }
+    if (identities.length) await database.deleteFrom('social_identities').where('id', 'in', identities).execute()
+  }
 })
 
 describe('Mastodon engagement sync', () => {
@@ -98,10 +160,24 @@ describe('Mastodon engagement sync', () => {
       expect(await metrics(second)).toMatchObject({ likes: 9, reposts: 1, replies: 2 })
       expect(await metrics(older)).toMatchObject({ likes: 7 })
 
+      for (const remoteId of ['50', '51', '52', '53'])
+        await published(secondAccount, secondHost, remoteId, true)
+      requests.length = 0
+      expect(await mastodon.syncMetrics(2)).toEqual({ synced: 2 })
+      expect(requests).toContainEqual({ origin: firstHost, ids: ['41', '42'], authorization: 'Bearer first-test-token' })
+      expect(requests).toContainEqual({ origin: secondHost, ids: ['41', '53'], authorization: 'Bearer second-test-token' })
+
+      const laterDraft = await published(firstAccount, firstHost, '43')
+      await database.updateTable('post_targets').set({ published_at: '2026-01-03 09:00:00' }).where('post_id', '=', first).execute()
+      await database.updateTable('post_targets').set({ published_at: '2026-01-02 09:00:00' }).where('post_id', '=', laterDraft).execute()
+      requests.length = 0
+      expect(await mastodon.syncMetrics(1)).toEqual({ synced: 2 })
+      expect(requests).toContainEqual({ origin: firstHost, ids: ['41'], authorization: 'Bearer first-test-token' })
+
       refuseSecond = true
       expect(await syncEngagement()).toMatchObject({
         synced: 1,
-        errors: [{ provider: 'mastodon', explanation: expect.stringContaining('read engagement metrics') }],
+        errors: [{ provider: 'mastodon', explanation: expect.stringContaining(workspaceNetworkErrors.actions.metrics.verb) }],
       })
       expect(await metrics(second)).toMatchObject({ likes: 9, reposts: 1, replies: 2 })
     }
@@ -182,7 +258,7 @@ describe('optional engagement drivers', () => {
 
       expect(await syncEngagement()).toMatchObject({
         synced: 3,
-        errors: [{ provider: 'threads', explanation: expect.stringContaining('read engagement metrics') }],
+        errors: [{ provider: 'threads', explanation: expect.stringContaining(workspaceNetworkErrors.actions.metrics.verb) }],
       })
       expect(requests.map(({ authorization }) => authorization).sort()).toEqual(['Bearer insights-400', 'Bearer insights-402', 'Bearer test-600', 'Bearer test-602', 'Bearer test-urn:li:organization:500'])
       expect(requests.some(({ url }) => url.searchParams.get('ids') === 'List(urn:li:share:501)')).toBe(true)
@@ -193,6 +269,14 @@ describe('optional engagement drivers', () => {
       expect(await savedCounts(missing)).toEqual({ likes: 2 })
       expect(await savedCounts(denied)).toEqual({ replies: 7 })
       expect(await savedCounts(legacy)).toEqual({ replies: 6 })
+
+      const laterThreadsDraft = await observedPost('threads', '600', '606')
+      await database.updateTable('post_targets').set({ published_at: '2026-01-03 09:00:00' }).where('post_id', '=', th!).execute()
+      await database.updateTable('post_targets').set({ published_at: '2026-01-02 09:00:00' }).where('post_id', '=', laterThreadsDraft).execute()
+      requests.length = 0
+      expect(await threads.syncMetrics(1)).toMatchObject({ synced: 1 })
+      expect(requests.filter(({ authorization }) => authorization === 'Bearer test-600').map(({ url }) => url.pathname))
+        .toEqual(['/v1.0/601/insights'])
     }
     finally {
       globalThis.fetch = realFetch

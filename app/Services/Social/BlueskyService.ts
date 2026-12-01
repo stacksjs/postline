@@ -18,6 +18,8 @@ import { ensureAccount as ensureWorkspaceAccount } from './support'
 import { classifyFailure } from '../../Support/Social/retry'
 import { workspaceText } from '../../Support/Localization/workspace'
 import { describeNetworkError } from '../../Support/Social/network-errors'
+import { publishedMetricTargets } from './sync-connected-metrics'
+import type { PublishedMetricTarget } from './sync-connected-metrics'
 
 const database = db as any
 
@@ -384,41 +386,33 @@ export class BlueskyService {
    */
   async syncMetrics(limit = 100): Promise<{ synced: number }> {
     const connected = (await listIdentityRows<SocialIdentityRow>('bluesky')).filter(hasSession)
-    const published = (take: number) => database
-      .selectFrom('post_targets')
-      .select(['id', 'remote_uri', 'social_identity_id', 'metrics'])
-      .where('provider', '=', 'bluesky')
-      .where('status', '=', 'published')
-      .where('remote_uri', 'like', 'at://%')
-      .orderBy('id', 'desc')
-      .limit(take)
-      .execute()
+    const published = () => publishedMetricTargets('bluesky').where('post_targets.remote_uri', 'like', 'at://%')
 
     // Nothing published to Bluesky means nothing to sync, whether or not an
     // account is connected: a fresh install is not a failure (#202).
-    if (connected.length === 0 && (await published(1)).length === 0) return { synced: 0 }
+    if (connected.length === 0 && (await published().limit(1).execute()).length === 0) return { synced: 0 }
 
     const identities = connected.length ? connected : [await this.requireIdentity()]
     const fallback = pickDefaultIdentity(identities, hasSession) || identities[0]!
+    const identityIds = identities.map(identity => Number(identity.id))
     await this.ensureDriver()
-
-    const targets = await published(limit * identities.length)
-    if (targets.length === 0) return { synced: 0 }
-
-    const byIdentity = new Map<number, { identity: SocialIdentityRow, targets: any[] }>()
-    for (const target of targets) {
-      const owner = identities.find(identity => Number(identity.id) === Number(target.social_identity_id)) || fallback
-      const group = byIdentity.get(Number(owner.id)) || { identity: owner, targets: [] }
-      group.targets.push(target)
-      byIdentity.set(Number(owner.id), group)
-    }
 
     let synced = 0
     let firstError: unknown
     let anySucceeded = false
-    for (const { identity, targets: owned } of byIdentity.values()) {
+    for (const identity of identities) {
+      const accountId = Number(identity.id)
+      const query = published()
+      const scoped = accountId === Number(fallback.id)
+        ? query.whereGroup((group: typeof query) => group.where('post_targets.social_identity_id', '=', accountId)
+          .orWhereNull('post_targets.social_identity_id')
+          .orWhereNotIn('post_targets.social_identity_id', identityIds))
+        : query.where('post_targets.social_identity_id', '=', accountId)
+      const owned = await scoped.limit(limit).execute() as PublishedMetricTarget[]
+      if (!owned.length) continue
+
       try {
-        synced += await this.syncMetricsFor(identity, owned.slice(0, limit))
+        synced += await this.syncMetricsFor(identity, owned)
         anySucceeded = true
       }
       catch (error) {
@@ -432,7 +426,7 @@ export class BlueskyService {
     return { synced }
   }
 
-  private async syncMetricsFor(identity: SocialIdentityRow, targets: any[]): Promise<number> {
+  private async syncMetricsFor(identity: SocialIdentityRow, targets: PublishedMetricTarget[]): Promise<number> {
     let current = identity
     let synced = 0
     for (let offset = 0; offset < targets.length; offset += 25) {
@@ -444,7 +438,7 @@ export class BlueskyService {
           did: freshIdentity.external_id || undefined,
           accessToken: freshIdentity.access_token || undefined,
           refreshToken: freshIdentity.refresh_token || undefined,
-        }, chunk.map((target: any) => String(target.remote_uri)))
+        }, chunk.map(target => String(target.remote_uri)))
       }, (refreshed) => { current = refreshed })
 
       const byUri = new Map(metrics.map(item => [item.uri, item]))

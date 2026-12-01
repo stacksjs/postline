@@ -3,6 +3,7 @@ import type { PublicAccount } from '../../Support/Social/accounts'
 import type { CrosspostTargetResult, ProviderPurgeAdapter, PublishContent } from '../../Support/Social/types'
 import { db } from '@stacksjs/database'
 import { env } from '@stacksjs/env'
+import { raw } from '@stacksjs/query-builder'
 import { assertPublicHttpUrl } from '../../Support/Http/safe-fetch'
 import { UserFacingError } from '../../Support/Http/user-error'
 import { workspaceText } from '../../Support/Localization/workspace'
@@ -13,6 +14,8 @@ import { exceedsLimit } from '../../Support/Social/count-text'
 import { ensureAccount, now, uuid } from './support'
 import { describeNetworkError, explainNetworkError } from '../../Support/Social/network-errors'
 import { classifyFailure } from '../../Support/Social/retry'
+import { publishedMetricTargets } from './sync-connected-metrics'
+import type { PublishedMetricTarget } from './sync-connected-metrics'
 
 const database = db as any
 
@@ -34,12 +37,6 @@ type SocialDriverRow = {
   display_name: string
   status: 'active' | 'planned' | 'disabled'
   character_limit: number
-}
-
-interface MetricTarget {
-  id: number
-  remote_uri: string | null
-  remote_cid: string | null
 }
 
 export class MastodonService {
@@ -247,24 +244,24 @@ export class MastodonService {
       .filter(identity => identity.external_id && isUsableIdentity(identity))
     if (!identities.length) return { synced: 0 }
 
-    const published = () => database.selectFrom('post_targets')
-      .select(['id', 'remote_uri', 'remote_cid'])
-      .where('provider', '=', 'mastodon')
-      .where('status', '=', 'published')
-      .orderBy('id', 'desc')
-
-    // Older targets do not name an account. A Mastodon status id only makes
-    // sense on its own instance, so match the stored URL to that instance.
-    const older = await published().where('social_identity_id', 'is', null).limit(limit * identities.length).execute() as MetricTarget[]
     let synced = 0
     const errors: string[] = []
 
     for (const identity of identities) {
       const instance = String(identity.external_id)
-      const targets = await published().where('social_identity_id', '=', identity.id).limit(limit).execute() as MetricTarget[]
+      const targets = await publishedMetricTargets('mastodon')
+        .where('post_targets.social_identity_id', '=', identity.id).limit(limit).execute() as PublishedMetricTarget[]
       const sameInstance = identities.filter(account => account.external_id === instance)
-      if (targets.length < limit && pickDefaultIdentity(sameInstance)?.id === identity.id)
-        targets.push(...older.filter(target => target.remote_uri?.startsWith(`${instance}/`)).slice(0, limit - targets.length))
+      if (targets.length < limit && pickDefaultIdentity(sameInstance)?.id === identity.id) {
+        // A legacy status ID belongs to its instance. Scope before limiting so
+        // unassigned posts from another server cannot consume this one's slots.
+        const prefix = `${instance}/`
+        const legacy = await publishedMetricTargets('mastodon')
+          .where('post_targets.social_identity_id', 'is', null)
+          .whereRaw(raw`SUBSTR(post_targets.remote_uri, 1, ${prefix.length}) = ${prefix}`)
+          .limit(limit - targets.length).execute() as PublishedMetricTarget[]
+        targets.push(...legacy)
+      }
 
       const referenced = targets.flatMap((target) => {
         const remoteId = target.remote_cid || target.remote_uri

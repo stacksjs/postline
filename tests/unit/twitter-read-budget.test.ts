@@ -7,6 +7,7 @@ import { postQueue } from '../../app/Services/Social/QueueService'
 import { twitterReadUsage, withTwitterReadBudget } from '../../app/Services/Social/TwitterReadBudget'
 import { twitter } from '../../app/Services/Social/TwitterService'
 import { upsertIdentityRow } from '../../app/Services/Social/identities'
+import { workspaceInboxErrors } from '../../app/Support/Localization/workspace'
 
 const savedLimit = Bun.env.TWITTER_DAILY_READ_BUDGET_USD
 const realFetch = globalThis.fetch
@@ -117,7 +118,7 @@ describe('X API read budget', () => {
       expect(await counts(unreported)).toEqual({ likes: 8 })
       expect(await syncEngagement({ includeTwitter: true })).toMatchObject({
         synced: 0,
-        errors: [{ provider: 'twitter', explanation: expect.stringContaining('daily read budget') }],
+        errors: [{ provider: 'twitter', explanation: workspaceInboxErrors.xReadBudget }],
       })
       expect(calls).toEqual(['/2/tweets'])
       expect(await twitterReadUsage()).toMatchObject({ estimatedUsd: 0.01 })

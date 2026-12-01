@@ -34,7 +34,8 @@ per measured post in the selected 7-, 30-, or 90-day range. Posting windows
 use your workspace time zone and the time each destination confirmed
 publication. Older records use the post's publication time. Each comparison
 requires enough samples in two groups and a unique highest average. The
-scheduler refreshes engagement periodically.
+scheduler refreshes recent deliveries for each connected account in order of
+publication.
 
 X has two ways to refresh engagement. To use its API, enable paid reads in
 the X network app settings, then select **Refresh engagement** in Analytics.
