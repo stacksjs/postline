@@ -17,13 +17,17 @@ import process from 'node:process'
 
 const REPOSITORY = 'stacksjs/postline'
 
-export interface GitHubCheckRun {
+interface GitHubVerdict {
   name?: string
   status?: string
   conclusion?: string | null
-  completed_at?: string | null
-  started_at?: string | null
+}
+
+export interface GitHubWorkflowRun extends GitHubVerdict {
   id?: number
+  run_number: number
+  head_sha: string
+  head_branch: string
 }
 
 function run(label: string, command: string, args: string[]): void {
@@ -45,51 +49,68 @@ function fail(message: string): never {
   process.exit(1)
 }
 
-function isCanonicalCiCheck(name: string | undefined): boolean {
-  return name === 'CI' || name === 'CI / CI'
+function newestRun(runs: GitHubWorkflowRun[], sha: string, ref: string): GitHubWorkflowRun | undefined {
+  return runs.filter(run => run.head_sha === sha && run.head_branch === ref)
+    .sort((a, b) => b.run_number - a.run_number)[0]
 }
 
-function checkRunTimestamp(check: GitHubCheckRun): number {
-  const raw = check.completed_at || check.started_at
-  if (raw) {
-    const parsed = Date.parse(raw)
-    if (Number.isFinite(parsed)) return parsed
-  }
-  return check.id ?? 0
+function verdict(check: GitHubVerdict | undefined): string {
+  if (!check) return 'missing'
+  if (check.status !== 'completed') return 'pending'
+  return check.conclusion === 'success' ? 'success' : 'failure'
 }
 
-/** The latest GitHub Actions CI verdict for a commit: 'success', 'failure', 'pending', or 'missing'. */
-export function ciState(checkRuns: GitHubCheckRun[]): string {
-  const ours = checkRuns.filter(check => isCanonicalCiCheck(check.name))
-  if (!ours.length) return 'missing'
-  // Prefer the newest run when multiple CI attempts exist on the same commit.
-  const latest = [...ours].sort((a, b) => checkRunTimestamp(b) - checkRunTimestamp(a) || (b.id ?? 0) - (a.id ?? 0))[0]!
-  if (latest.status !== 'completed') return 'pending'
-  if (latest.conclusion === 'success') return 'success'
-  return 'failure'
+export function ciState(runs: GitHubWorkflowRun[], sha: string): string {
+  return verdict(newestRun(runs, sha, 'main'))
 }
 
-async function checkCi(sha: string): Promise<void> {
+async function actionsApi<T>(path: string): Promise<T> {
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN || ''
   const headers: Record<string, string> = {
     'accept': 'application/vnd.github+json',
     'user-agent': 'postline-publication-check',
   }
   if (token) headers.authorization = `Bearer ${token}`
-  const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/commits/${sha}/check-runs?per_page=100`, {
+  const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/actions/${path}`, {
     headers,
     signal: AbortSignal.timeout(10_000),
   })
-  if (!response.ok) fail(`GitHub could not return the check runs for ${sha.slice(0, 9)} (HTTP ${response.status}).`)
-  const data = await response.json() as { check_runs?: GitHubCheckRun[] }
-  const state = ciState(data.check_runs ?? [])
+  if (!response.ok) fail(`GitHub could not return Actions status (HTTP ${response.status}).`)
+  return await response.json() as T
+}
+
+async function mainCiState(sha: string): Promise<string> {
+  const { workflow_runs: runs } = await actionsApi<{ workflow_runs?: GitHubWorkflowRun[] }>(
+    `workflows/ci.yml/runs?branch=main&head_sha=${sha}&per_page=100`,
+  )
+  return ciState(runs ?? [], sha)
+}
+
+async function tagCiState(sha: string, tag: string): Promise<string> {
+  const { workflow_runs: runs } = await actionsApi<{ workflow_runs?: GitHubWorkflowRun[] }>(
+    `workflows/release.yml/runs?event=push&head_sha=${sha}&per_page=100`,
+  )
+  const run = newestRun(runs ?? [], sha, tag)
+  // A manual release of an existing tag can use a verified main CI run if
+  // GitHub Actions did not run the reusable checks on that tag's original push.
+  if (!run) return mainCiState(sha)
+  if (!run.id) return 'missing'
+  const { jobs } = await actionsApi<{ jobs?: GitHubVerdict[] }>(`runs/${run.id}/jobs?filter=latest&per_page=100`)
+  const ci = jobs?.find(job => job.name === 'CI / CI' || job.name === 'CI')
+  return !ci && run.status !== 'completed' ? 'pending' : verdict(ci)
+}
+
+async function checkCi(sha: string, tag?: string): Promise<void> {
+  const state = tag ? await tagCiState(sha, tag) : await mainCiState(sha)
   if (state !== 'success') fail(`GitHub Actions CI on ${sha.slice(0, 9)} is ${state}. Publish a commit CI passed.`)
   console.log(`▸ CI status: GitHub Actions CI passed on ${sha.slice(0, 9)}`)
 }
 
 if (import.meta.main) {
   const sha = output('git', ['rev-parse', 'HEAD'])
-  const ciOnly = process.env.STACKS_PUBLICATION_CHANNEL === 'web' || process.argv[2] === '--ci-only'
+  const tag = process.argv[2] === '--tag-ci-only' ? process.argv[3] : undefined
+  if (process.argv[2] === '--tag-ci-only' && !tag) fail('a tag is required for the tagged CI check.')
+  const ciOnly = Boolean(tag) || process.env.STACKS_PUBLICATION_CHANNEL === 'web' || process.argv[2] === '--ci-only'
 
   if (output('git', ['status', '--porcelain', '--untracked-files=normal']))
     fail('the working tree has uncommitted changes. Release a commit, not a working tree.')
@@ -99,7 +120,7 @@ if (import.meta.main) {
     if (!output('git', ['branch', '-r', '--contains', sha]))
       fail(`${sha.slice(0, 9)} is not on GitHub yet. Push it and let CI run first.`)
   }
-  await checkCi(sha)
+  await checkCi(sha, tag)
   if (ciOnly) process.exit(0)
 
   run('Lint', 'bun', ['run', 'lint'])

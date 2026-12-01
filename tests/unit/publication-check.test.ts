@@ -90,20 +90,14 @@ function artifactFixture(run: (fixture: {
 }
 
 describe('the release gate (#234)', () => {
-  test('reads the latest GitHub Actions CI verdict from check runs', () => {
-    expect(ciState([
-      { id: 1, name: 'CI', status: 'completed', conclusion: 'success', completed_at: '2026-11-30T10:00:00Z' },
-      { id: 2, name: 'CI', status: 'completed', conclusion: 'failure', completed_at: '2026-11-30T11:00:00Z' },
-    ])).toBe('failure')
-    expect(ciState([
-      { id: 1, name: 'CI', status: 'completed', conclusion: 'failure', completed_at: '2026-11-30T10:00:00Z' },
-      { id: 2, name: 'CI / CI', status: 'completed', conclusion: 'success', completed_at: '2026-11-30T11:00:00Z' },
-    ])).toBe('success')
-    expect(ciState([
-      { id: 3, name: 'CI', status: 'in_progress', conclusion: null, started_at: '2026-11-30T12:00:00Z' },
-    ])).toBe('pending')
-    expect(ciState([{ name: 'something else', status: 'completed', conclusion: 'success' }])).toBe('missing')
-    expect(ciState([])).toBe('missing')
+  test('waits for the newest CI workflow on the exact main commit', () => {
+    const passed = { run_number: 41, head_sha: 'expected', head_branch: 'main', status: 'completed', conclusion: 'success' }
+    const failed = { ...passed, run_number: 42, conclusion: 'failure' }
+    const pending = { ...failed, status: 'pending', conclusion: null }
+    expect(ciState([passed, pending], 'expected')).toBe('pending')
+    expect(ciState([failed, passed], 'expected')).toBe('failure')
+    expect(ciState([passed, { ...failed, head_branch: 'old-branch' }, { ...pending, head_sha: 'other' }], 'expected')).toBe('success')
+    expect(ciState([passed], 'other')).toBe('missing')
   })
 
   test('buddy release runs it before bumping', () => {
@@ -187,7 +181,11 @@ describe('the release gate (#234)', () => {
   test('publication rejects untracked source while allowing ignored build output', () => {
     releaseFixture(({ directory, checkout, env }) => {
       const preload = join(directory, 'ci-fixture.ts')
-      writeFileSync(preload, "globalThis.fetch = async () => Response.json({ check_runs: [{ id: 1, name: 'CI', status: 'completed', conclusion: 'success' }] })")
+      writeFileSync(preload, `globalThis.fetch = async (address) => {
+        const url = new URL(address)
+        if (!url.pathname.endsWith('/actions/workflows/ci.yml/runs') || url.searchParams.get('branch') !== 'main') throw new Error('Expected the main CI workflow')
+        return Response.json({ workflow_runs: [{ run_number: 1, head_branch: 'main', head_sha: url.searchParams.get('head_sha'), status: 'completed', conclusion: 'success' }] })
+      }`)
       const run = () => Bun.spawnSync([
         process.execPath, '--no-env-file', '--preload', preload, join(root, 'scripts/publication-check.ts'), '--ci-only',
       ], { cwd: checkout, env })
@@ -198,6 +196,35 @@ describe('the release gate (#234)', () => {
       const rejected = run()
       expect(rejected.exitCode).toBe(1)
       expect(rejected.stderr.toString()).toContain('the working tree has uncommitted changes')
+    })
+  })
+
+  test('a tagged release checks the actual reusable CI job before the workflow finishes', () => {
+    releaseFixture(({ directory, checkout, env }) => {
+      const preload = join(directory, 'tag-ci-fixture.ts')
+      writeFileSync(preload, `globalThis.fetch = async (address) => {
+        const url = new URL(address)
+        if (url.pathname.endsWith('/actions/workflows/release.yml/runs') && url.searchParams.get('event') === 'push') {
+          const run = { head_sha: url.searchParams.get('head_sha'), status: 'in_progress' }
+          return Response.json({ workflow_runs: [
+            { ...run, id: 8, run_number: 8, head_branch: 'v0.1.0' },
+            { ...run, id: 9, run_number: 9, head_branch: 'v1.0.0' },
+          ] })
+        }
+        if (url.pathname.endsWith('/actions/runs/9/jobs') && url.searchParams.get('filter') === 'latest')
+          return Response.json({ jobs: [
+            { name: 'CI / CI', status: 'completed', conclusion: process.env.TEST_TAG_CI_RESULT },
+            { name: 'Desktop DMG (macOS arm64)', status: 'in_progress' },
+          ] })
+        throw new Error('Expected the exact tagged release workflow and its jobs')
+      }`)
+      const run = (conclusion: string) => Bun.spawnSync([
+        process.execPath, '--no-env-file', '--preload', preload, join(root, 'scripts/publication-check.ts'), '--tag-ci-only', 'v1.0.0',
+      ], { cwd: checkout, env: { ...env, TEST_TAG_CI_RESULT: conclusion } })
+      expect(run('success').exitCode).toBe(0)
+      const rejected = run('failure')
+      expect(rejected.exitCode).toBe(1)
+      expect(rejected.stderr.toString()).toContain('Publish a commit CI passed.')
     })
   })
 

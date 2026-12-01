@@ -4,7 +4,7 @@ Postline's CI, desktop releases, and production deployments run on **GitHub Acti
 
 | File | Runs |
 |---|---|
-| `.github/workflows/ci.yml` | lint, type checks, tests, desktop checks/builds, site builds/budgets, and browser checks on every push, tag, and pull request |
+| `.github/workflows/ci.yml` | lint, type checks, tests, desktop checks and builds, site builds and budgets, and browser checks on pushes and pull requests to main |
 | `.github/workflows/release.yml` | runs full CI on `v*` tags, builds/signs/notarizes the macOS DMG, publishes the signed update feed, publishes Postline to the Pantry registry (`github.com/stacksjs/postline`), and publishes the GitHub release via the Pantry action |
 | `.github/workflows/deploy.yml` | deploys a passing `main` commit or rolls back Postline's production server on manual dispatch |
 | `.github/workflows/container.yml` | builds the self-hosting Linux container image and verifies first run, scheduler health, and data retention |
@@ -24,7 +24,7 @@ gh run watch <run-id> --repo stacksjs/postline
 gh workflow run ci.yml --repo stacksjs/postline --ref main
 ```
 
-The `CI` job aggregates `lint`, `typecheck`, `test`, `desktop`, `site`, and `browser` into a single `CI` check run inspected by `scripts/publication-check.ts`.
+The `CI` job aggregates `lint`, `typecheck`, `test`, `desktop`, `site`, and `browser`. `scripts/publication-check.ts` reads the latest CI workflow for the exact main commit and checks the reusable CI job for the exact tagged release.
 
 ## Required repository secrets
 

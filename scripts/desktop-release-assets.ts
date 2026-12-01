@@ -47,7 +47,7 @@ if (publishing) {
     throw new Error('Check out the approved tag from GitHub before building.')
   git('fetch', '--quiet', '--no-tags', repository, 'main')
   git('merge-base', '--is-ancestor', revision, 'FETCH_HEAD')
-  await run('Check GitHub Actions CI on the approved tag', [process.execPath, 'scripts/publication-check.ts', '--ci-only'])
+  await run('Check GitHub Actions CI on the approved tag', [process.execPath, 'scripts/publication-check.ts', '--tag-ci-only', tag])
 }
 
 const identity = process.env.DESKTOP_SIGNING_IDENTITY ?? ''
