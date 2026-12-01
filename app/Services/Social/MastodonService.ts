@@ -11,6 +11,7 @@ import { isUsableIdentity, pickDefaultIdentity, toPublicAccount } from '../../Su
 import { MastodonDriver, mastodonIdempotencyKey, normalizeInstance } from './Drivers/MastodonDriver'
 import { findIdentityRow, listIdentityRows, markIdentityExpired, revokeIdentityRow, unavailableAccountError, upsertIdentityRow } from './identities'
 import { exceedsLimit } from '../../Support/Social/count-text'
+import { engagementCounts } from '../../Support/Social/engagement-analytics'
 import { ensureAccount, now, uuid } from './support'
 import { describeNetworkError, explainNetworkError } from '../../Support/Social/network-errors'
 import { classifyFailure } from '../../Support/Social/retry'
@@ -291,7 +292,7 @@ export class MastodonService {
           identityId: target.social_identity_id,
           uri: target.remote_uri,
           cid: target.remote_cid,
-        }, { likes: count.likes, reposts: count.reposts, replies: count.replies }, syncedAt)) synced++
+        }, engagementCounts(count), syncedAt)) synced++
       }
     }
 

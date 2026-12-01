@@ -168,6 +168,7 @@ describe('Mastodon engagement sync', () => {
       const older = await published(firstAccount, firstHost, '42', true)
       let refuseSecond = false
       let replaceFirst = false
+      let reportQuotes = true
       globalThis.fetch = (async (input, init) => {
         const request = new Request(input, init)
         const url = new URL(request.url)
@@ -178,22 +179,31 @@ describe('Mastodon engagement sync', () => {
         if (url.origin === firstHost && replaceFirst)
           await database.updateTable('post_targets').set({ remote_cid: '44', metrics: '{"likes":42}' })
             .where('post_id', '=', first).execute()
-        return Response.json([{ id: '41', favourites_count: url.origin === firstHost ? 4 : 9, reblogs_count: 1, replies_count: 2 }])
+        return Response.json([{
+          id: '41',
+          favourites_count: url.origin === firstHost ? 4 : 9,
+          reblogs_count: 1,
+          replies_count: 2,
+          ...(reportQuotes ? { quotes_count: url.origin === firstHost ? 3 : 0 } : {}),
+        }])
       }) as typeof fetch
 
       expect(await mastodon.syncMetrics()).toEqual({ synced: 2 })
       expect(requests).toContainEqual({ origin: firstHost, ids: ['41', '42'], authorization: 'Bearer first-test-token' })
       expect(requests).toContainEqual({ origin: secondHost, ids: ['41'], authorization: 'Bearer second-test-token' })
-      expect(await metrics(first)).toMatchObject({ likes: 4, reposts: 1, replies: 2 })
-      expect(await metrics(second)).toMatchObject({ likes: 9, reposts: 1, replies: 2 })
+      expect(await metrics(first)).toMatchObject({ likes: 4, reposts: 1, replies: 2, quotes: 3 })
+      expect(await metrics(second)).toMatchObject({ likes: 9, reposts: 1, replies: 2, quotes: 0 })
       expect(await metrics(older)).toMatchObject({ likes: 7 })
 
+      reportQuotes = false
       for (const remoteId of ['50', '51', '52', '53'])
         await published(secondAccount, secondHost, remoteId, true)
       requests.length = 0
       expect(await mastodon.syncMetrics(2)).toEqual({ synced: 2 })
       expect(requests).toContainEqual({ origin: firstHost, ids: ['41', '42'], authorization: 'Bearer first-test-token' })
       expect(requests).toContainEqual({ origin: secondHost, ids: ['41', '53'], authorization: 'Bearer second-test-token' })
+      expect(await metrics(first)).toMatchObject({ quotes: 3 })
+      expect(await metrics(second)).toMatchObject({ quotes: 0 })
 
       const laterDraft = await published(firstAccount, firstHost, '43')
       await database.updateTable('post_targets').set({ published_at: '2026-01-03 09:00:00' }).where('post_id', '=', first).execute()
