@@ -32,13 +32,15 @@ export const errorStateText = workspaceErrorStateText
         </header>
 
         <WorkspaceListSkeleton :show="loading()" label="{{ writingText.loading }}" />
-        <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="errorMessage() && !loading()" title="{{ writingText.loadFailure }}" :message="errorMessage()" @retry="retryWorkspaceRequest(postsHeading.current, loadPosts)" />
-        <EmptyState :show="showEmpty()" variant="bare" title="{{ writingText.empty }}" description="{{ writingText.emptyDescription }}">
-          <StxLink class="text-info text-ui underline" to="/composer">{{ writingText.openComposer }}</StxLink>
-        </EmptyState>
+        <WorkspaceDeferredContent name="writing-post-state" :active="!loading() && (Boolean(errorMessage()) || showEmpty())">
+          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="errorMessage() && !loading()" title="{{ writingText.loadFailure }}" :message="errorMessage()" @retry="retryWorkspaceRequest(postsHeading.current, loadPosts)" />
+          <EmptyState :show="showEmpty()" variant="bare" title="{{ writingText.empty }}" description="{{ writingText.emptyDescription }}">
+            <StxLink class="text-info text-ui underline" to="/composer">{{ writingText.openComposer }}</StxLink>
+          </EmptyState>
+        </WorkspaceDeferredContent>
 
         <div x-show="!loading() && items().length">
-          <WorkspaceDeferredContent name="writing-posts" :active="!loading() && items().length > 0">
+          <WorkspaceDeferredContent name="writing-posts" revealAfterLoad :active="!loading() && items().length > 0">
           <div class="divide-line divide-y">
           <article class="grid gap-3 p-4" x-for="item in rows()" :key="item.id" data-blog-row>
             <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" x-show="!item.editing">

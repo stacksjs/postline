@@ -5623,6 +5623,7 @@ async function checkListStates(cdp: Cdp): Promise<void> {
     },
     {
       route: 'writing', page: 'blog', path: '/api/postline/blog', fragments: ['writing-posts'],
+      stateFragment: 'writing-post-state',
       title: spanishWorkspace ? 'Aún no hay publicaciones en el blog' : 'No blog posts yet',
       loading: spanishWorkspace ? 'Cargando publicaciones del blog' : 'Loading blog posts',
       data: { items: [] },
