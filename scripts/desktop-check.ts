@@ -2,7 +2,6 @@
  * Build a headless smoke executable with the same Stacks bundle collectors
  * and runtime launcher as the Mac app, then run it from a fresh directory.
  */
-import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -31,8 +30,8 @@ async function checkWithScanner(run: (socket: string) => Promise<void>): Promise
     mkdirSync(database, { mode: 0o700 })
     const marker = Buffer.from('postline scanner acceptance fixture\n')
     const signature = 'Postline.Scanner.Smoke'
-    const hash = createHash('md5').update(marker).digest('hex')
-    writeFileSync(join(database, 'postline.hdb'), `${hash}:${marker.length}:${signature}\n`)
+    const hash = new Bun.CryptoHasher('sha256').update(marker).digest('hex')
+    writeFileSync(join(database, 'postline.hsb'), `${hash}:${marker.length}:${signature}\n`)
     writeFileSync(config, [
       'Foreground yes',
       `DatabaseDirectory ${database}`,

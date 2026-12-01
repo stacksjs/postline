@@ -134,6 +134,8 @@ jobs:
       - name: Prepare the approved tag
         env:
           TAG: ${{ steps.version.outputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
@@ -142,6 +144,10 @@ jobs:
             git fetch --tags --force origin main
           fi
           tag_commit="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
+          if [[ "$EVENT_NAME" == push && "$tag_commit" != "$RELEASE_SHA" ]]; then
+            echo '::error::The release tag must still match the commit that triggered this run.' >&2
+            exit 1
+          fi
           if ! git merge-base --is-ancestor "$tag_commit" origin/main; then
             echo '::error::The approved tag must point to a commit on main.' >&2
             exit 1

@@ -163,15 +163,15 @@ describe('the release gate (#234)', () => {
       const shallow = join(directory, 'runner')
       git('clone', '--branch', 'main', '--depth=1', '--no-tags', `file://${checkout}`, shallow)
       expect(git('-C', shallow, 'rev-parse', '--is-shallow-repository')).toBe('true')
-      const run = (tag: string) => Bun.spawnSync(['/bin/bash', '-c', releaseStep('Prepare the approved tag')], {
+      const run = (tag: string, eventName: string) => Bun.spawnSync(['/bin/bash', '-c', releaseStep('Prepare the approved tag')], {
         cwd: shallow,
-        env: { ...env, TAG: tag, RUNNER_TEMP: directory },
+        env: { ...env, TAG: tag, RUNNER_TEMP: directory, EVENT_NAME: eventName, RELEASE_SHA: main },
       })
       const worktree = join(directory, 'postline-release')
-      expect(run('v0.1.0').exitCode).toBe(0)
+      expect(run('v0.1.0', 'push').exitCode).toBe(0)
       expect(git('-C', worktree, 'rev-parse', 'HEAD')).toBe(main)
       git('-C', shallow, 'worktree', 'remove', worktree)
-      const rejected = run('v0.1.1')
+      const rejected = run('v0.1.1', 'workflow_dispatch')
       expect(rejected.exitCode).toBe(1)
       expect(rejected.stderr.toString()).toContain('must point to a commit on main')
       expect(existsSync(worktree)).toBe(false)
