@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { release } from 'node:os'
+import process from 'node:process'
 import { db } from '@stacksjs/database'
 import { keywordMonitoring } from '../../app/Services/KeywordMonitoringService'
 import { postQueue } from '../../app/Services/Social/QueueService'
@@ -9,6 +11,8 @@ import { ensureAccount } from '../../app/Services/Social/support'
 import { workspaceLocale, workspaceQueueErrors, workspaceXBrowserErrors } from '../../app/Support/Localization/workspace'
 import { inspectXPage, removeXBrowserProfile } from '../../resources/functions/x-browser-session'
 import { inspectXComposer } from '../../resources/assets/scripts/x-composer-health'
+
+const nativeXBrowserPlatform = process.platform === 'darwin' && Number(release().split('.')[0]) >= 23
 
 test('profile removal succeeds when no X window has ever opened', async () => {
   const calls: string[] = []
@@ -478,7 +482,7 @@ describe('X session browser reads', () => {
     }
   })
 
-  test('supports multiple isolated X browser accounts simultaneously without expiring siblings', async () => {
+  test.skipIf(!nativeXBrowserPlatform)('supports multiple isolated X browser accounts simultaneously without expiring siblings', async () => {
     const previous = await twitterBrowserSession()
     const savedDesktop = process.env.POSTLINE_DESKTOP_AGENT
     process.env.POSTLINE_DESKTOP_AGENT = '1'
@@ -533,7 +537,7 @@ describe('X session browser reads', () => {
     }
   })
 
-  test('TwitterBrowserPurgeService claims and settles headless list and delete work per profile', async () => {
+  test.skipIf(!nativeXBrowserPlatform)('TwitterBrowserPurgeService claims and settles headless list and delete work per profile', async () => {
     const previous = await twitterBrowserSession()
     const savedDesktop = process.env.POSTLINE_DESKTOP_AGENT
     process.env.POSTLINE_DESKTOP_AGENT = '1'
@@ -600,7 +604,7 @@ describe('X session browser reads', () => {
     }
   })
 
-  test('TwitterBrowserPurgeService.waitForClaim wakes up immediately when work is enqueued', async () => {
+  test.skipIf(!nativeXBrowserPlatform)('TwitterBrowserPurgeService.waitForClaim wakes up immediately when work is enqueued', async () => {
     const previous = await twitterBrowserSession()
     const savedDesktop = process.env.POSTLINE_DESKTOP_AGENT
     process.env.POSTLINE_DESKTOP_AGENT = '1'

@@ -114,10 +114,10 @@ describe('the release gate (#234)', () => {
   test('GitHub Actions CI and release workflows replace ReviewOS cleanly', () => {
     expect(existsSync(join(root, '.reviewos/workflows'))).toBe(false)
     const ci = Bun.YAML.parse(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')) as {
-      on: { push: { branches: string[], tags: string[] }, workflow_call: unknown }
+      on: { push: { branches: string[] }, workflow_call: unknown }
       concurrency: { group: string, 'cancel-in-progress': string }
     }
-    expect(ci.on.push).toEqual({ branches: ['main'], tags: ['v*'] })
+    expect(ci.on.push).toEqual({ branches: ['main'] })
     expect(ci.concurrency.group).toBe('ci-${{ github.ref }}')
     expect(ci.concurrency['cancel-in-progress']).toBe("${{ github.event_name == 'pull_request' }}")
     expect(workflow.on.push.tags).toEqual(['v*'])
