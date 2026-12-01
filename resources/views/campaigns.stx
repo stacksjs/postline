@@ -232,7 +232,7 @@ export const errorStateText = workspaceErrorStateText
         </section>
         </WorkspaceDeferredContent>
 
-        <WorkspaceDeferredContent name="campaign-brief-form" :active="panelMode() === 'campaign'">
+        <WorkspaceDeferredContent name="campaign-brief-form" :active="panelMode() === 'campaign'" @loaded="focusFormPanel('campaign', $event)">
         <template :if="panelMode() === 'campaign'">
         <section class="grid gap-4 p-4">
           <header class="flex gap-2.5 items-start">
@@ -249,7 +249,7 @@ export const errorStateText = workspaceErrorStateText
             </Button>
             <label class="grid gap-1.5 font-medium text-body text-ui">
               <span>{{ campaignText.name }}</span>
-              <input class="px-2.5 h-9 w-full font-normal text-ink bg-panel border border-field-line rounded-xl focus:ring-2 focus:ring-focus" required maxlength="120" placeholder="{{ campaignText.namePlaceholder }}" x-model="campaignName">
+              <input class="px-2.5 h-9 w-full font-normal text-ink bg-panel border border-field-line rounded-xl focus:ring-2 focus:ring-focus" required maxlength="120" placeholder="{{ campaignText.namePlaceholder }}" x-model="campaignName" ref="campaignNameInput">
             </label>
             <label class="grid gap-1.5 font-medium text-body text-ui">
               <span>{{ campaignText.goal }}</span>
@@ -284,7 +284,7 @@ export const errorStateText = workspaceErrorStateText
         </template>
         </WorkspaceDeferredContent>
 
-        <WorkspaceDeferredContent name="campaign-post-form" :active="panelMode() === 'post'" @loaded="focusPostPanel($event)">
+        <WorkspaceDeferredContent name="campaign-post-form" :active="panelMode() === 'post'" @loaded="focusFormPanel('post', $event)">
         <template :if="panelMode() === 'post'">
         <section class="grid gap-4 p-4">
           <header class="flex gap-2.5 items-start">
@@ -630,6 +630,7 @@ export const errorStateText = workspaceErrorStateText
       panelOpener = opener
       panelMode.set('campaign')
       openedWith = formSnapshot()
+      void nextTick(() => focusFormPanel('campaign'))
     }
 
     function applyStacksLaunchPreset() {
@@ -650,6 +651,7 @@ export const errorStateText = workspaceErrorStateText
     }
 
     const campaignPage = useRef<HTMLElement>('campaignPage')
+    const campaignNameInput = useRef<HTMLInputElement>('campaignNameInput')
     const postTitleInput = useRef<HTMLInputElement>('postTitleInput')
     const queuedPostLink = useRef<HTMLAnchorElement>('queuedPostLink')
     let panelOpener: HTMLElement | undefined
@@ -660,9 +662,10 @@ export const errorStateText = workspaceErrorStateText
       return active instanceof HTMLElement && page?.contains(active) ? active : undefined
     }
 
-    function focusPostPanel(fragment?: HTMLElement) {
-      if (panelMode() !== 'post') return
-      const target = queuedPostId() ? queuedPostLink.current : postTitleInput.current
+    function focusFormPanel(mode: 'campaign' | 'post', fragment?: HTMLElement) {
+      if (panelMode() !== mode) return
+      const postTarget = queuedPostId() ? queuedPostLink.current : postTitleInput.current
+      const target = mode === 'campaign' ? campaignNameInput.current : postTarget
       if (!target) return
       const owner = target.ownerDocument
       if (owner.activeElement === panelOpener || owner.activeElement === owner.body || owner.activeElement === fragment)
@@ -689,7 +692,7 @@ export const errorStateText = workspaceErrorStateText
       panelOpener = opener
       panelMode.set('post')
       openedWith = formSnapshot()
-      void nextTick(() => focusPostPanel())
+      void nextTick(() => focusFormPanel('post'))
     }
 
     async function canLeaveForm() {

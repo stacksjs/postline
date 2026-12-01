@@ -2,7 +2,7 @@
  * Open every workspace view in a real browser and fail on what a person
  * would see break (#80).
  *
- *   bun scripts/browser-check.ts [--production] [--marketing-screenshots] [--workspace-spanish] [--workspace-bootstrap]
+ *   bun scripts/browser-check.ts [--production] [--marketing-screenshots] [--workspace-spanish] [--workspace-bootstrap] [--campaign-brief]
  *
  * Starts the API and the site on ports of their own against a fresh, migrated
  * database in a temporary directory, creates the workspace account, signs in,
@@ -37,6 +37,7 @@ const productImages = join(root, 'public/images/product')
 const marketingScreenshots = process.argv.includes('--marketing-screenshots')
 const spanishWorkspace = process.argv.includes('--workspace-spanish')
 const workspaceBootstrapOnly = process.argv.includes('--workspace-bootstrap')
+const campaignBriefOnly = process.argv.includes('--campaign-brief')
 const ports = [0, 0].map(() => Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() }))
 const API_PORT = Number(process.env.BROWSER_CHECK_API_PORT) || ports[0]!.port
 const SITE_PORT = Number(process.env.BROWSER_CHECK_PORT) || ports[1]!.port
@@ -5068,13 +5069,13 @@ async function checkCampaignLocalDates(cdp: Cdp): Promise<void> {
     const start = `${name}.closest('form').querySelector('input[type=date]')`
     await waitUntil('At 11 pm Pacific the campaign starts on the workspace calendar day', () => evaluate<boolean>(cdp, `
       ${name}?.getClientRects().length > 0 && ${start}.value === '2026-11-26'`), 5_000)
-    await evaluate(cdp, `${name}.focus()`)
+    await waitUntil('Opening the campaign brief focuses its name', () => evaluate<boolean>(cdp, `document.activeElement === ${name}`), 5_000)
+    await checkAccessibleControls(cdp, 'campaign brief')
     await pressKey(cdp, 'Escape', 27)
     await waitUntil('Closing the campaign brief restores focus to its opener', () => evaluate<boolean>(cdp, `
       !${name}?.getClientRects().length && document.activeElement === ${create}`), 5_000)
     await pressKey(cdp, 'Enter', 13)
-    await waitUntil('The keyboard can reopen the campaign brief', () => evaluate<boolean>(cdp, `Boolean(${name}?.getClientRects().length)`), 5_000)
-    await evaluate(cdp, `${name}.focus()`)
+    await waitUntil('Reopening the campaign brief focuses its name again', () => evaluate<boolean>(cdp, `document.activeElement === ${name}`), 5_000)
     await cdp.send('Input.insertText', { text: 'Pacific kickoff' })
     await pressKey(cdp, 'Escape', 27)
     await waitUntil('Closing an edited campaign asks before discarding', () => evaluate<boolean>(cdp, `
@@ -6340,8 +6341,8 @@ async function checkSpanishCampaigns(cdp: Cdp): Promise<void> {
   const input = (placeholder: string) => `${page}.querySelector('[placeholder=' + ${JSON.stringify(JSON.stringify(placeholder))} + ']')`
   const name = input('Lanzamiento de otoño')
   const goal = input('¿Qué quieres lograr con esta campaña?')
-  await waitUntil('The Spanish campaign brief is ready to edit', () => evaluate<boolean>(cdp, `Boolean(${name}?.getClientRects().length)`), 5_000)
-  await evaluate(cdp, `${name}.focus()`)
+  await waitUntil('Opening the Spanish campaign brief focuses its name', () => evaluate<boolean>(cdp, `document.activeElement === ${name}`), 5_000)
+  await checkAccessibleControls(cdp, 'Spanish campaign brief')
   await cdp.send('Input.insertText', { text: 'Campaña de prueba' })
   await evaluate(cdp, `${goal}.focus()`)
   await cdp.send('Input.insertText', { text: 'Explicar el lanzamiento' })
@@ -7488,12 +7489,16 @@ ${migration.stderr.toString()}`)
   try {
     if (production) await watchPageSecurity(cdp)
     await checkFirstRun(cdp)
-    if (!marketingScreenshots && !workspaceBootstrapOnly) {
+    if (!marketingScreenshots && !workspaceBootstrapOnly && !campaignBriefOnly) {
       await checkRejectedPublishInputs(cdp)
       await checkWorkspaceRequestErrors(cdp)
       await checkDeferredGeneralSettings(cdp)
     }
     if (workspaceBootstrapOnly) await checkWorkspaceBootstrap(cdp)
+    else if (campaignBriefOnly) {
+      if (spanishWorkspace) await checkSpanishCampaigns(cdp)
+      else await checkCampaignLocalDates(cdp)
+    }
     else if (marketingScreenshots) await captureMarketingScreenshots(cdp)
     else if (spanishWorkspace) {
       await checkSpanishShell(cdp)
@@ -7548,6 +7553,7 @@ else {
   // eslint-disable-next-line no-console
   console.log(workspaceBootstrapOnly
     ? 'Workspace bootstrap was reused across client navigation and refreshed after a workspace change.'
+    : campaignBriefOnly ? 'Campaign brief keyboard checks passed.'
     : marketingScreenshots
     ? `Product screenshots written to ${productImages}.`
     : spanishWorkspace ? 'Spanish workspace navigation, Queue, Activity, Timeline, Blog, Inbox, Listening, Analytics, Channels, Campaigns, Settings, and Composer passed.'
