@@ -4,6 +4,7 @@
  */
 import { describe, expect, spyOn, test } from 'bun:test'
 import { db } from '@stacksjs/database'
+import * as security from '@stacksjs/security'
 import { networkApps } from '../../app/Services/NetworkAppService'
 import { bluesky } from '../../app/Services/Social/BlueskyService'
 import { BlueskyDriver } from '../../app/Services/Social/Drivers/BlueskyDriver'
@@ -125,7 +126,7 @@ describe('Mastodon engagement sync', () => {
   test('uses each publishing account and keeps counts when a private post is missing from the response', async () => {
     const firstHost = 'https://metrics-one.example'
     const secondHost = 'https://metrics-two.example'
-    const realFetch = globalThis.fetch
+    const transport = spyOn(security, 'fetchPublicUrl')
     const posts: number[] = []
     const identities: number[] = []
     const requests: Array<{ origin: string, ids: string[], authorization: string | null }> = []
@@ -169,7 +170,7 @@ describe('Mastodon engagement sync', () => {
       let refuseSecond = false
       let replaceFirst = false
       let reportQuotes = true
-      globalThis.fetch = (async (input, init) => {
+      transport.mockImplementation(async (input, init) => {
         const request = new Request(input, init)
         const url = new URL(request.url)
         if (![firstHost, secondHost].includes(url.origin) || url.pathname !== '/api/v1/statuses')
@@ -186,7 +187,7 @@ describe('Mastodon engagement sync', () => {
           replies_count: 2,
           ...(reportQuotes ? { quotes_count: url.origin === firstHost ? 3 : 0 } : {}),
         }])
-      }) as typeof fetch
+      })
 
       expect(await mastodon.syncMetrics()).toEqual({ synced: 2 })
       expect(requests).toContainEqual({ origin: firstHost, ids: ['41', '42'], authorization: 'Bearer first-test-token' })
@@ -225,7 +226,7 @@ describe('Mastodon engagement sync', () => {
       expect(await metrics(first)).toEqual({ likes: 42 })
     }
     finally {
-      globalThis.fetch = realFetch
+      transport.mockRestore()
       if (posts.length) {
         await database.deleteFrom('post_targets').where('post_id', 'in', posts).execute()
         await database.deleteFrom('posts').where('id', 'in', posts).execute()
