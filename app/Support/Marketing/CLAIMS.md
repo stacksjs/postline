@@ -25,7 +25,8 @@ Last checked 24 November 2026.
 
 | Claim | Evidence |
 |---|---|
-| Bluesky and Mastodon connect directly; X, LinkedIn, Instagram and Threads need your own developer app | `app/Services/NetworkAppService.ts`, Channels "Your network apps" |
+| Bluesky and Mastodon connect directly. LinkedIn, Instagram and Threads use developer apps. For X, use a developer app for API access or sign in through Postline on macOS 14 or later. | `app/Services/NetworkAppService.ts`, `app/Services/Social/TwitterBrowserSession.ts`, `docs/networks/x.md`, `tests/unit/x-browser-session.test.ts` |
+| X charges for API use. Postline adds no fee. The Mac browser session uses the X sign-in. | `docs/networks/x.md`, [X API pricing](https://docs.x.com/x-api/getting-started/pricing) |
 | Access and refresh tokens stored encrypted with a key your instance generates | `app/Support/Social/token-vault.ts:18` (`enc:v1:`) |
 | Disconnecting deletes the tokens from Postline (not at the network) | `app/Services/Social/identities.ts:224-241` |
 | History survives an account going away | `identities.ts:12` (revoked rows are kept) |
