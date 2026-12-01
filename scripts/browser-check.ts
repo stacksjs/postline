@@ -4952,7 +4952,8 @@ async function checkCampaignScheduling(cdp: Cdp): Promise<void> {
       const report = await auditPage(`${site}/campaigns`, { cdp })
       for (const error of report.errors) fail('campaigns', mode.name, `console: ${error}`)
       await waitUntil('The selected campaign shows its plan and assistant', () => evaluate<boolean>(cdp, `
-        Boolean(${post} && document.querySelector('[data-campaign-assistant-panel]')?.getClientRects().length)
+        Boolean(${post} && document.querySelector('[data-campaign-assistant-panel]')?.getClientRects().length
+          && document.querySelector('#campaign-picker')?.getClientRects().length)
       `), 5_000)
       if (production && !await evaluate<boolean>(cdp, `['campaign-brief-form', 'campaign-post-form'].every(name =>
         document.querySelector('[data-stx-fragment="request:' + name + '"]')?.childNodes.length === 0)`))
@@ -5610,7 +5611,8 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       data: { providers: [], accounts: [], networkApps: [], unread: { inbox: 0, listening: 0 } },
     },
     {
-      route: 'campaigns', path: '/api/postline/campaigns', fragments: ['campaign-plan', 'campaign-assistant'],
+      route: 'campaigns', path: '/api/postline/campaigns', fragments: ['campaign-controls', 'campaign-plan', 'campaign-assistant'],
+      stateFragment: 'campaign-list-state',
       title: spanishWorkspace ? 'Planifica tu primera campaña' : 'Plan your first campaign',
       loading: spanishWorkspace ? 'Cargando campañas' : 'Loading campaigns',
       data: { campaigns: [], selected: null },
@@ -5674,6 +5676,10 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       let reads = 0
       window.listRetryStarted = false
       window.resultFragmentReads = 0
+      window.restoreListFetch = () => {
+        window.fetch = actualFetch
+        delete window.restoreListFetch
+      }
       window.fetch = async (input, options) => {
         const fragment = new Headers(options?.headers).get('X-STX-Deferred-Fragment')
         if (${JSON.stringify(fragments)}.includes(fragment)) window.resultFragmentReads++
@@ -5773,6 +5779,7 @@ async function checkListStates(cdp: Cdp): Promise<void> {
     }
     finally {
       await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier })
+      await evaluate(cdp, 'window.restoreListFetch?.()')
     }
   }
 }

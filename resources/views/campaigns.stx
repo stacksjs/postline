@@ -22,19 +22,21 @@ export const errorStateText = workspaceErrorStateText
           <Badge size="sm" className="capitalize" :variant="postStatusVariant(campaign()?.status)">{{ campaignStatus(campaign()?.status) }}</Badge>
         </span>
       </template>
-      <div class="flex flex-wrap gap-2 items-center">
-        <label class="sr-only" for="campaign-picker">{{ campaignText.campaignPicker }}</label>
-        <select id="campaign-picker" class="px-3 h-9 min-w-44 text-ink text-ui bg-panel border border-field-line outline-none rounded-xl focus:ring-2 focus:ring-focus" x-show="campaignsList().length" @change="selectCampaign($event)">
-          <option x-for="option in campaignsList()" :value="option.id" :selected="option.id === campaign()?.id">{{ option.name }}</option>
-        </select>
-        <SegmentedControl label="{{ campaignText.view }}" size="sm" :show="campaign()" v-model:value="view" :options="[{ value: 'calendar', label: copy.calendar }, { value: 'list', label: copy.list }]" />
-        <span x-show="campaign()">
-          <Button variant="primary" size="sm" @click="openCampaignForm()">
-            <span class="size-4 i-hugeicons-plus-sign" aria-hidden="true"></span>
-            {{ campaignCopy.newCampaign }}
-          </Button>
-        </span>
-      </div>
+      <WorkspaceDeferredContent name="campaign-controls" revealAfterLoad :active="campaignsList().length > 0 || Boolean(campaign())">
+        <div class="flex flex-wrap gap-2 items-center" x-show="campaignsList().length || campaign()">
+          <label class="sr-only" for="campaign-picker">{{ campaignText.campaignPicker }}</label>
+          <select id="campaign-picker" class="px-3 h-9 min-w-44 text-ink text-ui bg-panel border border-field-line outline-none rounded-xl focus:ring-2 focus:ring-focus" x-show="campaignsList().length" @change="selectCampaign($event)">
+            <option x-for="option in campaignsList()" :value="option.id" :selected="option.id === campaign()?.id">{{ option.name }}</option>
+          </select>
+          <SegmentedControl label="{{ campaignText.view }}" size="sm" :show="campaign()" v-model:value="view" :options="[{ value: 'calendar', label: copy.calendar }, { value: 'list', label: copy.list }]" />
+          <span x-show="campaign()">
+            <Button variant="primary" size="sm" @click="openCampaignForm()">
+              <span class="size-4 i-hugeicons-plus-sign" aria-hidden="true"></span>
+              {{ campaignCopy.newCampaign }}
+            </Button>
+          </span>
+        </div>
+      </WorkspaceDeferredContent>
     </WorkspacePageHeader>
 
     <dl class="grid overflow-hidden gap-px grid-cols-2 sm:grid-cols-4 m-0 bg-line border border-line rounded-2xl" x-show="campaign()">
@@ -45,13 +47,15 @@ export const errorStateText = workspaceErrorStateText
     </dl>
 
     <WorkspaceListSkeleton :show="loading()" label="{{ campaignText.loading }}" />
-    <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="!loading() && loadError()" title="{{ campaignText.loadFailed }}" :message="loadError()" @retry="retryWorkspaceRequest(campaignPage.current, retryLoad)" />
-    <EmptyState :show="!loading() && !loadError() && !campaign() && panelMode() !== 'campaign'" title="{{ campaignText.firstCampaign }}" description="{{ campaignText.firstDescription }}">
-      <Button variant="primary" size="sm" @click="openCampaignForm()">
-        <span class="size-4 i-hugeicons-plus-sign" aria-hidden="true"></span>
-        {{ campaignText.create }}
-      </Button>
-    </EmptyState>
+    <WorkspaceDeferredContent name="campaign-list-state" :active="!loading() && (Boolean(loadError()) || showEmptyCampaigns())">
+      <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="!loading() && loadError()" title="{{ campaignText.loadFailed }}" :message="loadError()" @retry="retryWorkspaceRequest(campaignPage.current, retryLoad)" />
+      <EmptyState :show="showEmptyCampaigns()" title="{{ campaignText.firstCampaign }}" description="{{ campaignText.firstDescription }}">
+        <Button variant="primary" size="sm" @click="openCampaignForm()">
+          <span class="size-4 i-hugeicons-plus-sign" aria-hidden="true"></span>
+          {{ campaignText.create }}
+        </Button>
+      </EmptyState>
+    </WorkspaceDeferredContent>
 
     <div class="grid gap-3.5 items-start lg:grid-cols-[minmax(0,1fr)_minmax(18rem,21rem)]" x-show="!loading() && (campaign() || panelMode() === 'campaign')">
       <section class="overflow-hidden min-w-0 bg-panel border border-line rounded-2xl shadow-sm" aria-label="{{ campaignText.plan }}" x-show="campaign()">
@@ -404,6 +408,7 @@ export const errorStateText = workspaceErrorStateText
     const selectPostSchedule = ({ value }: { value: string | null }) => postScheduledAt.set(value)
     // The campaigns could not be read: not the same as having none.
     const loadError = state('')
+    const showEmptyCampaigns = derived(() => !loading() && !loadError() && !campaign() && panelMode() !== 'campaign')
     // What the open form held when it opened, to tell an edit from a glance.
     let openedWith = ''
     let confirmingDiscard = false
