@@ -152,7 +152,7 @@ async function prepareSource(spec: typeof sources[keyof typeof sources], stage: 
 }
 
 function verifyMacBinary(binary: string, supported: string, libraries: ReadonlySet<string>): void {
-  run(['/usr/bin/lipo', '-verify_arch', 'arm64', binary], dirname(binary))
+  run(['/usr/bin/lipo', binary, '-verify_arch', 'arm64'], dirname(binary))
   verifyDeploymentTarget(binary, supported, ['/usr/bin/vtool', '-show-build', binary])
 
   const links = Bun.spawnSync(['/usr/bin/otool', '-L', binary])
