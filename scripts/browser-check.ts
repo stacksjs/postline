@@ -331,6 +331,24 @@ async function checkFilePickerFocus(cdp: Cdp, input: string, name: string): Prom
   }, 5_000)
 }
 
+async function openWorkspaceProfileWithKeyboard(cdp: Cdp): Promise<string> {
+  const profile = "document.querySelector('[data-workspace-profile]')"
+  const profileSummary = `${profile}.querySelector('summary')`
+  const profileChannels = `${profile}.querySelector('a[href="${CHANNELS_PATH}"]')`
+  await evaluate(cdp, `${profileSummary}.focus()`)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('The workspace account menu opens from the keyboard', () => evaluate<boolean>(cdp, `
+    ${profile}.open && Boolean(${profileChannels}?.getClientRects().length)
+      && document.activeElement === ${profileSummary}`), 5_000)
+  await pressKey(cdp, 'Escape', 27)
+  await waitUntil('Escape closes the account menu and keeps its button focused', () => evaluate<boolean>(cdp, `
+    !${profile}.open && document.activeElement === ${profileSummary}`), 5_000)
+  await pressKey(cdp, 'Enter', 13)
+  await waitUntil('The workspace account menu opens again', () => evaluate<boolean>(cdp, `
+    ${profile}.open && Boolean(${profileChannels}?.getClientRects().length)`), 5_000)
+  return profileChannels
+}
+
 async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
   const shell = "document.querySelector('[data-postline-shell]')"
   const toggle = "document.querySelector('button[aria-controls=workspace-sidebar]')"
@@ -345,7 +363,7 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
   await auditPage(`${site}/queue`, { cdp })
   await waitUntil('Workspace sidebar hydration', () => evaluate<boolean>(cdp, `${shell}?.dataset.sidebarCollapsed === 'false'`), 5_000)
   if (!await evaluate<boolean>(cdp, `(() => {
-    const tile = ${sidebar}.querySelector('[data-sidebar-tile]')
+    const tile = ${sidebar}.querySelector('.workspace-sidebar-tile')
     const label = tile.nextElementSibling
     const utility = ${sidebar}.querySelector('[data-sidebar-utility] > span')
     return getComputedStyle(tile).display === 'grid' && tile.getBoundingClientRect().width === 28
@@ -391,11 +409,11 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
       && ${toggle}.getAttribute('aria-expanded') === 'true'
       && document.activeElement === ${toggle}`), 5_000)
 
-  const profile = "document.querySelector('[data-workspace-profile]')"
-  await evaluate(cdp, `${profile}.querySelector('summary').focus()`)
-  await pressKey(cdp, 'Enter', 13)
-  await waitUntil('The workspace account menu opens from the keyboard', () => evaluate<boolean>(cdp, `${profile}.open`), 5_000)
-  await evaluate(cdp, `${profile}.querySelector('a[href="${CHANNELS_PATH}"]').click()`)
+  const profileChannels = await openWorkspaceProfileWithKeyboard(cdp)
+  await pressKey(cdp, 'Tab', 9)
+  if (!await evaluate<boolean>(cdp, `document.activeElement === ${profileChannels}`))
+    throw new Error('The first account menu link was not reachable with Tab.')
+  await evaluate(cdp, `${profileChannels}.click()`)
   let channelsState: { path: string, search: string, selected: boolean, visible: boolean, fragment?: string | null } | undefined
   try {
     await waitUntil('The account menu opens Channels in Settings', async () => {
@@ -552,14 +570,14 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
     ${toolbar}.hasAttribute('data-craft-drag')
       && ${sidebar}.hasAttribute('data-craft-drag')
       && ${toggle}.hasAttribute('data-craft-no-drag')
-      && document.querySelector('[data-sidebar-row][href="/settings"]').hasAttribute('data-craft-no-drag')`))
+      && document.querySelector('.workspace-sidebar-link[href="/settings"]').hasAttribute('data-craft-no-drag')`))
     fail('queue', 'shell', 'Craft drag regions or interactive exclusions are missing')
 
   await evaluate(cdp, `(() => {
-    document.querySelector('[data-sidebar-row][href="/settings"]').click()
+    document.querySelector('.workspace-sidebar-link[href="/settings"]').click()
     window.postlineShellCalls.openSettingsFromMenu()
   })()`)
-  await evaluate(cdp, `document.querySelector('[data-sidebar-row][href="/settings?pane=channels"]').click()`)
+  await evaluate(cdp, `document.querySelector('.workspace-sidebar-link[href="/settings?pane=channels"]').click()`)
   await waitUntil('The existing Mac Settings window opens the Channels pane', () => evaluate<boolean>(cdp, `
     location.pathname === '/queue'
       && window.postlineShellCalls.settings.length === 3
@@ -3866,6 +3884,23 @@ async function checkPhoneNavigation(cdp: Cdp): Promise<void> {
         && getComputedStyle(queue).display === 'grid' && queue.getBoundingClientRect().height === 48
     })()`), 5_000)
 
+  const phoneNav = "document.querySelector('[data-postline-mobile-nav]')"
+  const queueLink = `${phoneNav}.querySelector('a[href="/queue"]')`
+  const inboxLink = `${phoneNav}.querySelector('a[href="/inbox"]')`
+  const activeBackground = await evaluate<string>(cdp, `getComputedStyle(${queueLink}).backgroundColor`)
+  if (activeBackground === 'rgba(0, 0, 0, 0)' || !await evaluate<boolean>(cdp, `getComputedStyle(${queueLink}).backgroundColor !== getComputedStyle(${inboxLink}).backgroundColor`))
+    throw new Error('The active phone navigation link has no background.')
+  await evaluate(cdp, `${inboxLink}.click()`)
+  await waitUntil('Phone navigation moves both the current-page state and its background', () => evaluate<boolean>(cdp, `
+    location.pathname === '/inbox' && ${inboxLink}.getAttribute('aria-current') === 'page'
+      && !${queueLink}.hasAttribute('aria-current')
+      && getComputedStyle(${inboxLink}).backgroundColor === ${JSON.stringify(activeBackground)}
+      && getComputedStyle(${queueLink}).backgroundColor !== ${JSON.stringify(activeBackground)}`), 5_000)
+  await evaluate(cdp, `${queueLink}.click()`)
+  await waitUntil('Phone navigation returns to Queue', () => evaluate<boolean>(cdp, `
+    location.pathname === '/queue' && ${queueLink}.getAttribute('aria-current') === 'page'
+      && Boolean(document.querySelector('[aria-label="Queue view"]'))`), 5_000)
+
   const more = '[aria-controls="workspace-more"]'
   if (production && !await evaluate<boolean>(cdp, `!document.querySelector('[data-mobile-more-links]') && Boolean(
     document.querySelector('#workspace-more [data-stx-fragment="request:workspace-more-links"]'))`))
@@ -7057,6 +7092,11 @@ async function checkSpanishShell(cdp: Cdp): Promise<void> {
   await waitUntil('Closing the Spanish command palette returns focus to the toolbar', () => evaluate<boolean>(cdp, `
     !${dialog}.open && ${command}.getAttribute('aria-expanded') === 'false' && document.activeElement === ${command}
   `), 5_000)
+
+  const profileChannels = await openWorkspaceProfileWithKeyboard(cdp)
+  if (!await evaluate<boolean>(cdp, `${profileChannels}.textContent.trim() === 'Canales'`))
+    throw new Error('The Spanish account menu did not show the localized Channels link.')
+  await pressKey(cdp, 'Escape', 27)
 
   await evaluate(cdp, "window.dispatchEvent(new Event('offline')); window.dispatchEvent(new Event('offline'))")
   const offline = "document.querySelector('[data-stx-toast-key=postline-offline]')"

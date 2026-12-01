@@ -6,7 +6,7 @@ export interface WorkspaceCommand {
 }
 
 const actionSelector = 'a[href], button, summary, select, textarea, input, [contenteditable="true"], [role="button"], [role="tab"], [role="switch"], [role="menuitem"]'
-const navigationSelector = '[data-postline-sidebar] a[data-sidebar-row]'
+const navigationSelector = '[data-postline-sidebar] a.workspace-sidebar-link'
 const textFields = 'input:not([type="button"],[type="submit"],[type="reset"],[type="checkbox"],[type="radio"],[type="file"]), textarea, select, [contenteditable="true"]'
 
 function cleanLabel(text: string | null | undefined): string {

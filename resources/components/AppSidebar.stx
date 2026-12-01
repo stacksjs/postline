@@ -12,8 +12,6 @@ const links = workspaceNavigation.map(link => ({
   tooltip: link.href === '/settings' ? shellText.openSettings : link.shortcut
     ? workspaceText('workspace.shell.openView', { view: link.label, shortcut: link.shortcut })
     : link.label,
-  shortcutLabel: link.href === '/settings' ? shellText.settingsShortcut
-    : workspaceText('workspace.shell.shortcut', { shortcut: link.shortcut ?? '' }),
   active: currentPath === link.href,
 }))
 const primaryLinks = links.filter(link => link.primary)
@@ -103,10 +101,8 @@ effect(() => {
       <a
         href="{{ link.href }}"
         data-stx-link
-        data-stx-active-class="text-ink bg-nav-active"
-        data-stx-exact-active-class="text-ink bg-nav-active"
-        class="workspace-mobile-link {{ link.active ? 'bg-nav-active text-ink' : 'text-muted' }}"
-        aria-current="{{ link.active ? 'page' : 'false' }}"
+        class="workspace-mobile-link"
+        @if(link.active)aria-current="page"@endif
       >
         <span class="h-5 w-5 {{ link.icon }}" aria-hidden="true"></span>
         <span>{{ link.mobileLabel }}</span>
@@ -137,7 +133,7 @@ effect(() => {
               href="{{ link.href }}"
               class="workspace-more-link"
               data-stx-link
-              aria-current="{{ link.active ? 'page' : 'false' }}"
+              @if(link.active)aria-current="page"@endif
               :aria-current="morePath() === '{{ link.href }}' ? 'page' : 'false'"
               @click="closeMore"
               @if(link.settingsLink)
@@ -178,21 +174,20 @@ effect(() => {
             href="{{ link.href }}"
             class="min-h-10 workspace-sidebar-link"
             data-stx-link
-            data-sidebar-row
             data-craft-no-drag
             title="{{ link.tooltip }}"
             aria-keyshortcuts="{{ link.shortcut }}"
-            aria-current="{{ link.active ? 'page' : 'false' }}"
+            @if(link.active)aria-current="page"@endif
           >
-            <span class="workspace-sidebar-tile" data-sidebar-tile aria-hidden="true">
+            <span class="workspace-sidebar-tile" aria-hidden="true">
               <span class="size-4 {{ link.icon }}"></span>
             </span>
             <span class="workspace-nav-label">{{ link.label }}</span>
             @if(link.href === '/inbox' || link.href === '/listening')
-              <span class="workspace-unread-badge" data-sidebar-badge x-cloak x-show="unreadFor('{{ link.href }}') > 0" :text="unreadBadge('{{ link.href }}')" aria-hidden="true"></span>
+              <span class="workspace-unread-badge" x-cloak x-show="unreadFor('{{ link.href }}') > 0" :text="unreadBadge('{{ link.href }}')" aria-hidden="true"></span>
               <span class="sr-only" x-show="unreadFor('{{ link.href }}') > 0" :text="unreadLabel('{{ link.href }}')"></span>
             @endif
-            <kbd class="workspace-sidebar-key" data-sidebar-shortcut aria-label="{{ link.shortcutLabel }}">{{ link.shortcut }}</kbd>
+            <kbd class="workspace-sidebar-key" aria-hidden="true">{{ link.shortcut }}</kbd>
           </a>
         @endforeach
       </div>
@@ -203,11 +198,10 @@ effect(() => {
             href="{{ link.href }}"
             class="min-h-9 workspace-sidebar-link"
             data-stx-link
-            data-sidebar-row
             data-sidebar-utility
             data-craft-no-drag
             title="{{ link.tooltip }}"
-            aria-current="{{ link.active ? 'page' : 'false' }}"
+            @if(link.active)aria-current="page"@endif
             @if(link.settingsLink)
               data-no-router
             @endif
@@ -218,7 +212,7 @@ effect(() => {
             <span class="workspace-sidebar-utility-icon" aria-hidden="true"><span class="size-4 {{ link.icon }}"></span></span>
             <span class="workspace-nav-label">{{ link.label }}</span>
             @if(link.shortcut)
-              <kbd class="workspace-sidebar-key" data-sidebar-shortcut aria-label="{{ link.shortcutLabel }}">{{ link.shortcut }}</kbd>
+              <kbd class="workspace-sidebar-key" aria-hidden="true">{{ link.shortcut }}</kbd>
             @endif
           </a>
         @endforeach
