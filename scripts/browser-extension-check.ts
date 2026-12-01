@@ -3,7 +3,6 @@ import type { Cdp } from '@stacksjs/testing/browser'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import process from 'node:process'
 import { spawnOwnedProcess } from '@stacksjs/cli/owned-process'
 import { connect, findChrome, waitFor } from '@stacksjs/testing/browser'
 import { sharedPage } from '../resources/functions/composer-share'
@@ -42,7 +41,6 @@ const source = new URL('/article?q=red+blue#section', site.url).href
 const chrome = spawnOwnedProcess([
   chromePath, '--headless=new', '--no-first-run', '--no-default-browser-check',
   '--disable-background-networking', '--remote-debugging-port=0', '--enable-unsafe-extension-debugging',
-  ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
   `--user-data-dir=${profile}`, source,
 ], { stdout: 'ignore', stderr: 'inherit' })
 let chromeExit: Awaited<typeof chrome.exited> | undefined
