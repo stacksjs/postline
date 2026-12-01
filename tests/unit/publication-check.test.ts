@@ -8,7 +8,7 @@ import { ciState } from '../../scripts/publication-check'
 const root = join(import.meta.dir, '../..')
 const workflow = Bun.YAML.parse(readFileSync(join(root, '.reviewos/workflows/release.yml'), 'utf8')) as {
   on: Record<string, unknown>
-  jobs: { desktop: { steps: Array<{ name: string, run?: string }> } }
+  jobs: { desktop: { reviewos: { secrets: string[] }, steps: Array<{ name: string, run?: string }> } }
 }
 
 function releaseStep(name: string): string {
@@ -215,11 +215,34 @@ describe('the release gate (#234)', () => {
     })
   })
 
+  test('the release requires both publication credentials before building', () => {
+    const { reviewos, steps } = workflow.jobs.desktop
+    expect(reviewos.secrets).toEqual(['GH_RELEASE_TOKEN', 'PANTRY_TOKEN'])
+    const check = steps.findIndex(step => step.name === 'Check release secrets')
+    expect(check).toBeGreaterThanOrEqual(0)
+    expect(check).toBeLessThan(steps.findIndex(step => step.name === 'Build and verify the release artifacts'))
+    const shell = releaseStep('Check release secrets')
+    const run = (github: string, pantry: string) => Bun.spawnSync(['/bin/bash', '-c', shell], {
+      env: { GH_RELEASE_TOKEN: github, PANTRY_TOKEN: pantry },
+    })
+    const absentGithub = run('', 'pantry-fixture')
+    expect(absentGithub.exitCode).toBe(1)
+    expect(absentGithub.stderr.toString()).toContain('GH_RELEASE_TOKEN')
+    const absentPantry = run('github-fixture', '')
+    expect(absentPantry.exitCode).toBe(1)
+    expect(absentPantry.stderr.toString()).toContain('PANTRY_TOKEN')
+    const ready = run('github-fixture', 'pantry-fixture')
+    expect(ready.exitCode).toBe(0)
+    expect(ready.stdout.toString() + ready.stderr.toString()).toBe('')
+  })
+
   test('the release workflow publishes the DMG to the Pantry registry and GitHub via Pantry action', () => {
     const steps = workflow.jobs.desktop.steps as Array<{ name: string, uses?: string, with?: Record<string, string> }>
     const publish = steps.find(step => step.name === 'Publish to Pantry registry and GitHub release')
     expect(publish?.uses).toMatch(/^pantry-pm\/pantry\/packages\/action@[a-f0-9]{40}$/)
     expect(publish?.with?.release).toBe('true')
+    expect(publish?.with?.token).toBe('${{ secrets.PANTRY_TOKEN }}')
+    expect(publish?.with?.['release-token']).toBe('${{ secrets.GH_RELEASE_TOKEN }}')
     expect(publish?.with?.['release-pantry']).toBe('true')
     expect(publish?.with?.['release-pantry-domain']).toBe('github.com/stacksjs/postline')
     expect(publish?.with?.['release-pantry-artifact']).toBe('${{ steps.dmg.outputs.path }}')

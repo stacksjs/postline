@@ -84,11 +84,15 @@ Recorded so it can be repeated on another machine. All of it is done.
 The release publishes with the repository secret `GH_RELEASE_TOKEN` in
 ReviewOS: a fine-grained GitHub token whose only repository is
 `stacksjs/postline` and whose only permission is Contents read and write. It
-can create the release and attach its files, and nothing else. It expires
-after 90 days; when it does, the publish step fails before anything is made
-public. To replace it, generate a new fine-grained token with the same settings
-and store it as the secret again (`POST /api/repos/secrets` with `owner`,
-`repo`, `name` and `value`).
+can create the release and attach its files. Rotate it before its 90-day expiry.
+
+The ReviewOS repository also needs `PANTRY_TOKEN`. Request a token from the
+Pantry registry operator with the native publication grant limited to
+`github.com/stacksjs/postline`. Store both tokens as repository secrets in
+ReviewOS (`POST /api/repos/secrets` with `owner`, `repo`, `operation: set`,
+`scope: repository`, `key`, and `value`).
+The release checks that both secrets are present before building or updating
+the feed.
 
 ## Mac scanner builds
 
@@ -178,10 +182,8 @@ Postline update signing key through the release secret store.
 While the primary runner is offline, dispatch `ci.yml` on `main` and confirm
 the job ran on the replacement. Check the exact commit's `ReviewOS / CI`
 verdict on GitHub. Then use the normal release workflow for an approved tag.
-It will use the same Bun version, build, checksum signing, and CI checks.
-[Release checklist](releasing.md). A provisioned Mac can also run the
-[release artifact command directly](releasing.md#release-from-a-replacement-mac)
-for an approved tag with a passing verdict.
+The replacement runs the same build, notarization, checksum signing, and
+publishing steps as the primary. Follow the [release checklist](releasing.md).
 
 ## Deploying the public site
 

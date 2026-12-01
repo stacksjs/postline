@@ -13,6 +13,8 @@
 #   secret   GH_RELEASE_TOKEN a fine-grained GitHub token limited to
 #                             stacksjs/postline, Contents read and write
 #                             only, expiring after 90 days (docs/ci.md)
+#   secret   PANTRY_TOKEN an operator-issued native publication grant for
+#                         github.com/stacksjs/postline (docs/ci.md)
 #   variable DESKTOP_NOTARY_PROFILE name of the approved notarytool profile
 #   Keychain service postline-desktop-updates holds the signing and storage keys
 #
@@ -44,11 +46,13 @@ jobs:
   desktop:
     name: Desktop DMG (macOS arm64)
     reviewos:
-      secrets: [GH_RELEASE_TOKEN]
+      secrets: [GH_RELEASE_TOKEN, PANTRY_TOKEN]
       # Kept with the run as well, so a release that fails to publish still
       # leaves the DMG it built.
       artifact-paths:
         - storage/framework/desktop-dmg/*.dmg
+        - storage/framework/desktop-dmg/*.tar.gz
+        - storage/framework/desktop-dmg/pantry-registry-receipt.json
         - storage/framework/desktop-dmg/checksums.txt
         - storage/framework/desktop-dmg/checksums.txt.sig
         - storage/framework/desktop-dmg/release-manifest.json
@@ -79,6 +83,21 @@ jobs:
             exit 1
           fi
           printf 'tag=%s\nversion=%s\n' "$TAG" "${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Check release secrets
+        env:
+          GH_RELEASE_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
+          PANTRY_TOKEN: ${{ secrets.PANTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${GH_RELEASE_TOKEN:-}" ]]; then
+            echo '::error::Set the ReviewOS GH_RELEASE_TOKEN release secret.' >&2
+            exit 1
+          fi
+          if [[ -z "${PANTRY_TOKEN:-}" ]]; then
+            echo '::error::Set the ReviewOS PANTRY_TOKEN native publication secret.' >&2
+            exit 1
+          fi
 
       - name: Set up Pantry and Bun
         uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
@@ -138,6 +157,7 @@ jobs:
         with:
           version: 0.11.231
           install: 'false'
+          token: ${{ secrets.PANTRY_TOKEN }}
           release: 'true'
           release-tag: ${{ steps.version.outputs.tag }}
           release-files: |

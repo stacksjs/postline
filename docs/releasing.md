@@ -50,8 +50,9 @@ Used for every release. Each step either passes or stops the release.
    GitHub release with the DMG, notarized tarball, Pantry registry receipt,
    `checksums.txt`, `checksums.txt.sig`, and `release-manifest.json`.
 
-   The runner's `DESKTOP_NOTARY_PROFILE` variable must name an approved
-   notarytool Keychain profile. Its `postline-desktop-updates` Keychain
+   Set the ReviewOS `DESKTOP_SIGNING_IDENTITY` variable to the approved
+   Developer ID identity and `DESKTOP_NOTARY_PROFILE` to the approved notarytool
+   Keychain profile. The runner's `postline-desktop-updates` Keychain
    service must hold `main`, `storage-access-key-id`, and
    `storage-secret-access-key`. The `main` key must match the public key in
    `config/desktop.ts`. The storage credential can publish to the private
@@ -59,62 +60,33 @@ Used for every release. Each step either passes or stops the release.
 
 ## Release from a replacement Mac
 
-Use this procedure if the primary runner is unavailable. Start with a clean
-checkout from GitHub on an Apple Silicon Mac. Use the approved Developer ID
-identity, notarytool profile, and Postline Keychain entries listed above. Check
-that no workflow is publishing this tag before starting.
+If the primary runner is unavailable, register a replacement Apple Silicon
+Mac with the same Postline job labels and provision its release Keychain.
+Select full Xcode so `xcrun --sdk macosx --show-sdk-path` and
+`xcrun --find notarytool` succeed. Check the replacement runner with a
+main-branch CI run while the primary is offline. Follow the
+[replacement runner setup](ci.md#bringing-up-a-replacement-mac-runner).
 
-Select a full Xcode installation so `xcrun --sdk macosx --show-sdk-path` and
-`xcrun --find notarytool` both succeed. The current workflow uses Pantry to
-install Bun 1.4.4, Git 2.53.0, CMake 4.5.0, Ninja 1.12.1, and rustup 1.29.0. Use
-the pins from the workflow at the release commit.
-[Release workflow](https://github.com/stacksjs/postline/blob/main/.reviewos/workflows/release.yml)
+After the owner approves the tag and ReviewOS CI passes on its commit, check
+that no run is publishing the tag. Dispatch the same Release workflow from
+`main` using the command above. Confirm the Release job ran on the replacement,
+then verify the GitHub attachments, Pantry receipt, and signed feed for the
+approved version.
 
-ClamAV compiles from source on a signed build. Install the pinned Rust toolchain
-and put its real binaries on `PATH` before running the artifact command.
+For a local build rehearsal, select full Xcode and install the Bun, Git,
+CMake, Ninja, rustup, and Rust versions pinned in the
+[Release workflow](https://github.com/stacksjs/postline/blob/main/.reviewos/workflows/release.yml).
+Put the pinned Rust toolchain's binaries on `PATH` for the ClamAV build.
+Use the approved Developer ID identity and update signing key in a clean
+checkout of the version you want to build. The preview checks the locked
+build, app signature, disk image, and signed checksums locally.
 
 ```bash
 rustup toolchain install 1.98.1 --profile minimal
 scanner_rust_bin=$(dirname "$(rustup which --toolchain 1.98.1 cargo)")
 export PATH="$scanner_rust_bin:$PATH"
-cargo --version
-rustc --version
+bun scripts/desktop-release-assets.ts preview vX.Y.Z "$HOME/postline-preview-vX.Y.Z"
 ```
-
-After the owner approves the tag and ReviewOS CI passes on its commit, build
-the four release artifacts with the same command ReviewOS runs. Set
-`DESKTOP_SIGNING_IDENTITY`, `DESKTOP_NOTARY_PROFILE` and
-`POSTLINE_UPDATES_BUCKET` to the approved release settings. Use a new output
-directory for each attempt.
-
-```bash
-git fetch --tags origin main
-git switch --detach vX.Y.Z
-bun scripts/desktop-release-assets.ts release vX.Y.Z "$HOME/postline-release-vX.Y.Z"
-```
-
-The command checks the tag against GitHub, confirms its commit is on main, and
-requires that commit's ReviewOS verdict before installing the locked dependencies.
-It checks the compiled agent, signs the app, notarizes and verifies the disk
-image, publishes the signed stable update and verifies the resulting feed.
-
-Publish the verified artifacts to GitHub with the approved Postline release
-credential. Save the approved version’s section of `CHANGELOG.md` as the notes
-file and pass it to the release command.
-
-```bash
-gh release create vX.Y.Z --repo stacksjs/postline --verify-tag --title vX.Y.Z \
-  --notes-file /path/to/approved-release-notes.md \
-  "$HOME/postline-release-vX.Y.Z/Postline-X.Y.Z-macos-arm64.dmg" \
-  "$HOME/postline-release-vX.Y.Z/checksums.txt" \
-  "$HOME/postline-release-vX.Y.Z/checksums.txt.sig" \
-  "$HOME/postline-release-vX.Y.Z/release-manifest.json"
-```
-
-For a rehearsal, use `preview` in place of `release` in a clean checkout and
-use a new preview output directory. This uses the same locked build, app signature,
-disk image verification and signed checksums. Buddy's dry run keeps the signed
-preview artifacts on the Mac.
 
 ## After
 
