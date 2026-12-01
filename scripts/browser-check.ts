@@ -5566,7 +5566,8 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       data: { items: [] },
     },
     {
-      route: 'listening', path: '/api/postline/listening', fragments: ['listening-watches', 'listening-mentions'],
+      route: 'listening', path: '/api/postline/listening',
+      fragments: ['listening-watches', 'listening-mentions', 'listening-clear-watch', 'listening-delete-watch'],
       title: spanishWorkspace ? 'Crea tu primera regla de escucha' : 'Create your first listening rule',
       loading: spanishWorkspace ? 'Cargando menciones' : 'Loading mentions',
       data: { monitors: [], mentions: [], nextOffset: null },
@@ -5619,6 +5620,9 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       const empty = `document.querySelector('${container} [data-stx-empty-state]')`
       await waitUntil(`${view.route} shows a named loading status`, () => evaluate<boolean>(cdp, `
         ${skeleton}?.getAttribute('role') === 'status' && ${skeleton}.textContent.trim() === ${JSON.stringify(view.loading)} && ${skeleton}.getClientRects().length > 0`), 5_000)
+      if (production && view.route === 'listening' && !await evaluate<boolean>(cdp, `
+        document.querySelector('[data-stx-fragment="request:listening-inbox-state"]')?.childNodes.length === 0
+      `)) fail('listening', 'loading', 'the empty or error panel was present before the mentions request finished')
       await evaluate(cdp, 'window.failListLoad()')
       await waitUntil(`${view.route} announces the load failure`, () => evaluate<boolean>(cdp, `
         ${errorState}?.getAttribute('role') === 'alert' && ${errorState}.getClientRects().length > 0
@@ -5929,6 +5933,9 @@ async function checkSpanishListening(cdp: Cdp): Promise<void> {
   await waitUntil('Listening deselects the X network from the keyboard', () => evaluate<boolean>(cdp, `${network}.getAttribute('aria-pressed') === 'false'`), 5_000)
   const clear = `${listening}.querySelector('button[aria-label="Limpiar formulario"]')`
   const tooltip = `document.getElementById(${clear}.getAttribute('aria-describedby'))`
+  await waitUntil('The clear action is visible after the watch is selected', () => evaluate<boolean>(cdp, `
+    Boolean(${clear}?.getClientRects().length && ${clear}.getAttribute('aria-describedby'))
+  `), 5_000)
   await evaluate(cdp, `${clear}.focus()`)
   await waitUntil('Listening shows the localized clear tooltip on keyboard focus', () => evaluate<boolean>(cdp, `
     Boolean(${tooltip}?.getClientRects().length) && ${tooltip}.textContent.includes('Limpiar formulario')`), 5_000)

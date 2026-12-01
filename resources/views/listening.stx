@@ -41,8 +41,10 @@ export const errorStateText = workspaceErrorStateText
         <section class="p-4 bg-panel border border-line rounded-2xl shadow-sm">
           <header class="flex gap-3 items-start justify-between mb-4">
             <div><h2 class="m-0 font-semibold text-ink text-sm" :text="draftId() ? copy.editRule : copy.newRule">{{ listeningText.newRule }}</h2><p class="m-0 mt-1 text-muted text-xs">{{ listeningText.splitKeywords }}</p></div>
-            <div x-show="draftId()">
-              <WorkspaceIconButton label="{{ listeningText.clearForm }}" icon="i-hugeicons-cancel-01" @activate="clearForm" />
+            <div x-cloak x-show="draftId()">
+              <WorkspaceDeferredContent name="listening-clear-watch" :active="draftId() > 0">
+                <WorkspaceIconButton label="{{ listeningText.clearForm }}" icon="i-hugeicons-cancel-01" @activate="clearForm" />
+              </WorkspaceDeferredContent>
             </div>
           </header>
           <form class="grid gap-3" @submit="saveMonitor($event)">
@@ -80,7 +82,11 @@ export const errorStateText = workspaceErrorStateText
             <label class="flex gap-3 items-center p-3 bg-panel-2 border border-line rounded-xl"><input type="checkbox" :checked="draftStatus() === 'active'" @change="draftStatus.set($event.target.checked ? 'active' : 'paused')"><span><strong class="block text-ink text-xs">{{ listeningText.watchActive }}</strong><small class="block mt-0.5 text-muted text-xs">{{ listeningText.schedulerChecks }}</small></span></label>
             <div class="flex gap-2 items-center pt-1">
               <Button className="flex-1" size="sm" type="submit" :loading="saving()" :label="saving() ? copy.saving : draftId() ? copy.updateRule : copy.createRule">{{ listeningText.createRule }}</Button>
-              <Button variant="danger" size="sm" :show="draftId()" :loading="deleting()" :label="deleting() ? copy.deleting : copy.deleteWatch" @click="deleteMonitor($event)">{{ listeningText.deleteWatch }}</Button>
+              <div x-cloak x-show="draftId()">
+                <WorkspaceDeferredContent name="listening-delete-watch" :active="draftId() > 0">
+                  <Button variant="danger" size="sm" :loading="deleting()" :label="deleting() ? copy.deleting : copy.deleteWatch" @click="deleteMonitor($event)">{{ listeningText.deleteWatch }}</Button>
+                </WorkspaceDeferredContent>
+              </div>
             </div>
           </form>
         </section>
@@ -116,10 +122,12 @@ export const errorStateText = workspaceErrorStateText
           </header>
 
           <WorkspaceListSkeleton :show="loading()" label="{{ listeningText.loadingMentions }}" />
-          <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="mentionLoadError() && !loading()" title="{{ listeningText.readMentionsFailed }}" :message="mentionLoadError()" @retry="retryWorkspaceRequest(mentionsHeading.current, loadData)" />
-          <EmptyState :show="showEmpty()" variant="bare" :title="monitors().length ? copy.noMentions : copy.firstRule" :description="monitors().length ? copy.matchesWillAppear : copy.chooseTerms">
-            <Button variant="secondary" size="sm" :show="activeCount()" :loading="scanning()" @click="runScan">{{ listeningText.runScan }}</Button>
-          </EmptyState>
+          <WorkspaceDeferredContent name="listening-inbox-state" :active="!loading() && (Boolean(mentionLoadError()) || showEmpty())">
+            <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="mentionLoadError() && !loading()" title="{{ listeningText.readMentionsFailed }}" :message="mentionLoadError()" @retry="retryWorkspaceRequest(mentionsHeading.current, loadData)" />
+            <EmptyState :show="showEmpty()" variant="bare" :title="monitors().length ? copy.noMentions : copy.firstRule" :description="monitors().length ? copy.matchesWillAppear : copy.chooseTerms">
+              <Button variant="secondary" size="sm" :show="activeCount()" :loading="scanning()" @click="runScan">{{ listeningText.runScan }}</Button>
+            </EmptyState>
+          </WorkspaceDeferredContent>
 
           <WorkspaceDeferredContent name="listening-mentions" :active="!loading() && mentions().length > 0">
             <div class="divide-line divide-y" x-show="!loading() && mentions().length">
