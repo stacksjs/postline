@@ -260,39 +260,16 @@ jobs:
           )
           check_readme --bootstrap
           check_readme
-      - name: Start ClamAV scanner for production upload checks
+      - name: Install ClamAV for the production browser checks
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clamav-daemon
-          dir="$(mktemp -d /tmp/postline-browser-av-XXXXXX)"
-          mkdir -p "$dir/definitions"
-          marker='postline browser scanner fixture'
-          hash="$(printf '%s\n' "$marker" | sha256sum | awk '{print $1}')"
-          size="$(printf '%s\n' "$marker" | wc -c | tr -d ' ')"
-          printf '%s:%s:Postline.Browser.Smoke\n' "$hash" "$size" > "$dir/definitions/postline.hsb"
-          cat > "$dir/clamd.conf" <<EOF
-          Foreground yes
-          DatabaseDirectory $dir/definitions
-          LocalSocket $dir/clamd.sock
-          LocalSocketMode 0600
-          TemporaryDirectory $dir
-          EOF
-          clamd --config-file="$dir/clamd.conf" > "$dir/clamd.log" 2>&1 &
-          echo "CLAMD_PID=$!" >> "$GITHUB_ENV"
-          echo "CLAMD_SOCKET=$dir/clamd.sock" >> "$GITHUB_ENV"
-          for _ in $(seq 1 150); do
-            if [ -S "$dir/clamd.sock" ]; then break; fi
-            sleep 0.1
-          done
-          test -S "$dir/clamd.sock"
+          sudo apt-get install -y -qq --no-install-recommends clamav-daemon
+          echo 'POSTLINE_TEST_CLAMD=/usr/sbin/clamd' >> "$GITHUB_ENV"
       - name: Open every view under the production security policy
         run: bun scripts/browser-check.ts --production
       - name: Check the Spanish workspace under the production security policy
         run: bun scripts/browser-check.ts --production --workspace-spanish
-      - name: Stop ClamAV scanner
-        if: always() && env.CLAMD_PID != ''
-        run: kill "$CLAMD_PID" 2>/dev/null || true
       - name: Save browser check artifacts
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

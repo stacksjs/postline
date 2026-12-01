@@ -11,6 +11,8 @@
  * request, an stx binding that never evaluated, or a page wider than the
  * screen. A screenshot of every view and mode is written to
  * storage/framework/browser-check/, which CI keeps with the run.
+ * Production attachment checks use CLAMD_SOCKET or start a private scanner
+ * from the ClamAV binary named by POSTLINE_TEST_CLAMD.
  *
  * Unit tests render nothing; this is what would have caught a Settings window
  * whose bindings all went dead, or an editor that never mounted.
@@ -29,6 +31,7 @@ import { nextPostingSlot } from '../app/Support/Social/posting-slots'
 import { CHANNELS_PATH, CLEANUP_PATH } from '../app/Support/settings-paths'
 import { wallTimeInZone } from '../app/Support/time'
 import { shareComposerPath } from '../resources/functions/composer-share'
+import { startClamavFixture } from '../tests/support/clamav-fixture'
 
 const production = process.argv.includes('--production')
 const root = join(import.meta.dir, '..')
@@ -73,6 +76,8 @@ const env = {
   AI_PROVIDER: 'openai',
   OPENAI_API_KEY: '',
   PASSKEY_ORIGIN: site,
+  CLAMD_SOCKET: process.env.CLAMD_SOCKET,
+  ZAVD_SOCKET: process.env.ZAVD_SOCKET,
 }
 
 /**
@@ -7471,7 +7476,14 @@ async function waitForFixtureServer(server: FixtureServer, ready: () => Promise<
 }
 
 let exitCode = 0
+let scanner: Awaited<ReturnType<typeof startClamavFixture>> | undefined
 try {
+  const clamd = process.env.POSTLINE_TEST_CLAMD?.trim()
+  if (clamd) {
+    scanner = await startClamavFixture(clamd)
+    env.CLAMD_SOCKET = scanner.socket
+    env.ZAVD_SOCKET = undefined
+  }
   const migration = Bun.spawnSync(['./buddy', 'migrate', '--no-generate'], { cwd: root, env })
   if (migration.exitCode !== 0)
     throw new Error(`Could not migrate the browser fixture.
@@ -7536,6 +7548,7 @@ finally {
   for (const [index, result] of stopped.entries()) {
     if (result.status === 'rejected') failures.push(`Could not stop ${servers[index]!.label}: ${String(result.reason)}`)
   }
+  await scanner?.stop().catch((error: unknown) => failures.push(`Could not stop the scanner: ${String(error)}`))
   if (failures.length) {
     for (const server of servers) {
       const said = readFileSync(server.log, 'utf8').trim().split('\n').slice(-15).join('\n')
