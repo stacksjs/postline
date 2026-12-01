@@ -6,6 +6,7 @@ export interface WorkspaceCommand {
 }
 
 const actionSelector = 'a[href], button, summary, select, textarea, input, [contenteditable="true"], [role="button"], [role="tab"], [role="switch"], [role="menuitem"]'
+const navigationSelector = '[data-postline-sidebar] a[data-sidebar-row]'
 const textFields = 'input:not([type="button"],[type="submit"],[type="reset"],[type="checkbox"],[type="radio"],[type="file"]), textarea, select, [contenteditable="true"]'
 
 function cleanLabel(text: string | null | undefined): string {
@@ -44,8 +45,11 @@ function actionable(element: HTMLElement): boolean {
 
 export function workspaceCommands(dialog: HTMLDialogElement, navigationOnly = false): WorkspaceCommand[] {
   const document = dialog.ownerDocument
-  const navigation = Array.from(document.querySelectorAll<HTMLAnchorElement>('a[data-command-destination]'), target => ({
-    label: cleanLabel(target.dataset.commandDestination), context: dialog.dataset.commandNavigation, shortcut: target.dataset.commandShortcut, target,
+  const navigation = Array.from(document.querySelectorAll<HTMLAnchorElement>(navigationSelector), target => ({
+    label: cleanLabel(target.querySelector('.workspace-nav-label')?.textContent),
+    context: dialog.dataset.commandNavigation,
+    shortcut: target.getAttribute('aria-keyshortcuts') ?? undefined,
+    target,
   }))
   // A palette opened above another modal can reach the controls in that
   // modal. The native dialog still prevents access to the page beneath it.
@@ -57,7 +61,7 @@ export function workspaceCommands(dialog: HTMLDialogElement, navigationOnly = fa
   const scope = modal ?? dialog.closest<HTMLElement>('[data-postline-app]') ?? document.body
   const actions: WorkspaceCommand[] = []
   for (const target of scope.querySelectorAll<HTMLElement>(actionSelector)) {
-    if (!actionable(target) || target.hasAttribute('data-command-destination')) continue
+    if (!actionable(target) || target.matches(navigationSelector)) continue
     if (target instanceof HTMLAnchorElement && destinations.has(target.href) && target.closest('[data-postline-sidebar], [data-postline-mobile-nav]')) continue
     const label = commandLabel(target)
     if (label) actions.push({ label: label.slice(0, 120), context: commandContext(target), target })

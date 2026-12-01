@@ -545,14 +545,14 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
     ${toolbar}.hasAttribute('data-craft-drag')
       && ${sidebar}.hasAttribute('data-craft-drag')
       && ${toggle}.hasAttribute('data-craft-no-drag')
-      && document.querySelector('a[data-command-destination="Settings"]').hasAttribute('data-craft-no-drag')`))
+      && document.querySelector('[data-sidebar-row][href="/settings"]').hasAttribute('data-craft-no-drag')`))
     fail('queue', 'shell', 'Craft drag regions or interactive exclusions are missing')
 
   await evaluate(cdp, `(() => {
-    document.querySelector('a[data-command-destination="Settings"]').click()
+    document.querySelector('[data-sidebar-row][href="/settings"]').click()
     window.postlineShellCalls.openSettingsFromMenu()
   })()`)
-  await evaluate(cdp, `document.querySelector('a[data-command-destination="Channels"]').click()`)
+  await evaluate(cdp, `document.querySelector('[data-sidebar-row][href="/settings?pane=channels"]').click()`)
   await waitUntil('The existing Mac Settings window opens the Channels pane', () => evaluate<boolean>(cdp, `
     location.pathname === '/queue'
       && window.postlineShellCalls.settings.length === 3

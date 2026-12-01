@@ -147,7 +147,7 @@ effect(() => {
               <span class="shrink-0 h-5 w-5 {{ link.icon }}" aria-hidden="true"></span>
               <span class="workspace-nav-label">{{ link.label }}</span>
               @if(link.href === '/listening')
-                <span class="px-1.5 min-w-5 font-semibold text-center text-on-accent text-xs bg-accent rounded-full" x-cloak x-show="unreadFor('/listening') > 0" :text="unreadBadge('/listening')" aria-hidden="true"></span>
+                <span class="text-on-accent bg-accent workspace-unread-badge" x-cloak x-show="unreadFor('/listening') > 0" :text="unreadBadge('/listening')" aria-hidden="true"></span>
                 <span class="sr-only" x-show="unreadFor('/listening') > 0" :text="unreadLabel('/listening')"></span>
               @endif
             </a>
@@ -181,8 +181,6 @@ effect(() => {
             data-sidebar-row
             data-craft-no-drag
             title="{{ link.tooltip }}"
-            data-command-destination="{{ link.label }}"
-            data-command-shortcut="{{ link.shortcut }}"
             aria-keyshortcuts="{{ link.shortcut }}"
             aria-current="{{ link.active ? 'page' : 'false' }}"
           >
@@ -191,7 +189,7 @@ effect(() => {
             </span>
             <span class="workspace-nav-label">{{ link.label }}</span>
             @if(link.href === '/inbox' || link.href === '/listening')
-              <span class="px-1.5 min-w-5 font-semibold text-center text-xs rounded-full" data-sidebar-badge x-cloak x-show="unreadFor('{{ link.href }}') > 0" :text="unreadBadge('{{ link.href }}')" aria-hidden="true"></span>
+              <span class="workspace-unread-badge" data-sidebar-badge x-cloak x-show="unreadFor('{{ link.href }}') > 0" :text="unreadBadge('{{ link.href }}')" aria-hidden="true"></span>
               <span class="sr-only" x-show="unreadFor('{{ link.href }}') > 0" :text="unreadLabel('{{ link.href }}')"></span>
             @endif
             <kbd class="workspace-sidebar-key" data-sidebar-shortcut aria-label="{{ link.shortcutLabel }}">{{ link.shortcut }}</kbd>
@@ -208,14 +206,12 @@ effect(() => {
             data-sidebar-row
             data-sidebar-utility
             data-craft-no-drag
-            data-command-destination="{{ link.label }}"
             title="{{ link.tooltip }}"
             aria-current="{{ link.active ? 'page' : 'false' }}"
             @if(link.settingsLink)
               data-no-router
             @endif
             @if(link.shortcut)
-              data-command-shortcut="{{ link.shortcut }}"
               aria-keyshortcuts="{{ link.shortcut }}"
             @endif
           >
