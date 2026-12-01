@@ -252,9 +252,9 @@ onMount(() => {
           <span class="sr-only" role="status">{{ channelsText.loading }}</span>
           @foreach (channelPlaceholders as placeholder)
             <div class="grid gap-4 p-4 min-h-52 border border-line rounded-2xl" aria-hidden="true">
-              <Skeleton variant="avatar" className="bg-panel-2" />
-              <Skeleton variant="text" className="w-3/4 bg-panel-2" />
-              <Skeleton variant="text" className="w-1/2 bg-panel-2" />
+              <div class="size-10 bg-panel-2 rounded-full motion-safe:animate-pulse"></div>
+              <div class="w-3/4 h-4 bg-panel-2 rounded motion-safe:animate-pulse"></div>
+              <div class="w-1/2 h-4 bg-panel-2 rounded motion-safe:animate-pulse"></div>
             </div>
           @endforeach
         </div>

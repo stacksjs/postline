@@ -5800,6 +5800,15 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       const noJobs = "document.querySelector('[data-activity-no-jobs]')"
       await waitUntil(`${view.route} shows a named loading status`, () => evaluate<boolean>(cdp, `
         ${skeleton}?.getAttribute('role') === 'status' && ${skeleton}.textContent.trim() === ${JSON.stringify(view.loading)} && ${skeleton}.getClientRects().length > 0`), 5_000)
+      const placeholder = channels ? `${skeleton}.parentElement.querySelector('[aria-hidden="true"]')` : `${skeleton}.querySelector('[aria-hidden="true"]')`
+      if (!await evaluate<boolean>(cdp, `(() => {
+        const shape = ${placeholder}
+        const bars = [...shape.children]
+        const expectedHeights = ${JSON.stringify(channels ? [40, 16, 16] : [16, 16, 16])}
+        return bars.length === 3 && !shape.querySelector('[aria-live], [aria-busy], [role=status]')
+          && bars.every((bar, index) => bar.getBoundingClientRect().height === expectedHeights[index]
+            && getComputedStyle(bar).backgroundColor !== 'rgba(0, 0, 0, 0)')
+      })()`)) fail(view.route, 'loading', 'the named loading status lost its decorative placeholder shape')
       if (production && view.stateFragment && !await evaluate<boolean>(cdp, `
         document.querySelector('[data-stx-fragment="request:${view.stateFragment}"]')?.childNodes.length === 0
       `)) fail(view.route, 'loading', 'the empty or error panel was present before the list request finished')
