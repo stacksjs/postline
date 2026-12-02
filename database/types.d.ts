@@ -686,6 +686,7 @@ declare module '@stacksjs/database' {
       last_message_at: string
       last_message_preview: string
       last_message_outgoing: number
+      last_message_attachment_only: number
       unread_count: number
       status: "open" | "archived"
       social_identity_id: number
@@ -702,6 +703,7 @@ declare module '@stacksjs/database' {
       author_handle: string
       author_name: string
       body: string
+      attachment_only: number
       status: "received" | "sent" | "failed"
       failure_reason: string
       sent_at: string

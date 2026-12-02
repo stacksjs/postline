@@ -1,6 +1,6 @@
 ---
 name: stacks-actions
-description: Use when working with Stacks server actions - creating actions in app/Actions/, auto-generated API actions from the useApi model trait, the 788 default framework actions (auth, dashboard, commerce, content, deployment, jobs), action request/response handling, or action registration. Covers @stacksjs/actions and storage/framework/defaults/app/Actions/.
+description: Use when working with Stacks server actions - creating actions in app/Actions/, auto-generated API actions from the useApi model trait, the 793 default framework actions (auth, dashboard, commerce, content, deployment, jobs), action request/response handling, or action registration. Covers @stacksjs/actions and storage/framework/defaults/app/Actions/.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -381,7 +381,7 @@ For each settings category (AI, Analytics, App, Cache, Cloud, Database, DNS, Ema
 - CRUD actions for: Posts, Pages, Authors, Categories, Tags, Comments
 
 ### System Actions
-- `HealthAction` — GET /health (returns status, uptime, memory, PID, Bun version)
+- `HealthAction` — GET /health: probes the configured database, cache and queue and returns `{ status: 'ok' | 'degraded' | 'critical', services: [{ name, status, required, latencyMs }] }`, 503 when a required one fails (registered probes from `registerHealthProbe` / `config/health.ts` are included unless `readinessOnly`)
 - `GetUserCountAction` — user count for dashboard
 - `GetSubscriberCountAction` — subscriber count
 - Deployment CRUD actions

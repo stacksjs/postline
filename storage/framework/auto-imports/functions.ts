@@ -82,7 +82,7 @@ export { parseDashboardDate } from '@stacksjs/defaults/functions/dashboard-dates
 export { formErrorMessages, slugify } from '@stacksjs/defaults/functions/dashboard-form.ts'
 export { readEveryPage, pageControls, useRecordsDashboard, useServerList, LARGEST_PAGE } from '@stacksjs/defaults/functions/dashboard-list.ts'
 export type { PageControls, RecordsDashboardOptions, RecordsDashboard, ServerListPage, ServerListOptions, ServerList } from '@stacksjs/defaults/functions/dashboard-list.ts'
-export { dashboardLoaderTimer, dashboardReloadingClass, DASHBOARD_LOADER_DELAY } from '@stacksjs/defaults/functions/dashboard-loading.ts'
+export { dashboardLoaderTimer, dashboardReloadingClass, skeletonRange, skeletonSize, DASHBOARD_LOADER_DELAY } from '@stacksjs/defaults/functions/dashboard-loading.ts'
 export { fetchMarkdownPreview, applyMarkdown, markdownPreviewDocument, MARKDOWN_MARKS, MARKDOWN_PREVIEW_POLICY } from '@stacksjs/defaults/functions/dashboard-markdown.ts'
 export type { MarkdownMark, MarkdownEdit } from '@stacksjs/defaults/functions/dashboard-markdown.ts'
 export { modelBulkRun, modelBulkActions, modelBulkTargets, modelBulkDeleteTargets, runModelActionOnEach, deleteModelRecords, modelBulkActionScope, modelBulkActionConfirm, modelBulkDeleteConfirm, modelBulkNotice } from '@stacksjs/defaults/functions/dashboard-model-bulk.ts'

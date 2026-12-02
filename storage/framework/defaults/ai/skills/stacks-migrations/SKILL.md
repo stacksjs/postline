@@ -1,6 +1,6 @@
 ---
 name: stacks-migrations
-description: Use when working with database migrations in a Stacks application - creating migration files, running migrations, fresh migration (drop + recreate), seeding after migration, migration file naming conventions, or the 259 built-in migration files. For the database API itself (queries, connections, SQL helpers), see stacks-database.
+description: Use when working with database migrations in a Stacks application - creating migration files, running migrations, fresh migration (drop + recreate), seeding after migration, migration file naming conventions, or the 261 built-in migration files. For the database API itself (queries, connections, SQL helpers), see stacks-database.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript, SQLite >= 3.47.2
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -33,6 +33,7 @@ buddy generate:migrations --dialect all       # the connected dialect and every 
 buddy generate:db-types --dialect postgres    # generate committed raw-row types for an explicit target
 buddy migrate:regenerate <dialect>  # rebuild the whole corpus from the models
 buddy migrate:status                # corpus vs ledger vs live schema; lists hand-written files
+buddy migrate:status --require-applied  # deploy gate: also fail when the next migrate would run anything
 buddy migrate:align                 # plan repairs of a database that drifted from the models
 buddy migrate:align --relax-constraints # also plan lossless removal of obsolete constraints
 buddy migrate:align --apply         # rename legacy indexes, add missing indexes/FKs/columns, widen losslessly
@@ -100,6 +101,18 @@ database has no table for that model, and one warning names each such route
 example, the app created it before the exclusion), the route registers as usual.
 Publish the model (`buddy publish model <Name>`) to serve the route from the
 app's own schema.
+
+One route gets its tables from migrate instead: the newsletter signup. An app that
+serves `POST /api/email/subscribe` on its own `subscribers` and
+`subscriber_emails` tables also needs `email_lists` and
+`email_list_subscribers`, since signups join a list. Whenever the first two
+exist and the other two do not, `buddy migrate` creates them
+(`migrateNewsletterTables`, #3543). In the run that creates
+`email_list_subscribers`, every existing subscriber joins the default list as
+they stand, and an address unsubscribed or bounced under any spelling stays
+that way. On PostgreSQL it also converts integer `is_public` / `double_opt_in`
+columns to boolean. A backfill that fails takes the new table back out and
+fails the migrate, so the deploy stops and the next migrate retries it.
 
 The generator diffs the resolved registry against the committed dialect snapshot.
 An application does not need an `app/Models/` directory for fallback framework
@@ -251,6 +264,16 @@ the rows stop them running twice. Reconcile names every ledger row it changes.
 A row whose name several files share (`auto-misc`) is ambiguous, never a
 duplicate.
 
+Rows for migrations renamed or regenerated long ago are history too
+(`audit.history`, not in `orphans`, never drift): a row with no file of its
+logical name, or an ambiguous row whose every same-named file is recorded under
+its own name. An ambiguous row that some unrecorded file could be the record of
+stays drift, because the next migrate would run that file again. A pending
+migration is not drift either, so `migrate:status` exits 0 for it;
+`--require-applied` fails whenever `audit.behind` is true (any unrecorded,
+ungated file, including data migrations) or the dialect is unaudited. Use it
+after `migrate` in a deploy (#3594).
+
 ## Gotchas
 - `migrate:fresh` drops ALL tables — only use in development
 - Migrations run in filename order; two files with one number run alphabetically, which `--strict` refuses
@@ -260,7 +283,7 @@ duplicate.
 - Do not commit a second snapshot under `.qb/`; that indicates a missing `snapshotDir` configuration
 - If a generated SQLite migration rebuilds tables, test it against a copy of the current database and run `PRAGMA integrity_check` plus `PRAGMA foreign_key_check`
 - `--seed` flag after `migrate:fresh` seeds the database with factory data
-- 259 migration files exist by default for all framework models
+- 261 migration files exist by default for all framework models
 - SQLite >= 3.47.2 is required (system requirement)
 - For the database API (queries, connections), see the `stacks-database` skill
 

@@ -69,6 +69,7 @@ export { default as PaymentMethod } from '@stacksjs/defaults/app/Models/PaymentM
 export { default as PaymentProduct } from '@stacksjs/defaults/app/Models/PaymentProduct.ts'
 export { default as PaymentTransaction } from '@stacksjs/defaults/app/Models/PaymentTransaction.ts'
 export { default as PersonalAccessToken } from '@stacksjs/defaults/app/Models/PersonalAccessToken.ts'
+export { default as QuarantinedFile } from '@stacksjs/defaults/app/Models/QuarantinedFile.ts'
 export { default as QueryLog } from '@stacksjs/defaults/app/Models/QueryLog.ts'
 export { default as QueueWorker } from '@stacksjs/defaults/app/Models/QueueWorker.ts'
 export { default as Referral } from '@stacksjs/defaults/app/Models/Referral.ts'
