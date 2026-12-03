@@ -296,7 +296,9 @@ jobs:
       # CHANGELOG.md.
       - name: Publish to Pantry registry and GitHub release
         id: publish
-        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        # Pinned past v0.11.232 for release-source-revision, so a resumed
+        # publish records the tag's commit rather than the dispatch's.
+        uses: pantry-pm/pantry/packages/action@b72c13973c0c3af03616ecd35df2a1aa54d57e43
         with:
           version: 0.11.231
           install: 'false'
@@ -314,6 +316,7 @@ jobs:
           release-pantry: 'true'
           release-pantry-domain: github.com/stacksjs/postline
           release-pantry-artifact: ${{ steps.release.outputs.dmg }}
+          release-source-revision: ${{ steps.release.outputs.revision }}
 
       - name: Preserve the Pantry publication receipt
         if: ${{ always() && steps.publish.outputs.release-pantry-receipt != '' }}
