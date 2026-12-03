@@ -127,7 +127,11 @@ jobs:
         with:
           version: 0.11.231
           install: 'false'
-          packages: bun.sh@${{ env.BUN_VERSION }} git-scm.org@2.53.0 cmake.org@4.5.0 ninja-build.org@1.12.1 rust-lang.org/rustup@1.29.0
+          # Git comes from the runner, not Pantry: Pantry's git 2.53.0 links
+          # libexpat.1.13.0.dylib (libexpat 2.9.0) by its full file name, and
+          # Pantry resolves libexpat 2.11.0, so git-remote-https aborts in dyld
+          # on the first HTTPS fetch (v0.1.2 release run, attempt 2).
+          packages: bun.sh@${{ env.BUN_VERSION }} cmake.org@4.5.0 ninja-build.org@1.12.1 rust-lang.org/rustup@1.29.0
           apple-signing: 'true'
           apple-signing-application-certificate: ${{ secrets.APPLE_APPLICATION_CERTIFICATE }}
           apple-signing-certificate-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -218,7 +222,8 @@ jobs:
         with:
           version: 0.11.231
           install: 'false'
-          packages: bun.sh@${{ env.BUN_VERSION }} git-scm.org@2.53.0
+          # Runner git, for the reason the desktop job gives.
+          packages: bun.sh@${{ env.BUN_VERSION }}
 
       - name: Download the verified release artifacts
         uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
