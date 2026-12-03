@@ -1,5 +1,378 @@
 # Changelog
 
+[Compare changes](https://github.com/stacksjs/postline/compare/v0.1.1...v0.1.2)
+
+## ✨ Features
+
+- **threads**: ask for a reconnect at Cleanup preview ([b50bd48](https://github.com/stacksjs/postline/commit/b50bd48)) _(by Chris)_ ([#291](https://github.com/stacksjs/postline/issues/291))
+- **threads**: request cleanup permission on opt-in ([3aec34e](https://github.com/stacksjs/postline/commit/3aec34e)) _(by Chris)_ ([#291](https://github.com/stacksjs/postline/issues/291))
+- **social**: add multi-account X browser sessions, headless bulk purge, and UI polish ([cced4d4](https://github.com/stacksjs/postline/commit/cced4d4)) _(by Chris)_
+- **desktop**: bundle and supervise the Mac upload scanner ([059f3b7](https://github.com/stacksjs/postline/commit/059f3b7)) _(by Chris)_ ([#47](https://github.com/stacksjs/postline/issues/47))
+- **container**: scan media in Docker Compose installs ([563247a](https://github.com/stacksjs/postline/commit/563247a)) _(by Chris)_ ([#47](https://github.com/stacksjs/postline/issues/47))
+- **composer**: malware scan post attachments ([714efa3](https://github.com/stacksjs/postline/commit/714efa3)) _(by Chris)_ ([#47](https://github.com/stacksjs/postline/issues/47))
+- **analytics**: read selected X post engagement in the Mac browser ([45e24ce](https://github.com/stacksjs/postline/commit/45e24ce)) _(by Chris)_ ([#121](https://github.com/stacksjs/postline/issues/121), [#135](https://github.com/stacksjs/postline/issues/135))
+- **release**: share desktop artifact preparation with replacement Macs ([19e3eaf](https://github.com/stacksjs/postline/commit/19e3eaf)) _(by Chris)_ ([#236](https://github.com/stacksjs/postline/issues/236))
+- **settings**: unify Channels and Cleanup in Settings ([2438d19](https://github.com/stacksjs/postline/commit/2438d19)) _(by Chris)_ ([#170](https://github.com/stacksjs/postline/issues/170))
+- **ui**: share the sidebar disclosure and defer Channels controls ([65be330](https://github.com/stacksjs/postline/commit/65be330)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144), [#187](https://github.com/stacksjs/postline/issues/187), [#192](https://github.com/stacksjs/postline/issues/192))
+- **settings**: open Channels in the Settings window ([c77bcdc](https://github.com/stacksjs/postline/commit/c77bcdc)) _(by Chris)_ ([#170](https://github.com/stacksjs/postline/issues/170))
+- **campaigns**: share dated calendar icon actions ([9fd201e](https://github.com/stacksjs/postline/commit/9fd201e)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144), [#160](https://github.com/stacksjs/postline/issues/160))
+- **linkedin**: support native PKCE sign-in on Mac ([3ef5660](https://github.com/stacksjs/postline/commit/3ef5660)) _(by Chris)_ ([#171](https://github.com/stacksjs/postline/issues/171), [#192](https://github.com/stacksjs/postline/issues/192), [#228](https://github.com/stacksjs/postline/issues/228))
+- **ios**: identify a server workspace before sign-in ([07c611b](https://github.com/stacksjs/postline/commit/07c611b)) _(by Chris)_ ([#282](https://github.com/stacksjs/postline/issues/282))
+- **i18n**: translate all six network setup guides ([e99e85a](https://github.com/stacksjs/postline/commit/e99e85a)) _(by Chris)_ ([#252](https://github.com/stacksjs/postline/issues/252), [#228](https://github.com/stacksjs/postline/issues/228), [#171](https://github.com/stacksjs/postline/issues/171))
+- **i18n**: translate Composer counts and queued edits ([031b252](https://github.com/stacksjs/postline/commit/031b252)) _(by Chris)_ ([#252](https://github.com/stacksjs/postline/issues/252))
+- **i18n**: localize Composer attachment controls and warnings ([63835c7](https://github.com/stacksjs/postline/commit/63835c7)) _(by Chris)_ ([#252](https://github.com/stacksjs/postline/issues/252))
+- **i18n**: translate the Composer saved text library ([9d58bd9](https://github.com/stacksjs/postline/commit/9d58bd9)) _(by Chris)_ ([#252](https://github.com/stacksjs/postline/issues/252))
+- **x**: configure a public OAuth client in Channels ([5a97ee6](https://github.com/stacksjs/postline/commit/5a97ee6)) _(by Chris)_ ([#171](https://github.com/stacksjs/postline/issues/171), [#192](https://github.com/stacksjs/postline/issues/192))
+- **i18n**: translate Composer variants and thread controls ([42ef519](https://github.com/stacksjs/postline/commit/42ef519)) _(by Chris)_ ([#252](https://github.com/stacksjs/postline/issues/252))
+- **x**: delete published browser posts from Queue ([f10fb3b](https://github.com/stacksjs/postline/commit/f10fb3b)) _(by Chris)_ ([#120](https://github.com/stacksjs/postline/issues/120))
+- **x**: publish threads through the browser composer ([7c77125](https://github.com/stacksjs/postline/commit/7c77125)) _(by Chris)_ ([#120](https://github.com/stacksjs/postline/issues/120))
+- **x**: link verified browser posts from Queue ([d9e4f79](https://github.com/stacksjs/postline/commit/d9e4f79)) _(by Chris)_ ([#120](https://github.com/stacksjs/postline/issues/120))
+- **x**: pace Mac browser listening checks ([2f4c1cd](https://github.com/stacksjs/postline/commit/2f4c1cd)) _(by Chris)_ ([#121](https://github.com/stacksjs/postline/issues/121), [#122](https://github.com/stacksjs/postline/issues/122))
+- **x**: preserve image descriptions in browser posts ([8fb2cc3](https://github.com/stacksjs/postline/commit/8fb2cc3)) _(by Chris)_ ([#120](https://github.com/stacksjs/postline/issues/120))
+- **x**: publish single posts through the signed-in browser ([67adf40](https://github.com/stacksjs/postline/commit/67adf40)) _(by Chris)_ ([#120](https://github.com/stacksjs/postline/issues/120), [#122](https://github.com/stacksjs/postline/issues/122))
+- **x**: check browser composer health daily ([d01e242](https://github.com/stacksjs/postline/commit/d01e242)) _(by Chris)_ ([#122](https://github.com/stacksjs/postline/issues/122))
+- bring the desktop workspace layout to Postline ([a692d52](https://github.com/stacksjs/postline/commit/a692d52)) _(by Chris)_
+- **i18n**: translate Composer submission feedback ([61bf9aa](https://github.com/stacksjs/postline/commit/61bf9aa)) _(by Chris)_
+- **i18n**: translate Composer controls and publishing actions ([b517c22](https://github.com/stacksjs/postline/commit/b517c22)) _(by Chris)_
+- **i18n**: translate workspace data controls ([c60aa74](https://github.com/stacksjs/postline/commit/c60aa74)) _(by Chris)_
+- **i18n**: translate sign-in and first-run setup ([2e2f865](https://github.com/stacksjs/postline/commit/2e2f865)) _(by Chris)_
+- **i18n**: translate account security settings ([174e45f](https://github.com/stacksjs/postline/commit/174e45f)) _(by Chris)_
+- **i18n**: translate publishing and update preferences ([2f7b8de](https://github.com/stacksjs/postline/commit/2f7b8de)) _(by Chris)_
+- **i18n**: translate Settings navigation and common panes ([4c15699](https://github.com/stacksjs/postline/commit/4c15699)) _(by Chris)_
+- **i18n**: translate campaign planning ([d7012b0](https://github.com/stacksjs/postline/commit/d7012b0)) _(by Chris)_
+- **x**: open profile and mentions in the isolated session ([e198114](https://github.com/stacksjs/postline/commit/e198114)) _(by Chris)_
+- **i18n**: translate channel management ([3f9d494](https://github.com/stacksjs/postline/commit/3f9d494)) _(by Chris)_
+- **i18n**: translate Analytics and tracked links ([a8b0980](https://github.com/stacksjs/postline/commit/a8b0980)) _(by Chris)_
+- **i18n**: translate Listening rules and mentions ([a28d831](https://github.com/stacksjs/postline/commit/a28d831)) _(by Chris)_
+- **i18n**: translate Inbox conversations and mentions ([2ec912f](https://github.com/stacksjs/postline/commit/2ec912f)) _(by Chris)_
+- **i18n**: translate Blog management into Spanish ([0753a52](https://github.com/stacksjs/postline/commit/0753a52)) _(by Chris)_
+- **i18n**: translate the Bluesky Timeline into Spanish ([78fadf9](https://github.com/stacksjs/postline/commit/78fadf9)) _(by Chris)_
+- **settings**: add Notifications and About panes ([04afe2f](https://github.com/stacksjs/postline/commit/04afe2f)) _(by Chris)_
+- **i18n**: translate Activity and scheduler status into Spanish ([1bab81f](https://github.com/stacksjs/postline/commit/1bab81f)) _(by Chris)_
+- **i18n**: translate Queue and scheduling controls into Spanish ([f3e4531](https://github.com/stacksjs/postline/commit/f3e4531)) _(by Chris)_ ([#252](https://github.com/stacksjs/postline/issues/252))
+- **publishing**: attach and queue MP4 videos for Bluesky and Mastodon ([5942123](https://github.com/stacksjs/postline/commit/5942123)) _(by Chris)_ ([#241](https://github.com/stacksjs/postline/issues/241))
+- **composer**: support native Bluesky and Mastodon post options ([d401518](https://github.com/stacksjs/postline/commit/d401518)) _(by Chris)_ ([#254](https://github.com/stacksjs/postline/issues/254))
+- **publishing**: queue first comments for LinkedIn and Instagram ([be86765](https://github.com/stacksjs/postline/commit/be86765)) _(by Chris)_ ([#242](https://github.com/stacksjs/postline/issues/242))
+- **inbox**: sync and reply to X direct messages with paid API controls ([a4d2e69](https://github.com/stacksjs/postline/commit/a4d2e69)) _(by Chris)_ ([#123](https://github.com/stacksjs/postline/issues/123), [stacksjs/stacks#3461](https://github.com/stacksjs/stacks/issues/3461))
+
+## 🐛 Bug Fixes
+
+- **i18n**: localize saved attachment errors ([c60463a](https://github.com/stacksjs/postline/commit/c60463a)) _(by Chris)_ ([#252](https://github.com/stacksjs/postline/issues/252))
+- serialize Postline desktop releases across tags ([f31f98f](https://github.com/stacksjs/postline/commit/f31f98f)) _(by Chris)_ ([#193](https://github.com/stacksjs/postline/issues/193), [#297](https://github.com/stacksjs/postline/issues/297))
+- show verified requirements for the Mac download ([25ecec8](https://github.com/stacksjs/postline/commit/25ecec8)) _(by Chris)_ ([#191](https://github.com/stacksjs/postline/issues/191), [#227](https://github.com/stacksjs/postline/issues/227), [#228](https://github.com/stacksjs/postline/issues/228), [#287](https://github.com/stacksjs/postline/issues/287))
+- preserve current-page paths in marketing generation ([6ef9a09](https://github.com/stacksjs/postline/commit/6ef9a09)) _(by Chris)_ ([#58](https://github.com/stacksjs/postline/issues/58))
+- check responsive image origins in production budgets ([984d3fe](https://github.com/stacksjs/postline/commit/984d3fe)) _(by Chris)_ ([#55](https://github.com/stacksjs/postline/issues/55), [#188](https://github.com/stacksjs/postline/issues/188))
+- **mastodon**: keep account lists usable when an instance is missing ([9ebe1da](https://github.com/stacksjs/postline/commit/9ebe1da)) _(by Chris)_
+- **test**: wait for the Spanish cleanup preview control ([55ffed7](https://github.com/stacksjs/postline/commit/55ffed7)) _(by Chris)_
+- **test**: run Threads cleanup check before Spanish channels pane restoration ([66bdbfe](https://github.com/stacksjs/postline/commit/66bdbfe)) _(by Chris)_
+- **test**: isolate browser fixtures from ambient workspace state ([2f6b25c](https://github.com/stacksjs/postline/commit/2f6b25c)) _(by Chris)_
+- **ci**: run production browser checks with ClamAV ([a80641e](https://github.com/stacksjs/postline/commit/a80641e)) _(by Chris)_
+- **ci**: run clamd during production browser upload checks ([5b3665a](https://github.com/stacksjs/postline/commit/5b3665a)) _(by Chris)_
+- **ci**: exercise the share extension with sandboxing enabled ([a399ea9](https://github.com/stacksjs/postline/commit/a399ea9)) _(by Chris)_
+- **release**: retry distribution with the verified desktop artifacts ([b65d0f1](https://github.com/stacksjs/postline/commit/b65d0f1)) _(by Chris)_
+- **ci**: pass Linux sandbox flags to Chrome extension check and use node in CI summary ([beceb0d](https://github.com/stacksjs/postline/commit/beceb0d)) _(by Chris)_
+- **ci**: start Chrome for Testing with its renderer sandbox ([c6c707b](https://github.com/stacksjs/postline/commit/c6c707b)) _(by Chris)_
+- **release**: keep the artifact build on the triggering commit ([f711335](https://github.com/stacksjs/postline/commit/f711335)) _(by Chris)_
+- **release**: use the exact GitHub Actions CI verdict ([e91e031](https://github.com/stacksjs/postline/commit/e91e031)) _(by Chris)_
+- **setup**: keep Craft out of the portable bootstrap ([9cc92a2](https://github.com/stacksjs/postline/commit/9cc92a2)) _(by Chris)_
+- **build**: verify scanner architecture with Xcode lipo ([0974609](https://github.com/stacksjs/postline/commit/0974609)) _(by Chris)_
+- **ci**: scan attachments with the bundled Mac runtime ([a542e0d](https://github.com/stacksjs/postline/commit/a542e0d)) _(by Chris)_
+- **ci**: run native browser assertions on macOS ([ba06769](https://github.com/stacksjs/postline/commit/ba06769)) _(by Chris)_
+- **desktop**: package the Ventura-compatible Craft WebView ([13bb15c](https://github.com/stacksjs/postline/commit/13bb15c)) _(by Chris)_ ([#287](https://github.com/stacksjs/postline/issues/287), [#257](https://github.com/stacksjs/postline/issues/257))
+- **analytics**: retain reported Mastodon quote counts ([6a41729](https://github.com/stacksjs/postline/commit/6a41729)) _(by Chris)_
+- **campaigns**: focus the brief when it opens ([1fe728d](https://github.com/stacksjs/postline/commit/1fe728d)) _(by Chris)_
+- **release**: require Pantry credentials and preserve fallback parity ([30c12ab](https://github.com/stacksjs/postline/commit/30c12ab)) _(by Chris)_
+- **release**: identify the unsupported binary platform ([ec98b8d](https://github.com/stacksjs/postline/commit/ec98b8d)) _(by Chris)_ ([#287](https://github.com/stacksjs/postline/issues/287))
+- **release**: require macOS arm64 deployment targets ([13d8cc1](https://github.com/stacksjs/postline/commit/13d8cc1)) _(by Chris)_ ([#287](https://github.com/stacksjs/postline/issues/287))
+- **i18n**: localize Blog image and media errors ([c6bd83d](https://github.com/stacksjs/postline/commit/c6bd83d)) _(by Chris)_ ([#252](https://github.com/stacksjs/postline/issues/252))
+- **threads**: bind cleanup consent to the authorized credential ([a0fcfa4](https://github.com/stacksjs/postline/commit/a0fcfa4)) _(by Chris)_ ([#291](https://github.com/stacksjs/postline/issues/291))
+- **publish**: preserve receipts when relay shutdown fails ([ee94de6](https://github.com/stacksjs/postline/commit/ee94de6)) _(by Chris)_ ([#295](https://github.com/stacksjs/postline/issues/295))
+- **cleanup**: hold the lease until active deletes settle ([d44c331](https://github.com/stacksjs/postline/commit/d44c331)) _(by Chris)_ ([#294](https://github.com/stacksjs/postline/issues/294))
+- **publish**: clean up converted images on batch failure ([9376c09](https://github.com/stacksjs/postline/commit/9376c09)) _(by Chris)_ ([#293](https://github.com/stacksjs/postline/issues/293))
+- **dev**: synchronize vendored Stacks defaults ([aa0bacf](https://github.com/stacksjs/postline/commit/aa0bacf)) _(by Chris)_ ([#292](https://github.com/stacksjs/postline/issues/292))
+- **i18n**: translate account and cleanup guidance ([21a34e8](https://github.com/stacksjs/postline/commit/21a34e8)) _(by Chris)_
+- **i18n**: localize Postline automation guidance ([dd191b3](https://github.com/stacksjs/postline/commit/dd191b3)) _(by Chris)_
+- **analytics**: discard responses for changed deliveries ([2baf9cd](https://github.com/stacksjs/postline/commit/2baf9cd)) _(by Chris)_
+- **analytics**: refresh each account’s latest deliveries ([cdd7dac](https://github.com/stacksjs/postline/commit/cdd7dac)) _(by Chris)_
+- **analytics**: report destinations in their publication period ([a06841c](https://github.com/stacksjs/postline/commit/a06841c)) _(by Chris)_
+- **marketing**: reserve space for the network marquee ([a5f5eaf](https://github.com/stacksjs/postline/commit/a5f5eaf)) _(by Chris)_
+- **macos**: include deferred X cleanup in the compiled agent ([6407a43](https://github.com/stacksjs/postline/commit/6407a43)) _(by Chris)_ ([#120](https://github.com/stacksjs/postline/issues/120))
+- **a11y**: name the cleanup account choices ([5ff2c10](https://github.com/stacksjs/postline/commit/5ff2c10)) _(by Chris)_ ([#160](https://github.com/stacksjs/postline/issues/160))
+- **cleanup**: recover ongoing deletion after interruption ([5d637f1](https://github.com/stacksjs/postline/commit/5d637f1)) _(by Chris)_ ([#290](https://github.com/stacksjs/postline/issues/290))
+- **x**: keep sign-in guidance on the affected browser profile ([f3f9781](https://github.com/stacksjs/postline/commit/f3f9781)) _(by Chris)_
+- **x**: preserve browser cleanup work and partial listings ([cd69c24](https://github.com/stacksjs/postline/commit/cd69c24)) _(by Chris Breuer)_ ([#120](https://github.com/stacksjs/postline/issues/120))
+- **ui**: match explicit Composer and Queue boolean states ([295a98c](https://github.com/stacksjs/postline/commit/295a98c)) _(by Chris Breuer)_ ([#61](https://github.com/stacksjs/postline/issues/61))
+- **composer**: the Blog editor's Heading, Quote and list buttons work ([bc1d030](https://github.com/stacksjs/postline/commit/bc1d030)) _(by glennmichael123)_
+- **i18n**: link to localized owner account recovery ([d83f36a](https://github.com/stacksjs/postline/commit/d83f36a)) _(by Chris)_ ([#227](https://github.com/stacksjs/postline/issues/227), [#252](https://github.com/stacksjs/postline/issues/252))
+- **composer**: the long-form editor's toolbar is always on screen ([672e488](https://github.com/stacksjs/postline/commit/672e488)) _(by glennmichael123)_
+- **composer**: the long-form editor draws its prompt and shares the post's styling ([53d1b73](https://github.com/stacksjs/postline/commit/53d1b73)) _(by glennmichael123)_
+- **blog**: a published post's Markdown is styled, not flattened ([35e87ae](https://github.com/stacksjs/postline/commit/35e87ae)) _(by glennmichael123)_
+
+## ⚡ Performance Improvements
+
+- **composer**: defer queued post restoration ([2080ccf](https://github.com/stacksjs/postline/commit/2080ccf)) _(by Chris)_ ([#186](https://github.com/stacksjs/postline/issues/186))
+- simplify decorative workspace loading placeholders ([91f00fe](https://github.com/stacksjs/postline/commit/91f00fe)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187), [#160](https://github.com/stacksjs/postline/issues/160))
+- trim shared workspace navigation markup ([8cd943a](https://github.com/stacksjs/postline/commit/8cd943a)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187), [#160](https://github.com/stacksjs/postline/issues/160))
+- **activity**: defer scheduler rows and send pagination ([e18e7ec](https://github.com/stacksjs/postline/commit/e18e7ec)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **marketing**: animate the network marquee only in view ([65d8a99](https://github.com/stacksjs/postline/commit/65d8a99)) _(by Chris)_
+- **listening**: load inbox controls for saved watches ([9717942](https://github.com/stacksjs/postline/commit/9717942)) _(by Chris)_
+- **marketing**: prioritize the hero screenshot on desktop ([00587c9](https://github.com/stacksjs/postline/commit/00587c9)) _(by Chris)_
+- **queue**: read only the restored view on open ([a069202](https://github.com/stacksjs/postline/commit/a069202)) _(by Chris)_
+- **analytics**: load tracked-link tools near the viewport ([ea63258](https://github.com/stacksjs/postline/commit/ea63258)) _(by Chris)_
+- **campaigns**: defer controls and list states ([5e639c8](https://github.com/stacksjs/postline/commit/5e639c8)) _(by Chris)_
+- **writing**: defer empty and recovery panels ([641505c](https://github.com/stacksjs/postline/commit/641505c)) _(by Chris)_
+- **marketing**: render current-page links with the page ([be511c8](https://github.com/stacksjs/postline/commit/be511c8)) _(by Chris)_
+- **inbox**: defer conversation list panels ([09a6c9e](https://github.com/stacksjs/postline/commit/09a6c9e)) _(by Chris)_
+- **timeline**: defer feed and recovery panels ([906ce90](https://github.com/stacksjs/postline/commit/906ce90)) _(by Chris)_
+- **activity**: defer alerts and send result panels ([ca7189e](https://github.com/stacksjs/postline/commit/ca7189e)) _(by Chris)_
+- **settings**: read AI configuration on first visit to its pane ([2c61554](https://github.com/stacksjs/postline/commit/2c61554)) _(by Chris)_
+- **queue**: defer empty and error panels ([4d1a616](https://github.com/stacksjs/postline/commit/4d1a616)) _(by Chris)_
+- **listening**: defer optional watch and inbox controls ([7891c32](https://github.com/stacksjs/postline/commit/7891c32)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **marketing**: avoid a second font download on mobile ([7df3462](https://github.com/stacksjs/postline/commit/7df3462)) _(by Chris)_ ([#257](https://github.com/stacksjs/postline/issues/257))
+- **workspace**: reuse sidebar labels and shortcuts ([1c3123b](https://github.com/stacksjs/postline/commit/1c3123b)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **app**: parallelize crossposting and purge, add hot indexes, batch bootstrap, and long-poll X browser workers ([5f00a00](https://github.com/stacksjs/postline/commit/5f00a00)) _(by Chris)_
+- **marketing**: limit balanced headings to wider screens ([550e8d5](https://github.com/stacksjs/postline/commit/550e8d5)) _(by Chris)_
+- **marketing**: render network animation copies on demand ([3ea03e8](https://github.com/stacksjs/postline/commit/3ea03e8)) _(by Chris)_
+- **marketing**: simplify mobile homepage rendering ([b3211a4](https://github.com/stacksjs/postline/commit/b3211a4)) _(by Chris)_
+- **workspace**: share sidebar styles across pages ([46030bf](https://github.com/stacksjs/postline/commit/46030bf)) _(by Chris)_
+- **composer**: load Blog toolbar with the editor ([5d166e4](https://github.com/stacksjs/postline/commit/5d166e4)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **site**: render a static network list on phones ([c28adba](https://github.com/stacksjs/postline/commit/c28adba)) _(by Chris)_ ([#257](https://github.com/stacksjs/postline/issues/257))
+- **site**: serve responsive screenshot variants ([452e1ff](https://github.com/stacksjs/postline/commit/452e1ff)) _(by Chris)_ ([#257](https://github.com/stacksjs/postline/issues/257))
+- **auth**: skip the workspace router on standalone pages ([2521efd](https://github.com/stacksjs/postline/commit/2521efd)) _(by Chris)_ ([#186](https://github.com/stacksjs/postline/issues/186), [#227](https://github.com/stacksjs/postline/issues/227))
+- **workspace**: shorten repeated control markup ([f08f48a](https://github.com/stacksjs/postline/commit/f08f48a)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **desktop**: cache verified unsigned Mac scanner binaries ([d876036](https://github.com/stacksjs/postline/commit/d876036)) _(by Chris)_ ([#288](https://github.com/stacksjs/postline/issues/288), [#236](https://github.com/stacksjs/postline/issues/236))
+- **composer**: prepare request payloads on demand ([ec554b0](https://github.com/stacksjs/postline/commit/ec554b0)) _(by Chris)_ ([#186](https://github.com/stacksjs/postline/issues/186), [#187](https://github.com/stacksjs/postline/issues/187))
+- **composer**: defer preview and queued edit code ([968ea17](https://github.com/stacksjs/postline/commit/968ea17)) _(by Chris)_ ([#186](https://github.com/stacksjs/postline/issues/186), [#187](https://github.com/stacksjs/postline/issues/187))
+- **queue**: share Queue tab styles ([19e4557](https://github.com/stacksjs/postline/commit/19e4557)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **settings**: defer the General pane ([7ac609c](https://github.com/stacksjs/postline/commit/7ac609c)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187), [#252](https://github.com/stacksjs/postline/issues/252))
+- **workspace**: flatten icon and retry button markup ([7aaa57e](https://github.com/stacksjs/postline/commit/7aaa57e)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **workspace**: render shared toolbar buttons directly ([2306d51](https://github.com/stacksjs/postline/commit/2306d51)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187), [#160](https://github.com/stacksjs/postline/issues/160))
+- **listening**: defer Mac X options until selected ([2976210](https://github.com/stacksjs/postline/commit/2976210)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187), [#160](https://github.com/stacksjs/postline/issues/160))
+- **inbox**: defer X account actions until needed ([4a291a7](https://github.com/stacksjs/postline/commit/4a291a7)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **workspace**: reuse the keyboard focus outline ([9d7217e](https://github.com/stacksjs/postline/commit/9d7217e)) _(by Chris)_ ([#160](https://github.com/stacksjs/postline/issues/160), [#187](https://github.com/stacksjs/postline/issues/187))
+- **composer**: use smaller buttons for plain actions ([0e29334](https://github.com/stacksjs/postline/commit/0e29334)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **composer**: defer the live preview markup ([cd03499](https://github.com/stacksjs/postline/commit/cd03499)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **ui**: trim repeated toolbar classes from workspace HTML ([6a4cbe3](https://github.com/stacksjs/postline/commit/6a4cbe3)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **queue**: slim the initial action controls ([ae3e021](https://github.com/stacksjs/postline/commit/ae3e021)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187), [#160](https://github.com/stacksjs/postline/issues/160))
+- **queue**: use native controls in loaded rows ([e86c185](https://github.com/stacksjs/postline/commit/e86c185)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187), [#160](https://github.com/stacksjs/postline/issues/160))
+- **composer**: defer provider options and first comments ([fe2504c](https://github.com/stacksjs/postline/commit/fe2504c)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187), [#160](https://github.com/stacksjs/postline/issues/160))
+- **queue**: load list rows only when needed ([22002c4](https://github.com/stacksjs/postline/commit/22002c4)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **ui**: shrink the shared workspace navigation ([a15b713](https://github.com/stacksjs/postline/commit/a15b713)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187), [#160](https://github.com/stacksjs/postline/issues/160))
+- **listening**: defer saved watches and mentions until needed ([c329ee3](https://github.com/stacksjs/postline/commit/c329ee3)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **ui**: use the shared native button for icon actions ([f698dfa](https://github.com/stacksjs/postline/commit/f698dfa)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187), [#160](https://github.com/stacksjs/postline/issues/160))
+
+## ♻️ Code Refactoring
+
+- **composer**: use the Stacks Markdown parser ([f64ab3f](https://github.com/stacksjs/postline/commit/f64ab3f)) _(by Chris)_
+- **feeds**: parse draft feeds with ts-xml ([b9f2f4c](https://github.com/stacksjs/postline/commit/b9f2f4c)) _(by Chris)_ ([#289](https://github.com/stacksjs/postline/issues/289))
+- **channels**: render setup guides with native Markdown ([2428849](https://github.com/stacksjs/postline/commit/2428849)) _(by Chris)_ ([#228](https://github.com/stacksjs/postline/issues/228), [#289](https://github.com/stacksjs/postline/issues/289))
+- **queue**: bind action visibility on the buttons ([a72e514](https://github.com/stacksjs/postline/commit/a72e514)) _(by Chris)_ ([#160](https://github.com/stacksjs/postline/issues/160), [#187](https://github.com/stacksjs/postline/issues/187), [stacksjs/stx#2281](https://github.com/stacksjs/stx/issues/2281))
+- **ui**: adopt shared buttons across the workspace ([0f9387d](https://github.com/stacksjs/postline/commit/0f9387d)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144))
+- **composer**: share Saved Text dialog actions ([14ebfc7](https://github.com/stacksjs/postline/commit/14ebfc7)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144))
+- **ui**: share Inbox, Listening, and Campaign controls ([a2b34c7](https://github.com/stacksjs/postline/commit/a2b34c7)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144))
+- **queue**: use shared tabs and action buttons ([53152ea](https://github.com/stacksjs/postline/commit/53152ea)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144))
+- **composer**: use shared controls for attachment actions ([c4cd2c7](https://github.com/stacksjs/postline/commit/c4cd2c7)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144))
+- **ui**: use shared buttons for Queue and passkey actions ([617bed1](https://github.com/stacksjs/postline/commit/617bed1)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144), [#160](https://github.com/stacksjs/postline/issues/160))
+- **queue**: use shared buttons for search ([79224b7](https://github.com/stacksjs/postline/commit/79224b7)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144), [#160](https://github.com/stacksjs/postline/issues/160))
+- **settings**: extract the shared Channels controls ([455dd2d](https://github.com/stacksjs/postline/commit/455dd2d)) _(by Chris)_ ([#170](https://github.com/stacksjs/postline/issues/170), [#171](https://github.com/stacksjs/postline/issues/171))
+- **auth**: use shared sign-in and setup buttons ([2ac9db4](https://github.com/stacksjs/postline/commit/2ac9db4)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144), [#160](https://github.com/stacksjs/postline/issues/160), [#227](https://github.com/stacksjs/postline/issues/227))
+- **ui**: share tracked link and public inbox buttons ([17e333d](https://github.com/stacksjs/postline/commit/17e333d)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144), [#160](https://github.com/stacksjs/postline/issues/160))
+- **channels**: use shared developer app actions ([47d58ff](https://github.com/stacksjs/postline/commit/47d58ff)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144))
+- **channels**: use shared account action buttons ([e339f98](https://github.com/stacksjs/postline/commit/e339f98)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144))
+- **blog**: use shared management buttons ([03c8aac](https://github.com/stacksjs/postline/commit/03c8aac)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144), [#54](https://github.com/stacksjs/postline/issues/54))
+- **inbox**: use shared buttons for message actions ([49e701a](https://github.com/stacksjs/postline/commit/49e701a)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144))
+- **ui**: use shared workspace action buttons ([0fd7d0c](https://github.com/stacksjs/postline/commit/0fd7d0c)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144), [#160](https://github.com/stacksjs/postline/issues/160))
+- **desktop**: use the Stacks webview build ([0b21756](https://github.com/stacksjs/postline/commit/0b21756)) _(by Chris)_
+- **ui**: use shared status badges ([2a020e2](https://github.com/stacksjs/postline/commit/2a020e2)) _(by Chris)_ ([#146](https://github.com/stacksjs/postline/issues/146))
+- **composer**: share save and publish payload construction ([1401a00](https://github.com/stacksjs/postline/commit/1401a00)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **campaigns**: use shared workspace controls and utility styles ([dabc679](https://github.com/stacksjs/postline/commit/dabc679)) _(by Chris)_ ([#153](https://github.com/stacksjs/postline/issues/153), [#144](https://github.com/stacksjs/postline/issues/144))
+- **timeline**: use shared utility styles for the feed ([deac344](https://github.com/stacksjs/postline/commit/deac344)) _(by Chris)_ ([#153](https://github.com/stacksjs/postline/issues/153))
+- **ui**: use STX segmented controls for workspace views ([ecaeea9](https://github.com/stacksjs/postline/commit/ecaeea9)) _(by Chris)_ ([#146](https://github.com/stacksjs/postline/issues/146))
+- **ui**: share workspace page headers and cards ([b1d508d](https://github.com/stacksjs/postline/commit/b1d508d)) _(by Chris)_ ([#145](https://github.com/stacksjs/postline/issues/145))
+- **ui**: use STX for workspace and campaign toasts ([098cbf0](https://github.com/stacksjs/postline/commit/098cbf0)) _(by Chris)_ ([#148](https://github.com/stacksjs/postline/issues/148))
+- **composer**: drive post drafting and editing from signals ([ca62c96](https://github.com/stacksjs/postline/commit/ca62c96)) _(by Chris)_ ([#162](https://github.com/stacksjs/postline/issues/162))
+- **composer**: render per-network copy from signals ([4977c1a](https://github.com/stacksjs/postline/commit/4977c1a)) _(by Chris)_ ([#162](https://github.com/stacksjs/postline/issues/162))
+- **composer**: use signals for draft storage and metadata ([bb5c51c](https://github.com/stacksjs/postline/commit/bb5c51c)) _(by Chris)_ ([#162](https://github.com/stacksjs/postline/issues/162))
+- **desktop**: bind alerts to the workspace lifecycle ([afcf0c6](https://github.com/stacksjs/postline/commit/afcf0c6)) _(by Chris)_ ([#155](https://github.com/stacksjs/postline/issues/155), [#200](https://github.com/stacksjs/postline/issues/200))
+- **ui**: import workspace notifications directly ([b8719e0](https://github.com/stacksjs/postline/commit/b8719e0)) _(by Chris)_ ([#155](https://github.com/stacksjs/postline/issues/155), [#148](https://github.com/stacksjs/postline/issues/148))
+- **ui**: import publishing and passkey clients where used ([7260f30](https://github.com/stacksjs/postline/commit/7260f30)) _(by Chris)_ ([#155](https://github.com/stacksjs/postline/issues/155))
+- **ui**: drive workspace shell controls with STX state ([8cd8fb0](https://github.com/stacksjs/postline/commit/8cd8fb0)) _(by Chris)_ ([#155](https://github.com/stacksjs/postline/issues/155))
+- **ui**: share network chips and avatars ([8713be6](https://github.com/stacksjs/postline/commit/8713be6)) _(by Chris)_ ([#150](https://github.com/stacksjs/postline/issues/150))
+- **ui**: share Postline browser helpers ([1fde3a0](https://github.com/stacksjs/postline/commit/1fde3a0)) _(by Chris)_ ([#154](https://github.com/stacksjs/postline/issues/154))
+- **networks**: use the framework's drivers instead of Postline's subclasses ([1235b03](https://github.com/stacksjs/postline/commit/1235b03)) _(by Chris)_
+- **ui**: colours by role, with a light and a dark value each ([1498199](https://github.com/stacksjs/postline/commit/1498199)) _(by Chris)_ ([#141](https://github.com/stacksjs/postline/issues/141))
+- **ui**: one type scale and three weights in the app ([2187478](https://github.com/stacksjs/postline/commit/2187478)) _(by Chris)_ ([#140](https://github.com/stacksjs/postline/issues/140))
+
+## 📝 Documentation
+
+- **site**: explain both X connection options ([6b359c7](https://github.com/stacksjs/postline/commit/6b359c7)) _(by Chris)_
+- **ci**: explain the hosted marketing checks ([75af1f5](https://github.com/stacksjs/postline/commit/75af1f5)) _(by Chris)_
+- explain connecting multiple X browser accounts ([a746092](https://github.com/stacksjs/postline/commit/a746092)) _(by Chris)_
+- **css**: drop two config notes that no longer hold ([d8be9c7](https://github.com/stacksjs/postline/commit/d8be9c7)) _(by glennmichael123)_ ([stacksjs/ts-css#50](https://github.com/stacksjs/ts-css/issues/50), [stacksjs/ts-css#51](https://github.com/stacksjs/ts-css/issues/51), [stacksjs/stx#1867](https://github.com/stacksjs/stx/issues/1867))
+- pin the replacement Mac release toolchain ([53944ef](https://github.com/stacksjs/postline/commit/53944ef)) _(by Chris)_ ([#236](https://github.com/stacksjs/postline/issues/236))
+- document ClamAV limits for Postline uploads ([b4692c8](https://github.com/stacksjs/postline/commit/b4692c8)) _(by Chris)_ ([#47](https://github.com/stacksjs/postline/issues/47))
+- **setup**: clarify the first-run channel handoff ([9e589e6](https://github.com/stacksjs/postline/commit/9e589e6)) _(by Chris)_ ([#227](https://github.com/stacksjs/postline/issues/227))
+- **ci**: the release token is limited to Postline ([b555600](https://github.com/stacksjs/postline/commit/b555600)) _(by Chris)_ ([#235](https://github.com/stacksjs/postline/issues/235))
+- describe the self-hosted stylesheet setting ([244b837](https://github.com/stacksjs/postline/commit/244b837)) _(by Chris)_ ([#185](https://github.com/stacksjs/postline/issues/185))
+- **ci**: explain runner capacity holds ([ba6c426](https://github.com/stacksjs/postline/commit/ba6c426)) _(by Chris)_ ([#236](https://github.com/stacksjs/postline/issues/236))
+- record the Mac update and notarization checks ([9ad3ad3](https://github.com/stacksjs/postline/commit/9ad3ad3)) _(by Chris)_ ([#191](https://github.com/stacksjs/postline/issues/191), [#193](https://github.com/stacksjs/postline/issues/193), [#227](https://github.com/stacksjs/postline/issues/227))
+- verify owner account recovery in Docker ([dc59097](https://github.com/stacksjs/postline/commit/dc59097)) _(by Chris)_ ([#227](https://github.com/stacksjs/postline/issues/227))
+- **networks**: align engagement and inbox coverage ([a998884](https://github.com/stacksjs/postline/commit/a998884)) _(by Chris)_
+- **ci**: describe updating the Postline runner ([3b3ba8c](https://github.com/stacksjs/postline/commit/3b3ba8c)) _(by Chris)_
+- **inbox**: clarify where X direct messages are supported ([3e8d24f](https://github.com/stacksjs/postline/commit/3e8d24f)) _(by Chris)_
+- **x**: explain API and browser-session reads ([bbe29a3](https://github.com/stacksjs/postline/commit/bbe29a3)) _(by Chris)_
+- **channels**: share the network setup guides with Settings ([27f4033](https://github.com/stacksjs/postline/commit/27f4033)) _(by Chris)_ ([#171](https://github.com/stacksjs/postline/issues/171), [#228](https://github.com/stacksjs/postline/issues/228))
+- describe the X API changes on upgrade ([1b06c11](https://github.com/stacksjs/postline/commit/1b06c11)) _(by Chris)_ ([#123](https://github.com/stacksjs/postline/issues/123))
+- finish the Postline terminology pass ([e0b4439](https://github.com/stacksjs/postline/commit/e0b4439)) _(by Chris)_ ([#231](https://github.com/stacksjs/postline/issues/231))
+- verify the three source hosting services ([147f0b2](https://github.com/stacksjs/postline/commit/147f0b2)) _(by Chris)_ ([#227](https://github.com/stacksjs/postline/issues/227), [#230](https://github.com/stacksjs/postline/issues/230))
+- align product terminology across the site and app ([3fb14b7](https://github.com/stacksjs/postline/commit/3fb14b7)) _(by Chris)_ ([#231](https://github.com/stacksjs/postline/issues/231))
+- **ci**: document bringing up a replacement Mac runner ([2778821](https://github.com/stacksjs/postline/commit/2778821)) _(by Chris)_ ([#236](https://github.com/stacksjs/postline/issues/236))
+- publish Postline guides on the production site ([9dba781](https://github.com/stacksjs/postline/commit/9dba781)) _(by Chris)_ ([#229](https://github.com/stacksjs/postline/issues/229))
+- upgrade notes and a release checklist, with a tested v0.1.1 upgrade ([b1f2400](https://github.com/stacksjs/postline/commit/b1f2400)) _(by Chris)_ ([#238](https://github.com/stacksjs/postline/issues/238))
+- install, first run, and a page for every network ([ab8d02d](https://github.com/stacksjs/postline/commit/ab8d02d)) _(by Chris)_ ([#227](https://github.com/stacksjs/postline/issues/227), [#228](https://github.com/stacksjs/postline/issues/228))
+- README and runbooks match the repo ([e464977](https://github.com/stacksjs/postline/commit/e464977)) _(by Chris)_ ([#230](https://github.com/stacksjs/postline/issues/230))
+- running Postline on a server, including over a local network ([a32ce5f](https://github.com/stacksjs/postline/commit/a32ce5f)) _(by Chris)_ ([#218](https://github.com/stacksjs/postline/issues/218))
+- **env**: .env.example documents every key the app reads, and only those ([f539a57](https://github.com/stacksjs/postline/commit/f539a57)) _(by Chris)_ ([#212](https://github.com/stacksjs/postline/issues/212), [#206](https://github.com/stacksjs/postline/issues/206))
+- buddy dev runs the scheduler; schedule:run on a server ([650bc12](https://github.com/stacksjs/postline/commit/650bc12)) _(by Chris)_ ([#214](https://github.com/stacksjs/postline/issues/214))
+- remove the inherited framework manual and trim the changelog ([45a9d2b](https://github.com/stacksjs/postline/commit/45a9d2b)) _(by Chris)_ ([#69](https://github.com/stacksjs/postline/issues/69))
+- add the production plan ([c6a6942](https://github.com/stacksjs/postline/commit/c6a6942)) _(by Chris)_
+
+## 💄 Styles
+
+- **site**: sort the new marketing classes ([c685920](https://github.com/stacksjs/postline/commit/c685920)) _(by Chris)_
+- sort utility classes after the colour token rename ([132e248](https://github.com/stacksjs/postline/commit/132e248)) _(by Chris)_
+
+## ✅ Tests
+
+- **analytics**: stub the guarded Mastodon transport ([1676734](https://github.com/stacksjs/postline/commit/1676734)) _(by Chris)_ ([#135](https://github.com/stacksjs/postline/issues/135))
+- **desktop**: verify the bundled macOS minimum end to end ([2463606](https://github.com/stacksjs/postline/commit/2463606)) _(by Chris)_ ([#287](https://github.com/stacksjs/postline/issues/287))
+- **browser**: track bootstrap requests across route changes ([cb03d29](https://github.com/stacksjs/postline/commit/cb03d29)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **build**: enforce deferred STX assets in production ([a9f8de2](https://github.com/stacksjs/postline/commit/a9f8de2)) _(by Chris)_ ([#186](https://github.com/stacksjs/postline/issues/186))
+- **cleanup**: verify provider overlap in both workspace locales ([5a4379e](https://github.com/stacksjs/postline/commit/5a4379e)) _(by Chris)_ ([#252](https://github.com/stacksjs/postline/issues/252), [#291](https://github.com/stacksjs/postline/issues/291))
+- **desktop**: verify idle cleanup recovery lookup ([f1108d6](https://github.com/stacksjs/postline/commit/f1108d6)) _(by Chris)_ ([#296](https://github.com/stacksjs/postline/issues/296))
+- **analytics**: verify X metrics route to the selected profile ([5b13374](https://github.com/stacksjs/postline/commit/5b13374)) _(by Chris)_
+- **browser**: measure layout shifts after response release ([3a60613](https://github.com/stacksjs/postline/commit/3a60613)) _(by Chris Breuer)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **browser**: stretch browser check waits when the machine is busy ([5c94089](https://github.com/stacksjs/postline/commit/5c94089)) _(by Chris)_
+- **auth**: verify the localized owner recovery links ([fe35494](https://github.com/stacksjs/postline/commit/fe35494)) _(by Chris)_ ([#227](https://github.com/stacksjs/postline/issues/227))
+- **settings**: open General before checking workspace errors ([3961058](https://github.com/stacksjs/postline/commit/3961058)) _(by Chris)_ ([#227](https://github.com/stacksjs/postline/issues/227))
+- run the first-owner race in the isolated suite ([6e2e2e3](https://github.com/stacksjs/postline/commit/6e2e2e3)) _(by Chris)_ ([#227](https://github.com/stacksjs/postline/issues/227), [#236](https://github.com/stacksjs/postline/issues/236))
+- **release**: isolate artifact gate scenarios ([f63c406](https://github.com/stacksjs/postline/commit/f63c406)) _(by Chris)_ ([#59](https://github.com/stacksjs/postline/issues/59), [#234](https://github.com/stacksjs/postline/issues/234))
+- **desktop**: verify the scanner archive deployment targets ([a1bf86e](https://github.com/stacksjs/postline/commit/a1bf86e)) _(by Chris)_ ([#47](https://github.com/stacksjs/postline/issues/47))
+- **desktop**: enforce the macOS deployment floor for scanner binaries ([8a4f5e9](https://github.com/stacksjs/postline/commit/8a4f5e9)) _(by Chris)_ ([#47](https://github.com/stacksjs/postline/issues/47))
+- **settings**: report passkey retry state on browser timeouts ([a74d7ea](https://github.com/stacksjs/postline/commit/a74d7ea)) _(by Chris)_ ([#160](https://github.com/stacksjs/postline/issues/160))
+- **container**: exercise the changelog in marketing mode ([3fff71b](https://github.com/stacksjs/postline/commit/3fff71b)) _(by Chris)_ ([#58](https://github.com/stacksjs/postline/issues/58))
+- **security**: cover retired job routes and missing consent flows ([7ff9af5](https://github.com/stacksjs/postline/commit/7ff9af5)) _(by Chris)_ ([#237](https://github.com/stacksjs/postline/issues/237))
+- **browser**: verify Instagram Page selection through reload ([28fcff0](https://github.com/stacksjs/postline/commit/28fcff0)) _(by Chris)_ ([#128](https://github.com/stacksjs/postline/issues/128), [#160](https://github.com/stacksjs/postline/issues/160))
+- **settings**: exercise the remembered Cleanup pane in Spanish ([5862b6b](https://github.com/stacksjs/postline/commit/5862b6b)) _(by Chris)_
+- **channels**: check the visible Spanish consent status ([02f86b9](https://github.com/stacksjs/postline/commit/02f86b9)) _(by Chris)_
+- **container**: validate externalized network guides ([46cc86c](https://github.com/stacksjs/postline/commit/46cc86c)) _(by Chris)_ ([#185](https://github.com/stacksjs/postline/issues/185), [#228](https://github.com/stacksjs/postline/issues/228))
+- **queue**: wait for the deferred rescheduling control ([5faa8c2](https://github.com/stacksjs/postline/commit/5faa8c2)) _(by Chris)_
+- **site**: cover document navigation menu cleanup ([1c5e9b0](https://github.com/stacksjs/postline/commit/1c5e9b0)) _(by Chris)_
+- **desktop**: wait for deferred workspace controls to hydrate ([feeee18](https://github.com/stacksjs/postline/commit/feeee18)) _(by Chris)_
+- **desktop**: verify Inbox errors in both locales ([3ffa779](https://github.com/stacksjs/postline/commit/3ffa779)) _(by Chris)_ ([#252](https://github.com/stacksjs/postline/issues/252))
+- **browser**: wait for Channels when consent returns ([bd18e94](https://github.com/stacksjs/postline/commit/bd18e94)) _(by Chris)_
+- **campaigns**: query the focusable calendar control ([d36b0f2](https://github.com/stacksjs/postline/commit/d36b0f2)) _(by Chris)_ ([#144](https://github.com/stacksjs/postline/issues/144), [#160](https://github.com/stacksjs/postline/issues/160))
+- **upgrade**: verify publishing state migrates from v0.1.1 ([3dcf7d0](https://github.com/stacksjs/postline/commit/3dcf7d0)) _(by Chris)_
+- **archive**: verify disposable media storage on ReviewOS ([4578bf5](https://github.com/stacksjs/postline/commit/4578bf5)) _(by Chris)_
+- **composer**: verify persisted network options through Queue ([cb7b861](https://github.com/stacksjs/postline/commit/cb7b861)) _(by Chris)_
+- **commands**: wait for the keyboard search field to be ready ([6ea6ecf](https://github.com/stacksjs/postline/commit/6ea6ecf)) _(by Chris)_
+- **setup**: verify keyboard navigation to Queue ([64f7863](https://github.com/stacksjs/postline/commit/64f7863)) _(by Chris)_
+- **docs**: verify fresh bootstrap and source hosting ([a69546f](https://github.com/stacksjs/postline/commit/a69546f)) _(by Chris)_ ([#230](https://github.com/stacksjs/postline/issues/230))
+- **docs**: verify clean setup and seeded sign-in ([564bdbf](https://github.com/stacksjs/postline/commit/564bdbf)) _(by Chris)_ ([#230](https://github.com/stacksjs/postline/issues/230))
+- **docs**: verify README setup on a clean checkout ([62860f6](https://github.com/stacksjs/postline/commit/62860f6)) _(by Chris)_ ([#230](https://github.com/stacksjs/postline/issues/230))
+- **engine**: the scheduled jobs and accounts across networks ([9d5fbb7](https://github.com/stacksjs/postline/commit/9d5fbb7)) _(by Chris)_ ([#113](https://github.com/stacksjs/postline/issues/113))
+- Threads is a default retention network now that it can delete ([69d2f87](https://github.com/stacksjs/postline/commit/69d2f87)) _(by Chris)_
+- the waitlist's confirm link is a public route on purpose ([63fdfcd](https://github.com/stacksjs/postline/commit/63fdfcd)) _(by Chris)_
+- tell marketing pages from app views by their layout, not their file name ([1cbd2e1](https://github.com/stacksjs/postline/commit/1cbd2e1)) _(by Chris)_
+- give the suite a database of its own ([bd6a4b3](https://github.com/stacksjs/postline/commit/bd6a4b3)) _(by Chris)_ ([#62](https://github.com/stacksjs/postline/issues/62))
+
+## 👷 Build System
+
+- **desktop**: compile the scanner for the supported macOS target ([7f138ff](https://github.com/stacksjs/postline/commit/7f138ff)) _(by Chris)_ ([#47](https://github.com/stacksjs/postline/issues/47))
+- a release refuses a commit CI has not passed ([cdab5fe](https://github.com/stacksjs/postline/commit/cdab5fe)) _(by Chris)_ ([#234](https://github.com/stacksjs/postline/issues/234))
+- bundle the client scripts so a built site runs on a static host ([c5033c3](https://github.com/stacksjs/postline/commit/c5033c3)) _(by Chris)_ ([#179](https://github.com/stacksjs/postline/issues/179))
+
+## 💚 Continuous Integration
+
+- run one automatic marketing Lighthouse audit ([c05666f](https://github.com/stacksjs/postline/commit/c05666f)) _(by Chris)_ ([#257](https://github.com/stacksjs/postline/issues/257))
+- migrate CI, desktop release, and deploy from ReviewOS to GitHub Actions ([4e01558](https://github.com/stacksjs/postline/commit/4e01558)) _(by Chris)_
+- **release**: publish notarized DMG to Pantry registry via Pantry action ([1fd494e](https://github.com/stacksjs/postline/commit/1fd494e)) _(by Chris)_
+- **marketing**: run Lighthouse on GitHub hosted runners ([cda57f8](https://github.com/stacksjs/postline/commit/cda57f8)) _(by Chris)_
+- reuse system Git for Postline tests ([4cb4fe8](https://github.com/stacksjs/postline/commit/4cb4fe8)) _(by Chris Breuer)_ ([#236](https://github.com/stacksjs/postline/issues/236))
+- use the Mac runner’s Git for lint ([e2a33d5](https://github.com/stacksjs/postline/commit/e2a33d5)) _(by Chris Breuer)_ ([#236](https://github.com/stacksjs/postline/issues/236))
+- install only Bun for Postline type checking ([579e6d5](https://github.com/stacksjs/postline/commit/579e6d5)) _(by Chris)_ ([#236](https://github.com/stacksjs/postline/issues/236))
+- keep release tag verification in its own queue ([19a7520](https://github.com/stacksjs/postline/commit/19a7520)) _(by Chris)_ ([#59](https://github.com/stacksjs/postline/issues/59), [#236](https://github.com/stacksjs/postline/issues/236))
+- **desktop**: allow time for cold native scanner builds ([1987dcb](https://github.com/stacksjs/postline/commit/1987dcb)) _(by Chris)_ ([#47](https://github.com/stacksjs/postline/issues/47))
+- verify both workspace languages in production ([eee2564](https://github.com/stacksjs/postline/commit/eee2564)) _(by Chris)_ ([#55](https://github.com/stacksjs/postline/issues/55), [#160](https://github.com/stacksjs/postline/issues/160), [#252](https://github.com/stacksjs/postline/issues/252))
+- open every view in a real browser, and fix what it found on Timeline ([a2cf0ae](https://github.com/stacksjs/postline/commit/a2cf0ae)) _(by Chris)_ ([#80](https://github.com/stacksjs/postline/issues/80))
+- build the site and fail on TypeScript left in dist ([9813d78](https://github.com/stacksjs/postline/commit/9813d78)) _(by Chris)_ ([#179](https://github.com/stacksjs/postline/issues/179))
+- type check everything that ships, with one script ([fe00d59](https://github.com/stacksjs/postline/commit/fe00d59)) _(by Chris)_ ([#76](https://github.com/stacksjs/postline/issues/76))
+- lint stx templates against baselines ([9851874](https://github.com/stacksjs/postline/commit/9851874)) _(by Chris)_ ([#77](https://github.com/stacksjs/postline/issues/77))
+- run the compiled desktop check on every commit ([d992875](https://github.com/stacksjs/postline/commit/d992875)) _(by Chris)_ ([#77](https://github.com/stacksjs/postline/issues/77))
+
+## 🔧 Chores
+
+- **deps**: adopt Stacks 0.75.764 ([7ad175b](https://github.com/stacksjs/postline/commit/7ad175b)) _(by Chris)_
+- **deps**: adopt Stacks 0.75.762 ([6b5f27b](https://github.com/stacksjs/postline/commit/6b5f27b)) _(by Chris)_ ([stacksjs/stacks#3537](https://github.com/stacksjs/stacks/issues/3537), [#135](https://github.com/stacksjs/postline/issues/135))
+- adopt the published STX 0.2.988 packages ([d35280e](https://github.com/stacksjs/postline/commit/d35280e)) _(by Chris)_ ([#61](https://github.com/stacksjs/postline/issues/61), [#186](https://github.com/stacksjs/postline/issues/186), [#187](https://github.com/stacksjs/postline/issues/187))
+- regenerate the workspace auto-import registry ([6e7d980](https://github.com/stacksjs/postline/commit/6e7d980)) _(by Chris)_ ([#49](https://github.com/stacksjs/postline/issues/49))
+- adopt the published STX 0.2.980 packages ([ea0fccb](https://github.com/stacksjs/postline/commit/ea0fccb)) _(by Chris)_
+- update deps ([0c3d6d2](https://github.com/stacksjs/postline/commit/0c3d6d2)) _(by Chris)_
+- **gitignore**: keep .env backups untracked ([c56111c](https://github.com/stacksjs/postline/commit/c56111c)) _(by glennmichael123)_
+- **deps**: adopt Stacks 0.75.730 ([adf1718](https://github.com/stacksjs/postline/commit/adf1718)) _(by Chris)_
+- **deps**: update STX to 0.2.963 ([4120df4](https://github.com/stacksjs/postline/commit/4120df4)) _(by Chris)_ ([#61](https://github.com/stacksjs/postline/issues/61), [#252](https://github.com/stacksjs/postline/issues/252))
+- **deps**: adopt Stacks 0.75.719 and STX 0.2.962 ([bfd81cd](https://github.com/stacksjs/postline/commit/bfd81cd)) _(by Chris)_
+- **deps**: adopt Stacks 0.75.716 ([f8c6eb0](https://github.com/stacksjs/postline/commit/f8c6eb0)) _(by Chris)_ ([#138](https://github.com/stacksjs/postline/issues/138), [#192](https://github.com/stacksjs/postline/issues/192))
+- **types**: register the workspace connection action ([285a000](https://github.com/stacksjs/postline/commit/285a000)) _(by Chris)_ ([#282](https://github.com/stacksjs/postline/issues/282))
+- **models**: regenerate thread claim auto-imports ([cfa80ec](https://github.com/stacksjs/postline/commit/cfa80ec)) _(by Chris)_
+- **deps**: upgrade Postline to Stacks 0.75.710 ([f41b719](https://github.com/stacksjs/postline/commit/f41b719)) _(by Chris)_ ([#112](https://github.com/stacksjs/postline/issues/112), [#200](https://github.com/stacksjs/postline/issues/200))
+- **deps**: use Craft 0.0.548 in the Mac app ([b5bf93f](https://github.com/stacksjs/postline/commit/b5bf93f)) _(by Chris)_ ([#264](https://github.com/stacksjs/postline/issues/264))
+- **deps**: adopt STX 0.2.960 ([86fdc3a](https://github.com/stacksjs/postline/commit/86fdc3a)) _(by Chris)_
+- **deps**: adopt STX 0.2.959 for production CSS ([015fb5d](https://github.com/stacksjs/postline/commit/015fb5d)) _(by Chris)_
+- **deps**: upgrade Postline to Stacks 0.75.708 ([e8bf435](https://github.com/stacksjs/postline/commit/e8bf435)) _(by Chris)_
+- **deps**: upgrade Postline to Stacks 0.75.705 ([00812d0](https://github.com/stacksjs/postline/commit/00812d0)) _(by Chris)_ ([#72](https://github.com/stacksjs/postline/issues/72), [#128](https://github.com/stacksjs/postline/issues/128), [#135](https://github.com/stacksjs/postline/issues/135), [#193](https://github.com/stacksjs/postline/issues/193), [#204](https://github.com/stacksjs/postline/issues/204), [#230](https://github.com/stacksjs/postline/issues/230))
+- **deps**: adopt published STX 0.2.955 ([54cae80](https://github.com/stacksjs/postline/commit/54cae80)) _(by Chris)_
+- **site**: refresh workspace screenshots for shared headers ([ca23dc2](https://github.com/stacksjs/postline/commit/ca23dc2)) _(by Chris)_
+- **deps**: align STX runtime, compiler, and components ([b576249](https://github.com/stacksjs/postline/commit/b576249)) _(by Chris)_
+- **deploy**: add Postline’s encrypted production environment ([c84d707](https://github.com/stacksjs/postline/commit/c84d707)) _(by Chris)_ ([#206](https://github.com/stacksjs/postline/issues/206))
+- **deps**: update stx to 0.2.953 and Pickier to 0.1.95 ([11769cf](https://github.com/stacksjs/postline/commit/11769cf)) _(by Chris)_
+- upgrade stx to 0.2.949 ([4d52d80](https://github.com/stacksjs/postline/commit/4d52d80)) _(by Chris)_ ([#180](https://github.com/stacksjs/postline/issues/180))
+- upgrade Stacks to 0.75.695 ([a9c3cb9](https://github.com/stacksjs/postline/commit/a9c3cb9)) _(by Chris)_
+- upgrade Stacks to 0.75.694; number each Mac build ([b20f6d4](https://github.com/stacksjs/postline/commit/b20f6d4)) _(by Chris)_ ([#203](https://github.com/stacksjs/postline/issues/203))
+- **deps**: stx 0.2.947, so an inlined script file can no longer take over the page's scope ([d18d5bc](https://github.com/stacksjs/postline/commit/d18d5bc)) _(by Chris)_
+- upgrade Stacks to 0.75.693 ([2ee0da3](https://github.com/stacksjs/postline/commit/2ee0da3)) _(by Chris)_
+- **deps**: stx 0.2.946, so built pages no longer carry the build machine's path ([4f4687f](https://github.com/stacksjs/postline/commit/4f4687f)) _(by Chris)_
+- **deps**: pin the Craft runtime the Mac app is built with ([a3a3a67](https://github.com/stacksjs/postline/commit/a3a3a67)) _(by Chris)_ ([#68](https://github.com/stacksjs/postline/issues/68))
+- **config**: keep only the config Postline reads ([78cd3b4](https://github.com/stacksjs/postline/commit/78cd3b4)) _(by Chris)_ ([#68](https://github.com/stacksjs/postline/issues/68))
+- upgrade Stacks to 0.75.692; no newsletter signup outside the marketing site ([ae54368](https://github.com/stacksjs/postline/commit/ae54368)) _(by Chris)_
+- **deps**: drop the unused payments package and state one Bun version ([0b464e0](https://github.com/stacksjs/postline/commit/0b464e0)) _(by Chris)_ ([#73](https://github.com/stacksjs/postline/issues/73))
+- repository metadata that agrees with itself ([f445e5a](https://github.com/stacksjs/postline/commit/f445e5a)) _(by Chris)_ ([#81](https://github.com/stacksjs/postline/issues/81))
+- drop workarounds and comments for upstream bugs long fixed ([d6870de](https://github.com/stacksjs/postline/commit/d6870de)) _(by Chris)_ ([#75](https://github.com/stacksjs/postline/issues/75), [#155](https://github.com/stacksjs/postline/issues/155), [#162](https://github.com/stacksjs/postline/issues/162), [#172](https://github.com/stacksjs/postline/issues/172))
+- **database**: one name, database/postline.sqlite ([0f0fd0b](https://github.com/stacksjs/postline/commit/0f0fd0b)) _(by Chris)_ ([#71](https://github.com/stacksjs/postline/issues/71))
+- upgrade Stacks to 0.75.690, so the waitlist's unsubscribe link works ([3b2b12f](https://github.com/stacksjs/postline/commit/3b2b12f)) _(by Chris)_
+- drop a temporary local server entry from launch.json ([28e2e02](https://github.com/stacksjs/postline/commit/28e2e02)) _(by Chris)_
+- upgrade Stacks to 0.75.687, so the waitlist's confirm link has a route ([7b2baa4](https://github.com/stacksjs/postline/commit/7b2baa4)) _(by Chris)_
+- upgrade Stacks to 0.75.685, waitlist double opt-in, report-only CSP ([f6b0174](https://github.com/stacksjs/postline/commit/f6b0174)) _(by Chris)_ ([#90](https://github.com/stacksjs/postline/issues/90))
+- **deps**: upgrade Stacks to 0.75.674 ([2a5a434](https://github.com/stacksjs/postline/commit/2a5a434)) _(by Chris)_ ([#73](https://github.com/stacksjs/postline/issues/73))
+- **deps**: upgrade Stacks to 0.75.659 ([78819cb](https://github.com/stacksjs/postline/commit/78819cb)) _(by Chris)_ ([#73](https://github.com/stacksjs/postline/issues/73))
+- regenerate the auto-import registry for the keepalive job ([8dfe212](https://github.com/stacksjs/postline/commit/8dfe212)) _(by Chris)_
+- rename config/crosswind.ts to config/css.ts ([dfd05fa](https://github.com/stacksjs/postline/commit/dfd05fa)) _(by Chris)_ ([#74](https://github.com/stacksjs/postline/issues/74))
+- remove the unused realtime service ([475bb0c](https://github.com/stacksjs/postline/commit/475bb0c)) _(by Chris)_ ([#67](https://github.com/stacksjs/postline/issues/67))
+- **deps**: stacks 0.75.653, stx 0.2.927, ts-medium-editor 0.2.0, and drop the pins ([4aa9918](https://github.com/stacksjs/postline/commit/4aa9918)) _(by Chris)_ ([#73](https://github.com/stacksjs/postline/issues/73))
+- replace the inherited .github files with Postline's own ([c824cd0](https://github.com/stacksjs/postline/commit/c824cd0)) _(by Chris)_ ([#70](https://github.com/stacksjs/postline/issues/70))
+- remove the starter backend ([ac00ab4](https://github.com/stacksjs/postline/commit/ac00ab4)) _(by Chris)_ ([#66](https://github.com/stacksjs/postline/issues/66), [#44](https://github.com/stacksjs/postline/issues/44))
+- remove the starter frontend and assets Postline does not use ([752a50b](https://github.com/stacksjs/postline/commit/752a50b)) _(by Chris)_ ([#64](https://github.com/stacksjs/postline/issues/64), [#65](https://github.com/stacksjs/postline/issues/65))
+
+## 🎉 Miscellaneous
+
+- Merge remote-tracking branch 'origin/main' ([58f6891](https://github.com/stacksjs/postline/commit/58f6891)) _(by Chris)_
+
+## Contributors
+
+- _Chris_
+- _Chris Breuer_
+- _glennmichael123_
+
 ## v0.1.1
 
 [Compare changes](https://github.com/stacksjs/postline/compare/v0.1.0...v0.1.1)
