@@ -13,7 +13,7 @@ export default defineModel({
     useSeeder: { count: 1 },
   },
 
-  hasMany: ['SocialIdentity', 'Post', 'BlogPost', 'LaunchCampaign', 'PurgeRun', 'KeywordMonitor', 'ComposerPreset', 'TrackedLink', 'DraftFeed', 'PostingSlot', 'RecurringPost', 'TwitterBrowserSession'],
+  hasMany: ['SocialIdentity', 'Post', 'BlogPost', 'LaunchCampaign', 'PurgeRun', 'KeywordMonitor', 'ComposerPreset', 'TrackedLink', 'DraftFeed', 'FollowedBlog', 'FollowedBlogEntry', 'TimelinePreference', 'PostingSlot', 'RecurringPost', 'TwitterBrowserSession'],
 
   attributes: {
     name: {

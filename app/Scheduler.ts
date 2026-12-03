@@ -40,6 +40,11 @@ export default function () {
     .everyThirtyMinutes()
     .withoutOverlapping(30)
 
+  schedule
+    .job('SyncFollowedBlogs')
+    .everyThirtyMinutes()
+    .withoutOverlapping(30)
+
   // Mirror new direct messages into the inbox
   schedule
     .job('SyncDirectMessages')

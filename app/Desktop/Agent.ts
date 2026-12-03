@@ -23,7 +23,7 @@ export default {
     const [
       { startSchedule }, { readHeartbeats },
       { default: publishScheduledPosts }, { default: deliverPostWebhooks }, { default: syncEngagementMetrics },
-      { default: scanKeywordMonitors }, { default: importDraftFeeds },
+      { default: scanKeywordMonitors }, { default: importDraftFeeds }, { default: syncFollowedBlogs },
       { default: syncDirectMessages }, { default: autoDeletePosts },
       { default: keepTokensAlive }, { default: pruneLocalData },
     ] = await Promise.all([
@@ -34,6 +34,7 @@ export default {
       import('../Jobs/SyncEngagementMetrics.ts'),
       import('../Jobs/ScanKeywordMonitors.ts'),
       import('../Jobs/ImportDraftFeeds.ts'),
+      import('../Jobs/SyncFollowedBlogs.ts'),
       import('../Jobs/SyncDirectMessages.ts'),
       import('../Jobs/AutoDeletePosts.ts'),
       import('../Jobs/KeepTokensAlive.ts'),
@@ -41,7 +42,7 @@ export default {
     ])
 
     schedule = startSchedule({
-      publishScheduledPosts, deliverPostWebhooks, syncEngagementMetrics, scanKeywordMonitors, importDraftFeeds,
+      publishScheduledPosts, deliverPostWebhooks, syncEngagementMetrics, scanKeywordMonitors, importDraftFeeds, syncFollowedBlogs,
       syncDirectMessages, autoDeletePosts, keepTokensAlive, pruneLocalData,
     }, {
       say: line => console.error(line),

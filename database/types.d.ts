@@ -845,6 +845,52 @@ declare module '@stacksjs/database' {
       created_by_user_id: number
       board_id: number
     }
+    followed_blog_entries: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      entry_key: string
+      title: string
+      url: string
+      author_name: string
+      summary: string
+      body_text: string
+      image_url: string
+      tags_json: string
+      reading_minutes: number
+      published_at: string
+      read_at: string
+      bookmarked_at: string
+      feedback: number
+      opened_count: number
+      followed_blog_id: number
+      account_id: number
+    }
+    followed_blogs: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      name: string
+      site_url: string
+      feed_url: string
+      description: string
+      author_name: string
+      icon_url: string
+      category: string
+      tags_json: string
+      priority: "favorite" | "normal" | "quiet" | "muted"
+      active: number
+      etag: string
+      last_modified: string
+      last_checked_at: string
+      last_error: string
+      entry_count: number
+      account_id: number
+    }
     form_fields: {
       // columns
       id: number
@@ -1655,6 +1701,29 @@ declare module '@stacksjs/database' {
       finished_at: string
       account_id: number
     }
+    quarantined_files: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      quarantine_id: string
+      original_disk: string
+      original_path: string
+      original_name: string
+      quarantine_disk: string
+      storage_key: string
+      size: number
+      sha256: string
+      signature: string
+      verdict: string
+      driver: string
+      surface: string
+      uploader: string
+      status: string
+      quarantined_at: string
+      restored_at: string
+    }
     query_logs: {
       // columns
       id: number
@@ -2022,6 +2091,8 @@ declare module '@stacksjs/database' {
       trial_ends_at: string
       ends_at: string
       last_used_at: string
+      owner_type: string
+      owner_id: string
       user_id: number
     }
     taggable_models: {
@@ -2063,33 +2134,32 @@ declare module '@stacksjs/database' {
     team_invitations: {
       // columns
       id: number
-      uuid: string
-      created_at: string
-      updated_at: string | null
       team_id: number
       email: string
-      role: "admin" | "member" | "viewer"
+      role: string
       token_hash: string
-      pending_key: string
-      invited_by_user_id: number
-      accepted_by_user_id: number
-      status: "pending" | "accepted" | "revoked" | "expired"
-      delivery_status: "pending" | "sent" | "failed"
-      delivery_error: string
+      invited_by_user_id: number | null
+      accepted_by_user_id: number | null
+      status: string
+      delivery_status: string
+      delivery_error: string | null
       expires_at: string
-      delivered_at: string
-      accepted_at: string
+      delivered_at: string | null
+      accepted_at: string | null
+      created_at: string
+      updated_at: string | null
+      uuid: string | null
     }
     team_members: {
       // columns
       id: number
-      uuid: string
-      created_at: string
-      updated_at: string | null
       team_id: number
       user_id: number
-      role: "owner" | "admin" | "member" | "viewer"
-      status: "active" | "suspended"
+      role: string
+      status: string
+      created_at: string
+      updated_at: string | null
+      uuid: string | null
     }
     teams: {
       // columns
@@ -2128,6 +2198,19 @@ declare module '@stacksjs/database' {
       social_driver_id: number
       social_identity_id: number
     }
+    timeline_preferences: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      preferred_topics_json: string
+      muted_topics_json: string
+      default_mode: "for_you" | "latest" | "saved"
+      default_source: "all" | "blogs" | "bluesky"
+      include_read: number
+      account_id: number
+    }
     tracked_links: {
       // columns
       id: number
@@ -2155,23 +2238,6 @@ declare module '@stacksjs/database' {
       loyalty_points_redeemed: number
       order_id: number
     }
-    twitter_browser_sessions: {
-      // columns
-      id: number
-      uuid: string
-      created_at: string
-      updated_at: string | null
-      profile: string
-      handle: string | null
-      needs_check: boolean
-      needs_layout_check: boolean
-      listening_attention: boolean
-      listening_attempted_at: string | null
-      composer_attempted_at: string | null
-      composer_claim: string | null
-      composer_status: 'ready' | 'layout' | 'unavailable' | 'attention' | null
-      account_id: number
-    }
     twitter_browser_dispatches: {
       // columns
       id: number
@@ -2186,6 +2252,23 @@ declare module '@stacksjs/database' {
       remote_id: string
       post_id: number
     }
+    twitter_browser_sessions: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      profile: string
+      handle: string
+      needs_check: number
+      needs_layout_check: number
+      listening_attention: number
+      listening_attempted_at: string
+      composer_attempted_at: string
+      composer_claim: string
+      composer_status: "ready" | "layout" | "unavailable" | "attention"
+      account_id: number
+    }
     twitter_read_usage: {
       // columns
       id: number
@@ -2193,19 +2276,6 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       day: string
       estimated_micros: number
-    }
-    usage_events: {
-      // columns
-      id: number
-      uuid: string
-      created_at: string
-      updated_at: string | null
-      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes"
-      quantity: number
-      idempotency_key: string
-      metadata: unknown
-      occurred_at: string
-      team_id: number
     }
     users: {
       // columns

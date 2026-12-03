@@ -12,7 +12,7 @@ export const errorStateText = workspaceErrorStateText
 @section('title')Postline - {{ timelineText.title }}@endsection
 
 @section('content')
-  @meta('description', 'Read your Bluesky home timeline in Postline.')
+  @meta('description', 'Read your personalized timeline of followed blogs and Bluesky in Postline.')
   <section class="grid gap-4" data-postline-page="timeline" data-testid="timeline-page" lang="{{ timelineLocale }}">
     <WorkspacePageHeader titleKey="workspace.pages.timeline.title" descriptionKey="workspace.pages.timeline.description">
       <div class="grid sm:flex gap-2 grid-cols-2 items-center">
@@ -21,82 +21,262 @@ export const errorStateText = workspaceErrorStateText
       </div>
     </WorkspacePageHeader>
 
-    <section aria-label="{{ timelineText.region }}" ref="timelineResults" tabindex="-1">
-      <Card padding="none" className="shadow-sm">
-        <div class="flex gap-3 items-center justify-between px-4 py-3.5 border-b border-line">
-          <div>
-            <strong class="font-semibold text-ink text-sm">{{ timelineText.following }}</strong>
-            <p class="m-0 mt-0.5 text-muted text-xs" :text="metaText()">{{ timelineText.loadingFeed }}</p>
-          </div>
-          <span class="px-2.5 py-1 font-semibold text-info text-xs bg-info-soft border border-info-line rounded-full">Bluesky</span>
-        </div>
-        <div class="grid">
-          <WorkspaceListSkeleton :show="busy() || !loaded()" label="{{ timelineText.loadingTimeline }}" />
-          <WorkspaceDeferredContent name="timeline-state" :active="!busy() && (Boolean(feedError()) || showEmpty() || notConnected())">
-            <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="feedError()" title="{{ timelineText.loadError }}" :message="feedError()" @retry="retryWorkspaceRequest(timelineResults.current, refresh)" />
-            <EmptyState :show="showEmpty() && !busy()" variant="bare" title="{{ timelineText.emptyFeed }}" description="{{ timelineText.emptyDescription }}">
-              <Button variant="secondary" size="sm" @click="refresh()">{{ timelineText.refresh }}</Button>
-            </EmptyState>
-            <EmptyState :show="notConnected() && !busy() && !feedError()" variant="bare" title="{{ timelineText.connectBluesky }}">
-              <a class="text-info text-ui underline" href="/settings?pane=channels" data-stx-link data-no-router>{{ timelineText.openChannels }}</a>
-            </EmptyState>
-          </WorkspaceDeferredContent>
+    <div class="grid gap-4 items-start xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <section class="min-w-0" aria-label="{{ timelineText.region }}" ref="timelineResults" tabindex="-1">
+        <Card padding="none" className="shadow-sm">
+          <div class="grid gap-3 px-4 py-3.5 border-b border-line">
+            <div class="flex flex-wrap gap-2 items-center justify-between">
+              <div class="min-w-0">
+                <strong class="font-semibold text-ink text-sm">{{ timelineText.following }}</strong>
+                <p class="m-0 mt-0.5 text-muted text-xs" :text="metaText()">{{ timelineText.loadingFeed }}</p>
+              </div>
+              <div class="inline-flex p-0.5 bg-panel-2 border border-line rounded-xl" role="tablist" aria-label="{{ timelineText.title }}">
+                <button type="button" role="tab" data-timeline-mode="for_you" class="px-2.5 py-1 font-semibold text-xs rounded-lg transition-colors" :aria-selected="mode() === 'for_you' ? 'true' : 'false'" :class="mode() === 'for_you' ? 'text-ink bg-panel shadow-sm' : 'text-muted hover:text-ink'" @click="setMode('for_you')">{{ timelineText.forYou }}</button>
+                <button type="button" role="tab" data-timeline-mode="latest" class="px-2.5 py-1 font-semibold text-xs rounded-lg transition-colors" :aria-selected="mode() === 'latest' ? 'true' : 'false'" :class="mode() === 'latest' ? 'text-ink bg-panel shadow-sm' : 'text-muted hover:text-ink'" @click="setMode('latest')">{{ timelineText.latest }}</button>
+                <button type="button" role="tab" data-timeline-mode="saved" class="px-2.5 py-1 font-semibold text-xs rounded-lg transition-colors" :aria-selected="mode() === 'saved' ? 'true' : 'false'" :class="mode() === 'saved' ? 'text-ink bg-panel shadow-sm' : 'text-muted hover:text-ink'" @click="setMode('saved')">{{ timelineText.saved }}</button>
+              </div>
+            </div>
 
-          <WorkspaceDeferredContent name="timeline-posts" revealAfterLoad :active="items().length > 0">
-            <article class="grid px-4 py-3.5 hover:bg-hover border-b border-line last:border-b-0 transition-colors" x-for="item in items()">
-              <div class="grid gap-3 grid-cols-[2.75rem_minmax(0,1fr)] items-start">
-                <a class="grid overflow-hidden place-items-center h-11 w-11 font-semibold text-info text-ui bg-info-soft border border-line rounded-full" :href="profileUrl(item.handle)" target="_blank" rel="noopener noreferrer" data-timeline-avatar :aria-label="item.name">
-                  <Avatar :src="item.avatar" :name="item.name" :handle="item.handle" />
-                </a>
-                <div class="grid gap-2 min-w-0">
-                  <div class="flex gap-2 items-start justify-between">
-                    <div class="grid gap-0.5 min-w-0">
-                      <div class="flex flex-wrap gap-x-1.5 gap-y-0.5 items-baseline min-w-0">
-                        <a class="break-words font-semibold text-ink text-sm hover:underline" :href="profileUrl(item.handle)" target="_blank" rel="noopener noreferrer">{{ item.name }}</a>
-                        <a class="break-all text-muted text-ui hover:underline" :href="profileUrl(item.handle)" target="_blank" rel="noopener noreferrer">@{{ item.handle }}</a>
-                        <span class="text-muted text-ui">·</span>
-                        <time class="text-muted text-ui" :datetime="item.postedAt">{{ item.relativeTime }}</time>
+            <div class="flex flex-wrap gap-2 items-center justify-between">
+              <div class="flex flex-wrap gap-1.5 items-center">
+                <button type="button" data-timeline-source="all" class="px-2.5 py-1 font-semibold text-xs border rounded-full transition-colors" :class="sourceFilter() === 'all' ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setSource('all')">{{ timelineText.sourceAll }}</button>
+                <button type="button" data-timeline-source="blogs" class="px-2.5 py-1 font-semibold text-xs border rounded-full transition-colors" :class="sourceFilter() === 'blogs' ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setSource('blogs')">{{ timelineText.sourceBlogs }}</button>
+                <button type="button" data-timeline-source="bluesky" class="px-2.5 py-1 font-semibold text-xs border rounded-full transition-colors" :class="sourceFilter() === 'bluesky' ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setSource('bluesky')">{{ timelineText.sourceBluesky }}</button>
+                <button type="button" data-timeline-unread class="px-2.5 py-1 font-semibold text-xs border rounded-full transition-colors" :class="unreadOnly() ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="toggleUnread">{{ timelineText.unreadOnly }}</button>
+                <button type="button" class="px-2.5 py-1 font-semibold text-info text-xs bg-info-soft border border-info-line rounded-full" x-show="activeBlogUuid() || activeTopic()" @click="clearFilters">{{ timelineText.clearFilter }}</button>
+              </div>
+              <input type="search" class="px-3 h-8 w-full sm:w-44 text-ink text-xs bg-field border border-line outline-none rounded-lg focus:ring-2 focus:ring-info" placeholder="{{ timelineText.searchPlaceholder }}" aria-label="{{ timelineText.searchPlaceholder }}" x-model="searchQuery" @input="applyFilters" />
+            </div>
+
+            <div class="flex flex-wrap gap-1.5 items-center" x-show="topics().length > 0">
+              <button type="button" class="px-2 py-0.5 font-medium text-xs border rounded-full transition-colors" :class="!activeTopic() ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="selectTopic('')">{{ timelineText.allTopics }}</button>
+              <button type="button" class="px-2 py-0.5 font-medium text-xs border rounded-full transition-colors" x-for="topic in topics()" :class="activeTopic() === topic.name ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="selectTopic(topic.name)" :text="topic.name"></button>
+            </div>
+          </div>
+
+          <div class="grid">
+            <WorkspaceListSkeleton :show="busy() || !loaded()" label="{{ timelineText.loadingTimeline }}" />
+            <WorkspaceDeferredContent name="timeline-state" :active="!busy() && (Boolean(feedError()) || showEmpty() || notConnected())">
+              <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="feedError()" title="{{ timelineText.loadError }}" :message="feedError()" @retry="retryWorkspaceRequest(timelineResults.current, refresh)" />
+              <EmptyState :show="showEmpty() && !busy()" variant="bare" title="{{ timelineText.emptyFeed }}" description="{{ timelineText.emptyDescription }}">
+                <Button variant="secondary" size="sm" @click="refresh()">{{ timelineText.refresh }}</Button>
+              </EmptyState>
+              <EmptyState :show="notConnected() && !busy() && !feedError()" variant="bare" title="{{ timelineText.connectBluesky }}">
+                <a class="text-info text-ui underline" href="/settings?pane=channels" data-stx-link data-no-router>{{ timelineText.openChannels }}</a>
+              </EmptyState>
+            </WorkspaceDeferredContent>
+
+            <WorkspaceDeferredContent name="timeline-posts" revealAfterLoad :active="items().length > 0">
+              <article class="grid px-4 py-3.5 hover:bg-hover border-b border-line last:border-b-0 transition-colors" x-for="item in items()" :data-timeline-kind="item.kind">
+                <div class="grid gap-3 grid-cols-[2.75rem_minmax(0,1fr)] items-start" x-if="item.kind === 'bluesky'">
+                  <a class="grid overflow-hidden place-items-center h-11 w-11 font-semibold text-info text-ui bg-info-soft border border-line rounded-full" :href="profileUrl(item.handle)" target="_blank" rel="noopener noreferrer" data-timeline-avatar :aria-label="item.name">
+                    <Avatar :src="item.avatar" :name="item.name" :handle="item.handle" />
+                  </a>
+                  <div class="grid gap-2 min-w-0">
+                    <div class="flex gap-2 items-start justify-between">
+                      <div class="grid gap-0.5 min-w-0">
+                        <div class="flex flex-wrap gap-x-1.5 gap-y-0.5 items-baseline min-w-0">
+                          <a class="break-words font-semibold text-ink text-sm hover:underline" :href="profileUrl(item.handle)" target="_blank" rel="noopener noreferrer">{{ item.name }}</a>
+                          <a class="break-all text-muted text-ui hover:underline" :href="profileUrl(item.handle)" target="_blank" rel="noopener noreferrer">@{{ item.handle }}</a>
+                          <span class="text-muted text-ui">·</span>
+                          <time class="text-muted text-ui" :datetime="item.postedAt">{{ item.relativeTime }}</time>
+                        </div>
+                        <span class="font-semibold text-info text-xs tracking-wider uppercase">Bluesky</span>
                       </div>
-                      <span class="font-semibold text-info text-xs tracking-wider uppercase">Bluesky</span>
+                      <a class="inline-flex items-center justify-center shrink-0 h-8 w-8 text-muted hover:text-ink hover:bg-panel-2 rounded-lg transition-colors" :href="item.url" target="_blank" rel="noopener noreferrer" aria-label="{{ timelineText.openPost }}" title="{{ timelineText.openOnBluesky }}">
+                        <span class="h-4 w-4 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span>
+                      </a>
                     </div>
-                    <a class="inline-flex items-center justify-center shrink-0 h-8 w-8 text-muted hover:text-ink hover:bg-panel-2 rounded-lg transition-colors" :href="item.url" target="_blank" rel="noopener noreferrer" aria-label="{{ timelineText.openPost }}" title="{{ timelineText.openOnBluesky }}">
+                    <p class="m-0 break-words text-base text-body whitespace-pre-wrap" data-timeline-copy><template x-for="part in item.body"><a class="break-all text-info underline-offset-2 hover:underline" x-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer" :text="part.text"></a><span x-else :text="part.text"></span></template></p>
+                    <div class="flex flex-wrap gap-x-4 gap-y-1 items-center">
+                      <a class="inline-flex gap-1.5 items-center px-1.5 py-1 font-semibold text-muted text-xs hover:text-info hover:bg-info-soft rounded-lg transition-colors" :href="item.url" target="_blank" rel="noopener noreferrer">
+                        <span class="h-4 w-4 i-hugeicons-comment-02" aria-hidden="true"></span><span>{{ item.replies }}</span><span class="sr-only"> {{ timelineText.replies }}</span>
+                      </a>
+                      <span class="inline-flex gap-1.5 items-center px-1.5 py-1 font-semibold text-muted text-xs rounded-lg">
+                        <span class="h-4 w-4 i-hugeicons-repeat" aria-hidden="true"></span><span>{{ item.reposts }}</span><span class="sr-only"> {{ timelineText.reposts }}</span>
+                      </span>
+                      <span class="inline-flex gap-1.5 items-center px-1.5 py-1 font-semibold text-muted text-xs rounded-lg">
+                        <span class="h-4 w-4 i-hugeicons-favourite" aria-hidden="true"></span><span>{{ item.likes }}</span><span class="sr-only"> {{ timelineText.likes }}</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="grid gap-3 min-w-0" x-else data-timeline-blog-entry>
+                  <div class="flex gap-3 items-start justify-between">
+                    <div class="flex gap-2.5 items-center min-w-0">
+                      <span class="grid overflow-hidden place-items-center shrink-0 h-9 w-9 font-semibold text-info text-xs bg-info-soft border border-line rounded-xl">
+                        <img class="object-cover h-full w-full" x-if="item.sourceIcon" :src="item.sourceIcon" alt="" loading="lazy" />
+                        <span x-else>{{ item.sourceInitial }}</span>
+                      </span>
+                      <div class="grid gap-0.5 min-w-0">
+                        <div class="flex flex-wrap gap-x-1.5 gap-y-0.5 items-baseline min-w-0">
+                          <button type="button" class="font-semibold text-ink text-left text-sm truncate hover:underline" @click="filterByBlog(item.blogUuid)">{{ item.sourceName }}</button>
+                          <span class="text-muted text-xs" x-show="item.name">{{ item.name }}</span>
+                          <span class="text-muted text-xs">·</span>
+                          <time class="text-muted text-xs" :datetime="item.postedAt">{{ item.relativeTime }}</time>
+                          <span class="text-muted text-xs">·</span>
+                          <span class="text-muted text-xs">{{ item.readingLabel }}</span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 items-center">
+                          <span class="px-2 py-0.5 font-semibold text-info text-xs bg-info-soft border border-info-line rounded-full">{{ timelineText.blogBadge }}</span>
+                          <span class="px-2 py-0.5 font-medium text-muted text-xs bg-panel-2 border border-line rounded-full" x-show="item.reasonLabel">{{ item.reasonLabel }}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <a class="inline-flex items-center justify-center shrink-0 h-8 w-8 text-muted hover:text-ink hover:bg-panel-2 rounded-lg transition-colors" x-show="item.url" :href="item.url" target="_blank" rel="noopener noreferrer" aria-label="{{ timelineText.openArticle }}" title="{{ timelineText.openArticle }}" @click="recordOpen(item)">
                       <span class="h-4 w-4 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span>
                     </a>
                   </div>
-                  <p class="m-0 break-words text-base text-body whitespace-pre-wrap" data-timeline-copy><template x-for="part in item.body"><a class="break-all text-info underline-offset-2 hover:underline" x-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer" :text="part.text"></a><span x-else :text="part.text"></span></template></p>
-                  <div class="flex flex-wrap gap-x-4 gap-y-1 items-center">
-                    <a class="inline-flex gap-1.5 items-center px-1.5 py-1 font-semibold text-muted text-xs hover:text-info hover:bg-info-soft rounded-lg transition-colors" :href="item.url" target="_blank" rel="noopener noreferrer">
-                      <span class="h-4 w-4 i-hugeicons-comment-02" aria-hidden="true"></span><span>{{ item.replies }}</span><span class="sr-only"> {{ timelineText.replies }}</span>
+
+                  <div class="grid gap-3 items-start sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <div class="grid gap-1.5 min-w-0">
+                      <button type="button" class="break-words font-semibold text-base text-ink text-left hover:underline" :class="item.read ? 'opacity-75' : ''" @click="toggleReader(item)">{{ item.title }}</button>
+                      <p class="m-0 break-words text-body text-sm">{{ item.summary }}</p>
+                      <div class="flex flex-wrap gap-1.5 pt-1" x-show="item.tags.length > 0">
+                        <button type="button" class="px-2 py-0.5 text-muted text-xs hover:text-ink bg-panel-2 border border-line rounded-full" x-for="tag in item.tags" @click="selectTopic(tag)">{{ tag }}</button>
+                      </div>
+                    </div>
+                    <img class="object-cover shrink-0 h-20 w-full sm:w-28 border border-line rounded-xl" x-show="item.imageUrl" :src="item.imageUrl" alt="" loading="lazy" />
+                  </div>
+
+                  <div class="grid gap-3 p-3.5 break-words text-body text-sm whitespace-pre-line bg-panel-2 border border-line rounded-xl" x-show="expandedEntry() === item.uuid" data-timeline-reader>
+                    <p class="m-0 leading-relaxed">{{ item.bodyText }}</p>
+                    <div class="flex flex-wrap gap-3 items-center pt-2 border-line border-t">
+                      <a class="inline-flex gap-1 items-center font-semibold text-info text-xs hover:underline" x-show="item.url" :href="item.url" target="_blank" rel="noopener noreferrer">
+                        <span>{{ timelineText.openArticle }}</span>
+                        <span class="h-3.5 w-3.5 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span>
+                      </a>
+                      <a class="inline-flex gap-1 items-center font-semibold text-ink text-xs hover:underline" :href="item.shareHref" data-stx-link>
+                        <span class="h-3.5 w-3.5 i-hugeicons-pencil-edit-02" aria-hidden="true"></span>
+                        <span>{{ timelineText.shareToComposer }}</span>
+                      </a>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap gap-1.5 items-center">
+                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-ink text-xs bg-panel-2 hover:bg-hover border border-line rounded-lg transition-colors" @click="toggleReader(item)">
+                      <span class="h-3.5 w-3.5 i-hugeicons-book-open-02" aria-hidden="true"></span>
+                      <span :text="expandedEntry() === item.uuid ? copy.hideArticle : copy.readInline">{{ timelineText.readInline }}</span>
+                    </button>
+                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-xs border rounded-lg transition-colors" :class="item.bookmarked ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="toggleBookmark(item)">
+                      <span class="h-3.5 w-3.5 i-hugeicons-favourite" aria-hidden="true"></span>
+                      <span :text="item.bookmarked ? copy.savedArticle : copy.saveArticle">{{ timelineText.saveArticle }}</span>
+                    </button>
+                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-xs border rounded-lg transition-colors" :class="item.feedback === 1 ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setFeedback(item, item.feedback === 1 ? 0 : 1)" aria-label="{{ timelineText.moreLikeThis }}" title="{{ timelineText.moreLikeThis }}">
+                      <span class="h-3.5 w-3.5 i-hugeicons-arrow-up-01" aria-hidden="true"></span>
+                    </button>
+                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-xs border rounded-lg transition-colors" :class="item.feedback === -1 ? 'text-ink bg-hover border-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setFeedback(item, item.feedback === -1 ? 0 : -1)" aria-label="{{ timelineText.lessLikeThis }}" title="{{ timelineText.lessLikeThis }}">
+                      <span class="h-3.5 w-3.5 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
+                    </button>
+                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-muted text-xs hover:text-ink bg-panel-2 border border-line rounded-lg transition-colors" @click="toggleRead(item)">
+                      <span :text="item.read ? copy.markUnread : copy.markRead">{{ timelineText.markRead }}</span>
+                    </button>
+                    <a class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-muted text-xs hover:text-ink bg-panel-2 border border-line rounded-lg transition-colors" :href="item.shareHref" data-stx-link>
+                      <span class="h-3.5 w-3.5 i-hugeicons-share-08" aria-hidden="true"></span>
+                      <span>{{ timelineText.shareToComposer }}</span>
                     </a>
-                    <span class="inline-flex gap-1.5 items-center px-1.5 py-1 font-semibold text-muted text-xs rounded-lg">
-                      <span class="h-4 w-4 i-hugeicons-repeat" aria-hidden="true"></span><span>{{ item.reposts }}</span><span class="sr-only"> {{ timelineText.reposts }}</span>
-                    </span>
-                    <span class="inline-flex gap-1.5 items-center px-1.5 py-1 font-semibold text-muted text-xs rounded-lg">
-                      <span class="h-4 w-4 i-hugeicons-favourite" aria-hidden="true"></span><span>{{ item.likes }}</span><span class="sr-only"> {{ timelineText.likes }}</span>
-                    </span>
                   </div>
                 </div>
+              </article>
+            </WorkspaceDeferredContent>
+          </div>
+        </Card>
+      </section>
+
+      <aside class="grid gap-4 min-w-0" aria-label="{{ timelineText.followedBlogs }}">
+        <Card padding="none" className="shadow-sm">
+          <div class="grid gap-1 px-4 py-3.5 border-b border-line">
+            <div class="flex gap-2 items-center justify-between">
+              <strong class="font-semibold text-ink text-sm">{{ timelineText.followedBlogs }}</strong>
+              <a class="font-medium text-info text-xs hover:underline" x-show="blogs().length > 0" href="/api/postline/timeline/opml">{{ timelineText.exportOpml }}</a>
+            </div>
+            <p class="m-0 text-muted text-xs">{{ timelineText.followedBlogsDescription }}</p>
+          </div>
+
+          <form class="grid gap-2 p-3.5 border-b border-line" @submit="submitFollowBlog" data-timeline-follow-form>
+            <input type="url" required class="px-3 h-9 w-full text-ink text-xs bg-field border border-line outline-none rounded-xl focus:ring-2 focus:ring-info" placeholder="{{ timelineText.followBlogPlaceholder }}" aria-label="{{ timelineText.followBlogLabel }}" x-model="followUrl" data-timeline-follow-input />
+            <Button type="submit" size="sm" :loading="followingBusy()" :disabled="followingBusy()" data-timeline-follow-submit>
+              <span :text="followingBusy() ? copy.followingBlog : copy.followBlogAction">{{ timelineText.followBlogAction }}</span>
+            </Button>
+            <p class="m-0 text-danger-fg text-xs" role="alert" x-show="followError()" :text="followError()"></p>
+          </form>
+
+          <div class="grid divide-line divide-y" x-show="blogs().length > 0">
+            <div class="grid gap-1.5 px-3.5 py-2.5" x-for="blog in blogs()" :data-followed-blog="blog.uuid">
+              <div class="flex gap-2 items-center justify-between min-w-0">
+                <button type="button" class="font-semibold text-left text-xs truncate hover:underline" :class="activeBlogUuid() === blog.uuid ? 'text-info' : 'text-ink'" @click="filterByBlog(blog.uuid)">{{ blog.name }}</button>
+                <span class="shrink-0 px-1.5 py-0.5 font-semibold text-info text-xs bg-info-soft rounded-full" x-show="blog.unreadCount > 0">{{ blog.unreadCount }}</span>
               </div>
-            </article>
-          </WorkspaceDeferredContent>
-        </div>
-      </Card>
-    </section>
+              <div class="flex flex-wrap gap-1.5 items-center text-xs">
+                <button type="button" class="px-2 py-0.5 border rounded-full transition-colors" :class="blog.priority === 'favorite' ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="cyclePriority(blog)" :text="priorityLabel(blog.priority)"></button>
+                <button type="button" class="text-muted hover:text-ink" @click="syncSingleBlog(blog)">{{ timelineText.syncBlog }}</button>
+                <button type="button" class="text-muted hover:text-danger-fg" @click="unfollowBlog(blog)">{{ timelineText.unfollowBlog }}</button>
+              </div>
+              <p class="m-0 text-danger-fg text-xs" x-show="blog.lastError">{{ blog.lastError }}</p>
+            </div>
+          </div>
+
+          <p class="m-0 px-4 py-4 text-muted text-xs" x-show="loaded() && blogs().length === 0">{{ timelineText.noBlogsYet }}</p>
+
+          <div class="grid gap-2 p-3.5 bg-panel-2/40 border-line border-t" x-show="suggestions().length > 0">
+            <strong class="font-semibold text-muted text-xs tracking-wider uppercase">{{ timelineText.starterBlogs }}</strong>
+            <div class="grid gap-2">
+              <div class="flex gap-2 items-center justify-between p-2.5 bg-panel border border-line rounded-xl" x-for="rec in suggestions()">
+                <div class="grid gap-0.5 min-w-0">
+                  <strong class="font-semibold text-ink text-xs truncate">{{ rec.name }}</strong>
+                  <span class="line-clamp-2 text-muted text-xs">{{ rec.description }}</span>
+                </div>
+                <Button variant="secondary" size="sm" :disabled="followingBusy()" @click="followStarter(rec.url)">{{ timelineText.followBlogAction }}</Button>
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        <Card padding="none" className="shadow-sm">
+          <div class="grid gap-1 px-4 py-3.5 border-b border-line">
+            <strong class="font-semibold text-ink text-sm">{{ timelineText.personalizeTitle }}</strong>
+            <p class="m-0 text-muted text-xs">{{ timelineText.personalizeDescription }}</p>
+          </div>
+          <div class="grid gap-3 p-3.5">
+            <div class="grid gap-1.5">
+              <span class="font-semibold text-muted text-xs">{{ timelineText.preferredTopics }}</span>
+              <div class="flex flex-wrap gap-1.5" x-show="preferredTopics().length > 0">
+                <button type="button" class="inline-flex gap-1 items-center px-2 py-0.5 font-medium text-info text-xs bg-info-soft border border-info-line rounded-full" x-for="topic in preferredTopics()" @click="removePreferredTopic(topic)">
+                  <span>{{ topic }}</span><span aria-hidden="true">×</span>
+                </button>
+              </div>
+              <form class="flex gap-1.5" @submit="addPreferredTopic">
+                <input type="text" class="flex-1 px-2.5 h-8 min-w-0 text-ink text-xs bg-field border border-line outline-none rounded-lg focus:ring-2 focus:ring-info" placeholder="{{ timelineText.addTopicPlaceholder }}" aria-label="{{ timelineText.preferredTopics }}" x-model="newPreferredTopic" />
+                <Button type="submit" variant="secondary" size="sm">{{ timelineText.addTopicAction }}</Button>
+              </form>
+            </div>
+
+            <div class="grid gap-1.5">
+              <span class="font-semibold text-muted text-xs">{{ timelineText.mutedTopics }}</span>
+              <div class="flex flex-wrap gap-1.5" x-show="mutedTopics().length > 0">
+                <button type="button" class="inline-flex gap-1 items-center px-2 py-0.5 font-medium text-muted text-xs bg-panel-2 border border-line rounded-full" x-for="topic in mutedTopics()" @click="removeMutedTopic(topic)">
+                  <span>{{ topic }}</span><span aria-hidden="true">×</span>
+                </button>
+              </div>
+              <form class="flex gap-1.5" @submit="addMutedTopic">
+                <input type="text" class="flex-1 px-2.5 h-8 min-w-0 text-ink text-xs bg-field border border-line outline-none rounded-lg focus:ring-2 focus:ring-info" placeholder="{{ timelineText.addMutedPlaceholder }}" aria-label="{{ timelineText.mutedTopics }}" x-model="newMutedTopic" />
+                <Button type="submit" variant="secondary" size="sm">{{ timelineText.addTopicAction }}</Button>
+              </form>
+            </div>
+          </div>
+        </Card>
+      </aside>
+    </div>
   </section>
 
   <script client>
     import { createI18n } from '@stacksjs/i18n/client'
+    import { shareComposerPath } from '../functions/composer-share'
     import { showNotification } from '../functions/notification'
-    /**
-     * Wire shapes for `/api/postline/timeline`, declared where they are used.
-     *
-     * These describe what the BROWSER receives, which is a flattened projection
-     * of `app/Support/Social/types.ts` — deliberately separate, because the wire
-     * shape and the server shape are free to diverge. Local to this block on
-     * purpose: nothing outside this view refers to them, and a shared ambient
-     * `.d.ts` would be an unenforced second source of truth for one file's
-     * internals.
-     */
+    import { requestJson } from '../functions/postline-client'
+    import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
+
     interface TimelineApiItem {
       uri?: string | null
       postUrl?: string | null
@@ -109,13 +289,49 @@ export const errorStateText = workspaceErrorStateText
       repostCount?: number | null
       likeCount?: number | null
     }
-    import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
 
-    const timelineResults = useRef<HTMLElement>('timelineResults')
-    /** A timeline post flattened to exactly what one row renders. */
+    interface BlogTimelineApiItem {
+      uuid: string
+      sourceId: string
+      sourceName: string
+      sourceUrl?: string | null
+      sourceIcon?: string | null
+      priority: 'favorite' | 'normal' | 'quiet' | 'muted'
+      title: string
+      summary: string
+      bodyText: string
+      url?: string | null
+      authorName?: string | null
+      imageUrl?: string | null
+      tags?: string[]
+      readingMinutes?: number
+      publishedAt: string
+      read: boolean
+      bookmarked: boolean
+      feedback: -1 | 0 | 1
+      reasons?: string[]
+    }
+
     interface TimelineRow {
+      kind: 'bluesky' | 'blog'
+      uuid: string
+      blogUuid: string
       handle: string
       name: string
+      sourceName: string
+      sourceInitial: string
+      sourceIcon: string
+      title: string
+      summary: string
+      bodyText: string
+      imageUrl: string
+      tags: string[]
+      readingLabel: string
+      reasonLabel: string
+      read: boolean
+      bookmarked: boolean
+      feedback: -1 | 0 | 1
+      shareHref: string
       url: string
       avatar: string
       postedAt: string
@@ -126,20 +342,59 @@ export const errorStateText = workspaceErrorStateText
       likes: string
     }
 
+    const timelineResults = useRef<HTMLElement>('timelineResults')
     const { locale: language, messages: copy } = {{ timelineClient }}
     const words = createI18n({ locale: language, messages: { [language]: copy } })
     const elapsed = language === 'en' ? undefined : new Intl.RelativeTimeFormat(language, { numeric: 'auto', style: 'short' })
     const compactCounts = language === 'en' ? undefined : new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 1 })
 
-    const items = state([])
+    const blueskyRows = state<TimelineRow[]>([])
+    const blogRows = state<TimelineRow[]>([])
+    const blogs = state<any[]>([])
+    const suggestions = state<any[]>([])
+    const topics = state<Array<{ name: string, count: number }>>([])
+    const preferredTopics = state<string[]>([])
+    const mutedTopics = state<string[]>([])
+    const mode = state<'for_you' | 'latest' | 'saved'>('for_you')
+    const sourceFilter = state<'all' | 'blogs' | 'bluesky'>('all')
+    const activeBlogUuid = state('')
+    const activeTopic = state('')
+    const unreadOnly = state(false)
+    const searchQuery = state('')
+    const expandedEntry = state('')
+
+    const followUrl = state('')
+    const followingBusy = state(false)
+    const followError = state('')
+    const newPreferredTopic = state('')
+    const newMutedTopic = state('')
+
     const metaText = state(copy.loadingFeed)
     const refreshLabel = state(copy.refresh)
     const busy = state(false)
     const feedError = state('')
     const loaded = state(false)
+    const blueskyNotConnected = state(false)
 
-    /** No Bluesky account to read from: the page says how to connect one. */
-    const notConnected = state(false)
+    const items = derived<TimelineRow[]>(() => {
+      const m = mode()
+      const src = sourceFilter()
+      const query = searchQuery().trim().toLowerCase()
+      const list: TimelineRow[] = []
+      if (src !== 'bluesky') list.push(...blogRows())
+      if (src !== 'blogs' && !activeBlogUuid() && m !== 'saved') {
+        const filteredBsky = query
+          ? blueskyRows().filter(row => `${row.name} ${row.handle} ${row.summary}`.toLowerCase().includes(query))
+          : blueskyRows()
+        list.push(...filteredBsky)
+      }
+      if (m === 'latest') {
+        return [...list].sort((a, b) => b.postedAt.localeCompare(a.postedAt))
+      }
+      return list
+    })
+
+    const notConnected = derived(() => blueskyNotConnected() && blogs().length === 0 && items().length === 0)
     const showEmpty = derived(() => loaded() && !feedError() && !notConnected() && items().length === 0)
 
     const formatCount = (value: number | null | undefined): string => {
@@ -156,40 +411,129 @@ export const errorStateText = workspaceErrorStateText
       if (item.postUrl) return item.postUrl
       const id = String(item.uri || '').split('/').pop()
       return id
-        ? `https://bsky.app/profile/${encodeURIComponent(item.authorHandle)}/post/${id}`
-        : profileUrl(item.authorHandle)
+        ? `https://bsky.app/profile/${encodeURIComponent(item.authorHandle || '')}/post/${id}`
+        : profileUrl(item.authorHandle || '')
     }
 
     const bodyParts = (text: string): TimelineRow['body'] => text.split(/(https?:\/\/[^\s<]+)/g)
       .flatMap((part, index) => part ? [{ text: part, ...(index % 2 ? { href: part } : {}) }] : [])
 
-    /**
-     * Flatten an API item into exactly what the template renders. Doing the
-     * derivation once here keeps the markup free of expression logic and means
-     * each row is plain data by the time x-for sees it.
-     */
-    const toRow = (item: TimelineApiItem): TimelineRow => {
+    const describeReason = (reasons: string[] | undefined): string => {
+      const first = reasons?.[0] || ''
+      if (!first) return ''
+      if (first === 'favorite') return copy.reasonFavorite
+      if (first === 'frequent_read') return copy.reasonFrequent
+      if (first === 'liked') return copy.reasonLiked
+      if (first === 'fresh') return copy.reasonFresh
+      if (first.startsWith('topic:')) return first.slice(6)
+      return ''
+    }
+
+    const toBlueskyRow = (item: TimelineApiItem): TimelineRow => {
       const handle = item.authorHandle || 'unknown.bsky.social'
       const name = item.authorName || handle
+      const text = item.body || ''
       return {
+        kind: 'bluesky',
+        uuid: String(item.uri || handle),
+        blogUuid: '',
         handle,
         name,
+        sourceName: 'Bluesky',
+        sourceInitial: 'B',
+        sourceIcon: '',
+        title: '',
+        summary: text,
+        bodyText: text,
+        imageUrl: '',
+        tags: [],
+        readingLabel: '',
+        reasonLabel: '',
+        read: false,
+        bookmarked: false,
+        feedback: 0,
+        shareHref: '/composer',
         url: postUrl(item),
         avatar: item.authorAvatar || '',
         postedAt: item.postedAt || '',
         relativeTime: relativeTime(item.postedAt, { compact: true, formatter: elapsed }),
-        body: bodyParts(item.body || ''),
+        body: bodyParts(text),
         replies: formatCount(item.replyCount),
         reposts: formatCount(item.repostCount),
         likes: formatCount(item.likeCount),
       }
     }
 
-    /**
-     * `manual` = the user clicked Refresh, so toast feedback is wanted. The
-     * initial auto-load stays silent and lets the inline feed state speak, so a
-     * failing load never spams a toast or stacks one across pages.
-     */
+    const toBlogRow = (item: BlogTimelineApiItem): TimelineRow => {
+      const blogUuid = item.sourceId.startsWith('blog:') ? item.sourceId.slice(5) : ''
+      const minutes = Math.max(1, Number(item.readingMinutes || 1))
+      return {
+        kind: 'blog',
+        uuid: item.uuid,
+        blogUuid,
+        handle: '',
+        name: item.authorName || '',
+        sourceName: item.sourceName,
+        sourceInitial: (item.sourceName || 'B').slice(0, 1).toUpperCase(),
+        sourceIcon: item.sourceIcon || '',
+        title: item.title,
+        summary: item.summary,
+        bodyText: item.bodyText || item.summary,
+        imageUrl: item.imageUrl || '',
+        tags: (item.tags || []).slice(0, 4),
+        readingLabel: words.t('minRead', { minutes }),
+        reasonLabel: describeReason(item.reasons),
+        read: Boolean(item.read),
+        bookmarked: Boolean(item.bookmarked),
+        feedback: item.feedback || 0,
+        shareHref: shareComposerPath({ title: item.title, url: item.url || item.sourceUrl || '' }),
+        url: item.url || item.sourceUrl || '',
+        avatar: item.sourceIcon || '',
+        postedAt: item.publishedAt || '',
+        relativeTime: relativeTime(item.publishedAt, { compact: true, formatter: elapsed }),
+        body: [],
+        replies: '0',
+        reposts: '0',
+        likes: '0',
+      }
+    }
+
+    const priorityLabel = (priority: string): string => {
+      if (priority === 'favorite') return copy.favoriteBlog
+      if (priority === 'quiet') return copy.quietBlog
+      return copy.normalBlog
+    }
+
+    const loadBlogTimeline = async () => {
+      const params = new URLSearchParams({
+        mode: mode(),
+        source: 'blogs',
+        limit: '60',
+      })
+      if (activeBlogUuid()) params.set('blog', activeBlogUuid())
+      if (activeTopic()) params.set('topic', activeTopic())
+      if (unreadOnly()) params.set('unread', '1')
+      if (searchQuery().trim()) params.set('q', searchQuery().trim())
+
+      const payload = await requestJson(`/api/postline/timeline/feed?${params}`)
+      const data = payload.data || {}
+      const rawItems = Array.isArray(data.items) ? data.items : []
+      blogRows.set(rawItems.map(toBlogRow))
+      blogs.set(Array.isArray(data.blogs) ? data.blogs : [])
+      suggestions.set(Array.isArray(data.suggestions) ? data.suggestions : [])
+      if (!activeTopic() && !activeBlogUuid() && !searchQuery().trim())
+        topics.set(Array.isArray(data.topics) ? data.topics : [])
+      if (data.preferences) {
+        preferredTopics.set(Array.isArray(data.preferences.preferredTopics) ? data.preferences.preferredTopics : [])
+        mutedTopics.set(Array.isArray(data.preferences.mutedTopics) ? data.preferences.mutedTopics : [])
+      }
+    }
+
+    const updateMeta = () => {
+      const count = items().length
+      metaText.set(notConnected() ? copy.noAccount : words.t('postCount', { count }))
+    }
+
     const refresh = async ({ manual = false } = {}) => {
       busy.set(true)
       refreshLabel.set(copy.refreshing)
@@ -197,18 +541,26 @@ export const errorStateText = workspaceErrorStateText
       metaText.set(copy.syncing)
 
       try {
-        const response = await fetch('/api/postline/bluesky/timeline?limit=30')
-        const payload = await response.json()
-        if (!response.ok || !payload.ok) throw new Error(payload.error || copy.syncError)
+        const [bskyRes, blogResult] = await Promise.all([
+          fetch('/api/postline/bluesky/timeline?limit=30').then(async (res) => {
+            const payload = await res.json()
+            if (!res.ok || !payload.ok) throw new Error(payload.error || copy.syncError)
+            return payload.data
+          }),
+          loadBlogTimeline().then(() => null).catch(err => err),
+        ])
 
-        notConnected.set(payload.data.connected === false)
-        const rows = Array.isArray(payload.data.items) ? payload.data.items.map(toRow) : []
-        items.set(rows)
-        metaText.set(notConnected() ? copy.noAccount : words.t('postCount', { count: rows.length }))
+        blueskyNotConnected.set(bskyRes.connected === false)
+        const rows = Array.isArray(bskyRes.items) ? bskyRes.items.map(toBlueskyRow) : []
+        blueskyRows.set(rows)
+        if (blogResult && rows.length === 0 && blueskyNotConnected())
+          throw blogResult
+
+        updateMeta()
         if (manual) {
           showNotification({
             title: copy.title,
-            message: words.t('loadedPosts', { count: rows.length }),
+            message: words.t('loadedPosts', { count: items().length }),
             tone: 'success',
             durationMs: 3200,
           })
@@ -216,7 +568,7 @@ export const errorStateText = workspaceErrorStateText
       }
       catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        items.set([])
+        blueskyRows.set([])
         feedError.set(message)
         metaText.set(copy.loadFeedError)
         if (manual)
@@ -229,7 +581,179 @@ export const errorStateText = workspaceErrorStateText
       }
     }
 
-    const refreshManual = () => void refresh({ manual: true })
+    const refreshManual = async () => {
+      if (blogs().length > 0) {
+        await requestJson('/api/postline/timeline/blogs/sync', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({}),
+        }).catch(() => {})
+      }
+      await refresh({ manual: true })
+    }
+
+    const applyFilters = () => {
+      void loadBlogTimeline().then(updateMeta).catch(() => {})
+    }
+
+    const setMode = (next: 'for_you' | 'latest' | 'saved') => {
+      mode.set(next)
+      applyFilters()
+    }
+    const setSource = (next: 'all' | 'blogs' | 'bluesky') => {
+      sourceFilter.set(next)
+      updateMeta()
+    }
+    const toggleUnread = () => {
+      unreadOnly.set(!unreadOnly())
+      applyFilters()
+    }
+    const filterByBlog = (blogUuid: string) => {
+      activeBlogUuid.set(activeBlogUuid() === blogUuid ? '' : blogUuid)
+      if (activeBlogUuid()) sourceFilter.set('blogs')
+      applyFilters()
+    }
+    const selectTopic = (topic: string) => {
+      activeTopic.set(activeTopic() === topic ? '' : topic)
+      applyFilters()
+    }
+    const clearFilters = () => {
+      activeBlogUuid.set('')
+      activeTopic.set('')
+      unreadOnly.set(false)
+      searchQuery.set('')
+      sourceFilter.set('all')
+      applyFilters()
+    }
+
+    const followAddress = async (url: string) => {
+      const target = url.trim()
+      if (!target) return
+      followingBusy.set(true)
+      followError.set('')
+      try {
+        const payload = await requestJson('/api/postline/timeline/blogs', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ url: target }),
+        })
+        followUrl.set('')
+        await loadBlogTimeline()
+        updateMeta()
+        showNotification({
+          title: copy.followedBlogs,
+          message: words.t('followBlogAdded', { name: payload.data?.blog?.name || target }),
+          tone: 'success',
+          durationMs: 3200,
+        })
+      }
+      catch (error) {
+        followError.set(error instanceof Error ? error.message : String(error))
+      }
+      finally {
+        followingBusy.set(false)
+      }
+    }
+
+    const submitFollowBlog = (event: SubmitEvent) => {
+      event.preventDefault()
+      void followAddress(followUrl())
+    }
+    const followStarter = (url: string) => void followAddress(url)
+
+    const cyclePriority = async (blog: any) => {
+      const order = ['normal', 'favorite', 'quiet']
+      const next = order[(order.indexOf(blog.priority) + 1) % order.length]
+      await requestJson('/api/postline/timeline/blogs/update', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ uuid: blog.uuid, priority: next }),
+      }).catch(() => {})
+      await loadBlogTimeline().catch(() => {})
+      updateMeta()
+    }
+
+    const syncSingleBlog = async (blog: any) => {
+      await requestJson('/api/postline/timeline/blogs/sync', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ uuid: blog.uuid, force: true }),
+      }).catch(() => {})
+      await loadBlogTimeline().catch(() => {})
+      updateMeta()
+    }
+
+    const unfollowBlog = async (blog: any) => {
+      await requestJson('/api/postline/timeline/blogs/remove', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ uuid: blog.uuid }),
+      }).catch(() => {})
+      if (activeBlogUuid() === blog.uuid) activeBlogUuid.set('')
+      await loadBlogTimeline().catch(() => {})
+      updateMeta()
+      showNotification({
+        title: copy.followedBlogs,
+        message: words.t('followBlogRemoved', { name: blog.name }),
+        tone: 'success',
+        durationMs: 2800,
+      })
+    }
+
+    const interact = async (item: TimelineRow, body: Record<string, unknown>) => {
+      await requestJson('/api/postline/timeline/entries/interact', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ uuid: item.uuid, ...body }),
+      }).catch(() => {})
+      await loadBlogTimeline().catch(() => {})
+      updateMeta()
+    }
+
+    const toggleReader = (item: TimelineRow) => {
+      const opening = expandedEntry() !== item.uuid
+      expandedEntry.set(opening ? item.uuid : '')
+      if (opening) void interact(item, { opened: true })
+    }
+    const recordOpen = (item: TimelineRow) => void interact(item, { opened: true })
+    const toggleBookmark = (item: TimelineRow) => void interact(item, { bookmarked: !item.bookmarked })
+    const toggleRead = (item: TimelineRow) => void interact(item, { read: !item.read })
+    const setFeedback = (item: TimelineRow, value: -1 | 0 | 1) => void interact(item, { feedback: value })
+
+    const saveTopicPrefs = async (preferred: string[], muted: string[]) => {
+      const payload = await requestJson('/api/postline/timeline/preferences', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ preferred_topics: preferred, muted_topics: muted }),
+      })
+      if (payload.data?.preferences) {
+        preferredTopics.set(payload.data.preferences.preferredTopics || [])
+        mutedTopics.set(payload.data.preferences.mutedTopics || [])
+      }
+      await loadBlogTimeline().catch(() => {})
+      updateMeta()
+    }
+
+    const addPreferredTopic = (event: SubmitEvent) => {
+      event.preventDefault()
+      const value = newPreferredTopic().trim()
+      if (!value) return
+      newPreferredTopic.set('')
+      void saveTopicPrefs([...preferredTopics(), value], mutedTopics())
+    }
+    const removePreferredTopic = (topic: string) => {
+      void saveTopicPrefs(preferredTopics().filter(t => t !== topic), mutedTopics())
+    }
+    const addMutedTopic = (event: SubmitEvent) => {
+      event.preventDefault()
+      const value = newMutedTopic().trim()
+      if (!value) return
+      newMutedTopic.set('')
+      void saveTopicPrefs(preferredTopics(), [...mutedTopics(), value])
+    }
+    const removeMutedTopic = (topic: string) => {
+      void saveTopicPrefs(preferredTopics(), mutedTopics().filter(t => t !== topic))
+    }
 
     onMount(() => {
       void refresh()

@@ -9,7 +9,7 @@ export { default as PublishScheduledPosts } from '../../../app/Jobs/PublishSched
 export { default as ScanKeywordMonitors } from '../../../app/Jobs/ScanKeywordMonitors'
 export { default as SyncDirectMessages } from '../../../app/Jobs/SyncDirectMessages'
 export { default as SyncEngagementMetrics } from '../../../app/Jobs/SyncEngagementMetrics'
-export { default as DeliverWebhookJob } from '@stacksjs/defaults/app/Jobs/DeliverWebhookJob.ts'
+export { default as SyncFollowedBlogs } from '../../../app/Jobs/SyncFollowedBlogs'
 export { default as ExampleJob } from '@stacksjs/defaults/app/Jobs/ExampleJob.ts'
 export { default as ExampleTwoJob } from '@stacksjs/defaults/app/Jobs/ExampleTwoJob.ts'
 export { default as GenerateStoragePreviewJob } from '@stacksjs/defaults/app/Jobs/GenerateStoragePreviewJob.ts'
