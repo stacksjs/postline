@@ -1,4 +1,4 @@
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { actionFailure } from '../../Support/Http/action-error'
 import { DEFAULT_RETENTION_PROVIDERS, MAX_RETENTION_DAYS, MIN_RETENTION_DAYS, retention } from '../../Services/RetentionService'

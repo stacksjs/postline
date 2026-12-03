@@ -1,6 +1,6 @@
 import type { VariantMap } from '../../Support/Social/variants'
 import type { RequestInstance } from '@stacksjs/types'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { actionFailure } from '../../Support/Http/action-error'
 import { workspaceComposerErrors, workspaceQueueErrors } from '../../Support/Localization/workspace'

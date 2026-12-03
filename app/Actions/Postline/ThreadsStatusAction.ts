@@ -1,4 +1,4 @@
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { actionFailure } from '../../Support/Http/action-error'
 import { threads } from '../../Services/Social/ThreadsService'

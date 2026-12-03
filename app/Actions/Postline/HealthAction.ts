@@ -2,7 +2,7 @@ import { statfsSync } from 'node:fs'
 import { dirname, isAbsolute, resolve } from 'node:path'
 import process from 'node:process'
 import { pendingMigrationFiles } from '@stacksjs/database'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { readHeartbeats, schedulerState } from '../../Support/heartbeat'
 

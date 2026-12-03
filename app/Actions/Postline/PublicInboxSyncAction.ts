@@ -1,4 +1,4 @@
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { publicInbox } from '../../Services/PublicInboxService'
 import { actionFailure } from '../../Support/Http/action-error'

@@ -1,5 +1,5 @@
 import type { RequestInstance } from '@stacksjs/types'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { keywordMonitoring } from '../../Services/KeywordMonitoringService'
 import { requireTwitterBrowserHandle } from '../../Services/Social/TwitterBrowserSession'

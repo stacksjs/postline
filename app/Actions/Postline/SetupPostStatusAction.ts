@@ -1,5 +1,5 @@
 import type { RequestInstance } from '@stacksjs/types'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { postQueue } from '../../Services/Social/QueueService'
 import { workspaceSetupErrors } from '../../Support/Localization/workspace'

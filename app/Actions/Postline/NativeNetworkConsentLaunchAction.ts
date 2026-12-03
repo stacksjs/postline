@@ -1,5 +1,5 @@
 import type { RequestInstance } from '@stacksjs/types'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { allowsNativeAppWithoutLogin } from '../../Support/Auth/native'
 import { launchNativeNetworkConsent, nativeNetworkConsentPage } from '../../Support/Social/native-network-consent'
 import { networkOAuthRedirect } from '../../Support/Social/network-oauth'

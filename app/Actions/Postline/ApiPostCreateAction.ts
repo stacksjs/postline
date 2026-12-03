@@ -1,6 +1,6 @@
 import type { RequestInstance } from '@stacksjs/types'
 import { createHash } from 'node:crypto'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { crosspostProviders } from '../../Services/Social/CrosspostService'
 import { postQueue } from '../../Services/Social/QueueService'

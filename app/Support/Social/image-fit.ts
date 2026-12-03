@@ -12,7 +12,6 @@
  * first frame, which is a different post from the one the owner made.
  */
 import type { MediaRule } from './media-rules'
-import { decode, encode, resize } from 'ts-images'
 
 export interface ImageBytes {
   bytes: Uint8Array
@@ -60,6 +59,7 @@ export async function fitImage(image: ImageBytes, rule: MediaRule, network = 'Th
   if (!rule.formats.includes('image/jpeg'))
     throw new Error(`${network} does not take this kind of image.`)
 
+  const { decode, encode, resize } = await import('ts-images')
   const decoded = await decode(image.bytes, { applyOrientation: true })
   let current = decoded
   const longest = Math.max(decoded.width, decoded.height)

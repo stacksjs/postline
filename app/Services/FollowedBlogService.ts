@@ -92,6 +92,12 @@ export interface StarterBlogSuggestion {
 
 export const STARTER_BLOGS: StarterBlogSuggestion[] = [
   {
+    name: 'The Stacks Blog',
+    url: 'https://stacksjs.com/blog',
+    description: 'Notes from building Stacks, the all-in-one TypeScript and Bun framework.',
+    category: 'Framework',
+  },
+  {
     name: 'SystemCleaner Blog',
     url: 'https://system-cleaner.app/blog',
     description: 'Release notes and dispatches from building SystemCleaner for macOS.',

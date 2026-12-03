@@ -1,4 +1,4 @@
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { db } from '@stacksjs/database'
 import { response } from '@stacksjs/router'
 import { workspace } from '../../Services/WorkspaceService'

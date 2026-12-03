@@ -1,6 +1,6 @@
 import type { RequestInstance } from '@stacksjs/types'
 import type { CampaignInput } from '../../Services/CampaignService'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { actionFailure } from '../../Support/Http/action-error'
 import { campaigns } from '../../Services/CampaignService'

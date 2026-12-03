@@ -1,5 +1,5 @@
 import type { RequestInstance } from '@stacksjs/types'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { accounts } from '../../Services/Social/AccountService'
 import { actionFailure } from '../../Support/Http/action-error'

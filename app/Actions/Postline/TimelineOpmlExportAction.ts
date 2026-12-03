@@ -1,4 +1,4 @@
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { followedBlogs } from '../../Services/FollowedBlogService'
 import { actionFailure } from '../../Support/Http/action-error'
 

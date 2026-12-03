@@ -1,6 +1,6 @@
 import type { RequestInstance } from '@stacksjs/types'
 import process from 'node:process'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { workspaceMediaErrors } from '../../Support/Localization/workspace'
 import { isBlogAttachmentFile } from '../../Support/Social/blog-attachments'

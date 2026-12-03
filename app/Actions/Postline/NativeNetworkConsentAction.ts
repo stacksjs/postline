@@ -1,6 +1,6 @@
 import type { RequestInstance } from '@stacksjs/types'
 import type { AppNetwork } from '../../Services/NetworkAppService'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { APP_NETWORKS } from '../../Services/NetworkAppService'
 import { instagram } from '../../Services/Social/InstagramService'
 import { linkedin } from '../../Services/Social/LinkedInService'

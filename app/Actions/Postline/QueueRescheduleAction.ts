@@ -1,6 +1,6 @@
 import type { RequestInstance } from '@stacksjs/types'
 import type { ScheduledSelection, ScheduleDestination } from '../../Support/Social/queue-selection'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { postQueue } from '../../Services/Social/QueueService'
 import { actionFailure } from '../../Support/Http/action-error'

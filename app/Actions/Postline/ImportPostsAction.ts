@@ -1,6 +1,6 @@
 import type { RequestInstance } from '@stacksjs/types'
 import type { PostImportRow } from '../../Services/ImportService'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { imports, parseCsv } from '../../Services/ImportService'
 import { actionFailure } from '../../Support/Http/action-error'

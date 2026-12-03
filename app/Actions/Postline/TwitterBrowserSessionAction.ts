@@ -1,4 +1,4 @@
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { twitterBrowserSession } from '../../Services/Social/TwitterBrowserSession'
 import { isDesktopAgent } from '../../Support/Auth/native'

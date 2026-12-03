@@ -1,6 +1,6 @@
 import type { RequestInstance } from '@stacksjs/types'
 import type { AppNetwork } from '../../Services/NetworkAppService'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { APP_NETWORKS, networkApps } from '../../Services/NetworkAppService'
 import { actionFailure } from '../../Support/Http/action-error'

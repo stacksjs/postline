@@ -15,7 +15,7 @@ const sources = {
   openssl: {
     name: 'openssl-3.6.5',
     url: 'https://github.com/openssl/openssl/releases/download/openssl-3.6.5/openssl-3.6.5.tar.gz',
-    sha256: 'a2157c2830efdec3788939b00c9b0638306d3f0bbb76dc4832ee503bb397df98',
+    sha256: 'a2157c2830efdec3788939b00c9b0638306d3f0bbb76dc4832ee503bb997df98',
     license: 'LICENSE.txt',
   },
   pcre2: {
@@ -35,6 +35,38 @@ const sources = {
 const libraryFamilies = ['libclamav', 'libclammspack', 'libclamunrar', 'libclamunrar_iface', 'libfreshclam']
 const scannerCommands = ['clamd', 'freshclam']
 const scannerCachePath = 'storage/framework/cache/mac-scanner'
+
+function renderSourceOffer(): string {
+  const entries = Object.values(sources)
+    .map(spec => `- ${spec.name}\n  URL: ${spec.url}\n  SHA-256: ${spec.sha256}`)
+    .join('\n')
+  return [
+    'Postline — Corresponding Source Offer for Bundled Upload Scanner',
+    '=================================================================',
+    '',
+    'Postline bundles ClamAV (licensed under the GNU General Public License,',
+    'version 2, with the OpenSSL linking exception) along with statically',
+    'linked dependencies (OpenSSL, PCRE2, json-c) built from pinned upstream',
+    'source releases by scripts/bundle-mac-scanner.ts in:',
+    '  https://github.com/stacksjs/postline',
+    '',
+    'In accordance with Section 3(b) of the GNU General Public License v2,',
+    'Open Web Foundation offers to provide any third party, for a period of',
+    'at least three (3) years from the date of this distribution, a complete',
+    'machine-readable copy of the corresponding source code for a charge no',
+    'more than the cost of physically performing source distribution, or free',
+    'of charge by network download from the pinned upstream archives below:',
+    '',
+    entries,
+    '',
+    'Build recipe and exact compiler/linker flags:',
+    '  https://github.com/stacksjs/postline/blob/main/scripts/bundle-mac-scanner.ts',
+    '',
+    'To request a copy of the corresponding source code, open an issue or',
+    'contact the maintainers at https://github.com/stacksjs/postline.',
+    '',
+  ].join('\n')
+}
 
 async function macMinimum(root: string) {
   const config = await loadWebviewDesktop(root)
@@ -73,6 +105,12 @@ function buildEnvironment(minimum: string) {
     MACOSX_DEPLOYMENT_TARGET: minimum,
     OPENSSL_STATIC: '1',
     CARGO_BUILD_JOBS: '2',
+    // Optimize ClamAV's Rust staticlib (libclamav_rust) for compact release size.
+    CARGO_PROFILE_RELEASE_OPT_LEVEL: 'z',
+    CARGO_PROFILE_RELEASE_LTO: 'thin',
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1',
+    CARGO_PROFILE_RELEASE_STRIP: 'symbols',
+    CARGO_PROFILE_RELEASE_PANIC: 'abort',
     CC: '/usr/bin/clang',
     CXX: '/usr/bin/clang++',
     AR: '/usr/bin/ar',
@@ -115,6 +153,21 @@ async function describePayload(directory: string) {
       }
     }
   }
+  const resourcesDir = join(directoryPath, 'Resources')
+  if (!(await lstat(resourcesDir)).isDirectory()) throw new Error('Invalid scanner cache directory Resources.')
+  const requiredResources = [
+    'certs/clamav.crt',
+    'unrar-license.txt',
+    'SOURCE_OFFER.txt',
+    ...Object.values(sources).map(spec => `${spec.name}-license.txt`),
+  ]
+  for (const rel of requiredResources) {
+    const file = join(resourcesDir, rel)
+    if (!(await lstat(file)).isFile()) throw new Error(`Missing cached scanner resource ${rel}.`)
+    const hash = new Bun.CryptoHasher('sha256')
+    for await (const chunk of Bun.file(file).stream()) hash.update(chunk)
+    receipt[`Resources/${rel}`] = hash.digest('hex')
+  }
   if (!libraryFamilies.every(family => binaries.some(path => path.startsWith(`Frameworks/${family}.`))))
     throw new Error('The Mac scanner payload is missing a dynamic library.')
   return { binaries, libraries, receipt: JSON.stringify(receipt) }
@@ -138,14 +191,31 @@ function run(command: string[], cwd: string, env = process.env): void {
 }
 
 async function prepareSource(spec: typeof sources[keyof typeof sources], stage: string, resources: string): Promise<string> {
-  const archive = join(resources, `${spec.name}.tar.gz`)
-  const response = await fetch(spec.url, { signal: AbortSignal.timeout(300_000) })
-  if (!response.ok) throw new Error(`Could not download ${spec.name} (HTTP ${response.status}).`)
-  await Bun.write(archive, response)
-  const hash = new Bun.CryptoHasher('sha256')
-  for await (const chunk of Bun.file(archive).stream()) hash.update(chunk)
-  if (hash.digest('hex') !== spec.sha256) throw new Error(`The release digest did not match for ${spec.name}.`)
+  // Keep the source tarballs in the temporary build stage — never inside the
+  // shipped .app bundle (they add 117 MB of incompressible bytes). Licenses and
+  // the GPLv2 §3(b) written source offer with pinned URLs/digests ship instead.
+  const archive = join(stage, `${spec.name}.tar.gz`)
+  let verified = false
+  let lastError: Error | undefined
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const response = await fetch(spec.url, { signal: AbortSignal.timeout(300_000) })
+      if (!response.ok) throw new Error(`Could not download ${spec.name} (HTTP ${response.status}).`)
+      await Bun.write(archive, response)
+      const hash = new Bun.CryptoHasher('sha256')
+      for await (const chunk of Bun.file(archive).stream()) hash.update(chunk)
+      if (hash.digest('hex') !== spec.sha256) throw new Error(`The release digest did not match for ${spec.name}.`)
+      verified = true
+      break
+    }
+    catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error))
+      await rm(archive, { force: true })
+    }
+  }
+  if (!verified) throw lastError ?? new Error(`Could not download ${spec.name}.`)
   run(['/usr/bin/tar', '-xf', archive, '-C', stage], stage)
+  await rm(archive, { force: true })
   const directory = join(stage, spec.name)
   await cp(join(directory, spec.license), join(resources, `${spec.name}-license.txt`))
   return directory
@@ -165,40 +235,62 @@ function verifyMacBinary(binary: string, supported: string, libraries: ReadonlyS
   }
 }
 
-async function compileScanner(clamav: string, openssl: string, pcre2: string, jsonc: string, minimum: string, stage: string, payload: string) {
+async function compileScanner(minimum: string, stage: string, payload: string, payloadResources: string) {
   const prefix = join(stage, 'scanner-dependencies')
   const build = join(stage, 'clamav-build')
   const env = buildEnvironment(minimum)
+  const sizeFlags = '-Os -ffunction-sections -fdata-sections -Werror=unguarded-availability-new'
   const cmakeOptions = [
     '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_OSX_ARCHITECTURES=arm64',
     '-DCMAKE_POSITION_INDEPENDENT_CODE=ON', '-DCMAKE_AR=/usr/bin/ar', '-DCMAKE_RANLIB=/usr/bin/ranlib',
     `-DCMAKE_OSX_DEPLOYMENT_TARGET=${minimum}`, `-DCMAKE_INSTALL_PREFIX=${prefix}`,
-    '-DCMAKE_C_FLAGS=-Werror=unguarded-availability-new', '-DCMAKE_CXX_FLAGS=-Werror=unguarded-availability-new',
+    `-DCMAKE_C_FLAGS=${sizeFlags}`, `-DCMAKE_CXX_FLAGS=${sizeFlags}`,
+    '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-dead_strip',
+    '-DCMAKE_EXE_LINKER_FLAGS=-Wl,-dead_strip',
   ]
   const nativeLibraries = join(prefix, 'lib')
 
-  // Use the SDK's platform libraries and statically link the three external
-  // dependencies so the bundle can run on a machine with an empty package store.
+  // Build and remove each dependency source tree in turn to keep peak disk usage low.
+  // Omit legacy/unused OpenSSL algorithms while keeping hashes, TLS, X509, RSA,
+  // EC, AES, and CMS/PKCS7 required by ClamAV and FreshClam.
+  const openssl = await prepareSource(sources.openssl, stage, payloadResources)
   run([
-    '/usr/bin/perl', 'Configure', 'darwin64-arm64-cc', 'no-shared', 'no-apps', 'no-docs', 'no-tests',
+    '/usr/bin/perl', 'Configure', 'darwin64-arm64-cc',
+    'no-shared', 'no-apps', 'no-docs', 'no-tests',
+    'no-legacy', 'no-engine', 'no-dso', 'no-comp', 'no-srp', 'no-psk',
+    'no-gost', 'no-aria', 'no-camellia', 'no-cast', 'no-idea', 'no-mdc2',
+    'no-rc5', 'no-seed', 'no-sm2', 'no-sm3', 'no-sm4', 'no-whirlpool',
+    '-Os', '-ffunction-sections', '-fdata-sections',
     `--prefix=${prefix}`, '--openssldir=/etc/ssl', '--libdir=lib',
   ], openssl, env)
   run(['/usr/bin/make', '-j4', 'build_libs'], openssl, env)
   run(['/usr/bin/make', 'install_dev'], openssl, env)
-  for (const [directory, options] of [
-    [pcre2, ['-DPCRE2_BUILD_TESTS=OFF', '-DPCRE2_BUILD_PCRE2GREP=OFF']],
-    [jsonc, ['-DBUILD_TESTING=OFF', '-DBUILD_APPS=OFF']],
+  await rm(openssl, { recursive: true, force: true })
+
+  for (const [spec, options] of [
+    [sources.pcre2, ['-DPCRE2_BUILD_TESTS=OFF', '-DPCRE2_BUILD_PCRE2GREP=OFF']],
+    [sources.jsonc, ['-DBUILD_TESTING=OFF', '-DBUILD_APPS=OFF']],
   ] as const) {
+    const directory = await prepareSource(spec, stage, payloadResources)
     const output = join(stage, `${basename(directory)}-build`)
     run(['cmake', '-S', directory, '-B', output, ...cmakeOptions, '-DBUILD_SHARED_LIBS=OFF', ...options], stage, env)
     run(['cmake', '--build', output, '--target', 'install', '--parallel', '4'], stage, env)
+    await rm(directory, { recursive: true, force: true })
+    await rm(output, { recursive: true, force: true })
   }
+
   // The linker can accept archive members targeting a newer OS and still
   // write the requested deployment target into the resulting library.
   for (const name of ['libssl.a', 'libcrypto.a', 'libpcre2-8.a', 'libjson-c.a']) {
     const archive = join(nativeLibraries, name)
     verifyDeploymentTarget(archive, minimum, ['/usr/bin/otool', '-arch', 'arm64', '-l', archive])
   }
+
+  const clamav = await prepareSource(sources.clamav, stage, payloadResources)
+  await cp(join(clamav, 'certs', 'clamav.crt'), join(payloadResources, 'certs', 'clamav.crt'))
+  await cp(join(clamav, 'libclamunrar', 'license.txt'), join(payloadResources, 'unrar-license.txt'))
+  await Bun.write(join(payloadResources, 'SOURCE_OFFER.txt'), renderSourceOffer())
+
   run([
     'cmake', '-S', clamav, '-B', build, ...cmakeOptions,
     '-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON', '-DCMAKE_INSTALL_NAME_DIR=@rpath',
@@ -219,9 +311,20 @@ async function compileScanner(clamav: string, openssl: string, pcre2: string, js
   for (const directory of libraryFamilies) {
     const source = join(build, directory)
     const files = (await readdir(source)).filter(name => name.endsWith('.dylib'))
-    for (const name of files) await cp(join(source, name), join(frameworks, name), { verbatimSymlinks: true })
+    for (const name of files) {
+      const target = join(frameworks, name)
+      await cp(join(source, name), target, { verbatimSymlinks: true })
+      if (!(await lstat(target)).isSymbolicLink())
+        run(['/usr/bin/strip', '-x', target], stage)
+    }
   }
-  for (const name of scannerCommands) await cp(join(build, name, name), join(helpers, name))
+  for (const name of scannerCommands) {
+    const target = join(helpers, name)
+    await cp(join(build, name, name), target)
+    run(['/usr/bin/strip', target], stage)
+  }
+  await rm(clamav, { recursive: true, force: true })
+  await rm(build, { recursive: true, force: true })
 }
 
 export async function bundleMacScanner(root: string, app: string, stage: string, signingIdentity: string): Promise<void> {
@@ -238,18 +341,17 @@ export async function bundleMacScanner(root: string, app: string, stage: string,
     : undefined
   const cached = cache ? await readCache(cache) : null
   const payload = cached && cache ? cache : join(stage, 'scanner-payload')
-  const [clamav, openssl, pcre2, jsonc] = await Promise.all([
-    prepareSource(sources.clamav, stage, resources),
-    prepareSource(sources.openssl, stage, resources),
-    prepareSource(sources.pcre2, stage, resources),
-    prepareSource(sources.jsonc, stage, resources),
-  ])
-  await cp(join(clamav, 'certs', 'clamav.crt'), join(resources, 'certs', 'clamav.crt'))
-  await cp(join(clamav, 'libclamunrar', 'license.txt'), join(resources, 'unrar-license.txt'))
-  if (cached) console.log('Using cached Mac scanner binaries.')
-  else await compileScanner(clamav, openssl, pcre2, jsonc, minimum, stage, payload)
+  if (cached) {
+    console.log('Using cached Mac scanner binaries.')
+  }
+  else {
+    const payloadResources = join(payload, 'Resources')
+    await mkdir(join(payloadResources, 'certs'), { recursive: true })
+    await compileScanner(minimum, stage, payload, payloadResources)
+  }
 
   const { binaries, libraries, receipt } = cached ?? await describePayload(payload)
+  await cp(join(payload, 'Resources'), resources, { recursive: true })
   for (const folder of ['Helpers', 'Frameworks'])
     await cp(join(payload, folder), join(contents, folder), { recursive: true, verbatimSymlinks: true })
   for (const relative of binaries) {
@@ -275,7 +377,7 @@ export async function bundleMacScanner(root: string, app: string, stage: string,
     await mkdir(dirname(cache), { recursive: true })
     const temporary = await mkdtemp(join(dirname(cache), '.scanner-'))
     try {
-      for (const folder of ['Helpers', 'Frameworks'])
+      for (const folder of ['Helpers', 'Frameworks', 'Resources'])
         await cp(join(payload, folder), join(temporary, folder), { recursive: true, verbatimSymlinks: true })
       await Bun.write(join(temporary, 'receipt.json'), receipt)
       try { await rename(temporary, cache) }

@@ -1,5 +1,5 @@
 import type { RequestInstance } from '@stacksjs/types'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { postPurge } from '../../Services/Social/PurgeService'
 import { workspaceCleanupErrors } from '../../Support/Localization/workspace'

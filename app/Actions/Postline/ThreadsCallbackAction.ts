@@ -1,5 +1,5 @@
 import type { RequestInstance } from '@stacksjs/types'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { threads } from '../../Services/Social/ThreadsService'
 import { finishNetworkConsent } from '../../Support/Social/network-oauth'
 

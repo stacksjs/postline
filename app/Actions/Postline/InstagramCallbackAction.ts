@@ -1,5 +1,5 @@
 import type { RequestInstance } from '@stacksjs/types'
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { instagram } from '../../Services/Social/InstagramService'
 import { stageInstagramPageSelection } from '../../Support/Social/instagram-page-selection'
 import { finishNetworkConsent } from '../../Support/Social/network-oauth'

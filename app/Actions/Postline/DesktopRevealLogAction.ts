@@ -1,4 +1,4 @@
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { desktopAppPaths } from '@stacksjs/desktop-build/webview-agent'
 import { response } from '@stacksjs/router'
 import { isDesktopAgent } from '../../Support/Auth/native'

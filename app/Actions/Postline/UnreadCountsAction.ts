@@ -1,4 +1,4 @@
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { workspaceUnreadCounts } from '../../Services/WorkspaceBootstrapService'
 import { actionFailure } from '../../Support/Http/action-error'

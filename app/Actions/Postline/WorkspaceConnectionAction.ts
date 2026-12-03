@@ -1,4 +1,4 @@
-import { Action } from '@stacksjs/actions'
+import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { isDesktopAgent } from '../../Support/Auth/native'
 import { isMarketingSite } from '../../Support/Marketing/site'
