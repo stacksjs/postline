@@ -1,5 +1,21 @@
 # Changelog
 
+[Compare changes](https://github.com/stacksjs/postline/compare/v0.1.2...v0.2.0)
+
+## ✨ Features
+
+- **timeline**: add personalized blog following, auto-discovery, and OPML ([cbf0eac](https://github.com/stacksjs/postline/commit/cbf0eac)) _(by Chris)_
+
+## 🐛 Bug Fixes
+
+- **release**: record the tag's commit in the Pantry receipt ([f0917d4](https://github.com/stacksjs/postline/commit/f0917d4)) _(by Chris)_
+- **release**: publish a dispatched release, and resume from a built run ([216b82f](https://github.com/stacksjs/postline/commit/216b82f)) _(by Chris)_ ([#297](https://github.com/stacksjs/postline/issues/297))
+- **release**: use the runner's git in the release jobs ([817ee1b](https://github.com/stacksjs/postline/commit/817ee1b)) _(by Chris)_
+
+## Contributors
+
+- _Chris_
+
 [Compare changes](https://github.com/stacksjs/postline/compare/v0.1.1...v0.1.2)
 
 ## ✨ Features
