@@ -15,7 +15,7 @@ const sources = {
   openssl: {
     name: 'openssl-3.6.5',
     url: 'https://github.com/openssl/openssl/releases/download/openssl-3.6.5/openssl-3.6.5.tar.gz',
-    sha256: 'a2157c2830efdec3788939b00c9b0638306d3f0bbb76dc4832ee503bb997df98',
+    sha256: 'a2157c2830efdec3788939b00c9b0638306d3f0bbb76dc4832ee503bb397df98',
     license: 'LICENSE.txt',
   },
   pcre2: {
