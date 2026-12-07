@@ -197,33 +197,30 @@ onDestroy(() => {
     <section class="flex flex-col min-h-0 min-w-0 bg-bg" lang="{{ language }}" aria-label="{{ shellText.workspaceRegion }}" data-postline-workspace>
       <header class="grid sticky top-0 z-20 gap-2 grid-cols-[minmax(0,1fr)_auto] items-center shrink-0 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] bg-bg" data-workspace-toolbar data-craft-drag>
         <div class="hidden lg:flex gap-1 items-center" data-command-ignore>
-          <Tooltip content="{{ shellText.collapseSidebar }}" :content="collapsed() ? sidebar.expand : sidebar.collapse" position="bottom">
-            <button
-              type="button" class="p-0 size-8 workspace-toolbar-button workspace-toolbar-ghost"
-              aria-label="{{ shellText.collapseSidebar }}"
-              :aria-label="collapsed() ? sidebar.expand : sidebar.collapse"
-              aria-controls="workspace-sidebar"
-              aria-expanded="true"
-              :aria-expanded="collapsed() ? 'false' : 'true'"
-              data-craft-no-drag
-              @click="toggleSidebar"
-            >
-              <span class="size-[17px] i-hugeicons-sidebar-left" aria-hidden="true"></span>
-            </button>
-          </Tooltip>
+          <button
+            type="button" class="p-0 size-8 workspace-toolbar-button workspace-toolbar-ghost"
+            aria-label="{{ shellText.collapseSidebar }}"
+            :aria-label="collapsed() ? sidebar.expand : sidebar.collapse"
+            data-tooltip="{{ shellText.collapseSidebar }}"
+            :data-tooltip="collapsed() ? sidebar.expand : sidebar.collapse"
+            data-tooltip-position="bottom"
+            aria-controls="workspace-sidebar"
+            aria-expanded="true"
+            :aria-expanded="collapsed() ? 'false' : 'true'"
+            data-craft-no-drag
+            @click="toggleSidebar"
+          >
+            <span class="size-[17px] i-hugeicons-sidebar-left" aria-hidden="true"></span>
+          </button>
           <span class="mx-1 h-3.5 w-px bg-line" aria-hidden="true"></span>
-          <Tooltip content="{{ shellText.back }}" position="bottom">
-            <button type="button" class="p-0 size-7 workspace-toolbar-button workspace-toolbar-ghost" aria-label="{{ shellText.back }}" disabled :disabled="historyPosition().index === 0"
-              data-workspace-back data-craft-no-drag @click="goBack()">
-              <span class="size-4 i-hugeicons-arrow-left-01" aria-hidden="true"></span>
-            </button>
-          </Tooltip>
-          <Tooltip content="{{ shellText.forward }}" position="bottom">
-            <button type="button" class="p-0 size-7 workspace-toolbar-button workspace-toolbar-ghost" aria-label="{{ shellText.forward }}" disabled :disabled="historyPosition().index >= historyPosition().end"
-              data-workspace-forward data-craft-no-drag @click="goForward()">
-              <span class="size-4 i-hugeicons-arrow-right-01" aria-hidden="true"></span>
-            </button>
-          </Tooltip>
+          <button type="button" class="p-0 size-7 workspace-toolbar-button workspace-toolbar-ghost" aria-label="{{ shellText.back }}" data-tooltip="{{ shellText.back }}" data-tooltip-position="bottom" disabled :disabled="historyPosition().index === 0"
+            data-workspace-back data-craft-no-drag @click="goBack()">
+            <span class="size-4 i-hugeicons-arrow-left-01" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="p-0 size-7 workspace-toolbar-button workspace-toolbar-ghost" aria-label="{{ shellText.forward }}" data-tooltip="{{ shellText.forward }}" data-tooltip-position="bottom" disabled :disabled="historyPosition().index >= historyPosition().end"
+            data-workspace-forward data-craft-no-drag @click="goForward()">
+            <span class="size-4 i-hugeicons-arrow-right-01" aria-hidden="true"></span>
+          </button>
         </div>
 
         <div class="flex gap-1.5 items-center min-w-0 text-ui" data-workspace-location>

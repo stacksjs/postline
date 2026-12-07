@@ -24,13 +24,22 @@ import process from 'node:process'
 
 const root = resolve(import.meta.dir, '..')
 const migrationsDir = join(root, 'database', 'migrations')
+const frameworkMigrationsDir = join(root, 'storage', 'framework', 'defaults', 'database', 'migrations')
+const frameworkSyncFile = join(root, 'storage', 'framework', 'defaults', '.stacks-sync.json')
 const cacheDir = join(root, 'storage', 'framework', 'cache', 'test-database')
 
 function migrationsFingerprint(): string {
   const hash = createHash('sha256')
-  for (const name of readdirSync(migrationsDir).sort()) {
-    const stat = statSync(join(migrationsDir, name))
-    hash.update(`${name}:${stat.size}:${stat.mtimeMs}\n`)
+  for (const dir of [migrationsDir, frameworkMigrationsDir]) {
+    if (!existsSync(dir)) continue
+    for (const name of readdirSync(dir).sort()) {
+      const stat = statSync(join(dir, name))
+      hash.update(`${dir}:${name}:${stat.size}:${stat.mtimeMs}\n`)
+    }
+  }
+  if (existsSync(frameworkSyncFile)) {
+    const stat = statSync(frameworkSyncFile)
+    hash.update(`stacks-sync:${stat.size}:${stat.mtimeMs}\n`)
   }
   return hash.digest('hex').slice(0, 16)
 }

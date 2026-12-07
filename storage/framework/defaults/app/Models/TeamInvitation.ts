@@ -46,8 +46,10 @@ export default defineModel({
       filterable: ['teamId', 'role', 'status', 'deliveryStatus'],
     },
     useApi: {
+      // Read-only, as TeamMember's: revoking goes through
+      // `DELETE /api/teams/{id}/invitations/{invitationId}`, for the team's managers.
       uri: 'team-invitations',
-      routes: ['index', 'show', 'destroy'],
+      routes: ['index', 'show'],
       middleware: ['auth', 'team'],
     },
   },
@@ -158,6 +160,9 @@ export default defineModel({
   },
 
   dashboard: {
+    // Operators manage invitations here; the generated API, which a team's own
+    // members call, is read-only (see useApi above).
+    writes: ['destroy'],
     columns: ['email', 'team', 'role', 'status', 'deliveryStatus', 'expiresAt'],
     enabled: false,
   },

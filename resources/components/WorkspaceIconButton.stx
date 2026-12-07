@@ -39,8 +39,6 @@ function activate(event) {
 }
 </script>
 
-<Tooltip content="{{ hint || label }}" :content="hint || currentLabel()" position="{{ position }}">
-  <button type="button" class="{{ className }}" aria-label="{{ label }}" :aria-label="currentLabel()" @if(disabled)disabled@endif :disabled="isDisabled()" @click="activate">
-    <span class="size-4 {{ icon }}" aria-hidden="true"></span>
-  </button>
-</Tooltip>
+<button type="button" class="{{ className }}" aria-label="{{ label }}" :aria-label="currentLabel()" data-tooltip="{{ hint || label }}" :data-tooltip="hint || currentLabel()" data-tooltip-position="{{ position }}" @if(disabled)disabled@endif :disabled="isDisabled()" @click="activate">
+  <span class="size-4 {{ icon }}" aria-hidden="true"></span>
+</button>

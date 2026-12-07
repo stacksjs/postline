@@ -27,7 +27,7 @@ Channels. Postline keeps any existing Threads connection.
   General > Share images through a temporary link**.
 - **Deleting:** To remove posts sent from Postline, enable `threads_delete` in
   your Meta app. In Postline, open **Settings > Channels > Your network apps >
-  Threads**, turn on **Request Threads Cleanup permission**, save, and
+  Threads**, turn on**Request Threads Cleanup permission**, save, and
   reconnect the account. In **Cleanup**, choose **Posts Postline published**.
   Threads allows 100 deletions per account per day.
   [Meta deletion permissions](https://developers.facebook.com/documentation/threads/posts/delete-posts).

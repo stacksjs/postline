@@ -13,8 +13,8 @@ to a LinkedIn Page you manage. Free.
    ask LinkedIn to enable native PKCE for your app and use the loopback address
    shown in Channels.
 4. In **Settings > Channels > Your network apps > LinkedIn**, enter the **Client
-   ID**. With native PKCE enabled, select **Use LinkedIn native sign-in with a
-   client ID only**. For a confidential app, enter the **Primary Client Secret**.
+   ID**. With native PKCE enabled, select**Use LinkedIn native sign-in with a
+   client ID only**. For a confidential app, enter the**Primary Client Secret**.
    Save and choose **Connect with LinkedIn**.
 
 Postline asks for `openid`, `profile` and `w_member_social`: who you are, and

@@ -253,8 +253,8 @@ onMount(() => {
           @foreach (channelPlaceholders as placeholder)
             <div class="grid gap-4 p-4 min-h-52 border border-line rounded-2xl" aria-hidden="true">
               <div class="size-10 bg-panel-2 rounded-full motion-safe:animate-pulse"></div>
-              <div class="w-3/4 h-4 bg-panel-2 rounded motion-safe:animate-pulse"></div>
-              <div class="w-1/2 h-4 bg-panel-2 rounded motion-safe:animate-pulse"></div>
+              <div class="h-4 w-3/4 bg-panel-2 rounded motion-safe:animate-pulse"></div>
+              <div class="h-4 w-1/2 bg-panel-2 rounded motion-safe:animate-pulse"></div>
             </div>
           @endforeach
         </div>

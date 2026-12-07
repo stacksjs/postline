@@ -45,6 +45,9 @@ declare module '@stacksjs/database' {
       subject_id: number
       causer: string
       properties: string
+      team_id: number
+      request_id: string
+      changes: string
       ip_address: string
       user_id: number
     }
@@ -72,6 +75,27 @@ declare module '@stacksjs/database' {
       value: number
       currency: string
       properties: string
+    }
+    api_keys: {
+      // columns
+      id: number
+      created_at: string
+      updated_at: string | null
+      uuid: string
+      owner_type: string
+      owner_id: string
+      name: string
+      kind: string
+      prefix: string
+      key_hash: string
+      hint: string
+      scopes: string
+      allowed_origins: string
+      allowed_ips: string
+      expires_at: string
+      last_used_at: string
+      revoked_at: string
+      suspended_at: string
     }
     auction_items: {
       // columns
@@ -1364,6 +1388,39 @@ declare module '@stacksjs/database' {
       customer_id: number
       coupon_id: number
     }
+    outbound_webhook_deliveries: {
+      // columns
+      id: string
+      endpoint_id: string
+      event: string
+      message_id: string
+      payload: string
+      payload_hash: string
+      attempt: number
+      status: string
+      status_code: number
+      duration_ms: number
+      response_excerpt: string
+      scheduled_at: number | bigint
+      completed_at: number | bigint
+      created_at: number | bigint
+    }
+    outbound_webhook_endpoints: {
+      // columns
+      id: string
+      owner_type: string
+      owner_id: string
+      url: string
+      events: string
+      secret: string
+      previous_secret: string
+      previous_secret_expires_at: number | bigint
+      status: string
+      failure_count: number
+      disabled_at: number | bigint
+      disabled_reason: string
+      created_at: number | bigint
+    }
     page_revisions: {
       // columns
       id: number
@@ -2134,32 +2191,33 @@ declare module '@stacksjs/database' {
     team_invitations: {
       // columns
       id: number
-      team_id: number
-      email: string
-      role: string
-      token_hash: string
-      invited_by_user_id: number | null
-      accepted_by_user_id: number | null
-      status: string
-      delivery_status: string
-      delivery_error: string | null
-      expires_at: string
-      delivered_at: string | null
-      accepted_at: string | null
+      uuid: string
       created_at: string
       updated_at: string | null
-      uuid: string | null
+      team_id: number
+      email: string
+      role: "admin" | "member" | "viewer"
+      token_hash: string
+      pending_key: string
+      invited_by_user_id: number
+      accepted_by_user_id: number
+      status: "pending" | "accepted" | "revoked" | "expired"
+      delivery_status: "pending" | "sent" | "failed"
+      delivery_error: string
+      expires_at: string
+      delivered_at: string
+      accepted_at: string
     }
     team_members: {
       // columns
       id: number
-      team_id: number
-      user_id: number
-      role: string
-      status: string
+      uuid: string
       created_at: string
       updated_at: string | null
-      uuid: string | null
+      team_id: number
+      user_id: number
+      role: "owner" | "admin" | "member" | "viewer"
+      status: "active" | "suspended"
     }
     teams: {
       // columns
@@ -2277,6 +2335,19 @@ declare module '@stacksjs/database' {
       day: string
       estimated_micros: number
     }
+    usage_events: {
+      // columns
+      id: number
+      uuid: string
+      created_at: string
+      updated_at: string | null
+      meter: "contacts" | "email_sends" | "sms_segments" | "ai_generations" | "storage_bytes"
+      quantity: number
+      idempotency_key: string
+      metadata: unknown
+      occurred_at: string
+      team_id: number
+    }
     users: {
       // columns
       id: number
@@ -2285,6 +2356,7 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       email_verified_at: string | null
       password_changed_at: string | null
+      last_login_at: string | null
       two_factor_secret: string | null
       two_factor_enabled: number | null
       two_factor_last_used_step: number | null

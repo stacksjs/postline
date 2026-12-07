@@ -6,7 +6,9 @@
 // anything that needs to resolve a name without loading the route table.
 //
 // For more information, please visit: https://stacksjs.com/docs
-export const routeNames = {} as const
+export const routeNames = {
+  'newsletter.webhooks': '/api/newsletter/webhooks/{provider}',
+} as const
 
 // Every `route.redirect()` and `route.permanentRedirect()` on a page path. The
 // views server answers these before it looks for a page: it never loads the

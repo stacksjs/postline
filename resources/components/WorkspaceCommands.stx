@@ -13,11 +13,15 @@ export const commandModeText = {
 </script>
 
 <script client>
+import { bindWorkspaceTooltips } from '../functions/workspace-tooltip'
+
 const modeText = {{ commandModeText }}
+const tooltipPanel = useRef<HTMLElement>('tooltipPanel')
 const commandDialog = useRef<HTMLDialogElement>('commandDialog')
 const commandHeading = useRef<HTMLHeadingElement>('commandHeading')
 const commandSearch = useRef<HTMLInputElement>('commandSearch')
 const commandResults = useRef('commandResults')
+let unbindTooltips: (() => void) | undefined
 const open = state(false)
 const sheet = state(false)
 const query = state('')
@@ -124,20 +128,28 @@ function handleShortcut(event: KeyboardEvent) {
 }
 
 useEventListener('keydown', handleShortcut)
+
+onMount(() => {
+  unbindTooltips = bindWorkspaceTooltips(tooltipPanel.current)
+})
+
+onDestroy(() => {
+  unbindTooltips?.()
+  unbindTooltips = undefined
+})
 </script>
 
 <template>
   <div class="contents" lang="{{ language }}">
-    <Tooltip content="{{ commandText.tooltip }}" position="bottom">
-      <button type="button" class="workspace-toolbar-button {{ compact ? 'hover:bg-surface-hover text-fg-strong p-0 size-9 lg:size-8' : 'bg-surface-sunken hover:bg-surface-sunken-hover text-fg gap-1.5 px-3 py-1.5 min-h-11 text-sm sm:min-h-9' }}"
-        aria-label="{{ commandText.open }}" aria-controls="workspace-commands" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K"
-        aria-expanded="false" :aria-expanded="open() ? 'true' : 'false'" data-command-ignore @click="showCommands()">
-        <span class="size-4 i-hugeicons-search-01" aria-hidden="true"></span>
-        @if(!compact)
-          <span class="hidden sm:inline">{{ commandText.label }}</span>
-        @endif
-      </button>
-    </Tooltip>
+    <button type="button" class="workspace-toolbar-button {{ compact ? 'hover:bg-surface-hover text-fg-strong p-0 size-9 lg:size-8' : 'bg-surface-sunken hover:bg-surface-sunken-hover text-fg gap-1.5 px-3 py-1.5 min-h-11 text-sm sm:min-h-9' }}"
+      aria-label="{{ commandText.open }}" data-tooltip="{{ commandText.tooltip }}" data-tooltip-position="bottom" aria-controls="workspace-commands" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K"
+      aria-expanded="false" :aria-expanded="open() ? 'true' : 'false'" data-command-ignore @click="showCommands()">
+      <span class="size-4 i-hugeicons-search-01" aria-hidden="true"></span>
+      @if(!compact)
+        <span class="hidden sm:inline">{{ commandText.label }}</span>
+      @endif
+    </button>
+    <span id="postline-tooltip" ref="tooltipPanel" role="tooltip" popover="manual" hidden class="fixed z-50 m-0 px-3 py-2 max-w-xs break-words font-medium text-inverse-ink text-sm bg-inverse rounded-panel shadow-lg pointer-events-none"></span>
     <dialog
       id="workspace-commands"
       ref="commandDialog"
@@ -155,11 +167,9 @@ useEventListener('keydown', handleShortcut)
             <button type="button" class="px-2.5 py-1.5 min-h-9 text-fg-strong text-xs hover:bg-surface-hover workspace-toolbar-button" data-command-mode @click="sheet.set(!sheet())">
               <span :text="sheet() ? modeText.label : modeText.shortcuts">{{ commandText.shortcuts }}</span>
             </button>
-            <Tooltip content="{{ commandText.close }}" position="bottom">
-              <button type="button" class="p-0 size-9 text-fg bg-surface-sunken hover:bg-surface-sunken-hover workspace-toolbar-button" aria-label="{{ commandText.close }}" data-command-close @click="closeCommands">
-                <span class="size-5 i-hugeicons-cancel-01" aria-hidden="true"></span>
-              </button>
-            </Tooltip>
+            <button type="button" class="p-0 size-9 text-fg bg-surface-sunken hover:bg-surface-sunken-hover workspace-toolbar-button" aria-label="{{ commandText.close }}" data-tooltip="{{ commandText.close }}" data-tooltip-position="bottom" data-command-close @click="closeCommands">
+              <span class="size-5 i-hugeicons-cancel-01" aria-hidden="true"></span>
+            </button>
           </div>
         </header>
         <WorkspaceDeferredContent name="workspace-command-panel" :active="open()" @loaded="focusCommandSearch($event)">

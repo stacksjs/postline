@@ -1,6 +1,6 @@
 ---
 name: stacks-scheduler
-description: Use when scheduling tasks in a Stacks application - defining scheduled tasks, cron-like scheduling, or task automation. Covers @stacksjs/scheduler, @stacksjs/cron, and app/Scheduler.ts.
+description: Use for scheduled tasks, recurring jobs, cron expressions, and OS cron registration. Covers @stacksjs/scheduler, @stacksjs/cron, and app/Scheduler.ts.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -274,6 +274,27 @@ when `config/auth.ts` still sets the dead `tokenRotation`. `buddy dev` starts
 the scheduler only for an app with an app/Scheduler.ts or a job, so an app
 with neither prunes only where `schedule:run` runs.
 
+It runs `gdpr/prune` daily at 03:30 for every app (stacksjs/stacks#3618):
+every model's `traits.gdpr.retention`, plus the activity feed's and request
+log's retention (`logging.activityRetentionDays`,
+`logging.requestRetentionDays`, filled in by a compliance profile). Without a
+profile and with no declared retention it changes nothing. It is skipped when
+the app schedules `gdpr/prune`, `PruneRetainedDataJob` or a `buddy gdpr:prune`
+command itself. A default job's `config.schedule` is not a schedule: the
+framework only reads app/Jobs, and only a `rate`, which is why
+PruneRetainedDataJob's 03:30 never ran.
+
+It also runs `<cwd>/buddy db:backup` daily at 02:30 and
+`<cwd>/buddy db:restore-test` monthly at 05:00 when
+`database.backups.schedule` and `database.backups.restoreTest` say so
+(stacksjs/stacks#3617). Under a compliance profile both default on, but only
+where `isDeployedEnvironment(APP_ENV)` holds: not `local`, `dev`,
+`development`, `test`, `testing` or unset. An explicit `true` applies everywhere. An app whose app/Scheduler.ts
+runs either command keeps its own timing: `frameworkMaintenancePlan` matches
+the scheduled names against `db:backup` and `db:restore-test`. `buddy deploy`
+turns the server's scheduler on when either is on, through
+`applyScheduledWork(sites, file, frameworkSchedulesWork)`.
+
 ## Queue-Level Scheduler (queue/src/scheduler.ts)
 
 A separate, queue-integrated scheduler that discovers jobs and dispatches them to the queue system:
@@ -439,3 +460,7 @@ Source: `storage/framework/core/scheduler/src/schedule.ts` and
 `cron-expression.test.ts`, `schedule-options.test.ts`,
 `scheduler-lock.test.ts`, `run-missed.test.ts`,
 `notification.test.ts` under `core/scheduler/tests/`.
+
+## Related Skills
+
+- [stacks-cron](../stacks-cron/SKILL.md) - low-level cron syntax and OS-level cron registration.

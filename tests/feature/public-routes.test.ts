@@ -68,6 +68,10 @@ const FRAMEWORK_PUBLIC = [
   'POST /webhooks/email/postmark',
   'POST /webhooks/email/sendgrid',
   'POST /webhooks/email/ses',
+  // Provider-signed webhooks added by the framework. Both fail closed (401)
+  // when their signing secrets are not configured.
+  'POST /api/newsletter/webhooks/{provider}',
+  'POST /webhooks/payments',
 ]
 
 async function registeredRoutes() {
@@ -174,5 +178,13 @@ describe('public routes', () => {
 
       expect(response.status).toBe(401)
     }
+  })
+
+  test('framework webhook endpoints fail closed when unconfigured', async () => {
+    const payments = await featureTest().post('/webhooks/payments', {})
+    expect(payments.status).toBe(401)
+
+    const newsletter = await featureTest().post('/api/newsletter/webhooks/ses', {})
+    expect(newsletter.status).toBe(401)
   })
 })

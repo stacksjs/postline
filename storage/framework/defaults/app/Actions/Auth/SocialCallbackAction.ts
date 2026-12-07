@@ -1,5 +1,6 @@
 import { Action } from '@stacksjs/actions/runtime'
-import { createSessionHandoff, resolveSocialSignIn, SocialSignInRefusedError } from '@stacksjs/auth'
+import { createSessionHandoff, linkSocialAccount, optionalRequestUser, resolveSocialSignIn, SocialAccountError, SocialSignInRefusedError } from '@stacksjs/auth'
+import { logActivity } from '@stacksjs/orm'
 import { log } from '@stacksjs/logging'
 import { response } from '@stacksjs/router'
 import {
@@ -12,7 +13,7 @@ import {
   socialHandoffFailureRedirect,
   socialProvider,
 } from '@stacksjs/socials'
-import { safeSocialReturnPath, socialFlowCookieOptions, socialFlowPurpose } from './social-flow'
+import { configuredSocialReturnSchemes, safeHandoffChallenge, safeSocialReturnPath, socialFlowCookieOptions, socialFlowPurpose } from './social-flow'
 
 /**
  * `GET|POST /auth/{provider}/callback` — complete a social sign-in
@@ -106,11 +107,20 @@ export default new Action({
           identity.name = appleDisplayName(field('user'))
       }
 
+      const linkUserId = typeof flow.data?.linkUserId === 'number' ? flow.data.linkUserId : undefined
+      if (linkUserId !== undefined)
+        return await withClearedFlow(await linkFromSettings(request, provider, identity, linkUserId, safeSocialReturnPath(flow.data?.redirectTo, { allowedSchemes: [] }) ?? '/'))
+
       const { userId } = await resolveSocialSignIn(provider, identity)
 
-      const handoff = await createSessionHandoff(userId, { bindTo: 'cookie' })
-      const redirectTo = safeSocialReturnPath(flow.data?.redirectTo) ?? '/'
-      const redirect = socialHandoffCodeRedirect(handoff.code, { redirectTo })
+      const handoffChallenge = safeHandoffChallenge(flow.data?.handoffChallenge)
+      const handoff = await createSessionHandoff(
+        userId,
+        handoffChallenge ? { bindTo: { challenge: handoffChallenge } } : { bindTo: 'cookie' },
+      )
+      const allowedSchemes = configuredSocialReturnSchemes()
+      const redirectTo = safeSocialReturnPath(flow.data?.redirectTo, { allowedSchemes }) ?? '/'
+      const redirect = socialHandoffCodeRedirect(handoff.code, { redirectTo, allowedSchemes })
       if (handoff.cookie)
         redirect.headers.append('Set-Cookie', handoff.cookie)
       return await withClearedFlow(redirect)
@@ -143,4 +153,31 @@ function appleDisplayName(value: string): string {
   catch {
     return ''
   }
+}
+
+/**
+ * Finish a connect started from account settings (`?intent=link`): link the
+ * provider account to the user who started it, who must still be the one
+ * signed in, and land back with `?social_linked=<provider>` or
+ * `?social_error=<message>`.
+ */
+async function linkFromSettings(request: RequestInstance, provider: string, identity: Parameters<typeof linkSocialAccount>[2], linkUserId: number, redirectTo: string): Promise<Response> {
+  const land = (key: string, value: string) => {
+    const target = new URL(redirectTo, 'https://stacks.invalid')
+    target.searchParams.set(key, value)
+    return new Response(null, { status: 303, headers: { 'Location': `${target.pathname}${target.search}`, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } })
+  }
+  const user = await optionalRequestUser(request)
+  if (!user?.id || Number(user.id) !== linkUserId)
+    return land('social_error', 'Sign in to the account you want to connect, then try again.')
+  try {
+    await linkSocialAccount(linkUserId, provider, identity)
+  }
+  catch (error) {
+    if (error instanceof SocialAccountError)
+      return land('social_error', error.message)
+    throw error
+  }
+  await logActivity({ type: 'account.social_linked', description: `Connected ${provider}`, subject: { type: 'User', id: linkUserId }, properties: { provider } })
+  return land('social_linked', provider)
 }

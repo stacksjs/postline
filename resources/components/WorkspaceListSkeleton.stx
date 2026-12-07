@@ -5,8 +5,8 @@ export const skeletonLabelText = $props.label || 'Loading…'
 <div class="grid gap-4 p-4" role="status" data-workspace-list-skeleton>
   <span class="sr-only">{{ skeletonLabelText }}</span>
   <div class="grid gap-3" aria-hidden="true">
-    <div class="w-2/5 h-4 bg-panel-2 rounded motion-safe:animate-pulse"></div>
-    <div class="w-4/5 h-4 bg-panel-2 rounded motion-safe:animate-pulse"></div>
-    <div class="w-3/5 h-4 bg-panel-2 rounded motion-safe:animate-pulse"></div>
+    <div class="h-4 w-2/5 bg-panel-2 rounded motion-safe:animate-pulse"></div>
+    <div class="h-4 w-4/5 bg-panel-2 rounded motion-safe:animate-pulse"></div>
+    <div class="h-4 w-3/5 bg-panel-2 rounded motion-safe:animate-pulse"></div>
   </div>
 </div>

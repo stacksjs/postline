@@ -1,6 +1,6 @@
 ---
 name: stacks-deploy
-description: Use when deploying a Stacks application - picking a deploy target (AWS, Hetzner, or a host you own over SSH), the deployment workflow (build → deploy), pre/post deploy hooks, server vs serverless mode selection, first-time deployment setup, rollback, deployment troubleshooting, or the buddy deploy command. For cloud infrastructure details (EC2, Lambda, CloudFormation, Route53, IAM, rpx, systemd), see stacks-cloud. Covers buddy deploy, config/cloud.ts, provider previews, release and rollback.
+description: Use for deploying Stacks apps - AWS, Hetzner, or SSH targets, build-to-deploy hooks, server vs serverless, previews, and rollback. Covers buddy deploy and config/cloud.ts.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript, AWS / Hetzner / any 64-bit Debian or Ubuntu host over SSH
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -105,7 +105,7 @@ keep their existing behavior; dry-run previews remain read-only.
 ## Preview deployments (Hetzner and `ssh`)
 
 `buddy deploy:preview pr-123` deploys the app as its own tenant (slug `<slug>-pr-123`, attached to
-the app's box) at `pr-123.<cloud.previews.domain | PREVIEW_DOMAIN>`; `deploy:preview:remove pr-123`
+the app's box) at `pr-123.<cloud.previews.domain | PREVIEW_DOMAIN>`; `deploy:preview pr-123 --remove`
 removes its units, gateway route, cert units, files and DNS records by exact name. Secrets come
 from `.env.preview` only (the deploy refuses without it), and a relative SQLite path gets its own
 data dir. `--base staging` uses the staging box. New apps ship `.github/workflows/preview.yml`
@@ -253,6 +253,28 @@ It needs `@stacksjs/ts-cloud` 0.16.126 or newer and says so on an older one.
 - `.env.<environment>` is decrypted at deploy time and shipped as every site's `.env`. Supply the
   shared-box roster through `STACKS_CLOUD_TENANTS` or private tenant files so other tenants' keys
   are stripped. See `stacks-env` for the private-source precedence.
+- Deploy-only keys are used by the deploy and never written to the server: the SSH identity
+  (`DEPLOY_SSH_KEY`, `TS_CLOUD_SSH_KEY`), cloud provider tokens (`HCLOUD_TOKEN`,
+  `HETZNER_API_TOKEN`, `FLY_API_TOKEN`), DNS provider keys (`PORKBUN_API_KEY`,
+  `PORKBUN_SECRET_KEY`, `CLOUDFLARE_API_TOKEN`, `GODADDY_API_KEY`, `GODADDY_API_SECRET`) and
+  `PANTRY_TOKEN`. Keep them encrypted in `.env.<environment>` as usual; the deploy reads them
+  from there and leaves them out of every site's `.env` (and out of Fly secrets). The list is
+  `DEPLOY_ONLY_ENV_KEYS` in `core/buddy/src/deploy-only-env.ts`. In the default export of
+  `config/cloud.ts`, `deployOnlyEnv: { keys: [...] }` adds an app's own and `keep: [...]` ships
+  a built-in one the running app does read. Three things to know: AWS credentials are not built
+  in (the app sends mail and reads buckets with them), a key a site sets in its own `env` is
+  shipped as written, and a site with a wildcard alias (`*.example.com`) keeps the two Porkbun
+  keys because its certificate renews on the box with them. A box deployed before this keeps
+  the old keys in `shared/.env` until its next deploy rewrites the file
+- `buddy deploy:rollback` and `buddy deploy:preview` (deploy and `--remove`) read the same
+  encrypted file the deploy does, through `loadDeploymentEnvironment` in
+  `core/buddy/src/deploy-environment.ts`: `.env.<environment>` for a rollback, `.env.preview` for
+  a preview. The provider credentials and `DEPLOY_SSH_KEY` in it reach ts-cloud decrypted, the
+  key as a temporary identity file, so `DOTENV_PRIVATE_KEY_<ENVIRONMENT>` is the only secret the
+  generated workflow's rollback step needs. The rollback has no `--env-file`; a deploy made
+  with one is rolled back with its credentials exported in the shell. A key path declared in
+  `config/cloud.ts` (`hetzner.sshPrivateKeyPath`, `ssh.hosts[].privateKeyPath`) still wins over
+  `DEPLOY_SSH_KEY` inside ts-cloud's rollback
 - A failover replica bucket (`infrastructure.storage.<name>.failover`) lives outside the stack, so
   `buddy cloud:remove` leaves it, and its data, behind on purpose
 - On Hetzner and SSH, each deploy is a new release directory, and only the database and

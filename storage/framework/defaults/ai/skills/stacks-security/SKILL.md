@@ -1,6 +1,6 @@
 ---
 name: stacks-security
-description: Use when implementing security in Stacks - password hashing (bcrypt/argon2), app key generation, AES encryption/decryption, hash verification, rehashing detection, security configuration (firewall, rate limiting, IP allowlists), or GDPR data-subject requests (access export, erasure, retention, the processing register). Covers @stacksjs/security, config/security.ts and the GDPR layer in @stacksjs/orm.
+description: Use for password hashing, app keys, AES/sealed secrets, firewall/IP/rate rules, WAF, and GDPR requests. Covers @stacksjs/security and config/security.ts.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -186,8 +186,8 @@ request: `personal: true` on an attribute and `traits.gdpr` on the model (see
 ```bash
 buddy gdpr:export <id|email> --out file.json   # access (Art. 15/20)
 buddy gdpr:erase <id|email> --dry-run          # then without --dry-run, or --yes
-buddy gdpr:prune --dry-run                     # retention; PruneRetainedDataJob runs daily
-buddy gdpr:register && buddy gdpr:register:check
+buddy gdpr:prune --dry-run                     # retention; the scheduler runs gdpr/prune daily
+buddy gdpr:register && buddy gdpr:register --check
 ```
 
 ```typescript
@@ -254,6 +254,14 @@ validation rather than inventing a string comparison. To SEND signed webhooks,
 while rotating) and `verifySignedWebhook` / `verifyWebhook('signed', ...)` is
 the receiver's check (tolerance applies both ways). `generateWebhookSecret()`
 mints a `whsec_` secret; store it encrypted, since signing needs the plaintext.
+
+For a secret stored in a column that may still hold plaintext from before it
+was encrypted, use the sealed helpers in `core/security/src/sealed.ts`:
+`seal(plaintext)` returns `sealed:v1:` + `encrypt()` ciphertext, `isSealed(value)`
+tells the two apart, and `openSealed(stored)` decrypts a sealed value and passes
+an unprefixed one through, so a migration can seal old rows while they keep
+working. A sealed value that does not decrypt throws rather than reading as
+empty. Two-factor secrets use this (stacksjs/stacks#3598).
 
 Outbound requests to a URL a user typed (webhook endpoints, import-from-URL)
 go through `await fetchPublicUrl(url, init?, opts?)`, which makes the request

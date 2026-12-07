@@ -1,6 +1,6 @@
 ---
 name: stacks-config
-description: Use when working with Stacks configuration, asynchronous overrides, driver capability evidence, framework feature gates, package resource discovery, or request context. Covers @stacksjs/config and the config/ directory.
+description: Use for config/ files, bunfig.toml preload, tsconfig/tsgo, workspaces, .env, async overrides, driver capabilities, feature gates. Covers @stacksjs/config.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -108,6 +108,19 @@ experiments and persisted user flags belong to the separate native
 `@stacksjs/feature-flags` package. Read its exports/config before using it;
 `feature()` is not an A/B allocation API.
 
+## Compliance profile
+
+`config/compliance.ts` sets `profile: false | 'soc2' | 'hipaa'` (default
+`false`, stacksjs/stacks#3599). A package reads any setting a profile can
+supply through `complianceDefault(key, explicit, fallback)` from
+`@stacksjs/config`: an explicit app setting wins (`false` and `0` included),
+an unset one takes the profile's value, and with no profile it returns
+`fallback`, today's behaviour. `'hipaa'` includes every key `'soc2'` sets.
+`complianceProfile()` throws on an unknown name instead of reading it as no
+profile, and `validateConfig` reports it. To add a setting, add the key to
+`ComplianceDefaults` and a value to both profiles in
+`core/config/src/compliance.ts`, then read it through `complianceDefault`.
+
 ## Native resource discovery
 
 Discovered packages can contribute routes, models, jobs, migrations, views and
@@ -151,3 +164,7 @@ Public contract: `storage/framework/core/config/src/index.ts`,
 `features.ts`, `discovered-resources.ts` and `request-context.ts`.
 Retained tests are under `core/config/tests/`; driver readiness also has
 `core/search-engine/tests/early-proxy.test.ts`.
+
+## Related Skills
+
+- [stacks-configuration](../stacks-configuration/SKILL.md) - `bunfig.toml` preload order, `tsconfig`/`tsgo` chain, and project bootstrap.

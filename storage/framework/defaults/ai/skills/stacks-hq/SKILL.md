@@ -1,6 +1,6 @@
 ---
 name: stacks-hq
-description: Use when metering usage against a plan allowance, answering the X-HQ-Usage header, mounting an HQ service's connect and usage endpoints, connecting an app with buddy hq:connect, or reading an HQ service from an app. Covers @stacksjs/hq (meter, service, client, testing), the HQ entries in config/services.ts and buddy hq:status.
+description: Use for HQ services (AnalyticsHQ, BugHQ, CommsHQ, LogHQ), plan metering, X-HQ-Usage, buddy hq:connect/status. Covers @stacksjs/hq and config/services.ts.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -59,7 +59,10 @@ N processes can each spend a limit. Three modes:
   then `await admitShared(...)` - one atomic `INCRBY` per `leaseSize` units, leases
   cut at the ceiling so the processes together never admit past it, primed from
   the durable total so a restart cannot re-admit an account already over.
-  Unreachable store: refused, or the per-process view with `sharedFailure: 'open'`;
+  Unreachable store: refused, or the per-process view with `sharedFailure: 'open'`.
+  A trailing `quantity` (`admitShared(owner, meter, limit, policy, rows.length)`)
+  admits a known-size job whole or not at all; `release(admission, n)` gives back
+  the `n` units that never ran, from `admission.counted` stored with the job;
 - `reserveUsage` - exact, one round trip per unit.
 
 **Reservation, for sends.** `reserveUsage(store, meter, quantity)` and
@@ -116,6 +119,12 @@ return new Response(null, {
 ```
 
 ## Service contract
+
+To start a new service, run `buddy make:hq-service <name>` rather than writing
+these files by hand: it generates `app/Hq/adapter.ts`, `app/Hq/service.ts`,
+`routes/hq.ts` (rate limited, mounted at the root), the approve page
+`resources/views/cli/connect.stx`, the tables' migration and a
+`hqServiceContract` test that passes as generated. See the hq README.
 
 `createHqService(adapter)` returns handlers a service mounts in its own
 `routes/hq.ts`. They take a Fetch-style request and return a `Response`.

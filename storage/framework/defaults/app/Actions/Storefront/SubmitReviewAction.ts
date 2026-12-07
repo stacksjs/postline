@@ -2,6 +2,7 @@ import { Action } from '@stacksjs/actions/runtime'
 import { db } from '@stacksjs/database/runtime'
 import { rateLimit, response } from '@stacksjs/router'
 import { readCartCookie } from '../../Storefront/CartCookie'
+import { keysMatch } from '../../Storefront/OrderKey'
 
 const CART_COOKIE = 'stacks_cart'
 
@@ -38,6 +39,7 @@ export default new Action({
     const title = String(request.get('title') ?? '').trim()
     const content = String(request.get('content') ?? '').trim()
     const email = String(request.get('email') ?? '').trim().toLowerCase()
+    const trackingKey = String(request.get('key') ?? request.get('tracking_token') ?? '').trim()
     // Honeypot. Bots fill every field; a real form keeps this hidden
     // and untouched. Pretend to succeed so the bot moves on without
     // retrying with a different shape.
@@ -53,43 +55,72 @@ export default new Action({
     if (content.length > 2000)
       return response.json({ success: false, message: 'Review is too long.' }, { status: 422 })
 
-    // Verify the order + ownership. Two acceptable proofs of ownership:
-    //   (a) email on the order row matches the submitted email
-    //   (b) shopper still has the cart cookie that placed the order
-    // Either is enough — (a) is the common case for a returning buyer
-    // clicking the link in their receipt; (b) covers a buyer who never
-    // closes the post-checkout tab.
+    // Verify the order + ownership. Bare (order_id, email) is NOT sufficient
+    // because sequential order IDs + guessed emails would allow enumeration and
+    // unauthorized reviews. Require one of:
+    //   (a) the order's unguessable `tracking_token` (`key` / `tracking_token`)
+    //   (b) an authenticated user who owns the order's customer record
+    //   (c) the signed cart cookie that placed this exact order + matching email
     const order = await (db as any)
       .selectFrom('orders')
       .where('id', '=', orderId)
       .selectAll()
       .executeTakeFirst()
-    if (!order)
-      return response.json({ success: false, message: 'Order not found.' }, { status: 404 })
 
     let ownsOrder = false
-    if (order.customer_id) {
-      const customer = await (db as any)
-        .selectFrom('customers')
-        .where('id', '=', order.customer_id)
-        .selectAll()
-        .executeTakeFirst()
-      if (customer && String(customer.email || '').toLowerCase() === email)
-        ownsOrder = true
-    }
-    if (!ownsOrder) {
-      const cookieToken = readCartCookie(request, CART_COOKIE)
-      if (cookieToken) {
-        const cart = await (db as any)
-          .selectFrom('carts')
-          .where('session_token', '=', cookieToken)
-          .selectAll()
-          .executeTakeFirst()
-        if (cart && cart.email && String(cart.email).toLowerCase() === email)
+    if (order) {
+      const customer = order.customer_id
+        ? await (db as any)
+            .selectFrom('customers')
+            .where('id', '=', order.customer_id)
+            .selectAll()
+            .executeTakeFirst()
+        : null
+
+      // (a) Unguessable order tracking token (constant-time comparison).
+      if (trackingKey.length >= 16 && order.tracking_token && keysMatch(String(order.tracking_token), trackingKey)) {
+        if (!customer?.email || String(customer.email).toLowerCase() === email)
           ownsOrder = true
       }
+
+      // (b) Authenticated user owns the order's customer row.
+      if (!ownsOrder && typeof request.user === 'function') {
+        try {
+          const authUser = await request.user()
+          if (authUser && customer) {
+            const matchesUserId = customer.user_id != null
+              && authUser.id != null
+              && Number(customer.user_id) === Number(authUser.id)
+            const matchesVerifiedEmail = !customer.user_id
+              && typeof authUser.email === 'string'
+              && authUser.email.toLowerCase() === String(customer.email || '').toLowerCase()
+            if (matchesUserId || matchesVerifiedEmail)
+              ownsOrder = true
+          }
+        }
+        catch {
+          // Treat unresolvable auth context as unauthenticated.
+        }
+      }
+
+      // (c) Guest shopper still holding the signed cart cookie that created the order.
+      if (!ownsOrder) {
+        const cookieToken = readCartCookie(request, CART_COOKIE)
+        if (cookieToken) {
+          const cart = await (db as any)
+            .selectFrom('carts')
+            .where('session_token', '=', cookieToken)
+            .selectAll()
+            .executeTakeFirst()
+          const cartMatchesOrder = cart
+            && cart.status === 'converted'
+            && order.idempotency_key === `storefront-cart-${cart.id}`
+          if (cartMatchesOrder && cart.email && String(cart.email).toLowerCase() === email)
+            ownsOrder = true
+        }
+      }
     }
-    if (!ownsOrder)
+    if (!order || !ownsOrder)
       return response.json({ success: false, message: 'We could not match you to that order.' }, { status: 403 })
 
     // Resolve the product row by slug. Reviews use `product_id` as a
@@ -102,6 +133,17 @@ export default new Action({
       .executeTakeFirst()
     if (!product)
       return response.json({ success: false, message: 'Unknown product.' }, { status: 422 })
+
+    // Verify the product was actually purchased on this order before
+    // recording an `is_verified_purchase: true` review.
+    const purchasedLine = await (db as any)
+      .selectFrom('order_items')
+      .where('order_id', '=', orderId)
+      .where('product_id', '=', product.id)
+      .select(['id'])
+      .executeTakeFirst()
+    if (!purchasedLine)
+      return response.json({ success: false, message: 'That product was not part of this order.' }, { status: 403 })
 
     // Block duplicates per (order, product) pair so a curious shopper
     // can't refresh-spam the form and clobber the moderation queue.

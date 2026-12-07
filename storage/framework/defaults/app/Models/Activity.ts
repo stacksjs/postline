@@ -1,4 +1,4 @@
-import { defineModel } from '@stacksjs/orm'
+import { defineModel, selfOwnership } from '@stacksjs/orm'
 import { schema } from '@stacksjs/validation/runtime'
 
 export default defineModel({
@@ -6,6 +6,12 @@ export default defineModel({
   table: 'activities',
   primaryKey: 'id',
   autoIncrement: true,
+
+  // The generated routes show a person their own activity. A row's `team_id`
+  // would otherwise scope them to the whole team, handing every member the
+  // other members' addresses; a team's feed is read through an action that
+  // checks the reader's role.
+  ownership: selfOwnership('user_id'),
 
   traits: {
     gdpr: { erasure: 'anonymize', basis: 'legitimate_interests', purpose: 'Activity feed' },
@@ -83,6 +89,34 @@ export default defineModel({
         rule: schema.string(),
       },
       factory: () => JSON.stringify({ ip: '192.168.1.1', browser: 'Chrome' }),
+    },
+
+    // The team the subject belongs to, so a team reads its own feed.
+    teamId: {
+      required: false,
+      fillable: true,
+      validation: {
+        rule: schema.number(),
+      },
+    },
+
+    // The router's request id (`X-Request-Id`), to match a row to its request's logs.
+    requestId: {
+      required: false,
+      fillable: true,
+      validation: {
+        rule: schema.string().max(100),
+      },
+    },
+
+    // On an update, each attribute that changed: JSON `{ name: { from, to } }`.
+    changes: {
+      required: false,
+      fillable: true,
+      type: 'text',
+      validation: {
+        rule: schema.string(),
+      },
     },
 
     ipAddress: {

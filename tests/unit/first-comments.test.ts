@@ -152,7 +152,10 @@ test('Instagram publishes with the Page token and comments with the Facebook Use
   globalThis.fetch = (async (input, init) => {
     const url = new URL(String(input))
     const endpoint = url.pathname.split('/').at(-1)!
-    if (init?.method === 'POST') writes.push([endpoint, new Headers(init.headers).get('authorization'), url.searchParams.get('message')])
+    if (init?.method === 'POST') {
+      const formMessage = typeof init.body === 'string' ? new URLSearchParams(init.body).get('message') : null
+      writes.push([endpoint, new Headers(init.headers).get('authorization'), url.searchParams.get('message') ?? formMessage])
+    }
     if (endpoint === 'media') return Response.json({ id: '782' })
     if (endpoint === '782') return Response.json({ status_code: 'FINISHED' })
     if (endpoint === 'media_publish') return Response.json({ id: '783' })

@@ -1,6 +1,6 @@
 ---
 name: stacks-events
-description: Use when working with the event system in a Stacks application - dispatching events, listening for events, model events, wildcard listeners, the event emitter, or event-driven architecture. Covers @stacksjs/events, app/Events.ts, app/Listener.ts, and app/Listeners/.
+description: Use for events and listeners - dispatching, app/Events.ts, app/Listeners/, model events, wildcards, Console.ts listeners. Covers @stacksjs/events.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -27,8 +27,8 @@ Use the native event bus for process-local application and model events. Use
 
 Payloadless events are supported by the emitter. Exact handlers receive the
 payload; wildcard and glob handlers receive `(eventName, payload)`. In a glob,
-`*` is any run of characters and `.` any one character (`*.created` matches
-`user:created`); every other character is literal.
+`*` is a wildcard matching any run of characters and `.` is literal (use
+`*:created` to match `user:created` or `*.created` to match `user.created`).
 
 `emitter.on(name, handler, { priority })` sorts higher priorities first
 within each handler bucket. A priority belongs to that one registration, so
@@ -111,3 +111,7 @@ before combining them with an application's named events.
 - Retained tests: `native-emitter.test.ts`, `priority-and-collect.test.ts`,
   `scope.test.ts`, `register.test.ts`, `shared-emitter.test.ts` under
   `storage/framework/core/events/tests/`.
+
+## Related Skills
+
+- [stacks-listeners](../stacks-listeners/SKILL.md) - listener classes under `app/Listeners/` and `Console.ts`.

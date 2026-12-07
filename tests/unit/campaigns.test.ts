@@ -116,7 +116,7 @@ describe('campaign AI assistant', () => {
     const client = {
       provider: 'openai',
       configuration: { provider: 'openai', configured: false, source: 'none' },
-    } as ConfiguredAIClient
+    } as unknown as ConfiguredAIClient
     const result = await new CampaignAIService().plan({ ...baseInput, client })
 
     expect(result.mode).toBe('template')
@@ -167,7 +167,7 @@ describe('campaign AI assistant', () => {
           },
         }
       },
-    } as ConfiguredAIClient
+    } as unknown as ConfiguredAIClient
 
     const result = await new CampaignAIService().plan({
       ...baseInput,

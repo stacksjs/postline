@@ -77,17 +77,23 @@ export default new Action({
     if (!cart.email || !cart.shipping_name || !cart.shipping_address)
       return refuse('Checkout details are incomplete. Go back and fill in your email and shipping address.')
 
-    // Every cart line has to still be a product we sell.
+    // Every cart line has to still be a product we sell — batch-fetched in one query.
+    const uniqueSkus = [...new Set(items.map((item: any) => String(item.product_sku ?? '')).filter(Boolean))]
+    const productRows = uniqueSkus.length > 0
+      ? await (db as any)
+          .selectFrom('products')
+          .where('slug', 'in', uniqueSkus)
+          .selectAll()
+          .execute()
+      : []
     const products = new Map<string, any>()
+    for (const row of productRows)
+      products.set(String(row.slug), row)
+
     for (const item of items) {
-      const product = await (db as any)
-        .selectFrom('products')
-        .where('slug', '=', item.product_sku)
-        .selectAll()
-        .executeTakeFirst()
+      const product = products.get(String(item.product_sku ?? ''))
       if (!product || product.is_available === 0 || product.is_available === false)
         return refuse(`${item.product_name || 'An item in your cart'} is no longer available. Remove it to continue.`)
-      products.set(item.product_sku, product)
     }
 
     // One customer per email — repeat shoppers reuse the same row so
@@ -170,11 +176,14 @@ export default new Action({
         delivery_address: fullAddress,
         tracking_token: trackingToken,
       } as never,
-      items: items.map((item: any) => ({
-        productId: Number(products.get(item.product_sku).id),
-        quantity: Number(item.quantity),
-        price: Math.round(Number(item.unit_price)),
-      })),
+      items: items.map((item: any) => {
+        const product = products.get(item.product_sku)
+        return {
+          productId: Number(product.id),
+          quantity: Number(item.quantity),
+          price: Math.round(Number(product.price)),
+        }
+      }),
       inventory: mergeInventory(inventory),
       idempotencyKey: `storefront-cart-${cart.id}`,
     })
@@ -224,11 +233,16 @@ export default new Action({
       to: cart.email,
       orderId: order.id,
       customerName: cart.shipping_name || customer.name,
-      items: items.map((row: any) => ({
-        name: row.product_name,
-        qty: Number(row.quantity),
-        lineTotal: Number(row.total_price || 0),
-      })),
+      items: items.map((row: any) => {
+        const product = products.get(row.product_sku)
+        const qty = Number(row.quantity)
+        const catalogPrice = Math.round(Number(product.price))
+        return {
+          name: row.product_name,
+          qty,
+          lineTotal: qty * catalogPrice,
+        }
+      }),
       currency,
       subtotal: priced.subtotal,
       discount: priced.discount,

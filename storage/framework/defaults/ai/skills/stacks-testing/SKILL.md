@@ -1,6 +1,6 @@
 ---
 name: stacks-testing
-description: Use when writing or running tests in Stacks - test setup, database test utilities (setup, refresh, truncate), disposable SQLite/Postgres databases, running a test in an isolated child process, headless Chrome browser tests and page audits, DynamoDB testing, feature test patterns, the test CLI commands, test configuration in bunfig.toml, or test environment setup. Covers @stacksjs/testing and tests/.
+description: Use for writing/running tests - disposable SQLite/Postgres DBs, isolated processes, headless Chrome audits, feature tests, bunfig.toml. Covers @stacksjs/testing.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -114,8 +114,9 @@ describe('User Model', () => {
 
   test('validates email uniqueness', async () => {
     await User.create({ name: 'First', email: 'duplicate@test.com' })
-    await expect(User.create({ email: 'duplicate@test.com' }))
-      .rejects.toThrow()
+    // Default model execution throws synchronously (see `stacks-orm`);
+    // use `expect(() => ...).toThrow()`, not `await expect(...).rejects`.
+    expect(() => User.create({ email: 'duplicate@test.com' })).toThrow()
   })
 })
 ```
@@ -415,7 +416,7 @@ preload = ["./tests/setup.ts"]
 ## Gotchas
 - Uses Bun's native test runner, NOT Jest or Vitest
 - Test preload runs `tests/setup.ts` before each test file
-- SQLite testing database is at `database/stacks_testing.sqlite`
+- `bootTestEnvironment()` provisions a disposable temp SQLite database under the OS temp directory (`DB_DATABASE_PATH`), or you may point `DB_DATABASE_PATH` at a dedicated `*test*.sqlite` file (e.g. `database/stacks_testing.sqlite`)
 - `refreshDatabase()` drops ALL tables - use in test setup only
 - DynamoDB Local must be installed for DynamoDB tests
 - Queue testing uses `fake()`/`restore()` pattern - affects global state

@@ -57,6 +57,7 @@ declare global {
   const runWorkspaceCommand: typeof autoImports.runWorkspaceCommand
   const retryWorkspaceRequest: typeof autoImports.retryWorkspaceRequest
   const openWorkspaceSettings: typeof autoImports.openWorkspaceSettings
+  const bindWorkspaceTooltips: typeof autoImports.bindWorkspaceTooltips
   const openXBrowser: typeof autoImports.openXBrowser
   const removeXBrowserProfile: typeof autoImports.removeXBrowserProfile
   const readXBrowserSession: typeof autoImports.readXBrowserSession

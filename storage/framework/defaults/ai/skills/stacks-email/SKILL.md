@@ -1,6 +1,6 @@
 ---
 name: stacks-email
-description: Use when working with email in a Stacks application - sending emails via SES/SendGrid/Mailgun/Mailtrap/SMTP, email templates with STX, email drivers, the Mail singleton, the EmailSDK for inbox management, inbound MIME parsing, or email configuration. Covers @stacksjs/email, config/email.ts, and app/Mail/.
+description: Use for email delivery, app/Mail/ Mailables, stx email templates, SES/SendGrid/Mailgun/SMTP drivers, EmailSDK, inbound MIME. Covers @stacksjs/email.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -347,13 +347,14 @@ Reprocessing refreshes existing messages instead of skipping them, preserves the
 - `buddy email:status` - server status
 - `buddy email:inbox [mailbox]` - view inbox from S3
 - `buddy email:reprocess` - parse raw S3 mail into mailbox bodies and attachments
-- `buddy mail:user:add <email>` - add mail user
-- `buddy mail:user:list` - list mail users
-- `buddy mail:user:delete <email>` - delete mail user
-- `buddy mail:storage:machine-bind` - restore unattended reboot recovery with a systemd machine-bound encrypted LUKS credential
+- `buddy mail:users add <email>` - add mail user
+- `buddy mail:users list` - list mail users
+- `buddy mail:users delete <email>` - delete mail user
+- `buddy mail:storage machine-bind` - restore unattended reboot recovery with a systemd machine-bound encrypted LUKS credential
 
 ## Gotchas
 - Default driver is `ses` - requires AWS credentials
+- A test run (`APP_ENV=test`) captures every message in memory whatever `MAIL_MAILER` says, so a suite never sends real mail; `mailFake()` and `sentEmails()` read it. `STACKS_TEST_MAIL=configured` keeps the configured mailer for a run that deliberately sends
 - Template rendering supports both `.stx` and `.html` files
 - Variable interpolation uses `{{ }}` double-brace syntax
 - The mail singleton registers smtp, ses, sendgrid, mailgun, mailtrap, log and capture; provider selection comes from config
@@ -364,7 +365,7 @@ Reprocessing refreshes existing messages instead of skipping them, preserves the
 - Mailtrap requires `inboxId` for sandbox mode
 - EmailSDK reads inbox from S3 (bucket configured via env)
 - EmailSDK attachment downloads use binary-safe S3 reads and opaque IDs
-- Externally keyed mail storage stays locked after a host reboot by design. Use `buddy mail:storage:machine-bind` when unattended recovery is required; the AWS recovery secret remains escrowed.
+- Externally keyed mail storage stays locked after a host reboot by design. Use `buddy mail:storage machine-bind` when unattended recovery is required; the AWS recovery secret remains escrowed.
 - `buddy email:reprocess` preserves existing read state and exits nonzero on failure
 - Email categorization auto-sorts incoming mail by domain/substring patterns
 - The `text` fallback is auto-generated from HTML via `htmlToText()`
@@ -384,3 +385,7 @@ provider API result means accepted by that provider, not received by the user.
 The default email webhook bundle is subject to route selection and the email
 feature gate. A preview/scaffold workflow never needs a production transport;
 see `stacks-mail` for make:mail and mail:preview.
+
+## Related Skills
+
+- [stacks-mail](../stacks-mail/SKILL.md) - `app/Mail/` Mailable classes, stx templates, and mail previews.

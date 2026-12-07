@@ -23,7 +23,7 @@
  * and user routes load first, so your handler always takes priority.
  */
 
-import { handleDynamicOAuthRegistration, oauthAuthorizationServerMetadataPath, resolveOAuthProviderConfig } from '@stacksjs/auth'
+import { handleDynamicOAuthRegistration, oauthAuthorizationServerMetadataPath, openidConfigurationMetadataPath, resolveOAuthProviderConfig } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
 import { route } from '@stacksjs/router'
 import { readJsonBody, RequestBodyError } from '@stacksjs/router/body'
@@ -36,6 +36,10 @@ const oauthIntrospectionPath = oauthProvider ? new URL(oauthProvider.endpoints.i
 const oauthMetadataPath = oauthProvider
   ? oauthAuthorizationServerMetadataPath(oauthProvider.issuer)
   : '/.well-known/oauth-authorization-server'
+const openidMetadataPath = oauthProvider
+  ? openidConfigurationMetadataPath(oauthProvider.issuer)
+  : '/.well-known/openid-configuration'
+const jwksPath = '/.well-known/jwks.json'
 
 // Rate limits on token-issuance + password-reset endpoints
 // (stacksjs/stacks#1921). `Auth.attempt()` already has a per-email
@@ -66,6 +70,8 @@ route.post(oauthIntrospectionPath, 'Actions/Auth/OAuthIntrospectionAction').rate
 route.get(oauthAuthorizationPath, 'Actions/Auth/OAuthAuthorizationAction').rateLimit(60, 'minute')
 route.post(oauthAuthorizationPath, 'Actions/Auth/OAuthConsentAction').middleware('auth').rateLimit(30, 'minute')
 route.get(oauthMetadataPath, 'Actions/Auth/OAuthMetadataAction')
+route.get(openidMetadataPath, 'Actions/Auth/OpenIdConfigurationAction')
+route.get(jwksPath, 'Actions/Auth/JwksAction')
 if (oauthProvider?.dynamicRegistration) {
   route.post(new URL(oauthProvider.dynamicRegistration.endpoint).pathname, async (request) => {
     try { return await handleDynamicOAuthRegistration(oauthProvider, await readJsonBody(request, 16_384)) }
@@ -105,6 +111,9 @@ route.post('/generate-two-factor-secret', 'Actions/Auth/GenerateTwoFactorSecretA
 route.post('/enable-two-factor', 'Actions/Auth/EnableTwoFactorAction').middleware('auth').rateLimit(10, 'minute')
 route.post('/disable-two-factor', 'Actions/Auth/DisableTwoFactorAction').middleware('auth').rateLimit(10, 'minute')
 route.post('/verify-two-factor-login', 'Actions/Auth/VerifyTwoFactorLoginAction').rateLimit(10, 'minute')
+// Status for a settings page, and new recovery codes behind a fresh factor.
+route.get('/two-factor', 'Actions/Auth/TwoFactorStatusAction').middleware('auth')
+route.post('/two-factor/recovery-codes', 'Actions/Auth/RegenerateTwoFactorRecoveryCodesAction').middleware('auth').rateLimit(5, 'minute')
 
 route.group({ prefix: '/auth' }, () => {
   route.post('/refresh', 'Actions/Auth/RefreshTokenAction').rateLimit(10, 'minute')
@@ -133,7 +142,25 @@ route.group({ middleware: 'auth' }, () => {
   // Sign out everywhere: revoke every access/refresh token AND destroy
   // every session for the authenticated user (stacksjs/stacks#1957).
   route.post('/logout-all', 'Actions/Auth/LogoutAllAction')
+
+  // Account settings: the signed-in person's own name, password, email
+  // address, sessions and connected provider accounts. A scoped token is
+  // refused by each action; changes are filed in the activity feed.
+  route.patch('/me', 'Actions/Account/UpdateProfileAction').rateLimit(20, 'minute')
+  route.put('/me/password', 'Actions/Account/UpdatePasswordAction').rateLimit(5, 'minute')
+  route.post('/me/email', 'Actions/Account/RequestEmailChangeAction').rateLimit(3, 'minute')
+  route.get('/me/sessions', 'Actions/Account/ListSessionsAction').rateLimit(60, 'minute')
+  route.delete('/me/sessions/{id}', 'Actions/Account/RevokeSessionAction').rateLimit(30, 'minute')
+  route.get('/me/social-accounts', 'Actions/Account/ListSocialAccountsAction').rateLimit(60, 'minute')
+  route.delete('/me/social-accounts/{id}', 'Actions/Account/UnlinkSocialAccountAction').rateLimit(10, 'minute')
+  // The signed-in person's teams, their role in each and which is current:
+  // the team switcher's list. Switching is POST /api/teams/{id}/switch.
+  route.get('/me/teams', 'Actions/Teams/ListTeamsAction').rateLimit(60, 'minute')
 })
+
+// The link sent to a new email address (POST /me/email). Opened in a mail
+// client's browser, which may not be signed in: the token names the account.
+route.get('/email/change/{token}', 'Actions/Account/ConfirmEmailChangeAction').name('email.change').rateLimit(10, 'minute')
 
 // Password Reset. `/forgot` triggers a mailer hop so it's the most
 // abuse-prone — keep that tighter than the verification endpoints.
@@ -149,5 +176,11 @@ route.post('/auth/passkeys/authentication/options', 'Actions/Auth/PasskeyAuthent
 route.post('/auth/passkeys/authentication', 'Actions/Auth/PasskeyAuthenticationAction').skipCsrf().rateLimit(10, 'minute')
 route.post('/auth/passkeys/registration/options', 'Actions/Auth/PasskeyRegistrationOptionsAction').middleware('auth').rateLimit(5, 'minute')
 route.post('/auth/passkeys/registration', 'Actions/Auth/PasskeyRegistrationAction').middleware('auth').rateLimit(5, 'minute')
+route.post('/auth/passkeys/confirmation/options', 'Actions/Auth/PasskeyConfirmationOptionsAction').middleware('auth').rateLimit(10, 'minute')
 route.get('/auth/passkeys', 'Actions/Auth/PasskeyIndexAction').middleware('auth')
+route.patch('/auth/passkeys/{id}', 'Actions/Auth/PasskeyUpdateAction').middleware('auth').rateLimit(20, 'minute')
 route.delete('/auth/passkeys/{id}', 'Actions/Auth/PasskeyDestroyAction').middleware('auth').rateLimit(10, 'minute')
+
+// Impersonation (support-view) status and termination endpoints for `<ImpersonationBanner />`.
+route.get('/api/auth/impersonation/status', 'Actions/Auth/ImpersonationStatusAction').middleware('auth')
+route.post('/api/auth/impersonation/stop', 'Actions/Auth/StopImpersonationAction').middleware('auth').rateLimit(10, 'minute')

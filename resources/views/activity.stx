@@ -87,7 +87,7 @@ export const errorStateText = workspaceErrorStateText
         </Card>
       </section>
 
-      <section class="rounded-panel overflow-hidden bg-panel border border-line shadow-sm" aria-label="{{ activityText.jobs }}">
+      <section class="overflow-hidden bg-panel border border-line rounded-panel shadow-sm" aria-label="{{ activityText.jobs }}">
         <div class="px-4 py-3 border-b border-line">
           <strong class="font-semibold text-ink text-sm">{{ activityText.jobs }}</strong>
           <p class="m-0 mt-0.5 text-muted text-xs" data-activity-scheduler :text="schedulerText()">{{ activityText.loading }}</p>

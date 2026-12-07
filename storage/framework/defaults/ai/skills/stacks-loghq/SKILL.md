@@ -1,6 +1,7 @@
 ---
 name: stacks-loghq
-description: Use when configuring, connecting, or querying LogHQ structured log aggregation in a Stacks application. Covers config/services.ts, config/logging.ts, createLogHqTransport, buddy hq:connect loghq, dashboard log views, and LogHQ analytics/archive endpoints.
+description: Use for LogHQ structured log aggregation - buddy hq:connect loghq, createLogHqTransport, dashboard logs, archive APIs. Covers config/logging.ts and config/services.ts.
+disable-model-invocation: true
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -36,6 +37,8 @@ const loghq = {
   key: services.loghq.key,
   baseUrl: services.loghq.url,
   project: env.LOGHQ_PROJECT || env.APP_NAME,
+  // Optional: the channel of every entry that names none (a `struct` event names its own).
+  channel: 'checkout',
   level: 'info',
   environments: REMOTE_TELEMETRY_ENVIRONMENTS,
 } satisfies LogHqLoggingOptions

@@ -1,6 +1,8 @@
 import { Action } from '@stacksjs/actions/runtime'
 import { verifyHash } from '@stacksjs/security'
 import { PasskeyError, removePasskey } from '@stacksjs/auth'
+import { dispatch } from '@stacksjs/events'
+import { logActivity } from '@stacksjs/orm'
 import { passkeyParty, passkeyFailure, passkeyJSON } from './passkey-config'
 import { hasFullAccountAccess } from './token-request'
 
@@ -31,7 +33,15 @@ export default new Action({
         if (wrongPassword && error instanceof PasskeyError)
           return Response.json({ error: 'The password is not right.' }, { status: 422, headers: { 'Cache-Control': 'no-store' } })
         throw error
-      }).then(removed => removed instanceof Response ? removed : removed ? passkeyJSON({ ok: true }) : new Response(null, { status: 404 }))
+      }).then(async (removed) => {
+        if (removed instanceof Response)
+          return removed
+        if (!removed)
+          return new Response(null, { status: 404 })
+        await logActivity({ type: 'account.passkey_removed', description: 'Removed a passkey', subject: { type: 'User', id: Number(user.id) } })
+        dispatch('user:passkey-removed', { id: Number(user.id), email: String(user.email) })
+        return passkeyJSON({ ok: true })
+      })
     }
     catch (error) { return passkeyFailure(error) }
   },

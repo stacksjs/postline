@@ -1,6 +1,6 @@
 ---
 name: stacks-logging
-description: Use when implementing logging in Stacks - the log facade (info, error, warn, debug, success), dump/dd debugging, timing functions, file-based logging, or log configuration. Covers @stacksjs/logging and config/logging.ts.
+description: Use for logging - log facade (info/warn/error/debug/success), dump/dd, timing, and file logs. Covers @stacksjs/logging and config/logging.ts.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -63,7 +63,13 @@ fallbacks come from the logger/config. Daily files (`stacks-YYYY-MM-DD.log`)
 are kept for `retentionDays` in config/logging.ts (default 14, `0` keeps every
 file, LOG_RETENTION_DAYS overrides it); older ones are deleted when the logger
 starts and once a day after, and `stacks.log` and other files there are left
-alone. `pruneDailyLogs(directory, days)` runs the same pass on demand. The Log model does not automatically make
+alone. `pruneDailyLogs(directory, days)` runs the same pass on demand.
+`auditRetentionDays`, `activityRetentionDays` and `requestRetentionDays`
+(AUDIT_, ACTIVITY_ and REQUEST_RETENTION_DAYS) are row retention for the audit
+tables, `activities` and `requests`: unset, 0 (keep every row) or the
+compliance profile's minimum, resolved by `resolveProfileRetentionDays` in
+`@stacksjs/logging/retention`. `audit/prune` and `gdpr/prune` apply them
+daily. The Log model does not automatically make
 every log call a database insert. normalizeError/normalizeContext retain embedded
 Error detail and bound cause traversal; they are not secret redaction policies.
 
