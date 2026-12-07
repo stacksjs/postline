@@ -42,6 +42,10 @@ function positionTooltip(trigger: HTMLElement, panel: HTMLElement): void {
   panel.style.top = `${Math.round(top)}px`
 }
 
+function tooltipText(trigger: HTMLElement): string {
+  return (trigger.getAttribute('data-tooltip') ?? '').trim() || (trigger.getAttribute('aria-label') ?? '').trim()
+}
+
 export function bindWorkspaceTooltips(panel: HTMLElement | null | undefined): () => void {
   if (!panel) return () => {}
   const doc = panel.ownerDocument
@@ -70,7 +74,7 @@ export function bindWorkspaceTooltips(panel: HTMLElement | null | undefined): ()
       if (activeTrigger === trigger) hide()
       return
     }
-    const text = (trigger.getAttribute('data-tooltip') ?? '').trim()
+    const text = tooltipText(trigger)
     if (!text) {
       if (activeTrigger === trigger) hide()
       return
@@ -95,7 +99,7 @@ export function bindWorkspaceTooltips(panel: HTMLElement | null | undefined): ()
     observer?.disconnect()
     observer = new MutationObserver(() => {
       if (activeTrigger !== trigger) return
-      const updated = (trigger.getAttribute('data-tooltip') ?? '').trim()
+      const updated = tooltipText(trigger)
       if (!updated || trigger.matches(':disabled, [aria-disabled="true"]')) {
         hide()
         return
@@ -103,7 +107,7 @@ export function bindWorkspaceTooltips(panel: HTMLElement | null | undefined): ()
       panel!.textContent = updated
       positionTooltip(trigger, panel!)
     })
-    observer.observe(trigger, { attributes: true, attributeFilter: ['data-tooltip', 'disabled', 'aria-disabled'] })
+    observer.observe(trigger, { attributes: true, attributeFilter: ['data-tooltip', 'aria-label', 'disabled', 'aria-disabled'] })
   }
 
   function findTrigger(target: EventTarget | null): HTMLElement | null {

@@ -1,9 +1,14 @@
 <script server cache>
-import { workspaceCommandsText, workspaceLocale } from '../../app/Support/Localization/workspace'
+import { workspaceCommandsText, workspaceLocale, workspaceText } from '../../app/Support/Localization/workspace'
 
 export const language = workspaceLocale
 export const commandText = workspaceCommandsText
 export const compact = $bool($props.compact)
+export const deferredCopy = {
+  loading: workspaceText('workspace.deferred.loading'),
+  failed: workspaceText('workspace.deferred.failed'),
+  retry: workspaceText('workspace.deferred.retry'),
+}
 export const commandModeText = {
   title: commandText.title,
   label: commandText.label,
@@ -13,15 +18,18 @@ export const commandModeText = {
 </script>
 
 <script client>
+import { bindWorkspaceDeferredFragments } from '../functions/workspace-deferred'
 import { bindWorkspaceTooltips } from '../functions/workspace-tooltip'
 
 const modeText = {{ commandModeText }}
+const deferredText = {{ deferredCopy }}
 const tooltipPanel = useRef<HTMLElement>('tooltipPanel')
 const commandDialog = useRef<HTMLDialogElement>('commandDialog')
 const commandHeading = useRef<HTMLHeadingElement>('commandHeading')
 const commandSearch = useRef<HTMLInputElement>('commandSearch')
 const commandResults = useRef('commandResults')
 let unbindTooltips: (() => void) | undefined
+let unbindDeferred: (() => void) | undefined
 const open = state(false)
 const sheet = state(false)
 const query = state('')
@@ -51,7 +59,8 @@ function showCommands(showSheet = false) {
   focusCommandSearch()
 }
 
-function focusCommandSearch(fragment?: HTMLElement) {
+function focusCommandSearch(event?: HTMLElement | Event) {
+  const fragment = event instanceof CustomEvent ? event.detail as HTMLElement | undefined : event instanceof HTMLElement ? event : undefined
   const dialog = commandDialog.current
   if (!dialog?.open || sheet()) return
   if (fragment) {
@@ -131,18 +140,21 @@ useEventListener('keydown', handleShortcut)
 
 onMount(() => {
   unbindTooltips = bindWorkspaceTooltips(tooltipPanel.current)
+  unbindDeferred = bindWorkspaceDeferredFragments(tooltipPanel.current, deferredText)
 })
 
 onDestroy(() => {
   unbindTooltips?.()
   unbindTooltips = undefined
+  unbindDeferred?.()
+  unbindDeferred = undefined
 })
 </script>
 
 <template>
   <div class="contents" lang="{{ language }}">
     <button type="button" class="workspace-toolbar-button {{ compact ? 'hover:bg-surface-hover text-fg-strong p-0 size-9 lg:size-8' : 'bg-surface-sunken hover:bg-surface-sunken-hover text-fg gap-1.5 px-3 py-1.5 min-h-11 text-sm sm:min-h-9' }}"
-      aria-label="{{ commandText.open }}" aria-describedby="postline-tooltip" data-tooltip="{{ commandText.tooltip }}" data-tooltip-position="bottom" aria-controls="workspace-commands" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K"
+      aria-label="{{ commandText.open }}" aria-describedby="postline-tooltip" data-tooltip="{{ commandText.tooltip }}" aria-controls="workspace-commands" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K"
       aria-expanded="false" :aria-expanded="open() ? 'true' : 'false'" data-command-ignore @click="showCommands()">
       <span class="size-4 i-hugeicons-search-01" aria-hidden="true"></span>
       @if(!compact)
@@ -163,17 +175,17 @@ onDestroy(() => {
       <div class="grid gap-3 p-4">
         <header class="flex gap-3 items-center justify-between">
           <h2 class="m-0 font-semibold text-base" id="workspace-commands-title" ref="commandHeading" tabindex="-1" autofocus :text="sheet() ? modeText.shortcutsTitle : modeText.title">{{ commandText.title }}</h2>
-          <div class="flex gap-2 items-center">
-            <button type="button" class="px-2.5 py-1.5 min-h-9 text-fg-strong text-xs hover:bg-surface-hover workspace-toolbar-button" data-command-mode @click="sheet.set(!sheet())">
-              <span :text="sheet() ? modeText.label : modeText.shortcuts">{{ commandText.shortcuts }}</span>
-            </button>
-            <button type="button" class="p-0 size-9 text-fg bg-surface-sunken hover:bg-surface-sunken-hover workspace-toolbar-button" aria-label="{{ commandText.close }}" aria-describedby="postline-tooltip" data-tooltip="{{ commandText.close }}" data-tooltip-position="bottom" data-command-close @click="closeCommands">
-              <span class="size-5 i-hugeicons-cancel-01" aria-hidden="true"></span>
-            </button>
-          </div>
         </header>
         <WorkspaceDeferredContent name="workspace-command-panel" :active="open()" @loaded="focusCommandSearch($event)">
           <div class="grid gap-3">
+            <div class="flex gap-2 items-center justify-end -mt-10">
+              <button type="button" class="px-2.5 py-1.5 min-h-9 text-fg-strong text-xs hover:bg-surface-hover workspace-toolbar-button" data-command-mode @click="sheet.set(!sheet())">
+                <span :text="sheet() ? modeText.label : modeText.shortcuts">{{ commandText.shortcuts }}</span>
+              </button>
+              <button type="button" class="p-0 size-9 text-fg bg-surface-sunken hover:bg-surface-sunken-hover workspace-toolbar-button" aria-label="{{ commandText.close }}" aria-describedby="postline-tooltip" data-tooltip data-command-close @click="closeCommands">
+                <span class="size-5 i-hugeicons-cancel-01" aria-hidden="true"></span>
+              </button>
+            </div>
             <div class="grid gap-2" x-cloak x-show="!sheet()">
               <input
                 class="px-3 h-11 w-full text-sm bg-bg border border-field-line rounded-xl"

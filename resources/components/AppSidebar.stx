@@ -1,17 +1,13 @@
 <script server>
-import { unreadText, workspaceLocale, workspaceNavigation, workspaceRoutePath, workspaceShellText, workspaceText } from '../../app/Support/Localization/workspace'
+import { workspaceLocale, workspaceNavigation, workspaceRoutePath, workspaceShellText } from '../../app/Support/Localization/workspace'
 
 const shellText = workspaceShellText
 export const language = workspaceLocale
-export const sidebarUnread = unreadText
 
 const currentPath = workspaceRoutePath(typeof requestContext === 'undefined' ? '/' : requestContext.url())
 const links = workspaceNavigation.map(link => ({
   ...link,
   settingsLink: workspaceRoutePath(link.href) === '/settings',
-  tooltip: link.href === '/settings' ? shellText.openSettings : link.shortcut
-    ? workspaceText('workspace.shell.openView', { view: link.label, shortcut: link.shortcut })
-    : link.label,
   active: currentPath === link.href,
 }))
 const primaryLinks = links.filter(link => link.primary)
@@ -20,83 +16,8 @@ const mobileLinks = links.filter(link => link.mobile)
 const moreLinks = links.filter(link => !link.mobile)
 </script>
 
-<script client>
-import type { CraftBridgeAPI } from 'craft-native'
-
-type SidebarWindow = CraftBridgeAPI['window'] & {
-  setWebSidebarCollapsed?: (collapsed: boolean) => Promise<void>
-}
-
-const copy = {{ sidebarUnread }}
-const collapsed = useReactiveProp('collapsed', false)
-const desktop = useNativeDesktop()
-const nativeWindow = state<SidebarWindow | undefined>(undefined)
-const moreDialog = useRef('moreDialog')
-const moreOpen = state(false)
-const morePath = state(useRoute().path.replace(/\/$/, ''))
-const desktopWidth = useMediaQuery('(min-width: 1024px)')
-
-const bootstrap = workspaceBootstrapQuery()
-const unread = derived(() => bootstrap.data()?.unread ?? { inbox: 0, listening: 0 })
-
-desktop.onReady(host => nativeWindow.set(host.window as SidebarWindow))
-effect(() => {
-  const value = collapsed()
-  void nativeWindow()?.setWebSidebarCollapsed?.(value).catch(() => {})
-})
-
-function refreshUnread() {
-  void bootstrap.load()
-}
-
-function unreadFor(href: string): number {
-  return href === '/inbox' ? unread().inbox : unread().listening
-}
-
-function unreadLabel(href: string): string {
-  const count = unreadFor(href)
-  const kind = href === '/inbox' ? 'inbox' : 'listening'
-  const form = count === 1 ? 'One' : 'Other'
-  return copy[kind + form].replace('{count}', String(count))
-}
-
-function unreadBadge(href: string): string {
-  const count = unreadFor(href)
-  return count > 99 ? '99+' : String(count)
-}
-
-onMount(refreshUnread)
-useEventListener('stx:load', refreshUnread)
-useInterval(refreshUnread, 60_000, { whileVisible: true })
-
-function syncMorePath() {
-  morePath.set(useRoute().path.replace(/\/$/, ''))
-}
-
-useEventListener('stx:navigate', syncMorePath)
-useEventListener('popstate', syncMorePath)
-
-function showMore() {
-  moreDialog.current?.showModal()
-  moreOpen.set(Boolean(moreDialog.current?.open))
-}
-
-function closeMore() {
-  moreDialog.current?.close()
-}
-
-function dismissOutside(event: MouseEvent) {
-  if (event.target === moreDialog.current) closeMore()
-}
-
-effect(() => {
-  if (desktopWidth() && moreOpen()) closeMore()
-})
-</script>
-
-<template>
-  <div class="contents" lang="{{ language }}">
-  <nav class="grid lg:hidden bottom-0 fixed inset-x-0 z-50 grid-cols-4 items-center px-2 bg-panel border-line border-t" aria-label="{{ shellText.primaryNavigation }}" data-postline-mobile-nav>
+<div class="contents">
+  <nav aria-label="{{ shellText.primaryNavigation }}" data-postline-mobile-nav>
     @foreach (mobileLinks as link)
       <a
         href="{{ link.href }}"
@@ -107,12 +28,12 @@ effect(() => {
         <span class="h-5 w-5 {{ link.icon }}" aria-hidden="true"></span>
         <span>{{ link.mobileLabel }}</span>
         @if(link.href === '/inbox')
-          <span class="absolute right-1 top-0.5 px-1 min-w-4 font-semibold text-center text-on-accent text-xs bg-accent rounded-full" x-cloak x-show="unreadFor('/inbox') > 0" :text="unreadBadge('/inbox')" aria-hidden="true"></span>
+          <span class="ws-mbadge" x-cloak x-show="unreadFor('/inbox') > 0" :text="unreadBadge('/inbox')" aria-hidden="true"></span>
           <span class="sr-only" x-show="unreadFor('/inbox') > 0" :text="unreadLabel('/inbox')"></span>
         @endif
       </a>
     @endforeach
-    <button type="button" class="gap-1 p-0 h-12 w-full text-fg-strong text-xs hover:bg-surface-hover workspace-toolbar-button" aria-controls="workspace-more" aria-haspopup="dialog" aria-expanded="false" :aria-expanded="moreOpen() ? 'true' : 'false'" @click="showMore">
+    <button type="button" class="workspace-toolbar-button ws-mnav-more" aria-controls="workspace-more" aria-haspopup="dialog" aria-expanded="false" :aria-expanded="moreOpen() ? 'true' : 'false'" @click="showMore">
       <span class="grid content-center gap-0.5 justify-items-center">
         <span class="size-5 i-hugeicons-more-horizontal" aria-hidden="true"></span>
         <span>{{ shellText.more }}</span>
@@ -120,40 +41,44 @@ effect(() => {
     </button>
   </nav>
 
-  <dialog id="workspace-more" ref="moreDialog" class="p-0 text-ink bg-panel border border-line rounded-t-2xl shadow-xl" aria-labelledby="workspace-more-title" data-postline-mobile-menu @close="moreOpen.set(false)" @click="dismissOutside($event)">
+  <dialog id="workspace-more" ref="moreDialog" aria-labelledby="workspace-more-title" data-postline-mobile-menu @close="moreOpen.set(false)" @click="dismissOutside($event)">
     <div class="p-4">
       <header class="flex gap-3 items-center justify-between mb-2">
-        <h2 id="workspace-more-title" class="m-0 font-semibold text-base">{{ shellText.moreViews }}</h2>
-        <button type="button" class="gap-1.5 px-3 py-1.5 min-h-11 text-fg text-sm bg-surface-sunken hover:bg-surface-sunken-hover workspace-toolbar-button" aria-label="{{ shellText.closeMenu }}" autofocus @click="closeMore">{{ shellText.closeMenu }}</button>
+        <h2 id="workspace-more-title" class="m-0 font-semibold text-base" tabindex="-1" autofocus>{{ shellText.moreViews }}</h2>
       </header>
       <WorkspaceDeferredContent name="workspace-more-links" :active="moreOpen()">
-        <nav class="grid gap-1.5 grid-cols-2" aria-label="{{ shellText.moreViews }}" data-mobile-more-links>
-          @foreach (moreLinks as link)
-            <a
-              href="{{ link.href }}"
-              class="workspace-more-link"
-              data-stx-link
-              @if(link.active)aria-current="page"@endif
-              :aria-current="morePath() === '{{ link.href }}' ? 'page' : 'false'"
-              @click="closeMore"
-              @if(link.settingsLink)
-                data-no-router
-              @endif
-            >
-              <span class="shrink-0 h-5 w-5 {{ link.icon }}" aria-hidden="true"></span>
-              <span class="workspace-nav-label">{{ link.label }}</span>
-              @if(link.href === '/listening')
-                <span class="text-on-accent bg-accent workspace-unread-badge" x-cloak x-show="unreadFor('/listening') > 0" :text="unreadBadge('/listening')" aria-hidden="true"></span>
-                <span class="sr-only" x-show="unreadFor('/listening') > 0" :text="unreadLabel('/listening')"></span>
-              @endif
-            </a>
-          @endforeach
-        </nav>
+        <div class="grid gap-2">
+          <div class="flex justify-end -mt-10">
+            <button type="button" class="gap-1.5 px-3 py-1.5 min-h-11 text-fg text-sm bg-surface-sunken hover:bg-surface-sunken-hover workspace-toolbar-button" aria-label="{{ shellText.closeMenu }}" @click="closeMore">{{ shellText.closeMenu }}</button>
+          </div>
+          <nav class="grid gap-1.5 grid-cols-2" aria-label="{{ shellText.moreViews }}" data-mobile-more-links>
+            @foreach (moreLinks as link)
+              <a
+                href="{{ link.href }}"
+                class="workspace-more-link"
+                data-stx-link
+                @if(link.active)aria-current="page"@endif
+                :aria-current="morePath() === '{{ link.href }}' ? 'page' : 'false'"
+                @click="closeMore"
+                @if(link.settingsLink)
+                  data-no-router
+                @endif
+              >
+                <span class="shrink-0 h-5 w-5 {{ link.icon }}" aria-hidden="true"></span>
+                <span class="workspace-nav-label">{{ link.label }}</span>
+                @if(link.href === '/listening')
+                  <span class="text-on-accent bg-accent workspace-unread-badge" x-cloak x-show="unreadFor('/listening') > 0" :text="unreadBadge('/listening')" aria-hidden="true"></span>
+                  <span class="sr-only" x-show="unreadFor('/listening') > 0" :text="unreadLabel('/listening')"></span>
+                @endif
+              </a>
+            @endforeach
+          </nav>
+        </div>
       </WorkspaceDeferredContent>
     </div>
   </dialog>
 
-  <aside id="workspace-sidebar" class="hidden lg:flex overflow-hidden flex-col min-h-0 min-w-0 select-none" aria-label="Postline" :aria-hidden="collapsed()" data-postline-sidebar data-craft-drag>
+  <aside id="workspace-sidebar" aria-label="Postline" :aria-hidden="collapsed()" data-postline-sidebar data-craft-drag>
     <div class="shrink-0" data-sidebar-window-inset></div>
     <nav class="flex overflow-y-auto flex-1 flex-col gap-3 pb-2.5 px-2.5 min-h-0" aria-label="{{ shellText.primaryNavigation }}" data-stx-nav data-testid="postline-nav">
       <a
@@ -175,7 +100,6 @@ effect(() => {
             class="min-h-10 workspace-sidebar-link"
             data-stx-link
             data-craft-no-drag
-            title="{{ link.tooltip }}"
             aria-keyshortcuts="{{ link.shortcut }}"
             @if(link.active)aria-current="page"@endif
           >
@@ -200,7 +124,6 @@ effect(() => {
             data-stx-link
             data-sidebar-utility
             data-craft-no-drag
-            title="{{ link.tooltip }}"
             @if(link.active)aria-current="page"@endif
             @if(link.settingsLink)
               data-no-router
@@ -219,5 +142,4 @@ effect(() => {
       </div>
     </nav>
   </aside>
-  </div>
-</template>
+</div>

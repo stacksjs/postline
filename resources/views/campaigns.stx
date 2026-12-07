@@ -667,7 +667,8 @@ export const errorStateText = workspaceErrorStateText
       return active instanceof HTMLElement && page?.contains(active) ? active : undefined
     }
 
-    function focusFormPanel(mode: 'campaign' | 'post', fragment?: HTMLElement) {
+    function focusFormPanel(mode: 'campaign' | 'post', event?: HTMLElement | Event) {
+      const fragment = event instanceof CustomEvent ? event.detail as HTMLElement | undefined : event instanceof HTMLElement ? event : undefined
       if (panelMode() !== mode) return
       const postTarget = queuedPostId() ? queuedPostLink.current : postTitleInput.current
       const target = mode === 'campaign' ? campaignNameInput.current : postTarget

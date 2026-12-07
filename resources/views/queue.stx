@@ -28,7 +28,9 @@ export const errorStateText = workspaceErrorStateText
   <section class="grid gap-5" data-postline-page="queue" data-testid="queue-page" lang="{{ queueLocale }}">
     <WorkspacePageHeader titleKey="workspace.pages.queue.title">
       <div class="flex flex-wrap gap-2 items-center">
-        <SegmentedControl label="{{ queueText.view }}" size="sm" :show="!activeSearch()" :value="view()" :options="queueViews()" @change="setView" />
+        <div class="ws-seg" role="group" data-stx-segmented-control aria-label="{{ queueText.view }}" x-show="!activeSearch()">
+          <button type="button" class="ws-seg-btn" x-for="opt in queueViews()" :key="opt.value" :aria-label="opt.label" :aria-pressed="view() === opt.value ? 'true' : 'false'" @click="setView(opt.value)" :text="opt.label"></button>
+        </div>
         <a href="/composer" data-stx-link class="inline-flex gap-2 items-center justify-center px-4 h-9 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl transition-colors">
           <span class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></span>
           <span>{{ queueText.newPost }}</span>
@@ -73,35 +75,35 @@ export const errorStateText = workspaceErrorStateText
     <form class="flex flex-wrap gap-2 items-center" role="search" aria-label="{{ queueText.posts }}" @submit.prevent="searchPosts">
       <label class="sr-only" for="queue-search">{{ queueText.searchField }}</label>
       <input class="px-3 h-9 w-full sm:max-w-xs text-ink text-ui bg-panel border border-field-line rounded-lg" id="queue-search" ref="searchField" type="search" placeholder="{{ queueText.searchPlaceholder }}" maxlength="200" x-model="searchText">
-      <WorkspaceActionButton variant="toolbar-primary" className="{{ queueActionClass }} min-h-9" type="submit">{{ queueText.search }}</WorkspaceActionButton>
-      <WorkspaceActionButton variant="toolbar" className="{{ queueActionClass }} min-h-9" :show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</WorkspaceActionButton>
+      <button type="submit" class="min-h-9 workspace-toolbar-primary ws-btn-sm">{{ queueText.search }}</button>
+      <button type="button" class="min-h-9 workspace-toolbar-ghost ws-btn-sm" x-cloak x-show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</button>
     </form>
 
     {{-- x-cloak on both views: neither paints before the stored choice is
         read, so a queue left on Calendar no longer flashes the list first. --}}
-    <section class="bg-panel border border-line rounded-2xl shadow-sm" x-cloak x-show="listVisible()">
+    <section class="ws-panel" x-cloak x-show="listVisible()">
       <header class="flex flex-wrap gap-3 items-center justify-between p-2.5 border-b border-line">
-        <TabList label="{{ queueText.tablist }}" variant="none" className="flex flex-wrap gap-1" :show="!activeSearch()" :value="tab()" @change="setTab">
+        <div class="flex flex-wrap gap-1" role="tablist" aria-label="{{ queueText.tablist }}" x-show="!activeSearch()" @keydown="moveQueueTab($event)">
           @foreach (queueTabs as entry)
-            <Tab variant="none" className="queue-tab-button" controls="queue-results" id="queue-tab-{{ entry.id }}" value="{{ entry.id }}" @if(entry.id === 'attention'):data-tone="tabCounts().attention ? 'danger' : ''"@endif data-queue-tab>
+            <button type="button" role="tab" aria-controls="queue-results" id="queue-tab-{{ entry.id }}" :aria-selected="tab() === '{{ entry.id }}' ? 'true' : 'false'" :tabindex="tab() === '{{ entry.id }}' ? 0 : -1" @if(entry.id === 'attention'):data-tone="tabCounts().attention ? 'danger' : ''"@endif data-queue-tab @click="setTab('{{ entry.id }}')">
               <span>{{ entry.label }}</span>
               <span class="px-1.5 min-w-8 tabular-nums text-center text-xs rounded-full" data-queue-tab-count :text="tabCounts()['{{ entry.id }}']"></span>
-            </Tab>
+            </button>
           @endforeach
-        </TabList>
+        </div>
         <h2 class="m-0 px-1 font-semibold text-ui" x-show="activeSearch()">{{ queueText.searchResults }}</h2>
         <div class="flex gap-2 items-center">
           <span class="pr-1 min-w-24 text-muted text-xs" aria-live="polite" :text="metaText()">{{ queueText.loading }}</span>
           <span :class="{ 'invisible': !hasSelectableRows() && !selectionOpen() }">
-            <WorkspaceActionButton variant="toolbar-secondary" className="{{ queueRowActionClass }} min-h-8" aria-pressed="false" :aria-pressed="selectionOpen() ? 'true' : 'false'" :disabled="queueChanging() || (!hasSelectableRows() && !selectionOpen())" @click="toggleSelection">{{ queueText.selectPosts }}</WorkspaceActionButton>
+            <button type="button" class="min-h-8 workspace-toolbar-secondary ws-btn-xs" aria-pressed="false" :aria-pressed="selectionOpen() ? 'true' : 'false'" :disabled="queueChanging() || (!hasSelectableRows() && !selectionOpen())" @click="toggleSelection">{{ queueText.selectPosts }}</button>
           </span>
         </div>
       </header>
-      <div class="flex flex-wrap gap-2 items-end p-3 border-b border-line" x-show="selectionOpen()">
-        <span class="self-center font-semibold text-muted text-xs" role="status" :text="queueWords.t('selectedCount', { count: selectedPosts().length })"></span>
-        <div class="contents" x-show="hasScheduledRows()">
-          <WorkspaceDeferredContent name="queue-selection-schedule" :active="selectionOpen() && hasScheduledRows()">
-            <div class="flex flex-wrap gap-2 items-end" data-queue-selection-schedule>
+      <div x-cloak x-show="selectionOpen()">
+        <WorkspaceDeferredContent name="queue-selection-schedule" :active="selectionOpen()">
+          <div class="flex flex-wrap gap-2 items-end p-3 border-b border-line">
+            <span class="self-center font-semibold text-muted text-xs" role="status" :text="queueWords.t('selectedCount', { count: selectedPosts().length })"></span>
+            <div class="flex flex-wrap gap-2 items-end" x-show="hasScheduledRows()" data-queue-selection-schedule>
               <WorkspaceActionButton variant="toolbar-primary" className="{{ queueActionClass }} min-h-9" disabled="true" :disabled="!canReschedule() || queueChanging()" @click="rescheduleSelection({ days: 7 })">
                 {{ queueText.moveWeek }}
               </WorkspaceActionButton>
@@ -112,14 +114,14 @@ export const errorStateText = workspaceErrorStateText
                 </WorkspaceActionButton>
               </form>
             </div>
-          </WorkspaceDeferredContent>
-        </div>
-        <WorkspaceActionButton variant="toolbar-danger" className="{{ queueActionClass }} min-h-9" :disabled="!selectedPosts().length || queueChanging()" @click="deleteSelected">
-          {{ queueText.deleteSelected }}
-        </WorkspaceActionButton>
-        <WorkspaceActionButton variant="toolbar" className="{{ queueActionClass }} min-h-9" :disabled="!selectedPosts().length || queueChanging()" @click="clearSelection">
-          {{ queueText.clearSelection }}
-        </WorkspaceActionButton>
+            <WorkspaceActionButton variant="toolbar-danger" className="{{ queueActionClass }} min-h-9" :disabled="!selectedPosts().length || queueChanging()" @click="deleteSelected">
+              {{ queueText.deleteSelected }}
+            </WorkspaceActionButton>
+            <WorkspaceActionButton variant="toolbar" className="{{ queueActionClass }} min-h-9" :disabled="!selectedPosts().length || queueChanging()" @click="clearSelection">
+              {{ queueText.clearSelection }}
+            </WorkspaceActionButton>
+          </div>
+        </WorkspaceDeferredContent>
       </div>
       <div class="grid gap-2.5 p-3" id="queue-results" ref="queueResults" tabindex="-1" :role="activeSearch() ? 'region' : 'tabpanel'" :aria-label="activeSearch() ? queueCopy.matchingPosts : null" :aria-labelledby="activeSearch() ? null : 'queue-tab-' + tab()">
         <WorkspaceListSkeleton :show="!loaded() && !loadError()" label="{{ queueText.loadingPosts }}" />
@@ -597,9 +599,25 @@ export const errorStateText = workspaceErrorStateText
     // attention" and nowhere else, so it cannot hide among the published.
     type QueueTab = 'scheduled' | 'drafts' | 'published' | 'attention'
     const tab = useLocalStorage('postline.queue.tab', 'scheduled')
+    const queueTabOrder: QueueTab[] = ['scheduled', 'drafts', 'published', 'attention']
     const setTab = (next: QueueTab) => {
       if (next !== tab()) closeSelection()
       tab.set(next)
+    }
+    const moveQueueTab = (event: KeyboardEvent) => {
+      const index = queueTabOrder.indexOf(tab() as QueueTab)
+      if (index < 0) return
+      let nextIndex = -1
+      if (event.key === 'ArrowRight') nextIndex = (index + 1) % queueTabOrder.length
+      else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + queueTabOrder.length) % queueTabOrder.length
+      else if (event.key === 'Home') nextIndex = 0
+      else if (event.key === 'End') nextIndex = queueTabOrder.length - 1
+      if (nextIndex < 0) return
+      event.preventDefault()
+      const next = queueTabOrder[nextIndex]!
+      setTab(next)
+      const list = event.currentTarget as HTMLElement | null
+      list?.querySelector<HTMLElement>(`#queue-tab-${next}`)?.focus()
     }
 
     const inTab = (row: QueueRow, which: string): boolean => {

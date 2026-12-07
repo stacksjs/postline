@@ -17,13 +17,16 @@ export const errorStateText = workspaceErrorStateText
     <WorkspacePageHeader titleKey="workspace.pages.timeline.title" descriptionKey="workspace.pages.timeline.description">
       <div class="grid sm:flex gap-2 grid-cols-2 items-center">
         <a class="inline-flex items-center justify-center px-4 h-9 font-semibold text-ink text-sm bg-panel hover:bg-hover border border-line rounded-xl shadow-sm transition-colors" href="/composer" data-stx-link>{{ timelineText.compose }}</a>
-        <Button size="sm" leftIcon="<span class='i-hugeicons-refresh' aria-hidden='true'></span>" data-timeline-refresh :loading="busy()" :label="refreshLabel()" @click="refreshManual">{{ timelineText.refresh }}</Button>
+        <button type="button" class="gap-1.5 px-3 py-1.5 text-sm workspace-toolbar-button workspace-toolbar-primary" data-timeline-refresh :disabled="busy()" :aria-busy="busy() ? 'true' : null" @click="refreshManual">
+          <span class="size-4 i-hugeicons-refresh" aria-hidden="true"></span>
+          <span :text="refreshLabel()">{{ timelineText.refresh }}</span>
+        </button>
       </div>
     </WorkspacePageHeader>
 
     <div class="grid gap-4 items-start xl:grid-cols-[minmax(0,1fr)_20rem]">
       <section class="min-w-0" aria-label="{{ timelineText.region }}" ref="timelineResults" tabindex="-1">
-        <Card padding="none" className="shadow-sm">
+        <div class="overflow-hidden bg-panel border border-line rounded-2xl shadow-sm">
           <div class="grid gap-3 px-4 py-3.5 border-b border-line">
             <div class="flex flex-wrap gap-2 items-center justify-between">
               <div class="min-w-0">
@@ -38,11 +41,11 @@ export const errorStateText = workspaceErrorStateText
             </div>
 
             <div class="flex flex-wrap gap-2 items-center justify-between">
-              <div class="flex flex-wrap gap-1.5 items-center">
-                <button type="button" data-timeline-source="all" class="px-2.5 py-1 font-semibold text-xs border rounded-full transition-colors" :class="sourceFilter() === 'all' ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setSource('all')">{{ timelineText.sourceAll }}</button>
-                <button type="button" data-timeline-source="blogs" class="px-2.5 py-1 font-semibold text-xs border rounded-full transition-colors" :class="sourceFilter() === 'blogs' ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setSource('blogs')">{{ timelineText.sourceBlogs }}</button>
-                <button type="button" data-timeline-source="bluesky" class="px-2.5 py-1 font-semibold text-xs border rounded-full transition-colors" :class="sourceFilter() === 'bluesky' ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setSource('bluesky')">{{ timelineText.sourceBluesky }}</button>
-                <button type="button" data-timeline-unread class="px-2.5 py-1 font-semibold text-xs border rounded-full transition-colors" :class="unreadOnly() ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="toggleUnread">{{ timelineText.unreadOnly }}</button>
+              <div class="flex flex-wrap gap-1.5 items-center" role="group" aria-label="{{ timelineText.following }}">
+                <button type="button" data-timeline-source="all" class="px-2.5 py-1 font-semibold text-xs border rounded-full transition-colors" :aria-pressed="sourceFilter() === 'all' ? 'true' : 'false'" :class="sourceFilter() === 'all' ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setSource('all')">{{ timelineText.sourceAll }}</button>
+                <button type="button" data-timeline-source="blogs" class="px-2.5 py-1 font-semibold text-xs border rounded-full transition-colors" :aria-pressed="sourceFilter() === 'blogs' ? 'true' : 'false'" :class="sourceFilter() === 'blogs' ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setSource('blogs')">{{ timelineText.sourceBlogs }}</button>
+                <button type="button" data-timeline-source="bluesky" class="px-2.5 py-1 font-semibold text-xs border rounded-full transition-colors" :aria-pressed="sourceFilter() === 'bluesky' ? 'true' : 'false'" :class="sourceFilter() === 'bluesky' ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setSource('bluesky')">{{ timelineText.sourceBluesky }}</button>
+                <button type="button" data-timeline-unread class="px-2.5 py-1 font-semibold text-xs border rounded-full transition-colors" :aria-pressed="unreadOnly() ? 'true' : 'false'" :class="unreadOnly() ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="toggleUnread">{{ timelineText.unreadOnly }}</button>
                 <button type="button" class="px-2.5 py-1 font-semibold text-info text-xs bg-info-soft border border-info-line rounded-full" x-show="activeBlogUuid() || activeTopic()" @click="clearFilters">{{ timelineText.clearFilter }}</button>
               </div>
               <input type="search" class="px-3 h-8 w-full sm:w-44 text-ink text-xs bg-field border border-line outline-none rounded-lg focus:ring-2 focus:ring-info" placeholder="{{ timelineText.searchPlaceholder }}" aria-label="{{ timelineText.searchPlaceholder }}" x-model="searchQuery" @input="applyFilters" />
@@ -159,14 +162,14 @@ export const errorStateText = workspaceErrorStateText
                       <span class="h-3.5 w-3.5 i-hugeicons-book-open-02" aria-hidden="true"></span>
                       <span :text="expandedEntry() === item.uuid ? copy.hideArticle : copy.readInline">{{ timelineText.readInline }}</span>
                     </button>
-                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-xs border rounded-lg transition-colors" :class="item.bookmarked ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="toggleBookmark(item)">
+                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-xs border rounded-lg transition-colors" :aria-pressed="item.bookmarked ? 'true' : 'false'" :class="item.bookmarked ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="toggleBookmark(item)">
                       <span class="h-3.5 w-3.5 i-hugeicons-favourite" aria-hidden="true"></span>
                       <span :text="item.bookmarked ? copy.savedArticle : copy.saveArticle">{{ timelineText.saveArticle }}</span>
                     </button>
-                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-xs border rounded-lg transition-colors" :class="item.feedback === 1 ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setFeedback(item, item.feedback === 1 ? 0 : 1)" aria-label="{{ timelineText.moreLikeThis }}" title="{{ timelineText.moreLikeThis }}">
+                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-xs border rounded-lg transition-colors" :aria-pressed="item.feedback === 1 ? 'true' : 'false'" :class="item.feedback === 1 ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setFeedback(item, item.feedback === 1 ? 0 : 1)" aria-label="{{ timelineText.moreLikeThis }}" title="{{ timelineText.moreLikeThis }}">
                       <span class="h-3.5 w-3.5 i-hugeicons-arrow-up-01" aria-hidden="true"></span>
                     </button>
-                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-xs border rounded-lg transition-colors" :class="item.feedback === -1 ? 'text-ink bg-hover border-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setFeedback(item, item.feedback === -1 ? 0 : -1)" aria-label="{{ timelineText.lessLikeThis }}" title="{{ timelineText.lessLikeThis }}">
+                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-xs border rounded-lg transition-colors" :aria-pressed="item.feedback === -1 ? 'true' : 'false'" :class="item.feedback === -1 ? 'text-ink bg-hover border-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setFeedback(item, item.feedback === -1 ? 0 : -1)" aria-label="{{ timelineText.lessLikeThis }}" title="{{ timelineText.lessLikeThis }}">
                       <span class="h-3.5 w-3.5 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
                     </button>
                     <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-muted text-xs hover:text-ink bg-panel-2 border border-line rounded-lg transition-colors" @click="toggleRead(item)">
@@ -181,10 +184,12 @@ export const errorStateText = workspaceErrorStateText
               </article>
             </WorkspaceDeferredContent>
           </div>
-        </Card>
+        </div>
       </section>
 
       <aside class="grid gap-4 min-w-0" aria-label="{{ timelineText.followedBlogs }}">
+        <WorkspaceDeferredContent name="timeline-blogs-sidebar" :active="loaded()">
+        <div class="grid gap-4">
         <Card padding="none" className="shadow-sm">
           <div class="grid gap-1 px-4 py-3.5 border-b border-line">
             <div class="flex gap-2 items-center justify-between">
@@ -266,6 +271,8 @@ export const errorStateText = workspaceErrorStateText
             </div>
           </div>
         </Card>
+        </div>
+        </WorkspaceDeferredContent>
       </aside>
     </div>
   </section>

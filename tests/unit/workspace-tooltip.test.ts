@@ -153,4 +153,33 @@ describe('shared workspace tooltip', () => {
       globalThis.MutationObserver = RealMO
     }
   })
+
+  test('falls back to aria-label when data-tooltip is empty and tracks live aria-label changes', () => {
+    const { panel, trigger, attrs, emit } = makeHost()
+    let observerCallback: (() => void) | undefined
+    const RealMO = globalThis.MutationObserver
+    globalThis.MutationObserver = class {
+      constructor(cb: () => void) { observerCallback = cb }
+      observe() {}
+      disconnect() {}
+    } as any
+    try {
+      attrs.set('data-tooltip', '')
+      attrs.set('aria-label', 'Schedule post for May 14')
+      const unbind = bindWorkspaceTooltips(panel as unknown as HTMLElement)
+
+      emit('focusin', { target: trigger })
+      expect(panel.hidden).toBe(false)
+      expect(panel.textContent).toBe('Schedule post for May 14')
+
+      attrs.set('aria-label', 'Schedule post for May 15')
+      observerCallback?.()
+      expect(panel.textContent).toBe('Schedule post for May 15')
+
+      unbind()
+    }
+    finally {
+      globalThis.MutationObserver = RealMO
+    }
+  })
 })

@@ -26,7 +26,7 @@ const { values: { locale }, positionals: [directory = 'dist'] } = parseArgs({
 })
 const dist = resolve(import.meta.dir, '..', directory)
 const KB = 1024
-export const BUDGETS = { script: 150 * KB, css: 30 * KB, fonts: 60 * KB, navigationCss: 5 * KB }
+export const BUDGETS = { script: 150 * KB, css: 30 * KB, fonts: 60 * KB, navigationCss: 5 * KB, html: 30_000 }
 const REMOTE_ASSET = /^(?:https?:)?\/\//i
 const ASSET_BASE = new URL('https://postline-build.invalid')
 const ASSET_LINK_RELS = new Set(['stylesheet', 'preload', 'modulepreload', 'icon'])
@@ -77,8 +77,8 @@ for (const page of APP_PAGES) {
   }
   const html = readFileSync(file, 'utf8')
   const htmlBytes = Buffer.byteLength(html)
-  if (page === 'settings' && htmlBytes >= 30_000)
-    failures.push(`settings: HTML is ${htmlBytes} bytes, must be smaller than 30,000 bytes`)
+  if (htmlBytes >= BUDGETS.html)
+    failures.push(`${page}: HTML is ${htmlBytes} bytes, must be smaller than 30,000 bytes`)
   const stxScripts = new Set<string>()
   const remoteHosts = new Set<string>()
   function checkAssetUrl(value: string): void {

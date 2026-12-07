@@ -19,7 +19,10 @@ export const errorStateText = workspaceErrorStateText
         <span :show="inboxSection() === 'public'">{{ inboxText.publicDescription }}</span></template>
       <div class="flex flex-wrap gap-2 items-center" :show="inboxSection() === 'messages'">
         <WorkspaceActionButton variant="toolbar-secondary" className="gap-1.5 px-3 py-1.5 text-sm" disabled="true" :disabled="unreadCount() === 0" @click="markAllRead">{{ inboxText.markAllRead }}</WorkspaceActionButton>
-        <Button size="sm" :show="providerFilter() !== 'twitter'" :disabled="connectedCount() === 0" :loading="syncing()" :label="syncing() ? copy.syncing : copy.sync" leftIcon="<span class='i-hugeicons-refresh' aria-hidden='true'></span>" @click="runSync">{{ inboxText.sync }}</Button>
+        <button type="button" class="gap-1.5 px-3 py-1.5 text-sm workspace-toolbar-button workspace-toolbar-primary" x-show="providerFilter() !== 'twitter'" :disabled="connectedCount() === 0 || syncing()" :aria-busy="syncing() ? 'true' : null" @click="runSync">
+          <span class="size-4 i-hugeicons-refresh" aria-hidden="true"></span>
+          <span :text="syncing() ? copy.syncing : copy.sync">{{ inboxText.sync }}</span>
+        </button>
       </div>
     </WorkspacePageHeader>
 
@@ -59,7 +62,7 @@ export const errorStateText = workspaceErrorStateText
             </div>
           </WorkspaceDeferredContent>
         </section>
-        <Card padding="none" className="shadow-sm">
+        <div class="overflow-hidden bg-panel border border-line rounded-2xl shadow-sm">
           <header class="grid gap-2.5 px-4 py-3 border-b border-line" ref="conversationFilters">
             <div class="flex gap-2 items-center justify-between">
               <h2 class="m-0 font-semibold text-ink text-sm" ref="conversationsHeading" tabindex="-1" :text="statusFilter() === 'archived' ? copy.archived : copy.title">{{ inboxText.title }}</h2>
@@ -109,7 +112,7 @@ export const errorStateText = workspaceErrorStateText
               </div>
             </div>
           </WorkspaceDeferredContent>
-        </Card>
+        </div>
 
         <WorkspaceDeferredContent name="inbox-unavailable" :active="inboxSection() === 'messages' && unavailable().length > 0">
           <section class="p-4 bg-panel border border-line rounded-2xl shadow-sm" x-show="unavailable().length">

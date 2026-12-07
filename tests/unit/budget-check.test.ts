@@ -77,3 +77,10 @@ test('still rejects remote scripts, stylesheets, fonts, and fallback images', ()
   for (const host of ['scripts.example', 'styles.example', 'fonts.example', 'fallback.example'])
     expect(result.output).toContain(`composer: loads from another origin (${host})`)
 })
+
+test('rejects any app page whose initial HTML reaches 30,000 bytes', () => {
+  const result = checkBudget(`<!-- ${'x'.repeat(30_000)} -->`)
+  expect(result.code).toBe(1)
+  expect(result.output).toContain('composer: HTML is')
+  expect(result.output).toContain('must be smaller than 30,000 bytes')
+})

@@ -23,12 +23,15 @@ export const errorStateText = workspaceErrorStateText
     </WorkspacePageHeader>
 
     <section aria-label="{{ writingText.publishedPosts }}">
-      <Card padding="none" className="shadow-sm">
+      <div class="overflow-hidden bg-panel border border-line rounded-2xl shadow-sm">
         <header class="flex gap-3 items-center justify-between px-4 py-3.5 border-b border-line">
           <div>
             <h2 class="m-0 font-semibold text-ink text-sm" id="writing-posts-heading" ref="postsHeading" tabindex="-1">{{ writingText.posts }}</h2>
           </div>
-          <Button variant="secondary" size="xs" leftIcon="<span class='i-hugeicons-refresh' aria-hidden='true'></span>" :disabled="Boolean(pending()) || importing()" :loading="loading()" :label="loading() ? copy.loading : copy.refresh" @click="loadPosts">{{ writingText.refresh }}</Button>
+          <button type="button" class="gap-1 px-2.5 py-1.5 text-xs workspace-toolbar-button workspace-toolbar-secondary" :disabled="Boolean(pending()) || importing() || loading()" :aria-busy="loading() ? 'true' : null" @click="loadPosts">
+            <span class="size-3.5 i-hugeicons-refresh" aria-hidden="true"></span>
+            <span :text="loading() ? copy.loading : copy.refresh">{{ writingText.refresh }}</span>
+          </button>
         </header>
 
         <WorkspaceListSkeleton :show="loading()" label="{{ writingText.loading }}" />
@@ -75,7 +78,7 @@ export const errorStateText = workspaceErrorStateText
           </WorkspaceDeferredContent>
         </div>
 
-      </Card>
+      </div>
     </section>
 
     {{--
@@ -94,7 +97,7 @@ export const errorStateText = workspaceErrorStateText
           <span :text="importName() || copy.chooseFile">{{ writingText.chooseFile }}</span>
           <input class="sr-only" type="file" aria-label="{{ writingText.chooseFile }}" accept=".csv,.json,text/csv,application/json" :disabled="importing()" @change="chooseImport($event)">
         </label>
-        <Button size="sm" :show="importResult()?.report.dryRun" :disabled="actionsLocked()" :loading="importing()" :label="importing() ? copy.importing : copy.importAction" @click="runImport">{{ writingText.importAction }}</Button>
+        <button type="button" class="gap-1.5 px-3 py-1.5 text-sm workspace-toolbar-button workspace-toolbar-primary" x-cloak x-show="importResult()?.report.dryRun" :disabled="actionsLocked() || importing()" :aria-busy="importing() ? 'true' : null" @click="runImport" :text="importing() ? copy.importing : copy.importAction">{{ writingText.importAction }}</button>
       </div>
       <p class="m-0 text-xs" x-show="importMessage()" :class="importTone() === 'error' ? 'text-danger' : 'text-body'" :text="importMessage()" role="status" aria-live="polite"></p>
       <ul class="grid gap-1 m-0 pl-5 list-disc text-muted text-xs" x-show="importSkipped().length">

@@ -19,6 +19,21 @@ const toolbarLabels = {
   es: es satisfies typeof en,
 }
 
+const editorCopy = {
+  en: {
+    label: 'Blog post body',
+    placeholder: 'Write the post…',
+    toolbar: 'Formatting',
+    link: 'Paste or type a link',
+  },
+  es: {
+    label: 'Texto de la entrada del blog',
+    placeholder: 'Escribe el artículo…',
+    toolbar: 'Formato',
+    link: 'Pega o escribe un enlace',
+  },
+}
+
 function toolbarButtons(root: HTMLElement) {
   const labels = toolbarLabels[root.lang === 'es' ? 'es' : 'en']
   return (Object.keys(blogToolbarIcons) as Array<keyof typeof blogToolbarIcons>).map(name => ({
@@ -46,7 +61,8 @@ export function setupRichText(root: HTMLElement): void {
     surface.className = 'min-h-36 w-full leading-relaxed text-[18px] text-ink outline-none medium-editor-element'
     surface.setAttribute('role', 'textbox')
     surface.setAttribute('aria-multiline', 'true')
-    surface.setAttribute('aria-label', field.getAttribute('aria-label') || host.dataset.editorLabel || '')
+    const copy = editorCopy[root.lang === 'es' ? 'es' : 'en']
+    surface.setAttribute('aria-label', field.getAttribute('aria-label') || host.dataset.editorLabel || copy.label)
     surface.setAttribute('data-focus-outline', '')
     renderDraft(surface, field.value)
     // The toolbar sits in its own bar above the writing and never hides. A
@@ -64,8 +80,8 @@ export function setupRichText(root: HTMLElement): void {
       element: surface,
       storageKey: false,
       editorOptions: {
-        placeholder: { text: host.dataset.editorPlaceholder },
-        anchor: { placeholderText: host.dataset.linkPlaceholder },
+        placeholder: { text: host.dataset.editorPlaceholder || copy.placeholder },
+        anchor: { placeholderText: host.dataset.linkPlaceholder || copy.link },
         // Underline has no Markdown spelling, so the browser's own Cmd+U would
         // add one that disappears on the next save. The chord is swallowed.
         keyboardCommands: {
@@ -79,7 +95,7 @@ export function setupRichText(root: HTMLElement): void {
           static: true,
           relativeContainer: bar,
           updateOnEmptySelection: true,
-          ariaLabel: host.dataset.toolbarLabel,
+          ariaLabel: host.dataset.toolbarLabel || copy.toolbar,
           buttons: toolbarButtons(root),
         },
       },

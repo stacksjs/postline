@@ -20,49 +20,44 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     <WorkspacePageHeader titleKey="workspace.pages.composer.title" descriptionKey="workspace.pages.composer.description">
     </WorkspacePageHeader>
     <div class="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <section class="grid content-start grid-rows-[auto_auto_auto] self-start min-w-0 bg-panel border border-line rounded-2xl shadow-sm" aria-label="{{ composerText.composer }}" :class="dragDepth() > 0 ? 'ring-2 ring-accent' : ''" @input="markEdited" @change="markEdited" @dragenter="enterImageDrop" @dragleave="leaveImageDrop" @dragover="overImageDrop" @drop="dropImages" @paste="pasteImages" data-composer-image-drop>
-        <div :if="setupActive" class="flex flex-wrap gap-2 items-center justify-between px-3 py-2 text-info text-xs bg-info-soft border-b border-line" data-setup-composer>
-          <span class="font-semibold" x-show="setupTargetUnavailable()" x-cloak>{{ composerText.channelUnavailable }}</span>
-          <span class="font-semibold" x-show="!setupTargetUnavailable()">{{ composerText.firstPost }}</span>
-          <a class="underline" href="/setup?step=channels" data-stx-link>{{ composerText.changeChannel }}</a>
-        </div>
-        <div class="hidden flex-wrap gap-3 items-center justify-between px-3 py-2 text-xs bg-info-soft border-b border-info-line" :class="{ 'hidden': !editHeading(), 'flex': !!editHeading() }" data-edit-banner>
-          <span class="font-semibold text-info">{{ composerText.editQueued }}</span>
-          <a class="inline-flex items-center px-2.5 min-h-6 font-semibold text-info bg-panel hover:bg-info-line border border-info-line rounded-lg transition-colors" href="/composer" data-stx-link>{{ composerText.cancel }}</a>
-        </div>
+      <section class="grid content-start grid-rows-[auto_auto_auto] self-start min-w-0 ws-panel" aria-label="{{ composerText.composer }}" :class="dragDepth() > 0 ? 'ring-2 ring-accent' : ''" @input="markEdited" @change="markEdited" @dragenter="enterImageDrop" @dragleave="leaveImageDrop" @dragover="overImageDrop" @drop="dropImages" @paste="pasteImages" data-composer-image-drop>
+        <WorkspaceDeferredContent name="composer-banners" :active="setupActive || Boolean(editHeading())">
+          <div :if="setupActive" class="flex flex-wrap gap-2 items-center justify-between px-3 py-2 text-info text-xs bg-info-soft border-b border-line" data-setup-composer>
+            <span class="font-semibold" x-show="setupTargetUnavailable()" x-cloak>{{ composerText.channelUnavailable }}</span>
+            <span class="font-semibold" x-show="!setupTargetUnavailable()">{{ composerText.firstPost }}</span>
+            <a class="underline" href="/setup?step=channels" data-stx-link>{{ composerText.changeChannel }}</a>
+          </div>
+          <div class="hidden flex-wrap gap-3 items-center justify-between px-3 py-2 text-xs bg-info-soft border-b border-info-line" :class="{ 'hidden': !editHeading(), 'flex': !!editHeading() }" data-edit-banner>
+            <span class="font-semibold text-info">{{ composerText.editQueued }}</span>
+            <a class="inline-flex items-center px-2.5 min-h-6 font-semibold text-info bg-panel hover:bg-info-line border border-info-line rounded-lg transition-colors" href="/composer" data-stx-link>{{ composerText.cancel }}</a>
+          </div>
+        </WorkspaceDeferredContent>
         <header class="flex flex-wrap gap-3 items-center justify-between p-3 border-b border-line">
           <div class="flex gap-2 items-center">
             <strong class="text-ui" :text="editHeading() || copy.newPost" data-composer-heading>{{ composerText.newPost }}</strong>
-            <a class="inline-flex gap-1.5 items-center px-2.5 min-h-7 font-semibold text-xs hover:bg-raised border rounded-xl transition-colors" :class="accountsConnected() ? 'text-success bg-success-soft border-success-line' : 'text-muted bg-panel-2 border-line'" href="/settings?pane=channels" data-stx-link data-no-router data-bluesky-connection data-craft-no-drag>
+            <a class="ws-c-conn" :class="accountsConnected() ? 'text-success bg-success-soft border-success-line' : 'text-muted bg-panel-2 border-line'" href="/settings?pane=channels" data-stx-link data-no-router data-bluesky-connection data-craft-no-drag>
               <span class="h-2 w-2 rounded-full" :class="accountsConnected() ? 'bg-success-solid' : 'bg-line-strong'" aria-hidden="true"></span>
               <span :text="connectionLabel()">{{ composerText.checkingAccounts }}</span>
             </a>
           </div>
-          <SegmentedControl label="{{ composerText.postFormat }}" size="sm" :value="composerFormat()" :disabled="editingQueued()" :options="[{ value: 'single', label: copy.single }, { value: 'thread', label: copy.thread }]" @change="chooseFormat" />
+          <div class="ws-seg" role="group" data-stx-segmented-control aria-label="{{ composerText.postFormat }}">
+            <button type="button" class="ws-seg-btn" aria-label="{{ composerMessages.single }}" :aria-pressed="composerFormat() === 'single' ? 'true' : 'false'" :disabled="editingQueued()" @click="chooseFormat('single')">{{ composerMessages.single }}</button>
+            <button type="button" class="ws-seg-btn" aria-label="{{ composerMessages.thread }}" :aria-pressed="composerFormat() === 'thread' ? 'true' : 'false'" :disabled="editingQueued()" @click="chooseFormat('thread')">{{ composerMessages.thread }}</button>
+          </div>
         </header>
 
         <div class="grid gap-1 p-4">
-          {{-- Chips render from the providerRows() signal: one per network, or
-              one per account (icon + handle) for a network with several
-              connected. Their selected / disabled / over-limit states ride on
-              data-attributes and are styled in config/css.ts, because a
-              class string composed in the browser is invisible to the
-              Crosswind extractor. --}}
           <div class="flex flex-wrap gap-2 mb-3" role="group" aria-label="{{ composerText.channels }}">
-            {{-- Object-form :class, rather than an inline display rule plus
-                x-show. The string form of :class MERGES with the static class
-                list, so a static hidden class would never come back off; the
-                object form goes through classList.add/remove instead. Its keys
-                are single-quoted literals, so the Crosswind extractor still
-                sees them, and the static class is the pre-hydration state. --}}
             <span class="flex items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 border border-line rounded-xl" :class="{ 'hidden': !providersPending() }">{{ composerText.loadingAccounts }}</span>
-            <a class="flex hidden items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 hover:bg-raised border border-line rounded-xl transition-colors" :class="{ 'hidden': !providersEmpty() }" href="/settings?pane=channels" data-stx-link data-no-router>{{ composerText.connectAccount }}</a>
-            <WorkspaceActionButton variant="toolbar-secondary" className="gap-1 px-2.5 py-1.5 text-xs" x-cloak x-show="providersFailed()" @click="retryProviders">
-              <span class="size-3.5 text-danger i-hugeicons-refresh" aria-hidden="true"></span>
-              <span class="text-danger">{{ composerText.retryAccounts }}</span>
-            </WorkspaceActionButton>
+            <WorkspaceDeferredContent name="composer-channel-state" :active="providersEmpty() || providersFailed()">
+              <a class="flex hidden items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 hover:bg-raised border border-line rounded-xl transition-colors" :class="{ 'hidden': !providersEmpty() }" href="/settings?pane=channels" data-stx-link data-no-router>{{ composerText.connectAccount }}</a>
+              <button type="button" class="workspace-toolbar-secondary ws-btn-xs" x-cloak x-show="providersFailed()" @click="retryProviders">
+                <span class="size-3.5 text-danger i-hugeicons-refresh" aria-hidden="true"></span>
+                <span class="text-danger">{{ composerText.retryAccounts }}</span>
+              </button>
+            </WorkspaceDeferredContent>
             <span class="contents" x-for="row in providerRows()" :key="row.key">
-              <WorkspaceActionButton variant="channel"
+              <button type="button" class="workspace-channel-button"
                 :data-provider-toggle="row.key"
                 :data-selected="row.selected"
                 :data-over="row.over"
@@ -74,16 +69,16 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
                 <span class="h-2 w-2 rounded-full" data-provider-dot aria-hidden="true"></span>
                 <span class="shrink-0 h-3.5 w-3.5" :class="row.icon || 'hidden'" aria-hidden="true"></span>
                 <span :text="row.label"></span>
-              </WorkspaceActionButton>
+              </button>
             </span>
-            <button type="button" class="hidden ml-auto px-2 py-1 text-xs workspace-toolbar-button workspace-toolbar-secondary" :class="{ 'hidden': !channelBulk().show, 'inline-flex': channelBulk().show }" :text="channelBulk().label" data-channel-bulk-controls @click="toggleAllChannels"></button>
+            <button type="button" class="hidden ml-auto workspace-toolbar-secondary ws-btn-xs" :class="{ 'hidden': !channelBulk().show, 'inline-flex': channelBulk().show }" :text="channelBulk().label" data-channel-bulk-controls @click="toggleAllChannels"></button>
           </div>
           <div class="hidden mb-3" :class="{ 'hidden': !variantsAvailable() }" data-variant-section>
-            <WorkspaceActionButton variant="toolbar-secondary" className="gap-1 px-2.5 py-1.5 text-xs" data-variant-toggle aria-expanded="false" :aria-expanded="variantsOpen()" @click="toggleVariantPanel">
-              <span class="h-3.5 w-3.5 i-hugeicons-edit-02" aria-hidden="true"></span>
-              <span :text="variantToggleLabel()">{{ composerMessages.showVariants }}</span>
-            </WorkspaceActionButton>
-            <WorkspaceDeferredContent name="composer-variants" :active="variantsOpen() && variantsAvailable()">
+            <WorkspaceDeferredContent name="composer-variants" :active="variantsAvailable()">
+              <button type="button" class="workspace-toolbar-secondary ws-btn-xs" data-variant-toggle aria-expanded="false" :aria-expanded="variantsOpen()" @click="toggleVariantPanel">
+                <span class="h-3.5 w-3.5 i-hugeicons-edit-02" aria-hidden="true"></span>
+                <span :text="variantToggleLabel()">{{ composerMessages.showVariants }}</span>
+              </button>
               <div :if="variantsOpen() && variantsAvailable()" class="grid gap-2 mt-2" data-variant-panel>
                 <div class="grid gap-2 p-3 bg-panel-2 border border-line rounded-xl" x-for="row in variantRows()" :key="row.provider" :data-variant-row="row.provider" :data-variant-action="row.custom ? 'reset' : 'fork'">
                   <div class="flex gap-2 items-center justify-between">
@@ -101,39 +96,29 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
               </div>
             </WorkspaceDeferredContent>
           </div>
-          <label class="hidden gap-2 items-center mb-2.5" :class="{ 'hidden': !showImageUrl(), 'flex': showImageUrl() }" data-compose-image-row>
-            <span class="h-4 w-4 text-muted i-hugeicons-image-01" aria-hidden="true"></span>
-            <input class="px-3 h-9 w-full text-ink text-sm bg-panel border border-field-line outline-none rounded-xl focus:border-info-solid focus:ring-2 focus:ring-info-soft" type="url" inputmode="url" placeholder="{{ composerText.imageUrl }}" aria-label="{{ composerText.imageUrl }}" x-model="postImageUrl" data-compose-image>
-          </label>
-          <input class="hidden mb-2 w-full font-semibold leading-snug text-2xl text-ink placeholder:text-muted bg-transparent border-0 outline-none rounded-md" :class="{ 'hidden': !showTitle(), 'block': showTitle() }" data-focus-outline type="text" maxlength="200" placeholder="{{ composerText.postTitle }}" aria-label="{{ composerText.blogTitle }}" x-model="postTitle" data-compose-title>
-          {{-- A Blog post is a long piece, so its writing area gets more of the window. --}}
-          <div class="grid overflow-y-auto content-start gap-4 pr-1 max-h-72" :class="{ 'max-h-72': !showTitle(), 'max-h-[55vh]': showTitle() }" data-composer-posts>
-            <article class="gap-2 pb-3 last:pb-0 border-b border-line last:border-b-0" x-for="row in postRows()" :key="row.id" :class="composerFormat() === 'thread' || row.number === 1 ? 'grid' : 'hidden'" data-composer-post :data-active="row.id === activeSegmentId()">
+          <input class="hidden ws-c-title" :class="{ 'hidden': !showTitle(), 'block': showTitle() }" data-focus-outline type="text" maxlength="200" placeholder="{{ composerText.postTitle }}" aria-label="{{ composerText.blogTitle }}" x-model="postTitle" data-compose-title>
+          <div class="grid overflow-y-auto content-start gap-4 pr-1 max-h-72" :class="{ 'max-h-72': !showTitle(), 'max-h-[55vh]': showTitle() }" ref="composerPosts" data-composer-posts>
+            <article class="ws-c-post" x-for="row in postRows()" :key="row.id" :class="composerFormat() === 'thread' || row.number === 1 ? 'grid' : 'hidden'" data-composer-post :data-active="row.id === activeSegmentId()">
               <header class="flex gap-3 items-center justify-between" x-show="composerFormat() === 'thread'">
-                <WorkspaceActionButton variant="toolbar-secondary" className="gap-1 px-2.5 py-1.5 text-xs aria-pressed:text-on-accent aria-pressed:bg-accent" data-select-post :aria-pressed="row.id === activeSegmentId()" @click="activateSegment(row.id)">
+                <button type="button" class="workspace-toolbar-secondary ws-btn-xs ws-c-seg" data-select-post :aria-pressed="row.id === activeSegmentId()" @click="activateSegment(row.id)">
                   <span class="h-3.5 w-3.5 i-hugeicons-edit-02" aria-hidden="true"></span>
                   <span :text="numberedPost(copy.postNumber, row.number)"></span>
-                </WorkspaceActionButton>
-                <WorkspaceIconButton :if="row.canRemove" label="{{ composerMessages.removePost.replace(' {number}', '') }}" :label="numberedPost(copy.removePost, row.number)" icon="i-hugeicons-cancel-01"
-                  variant="secondary" className="!p-0 size-7" :disabled="submitting()" @activate="removeSegment(row.id)" />
+                </button>
+                <button :if="row.canRemove" type="button" class="!p-0 size-7 workspace-toolbar-button workspace-toolbar-secondary" :aria-label="numberedPost(copy.removePost, row.number)" aria-describedby="postline-tooltip" data-tooltip :disabled="submitting()" @click="removeSegment(row.id)">
+                  <span class="size-4 i-hugeicons-cancel-01" aria-hidden="true"></span>
+                </button>
               </header>
-              <ComposerSegmentField :text="row.text" :label="numberedPost(copy.postBody, row.number)" :placeholder="row.number === 1 ? copy.writePrompt : ''" :focusRequest="segmentFocus().id === row.id ? segmentFocus().revision : 0" :readonly="submitting()" @activate="activateSegment(row.id)" @edit="editSegment(row.id, $event)" />
-              <div :if="row.number === 1" class="hidden" data-richtext-host data-editor-label="{{ composerText.blogBody }}" data-editor-placeholder="{{ composerText.blogPrompt }}" data-toolbar-label="{{ composerText.editorToolbar }}" data-link-placeholder="{{ composerText.editorLinkPlaceholder }}"></div>
+              <textarea class="ws-c-body" :data-segment-id="row.id" data-focus-outline data-bluesky-text spellcheck="true" :aria-label="numberedPost(copy.postBody, row.number)" :placeholder="row.number === 1 ? copy.writePrompt : ''" :readonly="submitting()" :value="row.text" @input="editSegment(row.id, { value: $event.target.value })" @focus="activateSegment(row.id)"></textarea>
+              <div :if="row.number === 1" class="hidden" data-richtext-host></div>
             </article>
           </div>
-          {{-- Bluesky shows images or a link card, never both (#132). --}}
-          <p class="m-0 mt-2 text-muted text-xs" :class="linkCardShown() && (previewImages().length || attachedVideo()) ? '' : 'hidden'" data-card-replaced>{{ composerText.linkCardAttachment }}</p>
         </div>
 
-        {{--
-          Attached images, up to four, each with the text a screen reader
-          says in its place. Images saved on a post being edited show as one
-          row: attaching new ones replaces them.
-        --}}
         <div class="grid hidden gap-2 pb-3 px-3" :class="{ 'hidden': imageRows().length === 0 && imageWarnings().length === 0 }" data-attached-images>
-          <div x-show="imageRows().length">
-            <WorkspaceDeferredContent name="composer-attachments" :active="imageRows().length > 0">
-              <div class="grid gap-2">
+          <WorkspaceDeferredContent name="composer-attachments" :active="imageRows().length > 0 || imageWarnings().length > 0">
+            <div class="grid gap-2">
+              <div class="grid gap-2" x-show="imageRows().length">
+                <p class="m-0 text-muted text-xs" :class="linkCardShown() && (previewImages().length || attachedVideo()) ? '' : 'hidden'" data-card-replaced>{{ composerText.linkCardAttachment }}</p>
                 <div class="grid gap-2 grid-cols-[minmax(0,1fr)_auto] items-center px-2.5 py-2 bg-panel-2 border border-line rounded-xl" x-for="image in imageRows()" :key="image.id" data-attached-image>
                   <div class="flex gap-2 items-center min-w-0">
                     <img :if="image.preview && !image.video" class="object-cover shrink-0 h-8 w-8 rounded-md" :src="image.preview" alt="">
@@ -155,11 +140,11 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
                   <span class="col-span-2 text-muted text-xs" x-show="!image.editable">{{ composerText.replaceMedia }}</span>
                 </div>
               </div>
-            </WorkspaceDeferredContent>
-          </div>
-          <ul class="grid gap-1 m-0 p-0 list-none text-danger text-xs" role="status" data-image-warnings>
-            <li x-for="warning in imageWarnings()" :text="warning"></li>
-          </ul>
+              <ul class="grid gap-1 m-0 p-0 list-none text-danger text-xs" role="status" data-image-warnings>
+                <li x-for="warning in imageWarnings()" :text="warning"></li>
+              </ul>
+            </div>
+          </WorkspaceDeferredContent>
         </div>
 
         {{--
@@ -167,9 +152,13 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
           own visibility and content warning. Shown only when a network that
           uses them is selected.
         --}}
-        <div x-cloak x-show="showLanguage()">
-          <WorkspaceDeferredContent name="composer-network-options" revealAfterLoad :active="showLanguage()">
+        <div x-cloak x-show="showLanguage() || showImageUrl()">
+          <WorkspaceDeferredContent name="composer-network-options" revealAfterLoad :active="showLanguage() || showImageUrl()">
             <div class="flex flex-wrap gap-2 items-center pb-3 px-3" data-post-options>
+              <label class="hidden gap-2 items-center w-full" :class="{ 'hidden': !showImageUrl(), 'flex': showImageUrl() }" data-compose-image-row>
+                <span class="h-4 w-4 text-muted i-hugeicons-image-01" aria-hidden="true"></span>
+                <input class="w-full ws-field" type="url" inputmode="url" placeholder="{{ composerText.imageUrl }}" aria-label="{{ composerText.imageUrl }}" x-model="postImageUrl" data-compose-image>
+              </label>
               <label class="inline-flex gap-1.5 items-center text-muted text-xs" x-show="showLanguage()">
                 <span>{{ composerText.postLanguage }}</span>
                 <select class="px-2 h-8 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" x-model="postLanguage" data-post-language>
@@ -242,26 +231,30 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
           </WorkspaceDeferredContent>
         </details>
 
-        <footer class="flex flex-col gap-3 items-stretch justify-between sm:flex-row sm:items-center p-3 border-line border-t">
+        <footer class="ws-c-foot">
           <div class="flex gap-2 items-center min-w-0">
             <span class="min-w-0 text-xs truncate" data-bluesky-count :class="countSummary().tone === 'danger' ? 'text-danger' : countSummary().tone === 'warning' ? 'text-warning' : 'text-muted'" :title="countSummary().text" :text="countSummary().text">{{ composerText.initialCount }}</span>
           </div>
           <div class="flex flex-wrap gap-2 items-center justify-end w-full sm:w-auto">
-            <WorkspaceActionButton variant="toolbar-secondary" className="gap-1.5 px-3 py-1.5 text-sm" aria-haspopup="dialog" :disabled="submitting()" @click="savedTextOpen.set(true)" data-composer-saved-text>{{ savedTextTitle }}</WorkspaceActionButton>
+            <button type="button" class="workspace-toolbar-secondary ws-btn-sm" aria-haspopup="dialog" :disabled="submitting()" @click="savedTextOpen.set(true)" data-composer-saved-text>{{ savedTextTitle }}</button>
             <input class="hidden" type="file" accept="{{ composerAccept }}" multiple aria-label="{{ composerText.attach }}" ref="attachInput" @change="chooseImages" data-attach-input>
-            <WorkspaceIconButton label="{{ composerText.attach }}" hint="{{ composerText.attachHelp }}" icon="i-hugeicons-image-01" variant="secondary" size="sm" :disabled="submitting()" @activate="openImageChooser" data-attach-button />
-            <WorkspaceIconButton label="{{ composerText.addPost }}" icon="i-hugeicons-plus-sign" variant="secondary" size="sm" :disabled="submitting()" x-show="!editingQueued() || composerFormat() === 'thread'" @activate="appendSegment" data-add-post />
-            <div class="inline-flex ml-auto sm:ml-0 text-on-accent bg-accent rounded-xl" ref="publishControl">
-              <Button size="sm" className="min-h-9 !rounded-l-xl !rounded-r-none !shadow-none" data-bluesky-publish aria-keyshortcuts="Meta+Enter Control+Enter"
-                :loading="submitting()" :disabled="!canPublish() || attaching() || mediaWarnings().length > 0" @click="runPostAction">
+            <button type="button" class="workspace-toolbar-secondary ws-btn-sm" aria-label="{{ composerText.attach }}" aria-describedby="postline-tooltip" data-tooltip="{{ composerText.attachHelp }}" :disabled="submitting()" @click="openImageChooser" data-attach-button>
+              <span class="size-4 i-hugeicons-image-01" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="workspace-toolbar-secondary ws-btn-sm" aria-label="{{ composerText.addPost }}" aria-describedby="postline-tooltip" data-tooltip :disabled="submitting()" x-show="!editingQueued() || composerFormat() === 'thread'" @click="appendSegment" data-add-post>
+              <span class="size-4 i-hugeicons-plus-sign" aria-hidden="true"></span>
+            </button>
+            <div class="inline-flex ml-auto sm:ml-0 text-on-accent bg-accent rounded-xl">
+              <button type="button" class="workspace-toolbar-primary ws-btn-sm ws-c-pub" data-bluesky-publish aria-keyshortcuts="Meta+Enter Control+Enter"
+                :aria-busy="submitting() ? 'true' : null" :disabled="submitting() || !canPublish() || attaching() || mediaWarnings().length > 0" @click="runPostAction">
                 <span class="shrink-0 h-4 w-4 i-hugeicons-sent" aria-hidden="true"></span>
                 <span data-bluesky-publish-label :text="postActionLabel()">{{ composerText.publish }}</span>
-              </Button>
+              </button>
               <details class="relative border-current border-l" ref="publishActions" data-composer-actions @toggle="publishMenuOpen.set($event.currentTarget.open)" @keydown="closePublishActionsOnEscape">
-                <summary class="grid place-items-center h-9 w-9 list-none hover:bg-accent-hover rounded-r-xl cursor-pointer" aria-label="{{ composerText.publishMenu }}" ref="publishMenuTrigger">
+                <summary class="ws-c-trig" aria-label="{{ composerText.publishMenu }}">
                   <span class="h-4 w-4 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
                 </summary>
-                <div class="grid absolute bottom-full right-0 z-30 gap-1 mb-1 p-1.5 min-w-40 text-ink text-ui bg-panel border border-line rounded-xl shadow-lg">
+                <div class="ws-c-pop">
                   <WorkspaceDeferredContent name="composer-publish-actions" :active="publishMenuOpen()">
                     <div class="grid gap-1">
                       <WorkspaceActionButton variant="toolbar" className="gap-1.5 px-3 py-1.5 w-full text-sm" x-cloak x-show="!editingQueued()" @click="choosePostAction('publish')"><span class="w-full text-left">{{ composerText.publishNow }}</span></WorkspaceActionButton>
@@ -282,7 +275,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
 
       <aside class="grid content-start gap-3 min-w-0" aria-labelledby="composer-preview-title">
         <h2 id="composer-preview-title" class="m-0 font-semibold text-ink text-sm">{{ composerText.livePreview }}</h2>
-        <p :if="providersLoaded() && !selectedNetworks().length" class="m-0 p-4 text-muted text-ui bg-panel border border-line rounded-2xl">{{ composerText.selectPreviewChannel }}</p>
+        <p :if="providersLoaded() && !selectedNetworks().length" class="m-0 p-4 text-muted text-ui ws-panel">{{ composerText.selectPreviewChannel }}</p>
         <div class="contents" x-cloak x-show="selectedNetworks().length > 0">
           <WorkspaceDeferredContent name="composer-preview" revealAfterLoad :active="selectedNetworks().length > 0">
             <div class="grid gap-3">
@@ -384,10 +377,8 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     })
     const scheduledIso = state<string | null>(null)
     const scheduleZone = state(systemTimeZone())
-    const publishControl = useRef<HTMLElement>('publishControl')
-    const publishActions = useRef('publishActions')
+    const publishActions = useRef<HTMLDetailsElement>('publishActions')
     const publishMenuOpen = state(false)
-    const publishMenuTrigger = useRef('publishMenuTrigger')
 
     const postActionLabel = derived(() => {
       const selectedAction = postAction()
@@ -410,9 +401,10 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     }
 
     function closePublishActions(restoreMenuFocus = false) {
-      if (publishActions.current) publishActions.current.open = false
-      const trigger = publishControl.current?.querySelector<HTMLButtonElement>('button[data-bluesky-publish]')
-      if (restoreMenuFocus || trigger?.disabled) publishMenuTrigger.current?.focus()
+      const details = publishActions.current
+      if (details) details.open = false
+      const trigger = details?.parentElement?.querySelector<HTMLButtonElement>('button[data-bluesky-publish]')
+      if (restoreMenuFocus || trigger?.disabled) details?.querySelector<HTMLElement>('summary')?.focus()
       else trigger?.focus()
     }
 
@@ -454,6 +446,29 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const segments = state<ComposerSegment[]>([{ id: 1, text: '', preview: null }])
     const activeSegmentId = state(1)
     const segmentFocus = state({ id: 0, revision: 0 })
+    const composerPosts = useRef<HTMLElement>('composerPosts')
+    effect(() => {
+      const rows = segments()
+      const container = composerPosts.current
+      if (!container) return
+      void nextTick(() => {
+        for (const segment of rows) {
+          const field = container.querySelector<HTMLTextAreaElement>(`textarea[data-segment-id="${segment.id}"]`)
+          if (field && field.value !== segment.text) {
+            field.value = segment.text
+            field.dispatchEvent(new CustomEvent('postline:composer-text', { detail: segment.text }))
+          }
+        }
+      })
+    })
+    effect(() => {
+      const target = segmentFocus()
+      if (!target.revision) return
+      void nextTick(() => {
+        const editor = composerPosts.current?.querySelector<HTMLTextAreaElement>(`textarea[data-segment-id="${target.id}"]`)
+        if (editor?.dispatchEvent(new Event('postline:composer-focus', { cancelable: true }))) editor.focus()
+      })
+    })
     const activeSegment = derived(() => segments().find(post => post.id === activeSegmentId()) ?? segments()[0])
     const sharedCopy = derived(() => activeSegment()?.text || '')
     const postRows = derived(() => {

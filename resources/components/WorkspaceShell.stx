@@ -1,8 +1,9 @@
 <script server>
-import { workspaceLocale, workspaceNavigation, workspaceRoutePath, workspaceShellText, workspaceText } from '../../app/Support/Localization/workspace'
+import { unreadText, workspaceLocale, workspaceNavigation, workspaceRoutePath, workspaceShellText, workspaceText } from '../../app/Support/Localization/workspace'
 
 export const shellText = workspaceShellText
 export const language = workspaceLocale
+export const sidebarUnread = unreadText
 export const routeLabels = Object.fromEntries(workspaceNavigation.map(({ href, label }) => [href, label]))
 const currentPath = workspaceRoutePath(typeof requestContext === 'undefined' ? '/' : requestContext.url())
 export const currentLabel = routeLabels[currentPath] ?? ''
@@ -24,6 +25,7 @@ import { openWorkspaceSettings } from '../functions/workspace-settings'
 type WorkspaceBridge = CraftBridgeAPI & {
   window: CraftBridgeAPI['window'] & {
     setAppearance?: (mode: 'light' | 'dark' | 'system') => Promise<void>
+    setWebSidebarCollapsed?: (collapsed: boolean) => Promise<void>
   }
   settings?: { onOpen: (handler: () => void) => () => void }
 }
@@ -31,6 +33,11 @@ type WorkspaceBridge = CraftBridgeAPI & {
 const shell = useRef('shell')
 const profile = useRef<HTMLDetailsElement>('profile')
 const profileTrigger = useRef<HTMLElement>('profileTrigger')
+const moreDialog = useRef<HTMLDialogElement>('moreDialog')
+const profileOpen = state(false)
+const moreOpen = state(false)
+const morePath = state(useRoute().path.replace(/\/$/, ''))
+const desktopWidth = useMediaQuery('(min-width: 1024px)')
 const collapsed = useLocalStorage('postline.sidebar.collapsed', false)
 const desktop = useNativeDesktop()
 const native = state(Boolean(desktop()))
@@ -38,9 +45,11 @@ const bridge = () => desktop() as WorkspaceBridge | null
 const colorMode = useColorMode()
 const labels = {{ routeLabels }}
 const sidebar = {{ sidebarLabels }}
+const sidebarCopy = {{ sidebarUnread }}
 const connection = {{ connectionText }}
 const activeLabel = state({{ currentLabel }})
 const account = workspaceBootstrapQuery()
+const unread = derived(() => account.data()?.unread ?? { inbox: 0, listening: 0 })
 const workspaceName = derived(() => account.data()?.workspace.workspaceName || 'Postline')
 const ownerName = derived(() => account.data()?.workspace.name.trim() || '')
 const ownerInitial = derived(() => Array.from(ownerName())[0]?.toLocaleUpperCase() ?? '')
@@ -103,12 +112,60 @@ function closeProfile(restoreFocus = false) {
 function syncRoute(event?: Event) {
   const path = useRoute().path.replace(/\/$/, '')
   activeLabel.set(labels[path] ?? '')
+  morePath.set(path)
   closeProfile()
   syncHistory(event)
 }
 
+function refreshUnread() {
+  void account.load()
+}
+
+function unreadFor(href: string): number {
+  return href === '/inbox' ? unread().inbox : unread().listening
+}
+
+function unreadLabel(href: string): string {
+  const count = unreadFor(href)
+  const kind = href === '/inbox' ? 'inbox' : 'listening'
+  const form = count === 1 ? 'One' : 'Other'
+  return sidebarCopy[kind + form].replace('{count}', String(count))
+}
+
+function unreadBadge(href: string): string {
+  const count = unreadFor(href)
+  return count > 99 ? '99+' : String(count)
+}
+
+function showMore() {
+  moreDialog.current?.showModal()
+  moreOpen.set(Boolean(moreDialog.current?.open))
+}
+
+function closeMore() {
+  moreDialog.current?.close()
+}
+
+function dismissOutside(event: MouseEvent) {
+  if (event.target === moreDialog.current) closeMore()
+}
+
+effect(() => {
+  const value = collapsed()
+  void bridge()?.window?.setWebSidebarCollapsed?.(value).catch(() => {})
+})
+
+effect(() => {
+  if (desktopWidth() && moreOpen()) closeMore()
+})
+
 useEventListener('stx:navigate', syncRoute)
-useEventListener('popstate', syncHistory)
+useEventListener('popstate', (event) => {
+  morePath.set(useRoute().path.replace(/\/$/, ''))
+  syncHistory(event)
+})
+useEventListener('stx:load', refreshUnread)
+useInterval(refreshUnread, 60_000, { whileVisible: true })
 useEventListener('pointerdown', (event) => {
   if (event.target instanceof Node && !profile.current?.contains(event.target)) closeProfile()
 })
@@ -166,6 +223,7 @@ desktop.onReady((host) => {
 
 onMount(() => {
   syncRoute()
+  refreshUnread()
   if (shell.current?.ownerDocument.defaultView?.navigator.onLine === false) showOfflineNotice()
   unbindWorkspaceChanges = bindWorkspaceChanges()
   if (typeof BroadcastChannel !== 'function') return
@@ -184,7 +242,6 @@ onDestroy(() => {
 
 <template>
   <div
-    class="grid lg:overflow-hidden grid-cols-1 lg:grid-cols-[var(--postline-sidebar-width)_minmax(0,1fr)] min-h-dvh min-w-80 antialiased font-sans text-ink"
     data-postline-app
     data-postline-shell
     :data-sidebar-collapsed="collapsed() ? 'true' : 'false'"
@@ -192,19 +249,17 @@ onDestroy(() => {
     ref="shell"
     @click.capture="handleLink($event)"
   >
-    <AppSidebar :collapsed="collapsed()" />
+    <AppSidebar />
 
     <section class="flex flex-col min-h-0 min-w-0 bg-bg" lang="{{ language }}" aria-label="{{ shellText.workspaceRegion }}" data-postline-workspace>
-      <header class="grid sticky top-0 z-20 gap-2 grid-cols-[minmax(0,1fr)_auto] items-center shrink-0 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] bg-bg" data-workspace-toolbar data-craft-drag>
+      <header data-workspace-toolbar data-craft-drag>
         <div class="hidden lg:flex gap-1 items-center" data-command-ignore>
           <button
             type="button" class="p-0 size-8 workspace-toolbar-button workspace-toolbar-ghost"
             aria-label="{{ shellText.collapseSidebar }}"
             :aria-label="collapsed() ? sidebar.expand : sidebar.collapse"
             aria-describedby="postline-tooltip"
-            data-tooltip="{{ shellText.collapseSidebar }}"
-            :data-tooltip="collapsed() ? sidebar.expand : sidebar.collapse"
-            data-tooltip-position="bottom"
+            data-tooltip
             aria-controls="workspace-sidebar"
             aria-expanded="true"
             :aria-expanded="collapsed() ? 'false' : 'true'"
@@ -214,11 +269,11 @@ onDestroy(() => {
             <span class="size-[17px] i-hugeicons-sidebar-left" aria-hidden="true"></span>
           </button>
           <span class="mx-1 h-3.5 w-px bg-line" aria-hidden="true"></span>
-          <button type="button" class="p-0 size-7 workspace-toolbar-button workspace-toolbar-ghost" aria-label="{{ shellText.back }}" aria-describedby="postline-tooltip" data-tooltip="{{ shellText.back }}" data-tooltip-position="bottom" disabled :disabled="historyPosition().index === 0"
+          <button type="button" class="p-0 size-7 workspace-toolbar-button workspace-toolbar-ghost" aria-label="{{ shellText.back }}" aria-describedby="postline-tooltip" data-tooltip disabled :disabled="historyPosition().index === 0"
             data-workspace-back data-craft-no-drag @click="goBack()">
             <span class="size-4 i-hugeicons-arrow-left-01" aria-hidden="true"></span>
           </button>
-          <button type="button" class="p-0 size-7 workspace-toolbar-button workspace-toolbar-ghost" aria-label="{{ shellText.forward }}" aria-describedby="postline-tooltip" data-tooltip="{{ shellText.forward }}" data-tooltip-position="bottom" disabled :disabled="historyPosition().index >= historyPosition().end"
+          <button type="button" class="p-0 size-7 workspace-toolbar-button workspace-toolbar-ghost" aria-label="{{ shellText.forward }}" aria-describedby="postline-tooltip" data-tooltip disabled :disabled="historyPosition().index >= historyPosition().end"
             data-workspace-forward data-craft-no-drag @click="goForward()">
             <span class="size-4 i-hugeicons-arrow-right-01" aria-hidden="true"></span>
           </button>
@@ -232,9 +287,9 @@ onDestroy(() => {
 
         <div class="flex gap-1 items-center justify-end min-w-0" data-craft-no-drag>
           <WorkspaceCommands compact="true" />
-          <details class="relative min-w-0" ref="profile" data-workspace-profile data-command-ignore @keydown.escape="closeProfile(true)">
-            <summary class="flex gap-1.5 items-center px-1.5 min-h-9 lg:min-h-8 hover:bg-panel-2 rounded-lg cursor-pointer" ref="profileTrigger">
-              <span class="grid place-items-center shrink-0 size-6 font-semibold text-body text-xs bg-panel-3 rounded-full" aria-hidden="true">
+          <details class="relative min-w-0" ref="profile" data-workspace-profile data-command-ignore @toggle="profileOpen.set($event.currentTarget.open)" @keydown.escape="closeProfile(true)">
+            <summary class="ws-prof" ref="profileTrigger">
+              <span class="ws-prof-ava" aria-hidden="true">
                 <span x-show="ownerInitial()" :text="ownerInitial()"></span>
                 <span class="size-3.5 i-hugeicons-user-circle" x-show="!ownerInitial()"></span>
               </span>
@@ -242,16 +297,20 @@ onDestroy(() => {
               <span class="hidden lg:block w-28 text-body text-ui truncate" :text="ownerName()"></span>
               <span class="hidden sm:inline-block shrink-0 size-3 text-muted i-hugeicons-arrow-down-01" aria-hidden="true"></span>
             </summary>
-            <div class="grid absolute right-0 top-full gap-0.5 mt-1 p-1 min-w-40 bg-panel border border-line rounded-xl shadow-lg">
-              <p class="m-0 px-2 py-1 text-muted text-xs truncate" :text="workspaceName()">Postline</p>
-              <a class="flex gap-2 items-center px-2 py-1.5 text-ui hover:bg-panel-2 rounded-lg" href="/settings?pane=channels" data-stx-link data-no-router>
-                <span class="size-4 i-hugeicons-share-08" aria-hidden="true"></span>
-                {{ channelsLabel }}
-              </a>
-              <a class="flex gap-2 items-center px-2 py-1.5 text-ui hover:bg-panel-2 rounded-lg" href="/settings" data-stx-link data-no-router>
-                <span class="size-4 i-hugeicons-settings-02" aria-hidden="true"></span>
-                {{ settingsLabel }}
-              </a>
+            <div class="ws-prof-pop">
+              <WorkspaceDeferredContent name="workspace-profile-menu" :active="profileOpen()">
+                <div class="grid gap-0.5">
+                  <p class="m-0 px-2 py-1 text-muted text-xs truncate" :text="workspaceName()">Postline</p>
+                  <a class="flex gap-2 items-center px-2 py-1.5 text-ui hover:bg-panel-2 rounded-lg" href="/settings?pane=channels" data-stx-link data-no-router>
+                    <span class="size-4 i-hugeicons-share-08" aria-hidden="true"></span>
+                    {{ channelsLabel }}
+                  </a>
+                  <a class="flex gap-2 items-center px-2 py-1.5 text-ui hover:bg-panel-2 rounded-lg" href="/settings" data-stx-link data-no-router>
+                    <span class="size-4 i-hugeicons-settings-02" aria-hidden="true"></span>
+                    {{ settingsLabel }}
+                  </a>
+                </div>
+              </WorkspaceDeferredContent>
             </div>
           </details>
         </div>

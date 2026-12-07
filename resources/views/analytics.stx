@@ -344,8 +344,9 @@ export const errorStateText = workspaceErrorStateText
       }
     }
 
-    function onResultsLoaded(fragment: HTMLElement) {
-      resultsFragment = fragment
+    function onResultsLoaded(event: HTMLElement | Event) {
+      const fragment = event instanceof CustomEvent ? event.detail as HTMLElement | undefined : event instanceof HTMLElement ? event : undefined
+      resultsFragment = fragment ?? null
       renderResultsChart()
     }
 
