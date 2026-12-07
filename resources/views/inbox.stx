@@ -37,14 +37,24 @@ export const errorStateText = workspaceErrorStateText
     <div :show="inboxSection() === 'messages'" class="grid gap-4 lg:grid-cols-[minmax(13rem,18rem)_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
       <aside class="grid content-start gap-4" aria-label="{{ inboxText.conversations }}">
         <section class="grid gap-2 p-4 bg-panel border border-line rounded-2xl" x-cloak x-show="showXAccounts()" aria-labelledby="x-inbox-title">
-          <h2 id="x-inbox-title" class="m-0 font-semibold text-ink text-sm">{{ inboxText.xMessages }}</h2>
-          <p class="m-0 text-body text-xs" :text="xReadCost()" data-x-inbox-cost></p>
+          <h2 id="x-inbox-title" class="m-0 font-semibold text-ink text-sm" :text="xInbox().accounts.length ? copy.xMessages : copy.xBrowserChat">{{ inboxText.xMessages }}</h2>
+          <p class="m-0 text-body text-xs" x-show="xReadCost()" :text="xReadCost()" data-x-inbox-cost></p>
+          <p class="m-0 text-body text-xs" x-show="!xInbox().accounts.length && showXBrowserChat()">{{ inboxText.xBrowserChatHint }}</p>
           <WorkspaceDeferredContent name="inbox-x-accounts" :active="showXAccounts() && inboxSection() === 'messages'">
-            <div class="grid gap-1" role="group" :aria-label="words.t('xAccountMessages', { handle: account.handle })" x-for="account in xInbox().accounts" :key="account.id">
-              <p class="m-0 font-medium text-body text-xs" :text="'@' + account.handle"></p>
-              <div class="flex flex-wrap gap-1.5">
-                <WorkspaceActionButton variant="toolbar-secondary" className="gap-1 px-2.5 py-1.5 text-xs" data-inbox-x-sync :disabled="Boolean(xSyncing())" @click="runXSync(account.id)">{{ inboxText.syncX }}</WorkspaceActionButton>
-                <WorkspaceActionButton variant="toolbar" className="gap-1 px-2.5 py-1.5 text-xs" :show="account.older" :disabled="Boolean(xSyncing())" @click="runXSync(account.id, true)">{{ inboxText.olderX }}</WorkspaceActionButton>
+            <div class="grid gap-2">
+              <div class="grid gap-1" role="group" :aria-label="words.t('xAccountMessages', { handle: account.handle })" x-for="account in xInbox().accounts" :key="account.id">
+                <p class="m-0 font-medium text-body text-xs" :text="'@' + account.handle"></p>
+                <div class="flex flex-wrap gap-1.5">
+                  <WorkspaceActionButton variant="toolbar-secondary" className="gap-1 px-2.5 py-1.5 text-xs" data-inbox-x-sync :disabled="Boolean(xSyncing())" @click="runXSync(account.id)">{{ inboxText.syncX }}</WorkspaceActionButton>
+                  <WorkspaceActionButton variant="toolbar" className="gap-1 px-2.5 py-1.5 text-xs" :show="account.older" :disabled="Boolean(xSyncing())" @click="runXSync(account.id, true)">{{ inboxText.olderX }}</WorkspaceActionButton>
+                </div>
+              </div>
+              <div class="grid gap-1" role="group" :aria-label="words.t('xAccountMessages', { handle: account.handle })" x-show="showXBrowserChat()" x-for="account in xBrowserAccounts()" :key="account.profile">
+                <p class="m-0 font-medium text-body text-xs" :text="'@' + account.handle"></p>
+                <div class="flex flex-wrap gap-1.5">
+                  <WorkspaceActionButton variant="toolbar-secondary" className="gap-1 px-2.5 py-1.5 text-xs" data-inbox-x-chat-open :disabled="Boolean(xChatBusy())" @click="openXChat(account.profile)">{{ inboxText.openXChat }}</WorkspaceActionButton>
+                  <WorkspaceActionButton variant="toolbar" className="gap-1 px-2.5 py-1.5 text-xs" data-inbox-x-chat-import :disabled="Boolean(xChatBusy())" @click="importXChat(account)">{{ inboxText.importXChat }}</WorkspaceActionButton>
+                </div>
               </div>
             </div>
           </WorkspaceDeferredContent>
@@ -238,9 +248,13 @@ export const errorStateText = workspaceErrorStateText
     const providerFilter = state('')
     const accountFilter = state('')
     const accounts = state([])
-    const xInbox = state({ accounts: [], readUsage: null, maxReadUsd: 0, replyUsd: 0 })
-    const showXAccounts = derived(() => xInbox().accounts.length > 0 && (!providerFilter() || providerFilter() === 'twitter'))
+    const xInbox = state({ accounts: [], browserAccounts: [], readUsage: null, maxReadUsd: 0, replyUsd: 0 })
+    const desktop = useNativeDesktop()
+    const xBrowserAccounts = derived(() => xInbox().browserAccounts || [])
+    const showXBrowserChat = derived(() => Boolean(desktop()?.window?._call) && xBrowserAccounts().length > 0)
+    const showXAccounts = derived(() => (xInbox().accounts.length > 0 || showXBrowserChat()) && (!providerFilter() || providerFilter() === 'twitter'))
     const xSyncing = state(0)
+    const xChatBusy = state(false)
     const usd = new Intl.NumberFormat(language === 'en' ? 'en-US' : language, { style: 'currency', currency: 'USD', maximumFractionDigits: 3 })
     const xReadCost = derived(() => {
       const usage = xInbox().readUsage
@@ -545,6 +559,52 @@ export const errorStateText = workspaceErrorStateText
       finally {
         await loadConversations({ quiet: true })
         xSyncing.set(0)
+      }
+    }
+
+    const openXChat = async (profile: string) => {
+      const browser = desktop()?.window
+      if (!browser?._call || xChatBusy()) return
+      xChatBusy.set(true)
+      try {
+        const path = '/assets/scripts/view-code.ts'
+        const { loadXBrowserReview } = await import(path)
+        const { openXChatWindow } = await loadXBrowserReview()
+        await openXChatWindow(browser, profile)
+      }
+      catch (error) {
+        showNotification({ title: copy.xChatFailed, message: error instanceof Error ? error.message : String(error), tone: 'error', id: 'x-chat-import' })
+      }
+      finally {
+        xChatBusy.set(false)
+      }
+    }
+
+    const importXChat = async (account: { profile: string, handle: string }) => {
+      const browser = desktop()?.window
+      if (!browser?._call || xChatBusy()) return
+      xChatBusy.set(true)
+      try {
+        const path = '/assets/scripts/view-code.ts'
+        const { loadXBrowserReview } = await import(path)
+        const { readXChatMessages } = await loadXBrowserReview()
+        const result = await readXChatMessages(browser, account, {
+          signIn: copy.xChatSignIn,
+          openThread: copy.xChatOpenThread,
+          unavailable: copy.xChatFailed,
+        })
+        await loadConversations({ quiet: true })
+        if (result.conversationId) {
+          selectConversation(result.conversationId)
+          await loadThread({ markRead: false, quiet: false })
+        }
+        showNotification({ title: copy.xChatImported, message: words.tc('newMessages', result.messages), tone: 'success', id: 'x-chat-import' })
+      }
+      catch (error) {
+        showNotification({ title: copy.xChatFailed, message: error instanceof Error ? error.message : String(error), tone: 'error', id: 'x-chat-import' })
+      }
+      finally {
+        xChatBusy.set(false)
       }
     }
 

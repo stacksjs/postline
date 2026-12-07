@@ -71,3 +71,48 @@ export function readXPostMetrics(
     throw new Error(copy.unavailable)
   }, signal)
 }
+
+export function openXChatWindow(
+  browser: XBrowserWindow,
+  profile: string,
+): Promise<void> {
+  return withXBrowserProfile(async () => {
+    const url = 'https://x.com/messages'
+    await openXBrowser(browser, profile, url)
+    await browser._call('loadURL', { url }, profile)
+  })
+}
+
+export function readXChatMessages(
+  browser: XBrowserWindow,
+  account: { profile: string, handle: string },
+  copy: { signIn: string, openThread: string, unavailable: string },
+  signal?: AbortSignal,
+): Promise<{ conversationId: number, messages: number }> {
+  return withXBrowserProfile(async () => {
+    const endpoint = '/api/postline/twitter/browser-session'
+    const { data } = await requestJson(endpoint, { signal, cache: 'no-store' })
+    const session = matchingSession(data, account.handle.toLowerCase())
+    if (!session || session.needsCheck || session.needsLayoutCheck || session.profile !== account.profile)
+      throw new Error(copy.signIn)
+
+    const result = await readXBrowserSession(browser, account.profile, 'messages')
+    if (result.state === 'signed-out' || result.state === 'needs-attention')
+      throw new Error(copy.signIn)
+    if (result.state !== 'connected' || result.handle.toLowerCase() !== account.handle.toLowerCase())
+      throw new Error(copy.signIn)
+    if (result.readIssue || !result.chat)
+      throw new Error(copy.openThread)
+
+    const { data: saved } = await requestJson(`${endpoint}/messages`, {
+      method: 'POST',
+      signal,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ handle: result.handle, profile: account.profile, chat: result.chat }),
+    }, copy.unavailable)
+    return {
+      conversationId: Number(saved?.conversationId ?? 0),
+      messages: Number(saved?.messages ?? 0),
+    }
+  }, signal)
+}

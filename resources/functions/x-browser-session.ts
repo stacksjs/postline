@@ -9,10 +9,27 @@ interface XBrowserPost {
   postedAt: string
 }
 
-type XBrowserRead = 'sign-in' | 'listening' | 'metrics' | 'post' | 'post-metrics'
+export interface XBrowserChatMessage {
+  id: string
+  direction: 'incoming' | 'outgoing'
+  authorHandle: string
+  authorName?: string | null
+  body: string
+  attachmentOnly?: boolean
+  sentAt: string
+}
+
+export interface XBrowserChatThread {
+  conversationId: string
+  participantHandle: string
+  participantName?: string | null
+  messages: XBrowserChatMessage[]
+}
+
+type XBrowserRead = 'sign-in' | 'listening' | 'metrics' | 'post' | 'post-metrics' | 'messages'
 
 type XBrowserStatus =
-  | { state: 'connected', handle: string, measurements: Array<{ id: string, counts: EngagementCounts }>, posts?: XBrowserPost[], readIssue?: 'layout' | 'loading' }
+  | { state: 'connected', handle: string, measurements: Array<{ id: string, counts: EngagementCounts }>, posts?: XBrowserPost[], chat?: XBrowserChatThread, readIssue?: 'layout' | 'loading' }
   | { state: 'signed-out' | 'needs-attention' | 'unavailable' }
 
 export function xComposerWindowName(profile: string): string {
@@ -83,7 +100,8 @@ export function inspectXPage(page: Document, href: string, read: XBrowserRead = 
   const url = new URL(href)
   if (!['https://x.com', 'https://twitter.com'].includes(url.origin))
     return { state: 'unavailable' }
-  if (/^\/account\/access(?:\/|$)/.test(url.pathname) || page.querySelector('[data-testid="ocfEnterTextTextInput"]'))
+  if (/^\/account\/access(?:\/|$)/.test(url.pathname)
+    || page.querySelector('[data-testid="ocfEnterTextTextInput"], [data-testid="dmPinInput"], input[name="pin"]'))
     return { state: 'needs-attention' }
   // X can keep the account sidebar mounted while opening its sign-in flow.
   if (/^\/(?:login|i\/flow\/login)(?:\/|$)/.test(url.pathname)
@@ -104,6 +122,92 @@ export function inspectXPage(page: Document, href: string, read: XBrowserRead = 
       const column = listening ? page.querySelector('[data-testid="primaryColumn"]') : null
       if (listening && !column)
         return { state: 'connected', handle, measurements, readIssue: 'loading' }
+
+      if (read === 'messages') {
+        const chatMatch = /^\/(?:messages|i\/chat)\/([A-Za-z0-9_-]{1,80})(?:\/|$)/.exec(url.pathname)
+        const conversationId = chatMatch?.[1]
+        if (!conversationId || /^(?:settings|compose|requests|new)$/i.test(conversationId))
+          return { state: 'connected', handle, measurements, readIssue: 'loading' }
+        const viewport = page.querySelector('[data-testid="DmActivityViewport"], [data-testid="DMConversation"], main')
+        if (!viewport) return { state: 'connected', handle, measurements, readIssue: 'loading' }
+
+        const header = page.querySelector('[data-testid="DMHeader"], [data-testid="DmActivityViewport"] header, main header')
+        let participantHandle = ''
+        let participantName: string | null = null
+        if (header) {
+          for (const link of Array.from(header.querySelectorAll('a[href]'))) {
+            const hrefVal = link.getAttribute('href')
+            const target = hrefVal ? new URL(hrefVal, url) : null
+            const handleMatch = target && target.origin === url.origin ? /^\/([A-Za-z0-9_]{1,15})\/?$/.exec(target.pathname) : null
+            if (handleMatch?.[1] && handleMatch[1].toLowerCase() !== handle.toLowerCase()) {
+              participantHandle = handleMatch[1]
+              break
+            }
+          }
+          const heading = header.querySelector('h2, [data-testid="DMHeader-title"], [dir="ltr"]')
+          const headingText = (heading?.textContent ?? '').replace(/\s+/g, ' ').trim()
+          if (headingText && headingText.toLowerCase() !== `@${participantHandle.toLowerCase()}`)
+            participantName = headingText.slice(0, 120)
+        }
+        if (!participantHandle) participantHandle = conversationId
+
+        const entries = Array.from(viewport.querySelectorAll('[data-testid="messageEntry"], [data-testid="dm-message-entry"]'))
+          .filter(entry => entry.getClientRects().length > 0)
+          .slice(0, 100)
+        if (!entries.length) {
+          if (viewport.querySelector('[data-testid="emptyState"]')?.getClientRects().length)
+            return { state: 'connected', handle, measurements, chat: { conversationId, participantHandle, participantName, messages: [] } }
+          return { state: 'connected', handle, measurements, readIssue: 'loading' }
+        }
+
+        const hashMessage = (input: string): string => {
+          let h1 = 0x811C9DC5
+          let h2 = 0x01000193
+          for (let i = 0; i < input.length; i++) {
+            const c = input.charCodeAt(i)
+            h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0
+            h2 = Math.imul(h2 ^ (c + i), 0x01000193) >>> 0
+          }
+          return `chat-${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`
+        }
+
+        const chatMessages: XBrowserChatMessage[] = []
+        for (const entry of entries) {
+          const explicitDir = entry.getAttribute('data-message-direction')
+          const authorAttr = (entry.getAttribute('data-author-handle') ?? '').trim().replace(/^@/, '')
+          const outgoing = explicitDir === 'outgoing'
+            || Boolean(entry.querySelector('[data-testid="messageEntry-outgoing"], [data-testid="dm-outgoing"]'))
+            || (Boolean(authorAttr) && authorAttr.toLowerCase() === handle.toLowerCase())
+          const direction: 'incoming' | 'outgoing' = outgoing ? 'outgoing' : 'incoming'
+          const textNode = entry.querySelector<HTMLElement>('[data-testid="tweetText"], [data-testid="messageText"], [data-testid="dm-message-text"]')
+          const body = (textNode?.innerText ?? textNode?.textContent ?? '').trim().slice(0, 10000)
+          const attachmentOnly = !body && Boolean(entry.querySelector('img, video, [data-testid="tweetPhoto"], [data-testid="dm-attachment"]'))
+          if (!body && !attachmentOnly) continue
+          const rawTime = entry.querySelector('time')?.getAttribute('datetime') ?? ''
+          const sentAt = rawTime && Number.isFinite(Date.parse(rawTime)) ? rawTime : new Date().toISOString()
+          const rawId = (entry.getAttribute('data-message-id') ?? '').trim()
+          const id = /^[A-Za-z0-9_:-]{1,100}$/.test(rawId)
+            ? rawId
+            : hashMessage(`${conversationId}|${direction}|${sentAt}|${body}|${attachmentOnly ? 1 : 0}`)
+          chatMessages.push({
+            id,
+            direction,
+            authorHandle: outgoing ? handle : (authorAttr || participantHandle),
+            authorName: outgoing ? null : participantName,
+            body,
+            ...(attachmentOnly ? { attachmentOnly: true } : {}),
+            sentAt,
+          })
+        }
+        if (!chatMessages.length)
+          return { state: 'connected', handle, measurements, readIssue: 'layout' }
+        return {
+          state: 'connected',
+          handle,
+          measurements,
+          chat: { conversationId, participantHandle, participantName, messages: chatMessages },
+        }
+      }
 
       const status = read === 'post' || read === 'post-metrics' ? /^\/([A-Za-z0-9_]{1,15})\/status\/([1-9][0-9]{0,18})\/?$/.exec(url.pathname) : null
       const ownPost = status?.[1]?.toLowerCase() === handle.toLowerCase() ? status?.[2] : undefined

@@ -17,16 +17,17 @@
  */
 
 import type { DmConversationCandidate, DmMessageCandidate, DmProvider } from '../Support/Social/direct-messages'
-import { db } from '@stacksjs/database'
+import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { raw } from '@stacksjs/query-builder'
 import { DM_PROVIDERS, DM_UNAVAILABLE, isDmProvider } from '../Support/Social/direct-messages'
 import { isUsableIdentity } from '../Support/Social/accounts'
 import { getDmTransport, listDmTransports } from './Social/DirectMessages'
 import { listIdentityRows } from './Social/identities'
-import { now, uuid } from './Social/support'
+import { ensureAccount, now, uuid } from './Social/support'
 import { describeNetworkError } from '../Support/Social/network-errors'
 import { UserFacingError } from '../Support/Http/user-error'
-import { workspaceInboxErrors, workspaceInboxText, workspaceText } from '../Support/Localization/workspace'
+import { workspaceInboxErrors, workspaceInboxText, workspaceText, workspaceXBrowserErrors } from '../Support/Localization/workspace'
+import { listTwitterBrowserSessions, requireTwitterBrowserHandle, supportsLocalTwitterBrowser } from './Social/TwitterBrowserSession'
 import { replyToTwitterDm, syncTwitterDmPage, TWITTER_DM_CHARACTER_LIMIT, twitterDmOptions } from './Social/TwitterDmInbox'
 
 const database = db as any
@@ -141,14 +142,39 @@ export class DirectMessageService {
       .filter(identity => isUsableIdentity(identity))
       .map(identity => ({ id: Number(identity.id), provider, handle: String(identity.handle) }))))
     const twitter = await twitterDmOptions()
+    const browserSessions = supportsLocalTwitterBrowser()
+      ? (await listTwitterBrowserSessions()).filter(session => Boolean(session.handle) && !session.needsCheck && !session.needsLayoutCheck)
+      : []
+    const browserIdentities = browserSessions.length
+      ? (await database.selectFrom('social_identities').select(['id', 'handle'])
+          .where('provider', '=', 'twitter').where('auth_transport', '=', 'browser').where('auth_status', '=', 'connected').execute() as Array<{ id: number, handle: string }>)
+      : []
+    const browserIdByHandle = new Map(browserIdentities.map(row => [row.handle.toLowerCase(), Number(row.id)]))
+    const browserAccounts = browserSessions.map(session => ({
+      profile: session.profile,
+      handle: session.handle!,
+      identityId: browserIdByHandle.get(session.handle!.toLowerCase()) ?? null,
+    }))
     const unavailable = Object.entries(DM_UNAVAILABLE)
       .filter(([provider]) => connected.has(provider))
       .map(([provider, reason]) => ({ provider, reason }))
-    if (connected.has('twitter') && !twitter.accounts.length) {
+    if (connected.has('twitter') && !twitter.accounts.length && !browserAccounts.length) {
       unavailable.push({
         provider: 'twitter',
         reason: twitter.enabled ? workspaceInboxErrors.reconnectX : workspaceInboxErrors.enableX,
       })
+    }
+
+    const combinedAccounts: Array<{ id: number, provider: string, handle: string, older?: boolean }> = [
+      ...accounts.flat(),
+      ...twitter.accounts.map(account => ({ ...account, provider: 'twitter' as const })),
+    ]
+    const seenAccountIds = new Set(combinedAccounts.map(account => `${account.provider}:${account.id}`))
+    for (const browserAccount of browserAccounts) {
+      if (browserAccount.identityId && !seenAccountIds.has(`twitter:${browserAccount.identityId}`)) {
+        seenAccountIds.add(`twitter:${browserAccount.identityId}`)
+        combinedAccounts.push({ id: browserAccount.identityId, provider: 'twitter', handle: browserAccount.handle })
+      }
     }
 
     return {
@@ -159,12 +185,12 @@ export class DirectMessageService {
         characterLimit,
       })),
       // Every connected account the inbox reads, for the account filter (#136).
-      accounts: [...accounts.flat(), ...twitter.accounts.map(account => ({ ...account, provider: 'twitter' as const }))],
+      accounts: combinedAccounts,
       // Only networks this workspace has connected: the panel explains why a
       // network you use for publishing has no inbox here, and is no place to
       // list networks you never connected (or Postline no longer offers).
       unavailable,
-      twitter,
+      twitter: { ...twitter, browserAccounts },
     }
   }
 
@@ -413,6 +439,103 @@ export class DirectMessageService {
       .execute()
 
     return conversationRow(await database.selectFrom('dm_conversations').selectAll().where('id', '=', conversationId).executeTakeFirstOrThrow())
+  }
+
+  /**
+   * Mirror a rendered X Chat conversation captured from the owner's Mac browser
+   * session (#121), without requiring paid X developer API credentials.
+   */
+  async importTwitterBrowserChat(handle: unknown, profile: string | undefined, rawChat: unknown): Promise<{ conversationId: number, conversations: number, messages: number }> {
+    const confirmedHandle = await requireTwitterBrowserHandle(handle, profile)
+    if (!rawChat || typeof rawChat !== 'object')
+      throw new UserFacingError(workspaceInboxErrors.xPartialPage)
+
+    const chat = rawChat as Record<string, unknown>
+    const remoteConversationId = typeof chat.conversationId === 'string' ? chat.conversationId.trim() : ''
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(remoteConversationId))
+      throw new UserFacingError(workspaceInboxErrors.xPartialPage)
+
+    const participantHandle = (typeof chat.participantHandle === 'string' ? chat.participantHandle.trim().replace(/^@/, '') : '').slice(0, 80) || remoteConversationId
+    const participantName = typeof chat.participantName === 'string' && chat.participantName.trim()
+      ? chat.participantName.trim().slice(0, 120)
+      : null
+
+    if (!Array.isArray(chat.messages) || chat.messages.length > MESSAGE_LIMIT)
+      throw new UserFacingError(workspaceInboxErrors.xPartialPage)
+
+    const messages: DmMessageCandidate[] = []
+    for (const item of chat.messages) {
+      if (!item || typeof item !== 'object') continue
+      const entry = item as Record<string, unknown>
+      const remoteId = typeof entry.id === 'string' ? entry.id.trim() : ''
+      if (!remoteId || remoteId.length > 120) continue
+      const direction = entry.direction === 'outgoing' ? 'outgoing' : 'incoming'
+      const body = typeof entry.body === 'string' ? entry.body.trim().slice(0, TWITTER_DM_CHARACTER_LIMIT) : ''
+      const attachmentOnly = Boolean(entry.attachmentOnly) && !body
+      if (!body && !attachmentOnly) continue
+      const sentAt = typeof entry.sentAt === 'string' && Number.isFinite(Date.parse(entry.sentAt))
+        ? entry.sentAt
+        : new Date().toISOString()
+      const authorHandle = (typeof entry.authorHandle === 'string' ? entry.authorHandle.trim().replace(/^@/, '') : '')
+        || (direction === 'outgoing' ? confirmedHandle : participantHandle)
+      const authorName = typeof entry.authorName === 'string' && entry.authorName.trim()
+        ? entry.authorName.trim().slice(0, 120)
+        : (direction === 'outgoing' ? null : participantName)
+      messages.push({
+        remoteId,
+        conversationRemoteId: remoteConversationId,
+        authorRemoteId: authorHandle.toLowerCase(),
+        authorHandle,
+        authorName,
+        direction,
+        body,
+        attachmentOnly,
+        sentAt,
+      })
+    }
+
+    const accountId = await ensureAccount()
+    return database.transaction((tx: typeof database) => {
+      const normalized = confirmedHandle.toLowerCase()
+      const existingIdentities = tx.selectFrom('social_identities')
+        .select(['id', 'handle'])
+        .where('account_id', '=', accountId)
+        .where('provider', '=', 'twitter')
+        .where('auth_transport', '=', 'browser')
+        .get() as Array<{ id: number, handle: string }>
+      let identity = existingIdentities.find(row => row.handle.toLowerCase() === normalized)
+      if (!identity) {
+        const at = now()
+        const created = tx.insertInto('social_identities').values({
+          uuid: uuid(),
+          account_id: accountId,
+          provider: 'twitter',
+          handle: confirmedHandle,
+          auth_transport: 'browser',
+          auth_status: 'connected',
+          is_default: false,
+          created_at: at,
+          updated_at: at,
+        }).returning('id').first()
+        identity = { id: Number(created.id), handle: confirmedHandle }
+      }
+      if (!identity?.id) throw new UserFacingError(workspaceXBrowserErrors.checkSignIn)
+
+      const newest = messages.at(-1)
+      const candidate: DmConversationCandidate = {
+        remoteId: remoteConversationId,
+        participants: [{ remoteId: participantHandle.toLowerCase(), handle: participantHandle, name: participantName ?? undefined }],
+        unreadCount: 0,
+        lastMessageRemoteId: newest?.remoteId,
+        lastMessageAt: newest?.sentAt,
+        lastMessageText: newest?.body,
+        lastMessageOutgoing: newest ? newest.direction === 'outgoing' : false,
+      }
+      const { id: conversationId } = this.upsertConversation('twitter', candidate, Number(identity.id), tx)
+      const createdCount = this.storeMessages(conversationId, 'twitter', messages, tx)
+      this.refreshPreview(conversationId, 'twitter', tx)
+      return { conversationId, conversations: 1, messages: createdCount }
+    }, sqliteWriteOptions())
   }
 
   private async requireConversation(conversationId: number) {

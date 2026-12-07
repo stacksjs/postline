@@ -27,6 +27,7 @@ export { retryWorkspaceRequest } from '../../../resources/functions/workspace-re
 export { openWorkspaceSettings } from '../../../resources/functions/workspace-settings'
 export { bindWorkspaceTooltips } from '../../../resources/functions/workspace-tooltip'
 export { openXBrowser, removeXBrowserProfile, readXBrowserSession, xComposerWindowName, xListeningWindowName, withXBrowserProfile, inspectXPage } from '../../../resources/functions/x-browser-session'
+export type { XBrowserChatMessage, XBrowserChatThread } from '../../../resources/functions/x-browser-session'
 export { xBrowserWindow } from '../../../resources/functions/x-browser-window'
 export type { XBrowserWindow } from '../../../resources/functions/x-browser-window'
 export { fetchWebAnalytics, fetchSalesAnalytics, fetchCampaignAnalytics, fetchEventAnalytics, recordAnalyticsEvent, useAnalytics } from '@stacksjs/defaults/functions/analytics.ts'

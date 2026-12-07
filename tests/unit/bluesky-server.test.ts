@@ -174,4 +174,110 @@ describe('reading a link card from a page', () => {
       image: 'https://www.example.com/img/card.png',
     })
   })
+
+  test('publishes a link card with thumbnail, language, and deterministic rkey on an independent PDS (#132)', async () => {
+    const { db } = await import('@stacksjs/database')
+    const security = await import('@stacksjs/security')
+    const { bluesky } = await import('../../app/Services/Social/BlueskyService')
+    const { upsertIdentityRow } = await import('../../app/Services/Social/identities')
+    const { postQueue } = await import('../../app/Services/Social/QueueService')
+    const blueskyServerMod = await import('../../app/Support/Social/bluesky-server')
+
+    const database = db as any
+    // Valid 1x1 PNG bytes so image sniffing accepts the thumbnail.
+    const png = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'))
+    const pdsOrigin = 'https://pds.independent.example'
+    const articleOrigin = 'https://93.184.216.34'
+    const articleUrl = `${articleOrigin}/launch`
+    const calls: Array<{ url: string, method: string, body?: any }> = []
+    let createCount = 0
+    const realFetch = globalThis.fetch
+
+    const resolveSpy = spyOn(blueskyServerMod, 'resolveBlueskyServer').mockResolvedValue(pdsOrigin)
+    globalThis.fetch = (async (input: any, init: any = {}) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url === articleUrl) {
+        const html = '<html><head><meta property="og:title" content="Independent PDS Launch"><meta property="og:description" content="Runs on its own server"><meta property="og:image" content="/thumb.png"></head></html>'
+        return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } })
+      }
+      if (url === `${articleOrigin}/thumb.png`) {
+        return new Response(png, { status: 200, headers: { 'content-type': 'image/png' } })
+      }
+      return realFetch(input, init)
+    }) as typeof fetch
+    const transportSpy = spyOn(security, 'fetchPublicUrl').mockImplementation(async (input: any, init: any = {}) => {
+      const request = new Request(input, init)
+      const url = request.url
+      const method = request.method.toUpperCase()
+      expect(url.startsWith(pdsOrigin)).toBe(true)
+      if (url.endsWith('/xrpc/com.atproto.repo.uploadBlob')) {
+        calls.push({ url, method })
+        return Response.json({ blob: { $type: 'blob', ref: { $link: 'bafyindie' }, mimeType: 'image/png', size: png.length } })
+      }
+      if (url.endsWith('/xrpc/com.atproto.repo.createRecord')) {
+        const parsed = await request.json()
+        calls.push({ url, method, body: parsed })
+        createCount++
+        if (createCount === 1) {
+          return Response.json({ uri: `at://did:plc:indie123/app.bsky.feed.post/${parsed.rkey}`, cid: 'cid-indie-1' })
+        }
+        return Response.json({ error: 'InvalidSwap', message: 'Record already exists' }, { status: 400 })
+      }
+      if (url.includes('/xrpc/com.atproto.repo.getRecord')) {
+        const rkey = new URL(url).searchParams.get('rkey')
+        calls.push({ url, method })
+        return Response.json({ uri: `at://did:plc:indie123/app.bsky.feed.post/${rkey}`, cid: 'cid-indie-1', value: { text: `Check out ${articleUrl}` } })
+      }
+      throw new Error(`Unexpected PDS request: ${url}`)
+    })
+
+    const identity = await upsertIdentityRow('bluesky', { handle: 'sam.independent.example', externalId: 'did:plc:indie123' }, {
+      handle: 'sam.independent.example',
+      external_id: 'did:plc:indie123',
+      auth_status: 'connected',
+      access_token: 'indie-jwt',
+      refresh_token: 'indie-refresh',
+    })
+    const { postId } = await postQueue.save({
+      text: `Check out ${articleUrl}`,
+      providers: [`bluesky:${identity.id}`],
+    })
+
+    try {
+      const post = await database.selectFrom('posts').selectAll().where('id', '=', postId).executeTakeFirstOrThrow()
+      const first = await bluesky.publishToPost(post, {
+        options: { language: 'en' },
+        external: { uri: articleUrl, title: 'Independent PDS Launch', description: 'Runs on its own server' },
+      }, Number(identity.id))
+      expect(first.ok).toBe(true)
+
+      const uploadCall = calls.find(c => c.url.includes('uploadBlob'))
+      const createCall = calls.find(c => c.url.includes('createRecord'))
+      expect(uploadCall?.url).toBe(`${pdsOrigin}/xrpc/com.atproto.repo.uploadBlob`)
+      expect(createCall?.url).toBe(`${pdsOrigin}/xrpc/com.atproto.repo.createRecord`)
+      expect(createCall?.body.rkey).toBeTruthy()
+      expect(createCall?.body.record.langs).toEqual(['en'])
+      expect(createCall?.body.record.embed.$type).toBe('app.bsky.embed.external')
+      expect(createCall?.body.record.embed.external.uri).toBe(articleUrl)
+      expect(createCall?.body.record.embed.external.thumb.ref.$link).toBe('bafyindie')
+
+      // Retrying the same post reuses the exact deterministic rkey on the independent PDS.
+      const retry = await bluesky.publishToPost(post, {
+        options: { language: 'en' },
+        external: { uri: articleUrl, title: 'Independent PDS Launch', description: 'Runs on its own server' },
+      }, Number(identity.id))
+      expect(retry.ok).toBe(true)
+      const createCalls = calls.filter(c => c.url.includes('createRecord'))
+      expect(createCalls).toHaveLength(2)
+      expect(createCalls[1]!.body.rkey).toBe(createCalls[0]!.body.rkey)
+    }
+    finally {
+      globalThis.fetch = realFetch
+      transportSpy.mockRestore()
+      resolveSpy.mockRestore()
+      await database.deleteFrom('post_targets').where('post_id', '=', postId).execute()
+      await database.deleteFrom('posts').where('id', '=', postId).execute()
+      await database.deleteFrom('social_identities').where('id', '=', identity.id).execute()
+    }
+  })
 })

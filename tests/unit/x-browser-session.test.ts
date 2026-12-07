@@ -628,4 +628,107 @@ describe('X session browser reads', () => {
       await rememberTwitterBrowserHandle(previous.handle)
     }
   })
+
+  test('reads rendered X Chat threads, detects encrypted PIN locks, and mirrors messages without API keys', async () => {
+    const stamp1 = '2026-12-07T20:00:00.000Z'
+    const stamp2 = '2026-12-07T20:05:00.000Z'
+    const entry = (opts: { id?: string, direction: 'incoming' | 'outgoing', text?: string, attachment?: boolean, stamp: string }) => ({
+      getClientRects: () => [1],
+      getAttribute: (name: string) => {
+        if (name === 'data-message-direction') return opts.direction
+        if (name === 'data-message-id') return opts.id ?? null
+        return null
+      },
+      querySelector: (sel: string) => {
+        if (sel.includes('tweetText')) return opts.text ? { innerText: opts.text, textContent: opts.text } : null
+        if (sel.includes('tweetPhoto')) return opts.attachment ? {} : null
+        if (sel === 'time') return { getAttribute: () => opts.stamp }
+        return null
+      },
+    })
+
+    const viewport = {
+      querySelectorAll: () => [
+        entry({ id: 'msg-1', direction: 'incoming', text: 'Hey from encrypted X Chat', stamp: stamp1 }),
+        entry({ direction: 'outgoing', text: 'Replying from Postline', stamp: stamp2 }),
+        entry({ id: 'msg-3', direction: 'incoming', attachment: true, stamp: stamp2 }),
+      ],
+      querySelector: () => null,
+    }
+    const header = {
+      querySelectorAll: () => [{ getAttribute: () => '/alice_peer' }],
+      querySelector: () => ({ textContent: 'Alice Peer' }),
+    }
+    const chatDoc = {
+      querySelector: (sel: string) => {
+        if (sel.includes('Profile_Link')) return { getAttribute: () => '/chat_owner' }
+        if (sel.includes('DMHeader')) return header
+        if (sel.includes('DmActivityViewport')) return viewport
+        return null
+      },
+    } as unknown as Document
+
+    const parsed = inspectXPage(chatDoc, 'https://x.com/i/chat/12345-67890', 'messages')
+    expect(parsed.state).toBe('connected')
+    if (parsed.state !== 'connected') throw new Error('Expected connected')
+    expect(parsed.chat?.conversationId).toBe('12345-67890')
+    expect(parsed.chat?.participantHandle).toBe('alice_peer')
+    expect(parsed.chat?.participantName).toBe('Alice Peer')
+    expect(parsed.chat?.messages).toHaveLength(3)
+    expect(parsed.chat?.messages[0]).toMatchObject({ id: 'msg-1', direction: 'incoming', authorHandle: 'alice_peer', body: 'Hey from encrypted X Chat' })
+    expect(parsed.chat?.messages[1]).toMatchObject({ direction: 'outgoing', authorHandle: 'chat_owner', body: 'Replying from Postline' })
+    expect(parsed.chat?.messages[1]!.id).toMatch(/^chat-[0-9a-f]{16}$/)
+    expect(parsed.chat?.messages[2]).toMatchObject({ id: 'msg-3', direction: 'incoming', attachmentOnly: true, body: '' })
+
+    // Re-reading the same rendered thread yields identical deterministic IDs.
+    const parsedAgain = inspectXPage(chatDoc, 'https://x.com/i/chat/12345-67890', 'messages')
+    expect(parsedAgain).toEqual(parsed)
+
+    // Encrypted PIN prompt reports needs-attention so the owner can unlock it.
+    const pinDoc = {
+      querySelector: (sel: string) => sel.includes('dmPinInput') ? {} : null,
+    } as unknown as Document
+    expect(inspectXPage(pinDoc, 'https://x.com/i/chat/12345-67890', 'messages')).toEqual({ state: 'needs-attention' })
+
+    // List view without an active thread reports loading instead of an error.
+    expect(inspectXPage(chatDoc, 'https://x.com/messages', 'messages')).toMatchObject({ state: 'connected', readIssue: 'loading' })
+
+    // Server-side mirror persists the thread without developer API credentials and deduplicates on re-import.
+    const { directMessages } = await import('../../app/Services/DirectMessageService')
+    const previous = await twitterBrowserSession()
+    const savedDesktop = process.env.POSTLINE_DESKTOP_AGENT
+    process.env.POSTLINE_DESKTOP_AGENT = '1'
+    let conversationId = 0
+    try {
+      await rememberTwitterBrowserHandle('chat_owner')
+      const first = await directMessages.importTwitterBrowserChat('chat_owner', previous.profile, parsed.chat)
+      conversationId = first.conversationId
+      expect(first.conversations).toBe(1)
+      expect(first.messages).toBe(3)
+
+      const second = await directMessages.importTwitterBrowserChat('chat_owner', previous.profile, parsed.chat)
+      expect(second.conversationId).toBe(conversationId)
+      expect(second.messages).toBe(0)
+
+      const thread = await directMessages.thread(conversationId, { markRead: false })
+      expect(thread.conversation.provider).toBe('twitter')
+      expect(thread.conversation.participantHandle).toBe('alice_peer')
+      expect(thread.conversation.participantName).toBe('Alice Peer')
+      expect(thread.messages.map((m: { direction: string, body: string }) => [m.direction, m.body])).toEqual([
+        ['incoming', 'Hey from encrypted X Chat'],
+        ['outgoing', 'Replying from Postline'],
+        ['incoming', workspaceLocale === 'es' ? 'Archivo adjunto en X' : 'Attachment on X'],
+      ])
+    }
+    finally {
+      if (conversationId) {
+        await db.unsafe('DELETE FROM dm_messages WHERE dm_conversation_id = ?', [conversationId])
+        await db.unsafe('DELETE FROM dm_conversations WHERE id = ?', [conversationId])
+      }
+      await db.unsafe('DELETE FROM social_identities WHERE provider = ? AND auth_transport = ? AND handle = ?', ['twitter', 'browser', 'chat_owner'])
+      if (savedDesktop === undefined) delete process.env.POSTLINE_DESKTOP_AGENT
+      else process.env.POSTLINE_DESKTOP_AGENT = savedDesktop
+      await rememberTwitterBrowserHandle(previous.handle)
+    }
+  })
 })

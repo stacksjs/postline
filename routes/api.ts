@@ -130,6 +130,7 @@ route.group({ prefix: '/postline/twitter' }, () => {
   route.post('/browser-session/listening-check', 'Actions/Postline/TwitterBrowserListeningCheckAction').middleware('auth').rateLimit(10, 'minute')
   route.post('/browser-session/listening', 'Actions/Postline/TwitterBrowserListeningAction').middleware('auth').rateLimit(10, 'minute')
   route.post('/browser-session/metrics', 'Actions/Postline/TwitterBrowserMetricsAction').middleware('auth').rateLimit(10, 'minute')
+  route.post('/browser-session/messages', 'Actions/Postline/TwitterBrowserMessagesAction').middleware('auth').rateLimit(20, 'minute')
   route.post('/connect', 'Actions/Postline/TwitterConnectAction').middleware('auth').rateLimit(10, 'minute')
   route.get('/auth', 'Actions/Postline/TwitterAuthAction').middleware('auth').rateLimit(10, 'minute')
   route.get('/callback', 'Actions/Postline/TwitterCallbackAction').middleware('auth').rateLimit(10, 'minute')
