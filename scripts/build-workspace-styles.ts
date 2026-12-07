@@ -1,15 +1,21 @@
 import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
-import { loadServeCssGroups } from '@stacksjs/stx'
-import { generateStaticSite } from '@stacksjs/stx/ssg'
 
 const [, , locale, output] = process.argv
 if (locale !== 'en' && locale !== 'es')
   throw new Error('Usage: bun scripts/build-workspace-styles.ts <en|es> [output-directory]')
 
+// Match the production server's minified ts-css output so reuseServeCssGroup()
+// can split every served document against the prebuilt workspace stylesheet plan.
+process.env.NODE_ENV = 'production'
+process.env.APP_ENV = 'production'
 process.env.POSTLINE_WORKSPACE_LOCALE = locale
-const { workspaceNavigation } = await import('../app/Support/Localization/workspace')
+const [{ loadServeCssGroups }, { generateStaticSite }, { workspaceNavigation }] = await Promise.all([
+  import('@stacksjs/stx'),
+  import('@stacksjs/stx/ssg'),
+  import('../app/Support/Localization/workspace'),
+])
 const artifact = resolve(output ?? 'storage/framework/dist-workspace-css', `${locale}.json`)
 await mkdir(dirname(artifact), { recursive: true })
 const stage = await mkdtemp(join(dirname(artifact), '.build-'))

@@ -6,8 +6,8 @@ COPY --chown=bun:bun . .
 RUN chown bun:bun /app
 USER bun
 RUN bun install --frozen-lockfile \
-    && bun scripts/build-workspace-styles.ts en \
-    && bun scripts/build-workspace-styles.ts es
+    && NODE_ENV=production APP_ENV=production bun scripts/build-workspace-styles.ts en \
+    && NODE_ENV=production APP_ENV=production bun scripts/build-workspace-styles.ts es
 
 FROM oven/bun:1.4.4-debian
 

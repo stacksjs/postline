@@ -201,6 +201,7 @@ onDestroy(() => {
             type="button" class="p-0 size-8 workspace-toolbar-button workspace-toolbar-ghost"
             aria-label="{{ shellText.collapseSidebar }}"
             :aria-label="collapsed() ? sidebar.expand : sidebar.collapse"
+            aria-describedby="postline-tooltip"
             data-tooltip="{{ shellText.collapseSidebar }}"
             :data-tooltip="collapsed() ? sidebar.expand : sidebar.collapse"
             data-tooltip-position="bottom"
@@ -213,11 +214,11 @@ onDestroy(() => {
             <span class="size-[17px] i-hugeicons-sidebar-left" aria-hidden="true"></span>
           </button>
           <span class="mx-1 h-3.5 w-px bg-line" aria-hidden="true"></span>
-          <button type="button" class="p-0 size-7 workspace-toolbar-button workspace-toolbar-ghost" aria-label="{{ shellText.back }}" data-tooltip="{{ shellText.back }}" data-tooltip-position="bottom" disabled :disabled="historyPosition().index === 0"
+          <button type="button" class="p-0 size-7 workspace-toolbar-button workspace-toolbar-ghost" aria-label="{{ shellText.back }}" aria-describedby="postline-tooltip" data-tooltip="{{ shellText.back }}" data-tooltip-position="bottom" disabled :disabled="historyPosition().index === 0"
             data-workspace-back data-craft-no-drag @click="goBack()">
             <span class="size-4 i-hugeicons-arrow-left-01" aria-hidden="true"></span>
           </button>
-          <button type="button" class="p-0 size-7 workspace-toolbar-button workspace-toolbar-ghost" aria-label="{{ shellText.forward }}" data-tooltip="{{ shellText.forward }}" data-tooltip-position="bottom" disabled :disabled="historyPosition().index >= historyPosition().end"
+          <button type="button" class="p-0 size-7 workspace-toolbar-button workspace-toolbar-ghost" aria-label="{{ shellText.forward }}" aria-describedby="postline-tooltip" data-tooltip="{{ shellText.forward }}" data-tooltip-position="bottom" disabled :disabled="historyPosition().index >= historyPosition().end"
             data-workspace-forward data-craft-no-drag @click="goForward()">
             <span class="size-4 i-hugeicons-arrow-right-01" aria-hidden="true"></span>
           </button>

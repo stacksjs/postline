@@ -125,4 +125,32 @@ describe('shared workspace tooltip', () => {
       globalThis.MutationObserver = RealMO
     }
   })
+
+  test('preserves static aria-describedby="postline-tooltip" after dismissing', () => {
+    const { panel, trigger, attrs, emit } = makeHost()
+    const RealMO = globalThis.MutationObserver
+    globalThis.MutationObserver = class {
+      observe() {}
+      disconnect() {}
+    } as any
+    try {
+      attrs.set('data-tooltip', 'Clear form')
+      attrs.set('aria-describedby', 'postline-tooltip')
+      const unbind = bindWorkspaceTooltips(panel as unknown as HTMLElement)
+
+      emit('focusin', { target: trigger })
+      expect(panel.hidden).toBe(false)
+      expect(panel.textContent).toBe('Clear form')
+      expect(attrs.get('aria-describedby')).toBe('postline-tooltip')
+
+      emit('keydown', { key: 'Escape', preventDefault() {}, stopPropagation() {} })
+      expect(panel.hidden).toBe(true)
+      expect(attrs.get('aria-describedby')).toBe('postline-tooltip')
+
+      unbind()
+    }
+    finally {
+      globalThis.MutationObserver = RealMO
+    }
+  })
 })

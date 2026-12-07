@@ -1,4 +1,4 @@
-import { checkWorkspaceInBrowser } from './desktop-browser'
+import { checkWorkspaceInBrowser, createBrowserHarness } from './desktop-browser'
 import type { RunWebviewAppOptions } from '@stacksjs/desktop-build'
 import { Database } from 'bun:sqlite'
 import { createHash } from 'node:crypto'
@@ -14,17 +14,48 @@ export async function runWebviewApp(options: RunWebviewAppOptions): Promise<numb
   const browser = Bun.env.POSTLINE_SMOKE_MODE === 'browser'
   const appName = browser ? 'Postline Desktop Browser Check' : 'Postline Desktop Check'
   const paths = desktopAppPaths(appName, { home: testHome, env: {} })
+  const harness = browser ? createBrowserHarness() : undefined
+  let currentLaunchUrl = ''
   let workspaceExitCode = 1
 
   try {
+    const manifest = harness
+      ? {
+          ...options.manifest,
+          publicPaths: [...(options.manifest.publicPaths ?? []), harness.path, harness.resultPath],
+        }
+      : options.manifest
+    const moduleLoader = harness && options.module
+      ? async () => {
+          const loaded = await options.module!()
+          const target = typeof loaded === 'object' && loaded !== null && 'default' in loaded && loaded.default
+            ? loaded.default as Record<string, unknown>
+            : loaded as Record<string, unknown>
+          const baseFetch = typeof target.fetch === 'function' ? target.fetch as (request: Request, context: unknown) => Promise<Response | undefined> | Response | undefined : undefined
+          return {
+            ...target,
+            fetch(request: Request, context: unknown) {
+              const handled = harness.handle(request, currentLaunchUrl)
+              if (handled) return handled
+              return baseFetch?.(request, context)
+            },
+          }
+        }
+      : options.module
+
     const launcherExitCode = await launch({
       ...options,
+      manifest,
+      module: moduleLoader,
       paths,
       logWhenDetached: false,
       spawn(command) {
         // Exchange the one-time launch URL in the HTTP client or Craft window.
         const launchUrl = command.find(arg => arg.startsWith('http://127.0.0.1:'))
-        const workspace = launchUrl && (browser ? checkWorkspaceInBrowser(launchUrl) : checkWorkspace(launchUrl, paths.dataDir))
+        currentLaunchUrl = launchUrl ?? ''
+        const workspace = launchUrl && (harness
+          ? checkWorkspaceInBrowser(new URL(harness.path, launchUrl).href, harness.verdict)
+          : checkWorkspace(launchUrl, paths.dataDir))
         const exited = workspace
           ? workspace.catch((error) => {
               console.error(error instanceof Error ? error.message : String(error))

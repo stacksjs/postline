@@ -1,0 +1,9 @@
+<script server cache>
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+const css = readFileSync(resolve(process.cwd(), 'resources/assets/styles/marketing.css'), 'utf8')
+export const styleTag = `<style data-stx-shared-style data-stx-public-style>${css}</style>`
+</script>
+
+{!! styleTag !!}

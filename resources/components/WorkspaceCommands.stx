@@ -142,7 +142,7 @@ onDestroy(() => {
 <template>
   <div class="contents" lang="{{ language }}">
     <button type="button" class="workspace-toolbar-button {{ compact ? 'hover:bg-surface-hover text-fg-strong p-0 size-9 lg:size-8' : 'bg-surface-sunken hover:bg-surface-sunken-hover text-fg gap-1.5 px-3 py-1.5 min-h-11 text-sm sm:min-h-9' }}"
-      aria-label="{{ commandText.open }}" data-tooltip="{{ commandText.tooltip }}" data-tooltip-position="bottom" aria-controls="workspace-commands" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K"
+      aria-label="{{ commandText.open }}" aria-describedby="postline-tooltip" data-tooltip="{{ commandText.tooltip }}" data-tooltip-position="bottom" aria-controls="workspace-commands" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K"
       aria-expanded="false" :aria-expanded="open() ? 'true' : 'false'" data-command-ignore @click="showCommands()">
       <span class="size-4 i-hugeicons-search-01" aria-hidden="true"></span>
       @if(!compact)
@@ -167,7 +167,7 @@ onDestroy(() => {
             <button type="button" class="px-2.5 py-1.5 min-h-9 text-fg-strong text-xs hover:bg-surface-hover workspace-toolbar-button" data-command-mode @click="sheet.set(!sheet())">
               <span :text="sheet() ? modeText.label : modeText.shortcuts">{{ commandText.shortcuts }}</span>
             </button>
-            <button type="button" class="p-0 size-9 text-fg bg-surface-sunken hover:bg-surface-sunken-hover workspace-toolbar-button" aria-label="{{ commandText.close }}" data-tooltip="{{ commandText.close }}" data-tooltip-position="bottom" data-command-close @click="closeCommands">
+            <button type="button" class="p-0 size-9 text-fg bg-surface-sunken hover:bg-surface-sunken-hover workspace-toolbar-button" aria-label="{{ commandText.close }}" aria-describedby="postline-tooltip" data-tooltip="{{ commandText.close }}" data-tooltip-position="bottom" data-command-close @click="closeCommands">
               <span class="size-5 i-hugeicons-cancel-01" aria-hidden="true"></span>
             </button>
           </div>

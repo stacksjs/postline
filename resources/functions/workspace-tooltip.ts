@@ -1,5 +1,9 @@
 const TOOLTIP_ID = 'postline-tooltip'
 
+function hasDescribedBy(element: HTMLElement): boolean {
+  return (element.getAttribute('aria-describedby') ?? '').split(/\s+/).includes(TOOLTIP_ID)
+}
+
 function updateDescribedBy(element: HTMLElement, add: boolean): void {
   const tokens = (element.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean)
   const filtered = tokens.filter(token => token !== TOOLTIP_ID)
@@ -43,13 +47,15 @@ export function bindWorkspaceTooltips(panel: HTMLElement | null | undefined): ()
   const doc = panel.ownerDocument
   const view = doc.defaultView
   let activeTrigger: HTMLElement | null = null
+  let addedDescribedBy = false
   let observer: MutationObserver | undefined
 
   function hide(): void {
     observer?.disconnect()
     observer = undefined
     if (activeTrigger) {
-      updateDescribedBy(activeTrigger, false)
+      if (addedDescribedBy) updateDescribedBy(activeTrigger, false)
+      addedDescribedBy = false
       activeTrigger = null
     }
     if (typeof panel!.hidePopover === 'function') {
@@ -71,11 +77,15 @@ export function bindWorkspaceTooltips(panel: HTMLElement | null | undefined): ()
     }
     if (activeTrigger && activeTrigger !== trigger) {
       observer?.disconnect()
-      updateDescribedBy(activeTrigger, false)
+      if (addedDescribedBy) updateDescribedBy(activeTrigger, false)
+      addedDescribedBy = false
     }
     activeTrigger = trigger
     panel!.textContent = text
-    updateDescribedBy(trigger, true)
+    if (!hasDescribedBy(trigger)) {
+      updateDescribedBy(trigger, true)
+      addedDescribedBy = true
+    }
     panel!.hidden = false
     if (typeof panel!.showPopover === 'function') {
       try { panel!.showPopover() }

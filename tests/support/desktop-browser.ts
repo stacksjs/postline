@@ -1,31 +1,44 @@
 import { randomUUID } from 'node:crypto'
 
+export interface BrowserHarness {
+  readonly path: string
+  readonly resultPath: string
+  readonly verdict: PromiseWithResolvers<{ error?: string, cssBytes?: number }>
+  handle(request: Request, launchUrl: string): Promise<Response> | Response | undefined
+}
+
+/** Test-only companion served on the agent's own loopback origin so Craft's same-origin bridge policy permits opening the workspace window. */
+export function createBrowserHarness(): BrowserHarness {
+  const path = '/' + randomUUID()
+  const resultPath = path + '/result'
+  const verdict = Promise.withResolvers<{ error?: string, cssBytes?: number }>()
+  return {
+    path,
+    resultPath,
+    verdict,
+    handle(request, launchUrl) {
+      const pathname = new URL(request.url).pathname
+      if (request.method === 'POST' && pathname === resultPath) {
+        return request.json().then((payload) => {
+          verdict.resolve(payload as { error?: string, cssBytes?: number })
+          return new Response(null, { status: 204 })
+        })
+      }
+      if (request.method === 'GET' && pathname === path) {
+        const page = `<!doctype html><script>(${driveWorkspace})(${JSON.stringify(launchUrl)}, ${JSON.stringify(resultPath)})</script>`
+        return new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })
+      }
+      return undefined
+    },
+  }
+}
+
 /** Drive the actual Craft runtime against the compiled app's one-time launch URL. */
-export async function checkWorkspaceInBrowser(launchUrl: string): Promise<number> {
+export async function checkWorkspaceInBrowser(harnessUrl: string, verdict: PromiseWithResolvers<{ error?: string, cssBytes?: number }>): Promise<number> {
   const binary = Bun.env.POSTLINE_SMOKE_CRAFT
   if (!binary) throw new Error('The compiled browser check requires the locked Craft runtime.')
 
-  // The companion is test-only. Its in-memory origin exposes no app controls,
-  // and only the two unguessable paths accept requests.
-  const path = '/' + randomUUID()
-  const verdict = Promise.withResolvers<{ error?: string, cssBytes?: number }>()
-  const controller = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    async fetch(request) {
-      const pathname = new URL(request.url).pathname
-      if (request.method === 'POST' && pathname === path + '/result') {
-        verdict.resolve(await request.json())
-        return new Response(null, { status: 204 })
-      }
-      if (request.method === 'GET' && pathname === path) {
-        const page = `<!doctype html><script>(${driveWorkspace})(${JSON.stringify(launchUrl)}, ${JSON.stringify(path + '/result')})</script>`
-        return new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })
-      }
-      return new Response('Not found', { status: 404 })
-    },
-  })
-  const child = Bun.spawn([binary, '--headless', '--url', new URL(path, controller.url).href], {
+  const child = Bun.spawn([binary, '--headless', '--url', harnessUrl], {
     stdout: 'inherit', stderr: 'inherit',
   })
   let deadline: ReturnType<typeof setTimeout> | undefined
@@ -44,7 +57,6 @@ export async function checkWorkspaceInBrowser(launchUrl: string): Promise<number
     clearTimeout(deadline)
     child.kill()
     await child.exited
-    controller.stop(true)
   }
 }
 
@@ -221,8 +233,13 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
       ? await evaluate(`JSON.stringify({ path: location.pathname, pane: location.search, main: Boolean(document.querySelector('[data-testid="settings-page"]')) })`, 'settings')
         .catch(error => String(error))
       : ''
+    const reason = error instanceof Error
+      ? error.message
+      : typeof error === 'object' && error !== null
+        ? JSON.stringify(error)
+        : String(error)
     await fetch(reportUrl, { method: 'POST', body: JSON.stringify({
-      error: `Could not ${phase}. ${error instanceof Error ? error.message : String(error)} ${state ?? ''} ${settings}`.trim(),
+      error: `Could not ${phase}. ${reason} ${state ?? ''} ${settings}`.trim(),
     }) })
   }
 }

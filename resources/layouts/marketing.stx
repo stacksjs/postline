@@ -32,7 +32,7 @@
 
   <FontFaces />
   @yield('image-preloads')
-  <link rel="stylesheet" href="/assets/styles/marketing.css">
+  <MarketingStyles />
   <script type="module" src="/assets/scripts/site-interactions.ts"></script>
 @endhead
 
