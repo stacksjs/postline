@@ -15,11 +15,11 @@
 html.marketing {
   font-family: var(--font-body);
   scroll-behavior: smooth;
-  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
 html.marketing body { background-color: var(--bg); color: var(--ink); }
+html.marketing a { color: inherit; }
 
 html.marketing :where(h1, h2, h3, h4) {
   font-family: var(--font-display);
@@ -28,6 +28,7 @@ html.marketing :where(h1, h2, h3, h4) {
 }
 
 @media (width >= 640px) {
+  html.marketing { text-rendering: optimizeLegibility; }
   html.marketing :where(h1, h2, h3, h4) { text-wrap: balance; }
   html.marketing :where(p) { text-wrap: pretty; }
 }
@@ -38,10 +39,14 @@ html.marketing :where(h1, h2, h3, h4) {
   /* Small labels and code use the device’s mono face on phones. */
   html.marketing { --font-mono: ui-monospace, 'SF Mono', Menlo, monospace; }
 
-  html.marketing [data-home-section] {
+  html.marketing [data-home-section],
+  html.marketing footer {
     content-visibility: auto;
+    contain: layout style;
     contain-intrinsic-block-size: auto var(--home-section-block-size);
   }
+
+  html.marketing footer { --home-section-block-size: 56rem; }
 
   html.marketing [data-home-section="features"] { --home-section-block-size: 142rem; }
   html.marketing [data-home-section="how"] { --home-section-block-size: 71rem; }
