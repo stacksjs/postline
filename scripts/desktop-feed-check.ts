@@ -31,6 +31,6 @@ else {
   }
   else {
     if (!response.ok) throw new Error(`The desktop update feed returned HTTP ${response.status}.`)
-    verifyMacManifest(await response.json(), operation)
+    verifyMacManifest(await response.json(), operation, path)
   }
 }

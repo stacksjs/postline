@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readdir, rename, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { verifyAppDeploymentTarget } from './macos-deployment-target'
 
 const root = process.cwd()
 const [mode, tag, output] = process.argv.slice(2)
-if ((mode !== 'preview' && mode !== 'release') || !tag || !output || process.argv.length !== 5)
-  throw new Error('Usage: bun scripts/desktop-release-assets.ts <preview|release> <vX.Y.Z> <new-output-directory>')
+if ((mode !== 'preview' && mode !== 'prepare' && mode !== 'release') || !tag || !output || process.argv.length !== 5)
+  throw new Error('Usage: bun scripts/desktop-release-assets.ts <preview|prepare|release> <vX.Y.Z> <new-output-directory>')
 
 const destination = resolve(output)
 const { version } = await Bun.file(join(root, 'package.json')).json() as { version: string }
@@ -35,8 +35,10 @@ if (git('status', '--porcelain', '--untracked-files=normal'))
   throw new Error('Build the desktop artifacts from a clean checkout.')
 
 const publishing = mode === 'release'
+const preparing = mode === 'prepare'
+const signedRelease = publishing || preparing
 const revision = git('rev-parse', 'HEAD')
-if (publishing) {
+if (signedRelease) {
   const repository = 'https://github.com/stacksjs/postline.git'
   const ref = `refs/tags/${tag}`
   const tags = new Map(git('ls-remote', '--exit-code', repository, ref, `${ref}^{}`).split('\n').map(line => {
@@ -58,9 +60,9 @@ const hasNotaryApiKey = ['1', 'true', 'yes'].includes((process.env.DESKTOP_NOTAR
   && Boolean(process.env.APP_STORE_CONNECT_API_KEY_ID?.trim())
   && Boolean(process.env.APP_STORE_CONNECT_API_ISSUER_ID?.trim())
   && Boolean(process.env.APP_STORE_CONNECT_API_KEY?.trim() || process.env.APP_STORE_CONNECT_API_KEY_PATH?.trim())
-if (publishing && !process.env.DESKTOP_NOTARY_PROFILE && !hasNotaryApiKey)
+if (signedRelease && !process.env.DESKTOP_NOTARY_PROFILE && !hasNotaryApiKey)
   throw new Error('Set DESKTOP_NOTARY_PROFILE or DESKTOP_NOTARIZE=1 with APP_STORE_CONNECT_API_KEY_ID, APP_STORE_CONNECT_API_ISSUER_ID, and APP_STORE_CONNECT_API_KEY.')
-if (publishing && !process.env.POSTLINE_UPDATES_BUCKET)
+if (signedRelease && !process.env.POSTLINE_UPDATES_BUCKET)
   throw new Error('Set POSTLINE_UPDATES_BUCKET to the Postline update bucket.')
 
 async function updateSecret(name: string, envName: string): Promise<string> {
@@ -72,6 +74,12 @@ async function updateSecret(name: string, envName: string): Promise<string> {
 }
 
 await run('Install the locked dependencies', [process.execPath, 'install', '--frozen-lockfile'])
+if (preparing) {
+  const help = Bun.spawnSync(['./buddy', 'release:desktop', '--help'], { cwd: root, stdout: 'pipe', stderr: 'pipe' })
+  const text = help.stdout.toString() + help.stderr.toString()
+  if (help.exitCode !== 0 || !text.includes('--prepare-only') || !text.includes('--publish-prepared'))
+    throw new Error('Installed @stacksjs/buddy must support --prepare-only and --publish-prepared for staged desktop releases.')
+}
 await run('Build the app', [process.execPath, 'scripts/build-desktop-release.ts'], {
   ...process.env,
   DESKTOP_BUILD_NUMBER: git('rev-list', '--count', 'HEAD'),
@@ -94,27 +102,42 @@ await run('Check the compiled agent', [process.execPath, 'scripts/desktop-check.
 await mkdir(dirname(destination), { recursive: true })
 const stage = await mkdtemp(join(dirname(destination), '.postline-release-'))
 try {
-  if (publishing) await run('Check the production update feed', [process.execPath, 'scripts/desktop-feed-check.ts'])
+  if (signedRelease) await run('Check the production update feed', [process.execPath, 'scripts/desktop-feed-check.ts'])
   const signingEnv = { ...process.env, DESKTOP_UPDATE_PRIVATE_KEY: await updateSecret('main', 'DESKTOP_UPDATE_PRIVATE_KEY') }
-  await run(publishing ? 'Notarize and publish the signed update' : 'Prepare the local release preview', [
-    './buddy', 'release:desktop', '--target', 'darwin-arm64', '--skip-build', '--channel', 'stable',
-    ...(publishing ? [] : ['--dry-run']),
-  ], {
-    ...signingEnv,
-    DESKTOP_RELEASE_DRY_RUN: publishing ? '0' : '1',
-    ...(publishing ? {
-      POSTLINE_UPDATES_ACCESS_KEY_ID: await updateSecret('storage-access-key-id', 'POSTLINE_UPDATES_ACCESS_KEY_ID'),
-      POSTLINE_UPDATES_SECRET_ACCESS_KEY: await updateSecret('storage-secret-access-key', 'POSTLINE_UPDATES_SECRET_ACCESS_KEY'),
-    } : {}),
-  })
+  await run(
+    preparing ? 'Notarize and prepare the signed update' : publishing ? 'Notarize and publish the signed update' : 'Prepare the local release preview',
+    [
+      './buddy', 'release:desktop', '--target', 'darwin-arm64', '--skip-build', '--channel', 'stable',
+      ...(preparing ? ['--prepare-only'] : publishing ? [] : ['--dry-run']),
+    ],
+    {
+      ...signingEnv,
+      DESKTOP_RELEASE_DRY_RUN: signedRelease ? '0' : '1',
+      ...(signedRelease ? {
+        POSTLINE_UPDATES_ACCESS_KEY_ID: await updateSecret('storage-access-key-id', 'POSTLINE_UPDATES_ACCESS_KEY_ID'),
+        POSTLINE_UPDATES_SECRET_ACCESS_KEY: await updateSecret('storage-secret-access-key', 'POSTLINE_UPDATES_SECRET_ACCESS_KEY'),
+      } : {}),
+    },
+  )
   if (publishing) await run('Verify the published update', [process.execPath, 'scripts/desktop-feed-check.ts', version])
 
-  const artifacts = join(root, 'storage/framework/desktop/webview/release/darwin-arm64')
+  const releaseRoot = join(root, 'storage/framework/desktop/webview/release')
+  const artifacts = join(releaseRoot, 'darwin-arm64')
+  const dmgName = `Postline-${version}-arm64.dmg`
   const dmg = join(stage, `Postline-${version}-macos-arm64.dmg`)
-  await copyFile(join(artifacts, `Postline-${version}-arm64.dmg`), dmg)
+  await copyFile(join(artifacts, dmgName), dmg)
   await copyFile(join(artifacts, 'latest.json'), join(stage, 'release-manifest.json'))
+  if (preparing) {
+    const preparedTarget = join(stage, 'prepared', 'darwin-arm64')
+    await mkdir(preparedTarget, { recursive: true })
+    await copyFile(join(releaseRoot, 'release-index.json'), join(stage, 'prepared', 'release-index.json'))
+    for (const file of await readdir(artifacts)) {
+      if (file === dmgName) continue
+      await copyFile(join(artifacts, file), join(preparedTarget, file))
+    }
+  }
   await run('Verify the disk image', ['hdiutil', 'verify', dmg])
-  if (publishing) {
+  if (signedRelease) {
     await run('Verify the notarization staple', ['xcrun', 'stapler', 'validate', dmg])
     await run('Verify Gatekeeper acceptance', ['spctl', '--assess', '--type', 'open', '--context', 'context:primary-signature', '--verbose=2', dmg])
   }
@@ -124,4 +147,4 @@ try {
 finally {
   await rm(stage, { recursive: true, force: true })
 }
-console.log(`\n${publishing ? 'Verified release' : 'Local preview'} artifacts in ${destination}.`)
+console.log(`\n${signedRelease ? 'Verified release' : 'Local preview'} artifacts in ${destination}.`)

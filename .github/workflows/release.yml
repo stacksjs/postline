@@ -48,7 +48,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   desktop:
-    name: Build the Mac DMG and publish the signed feed
+    name: Build, notarize, and retain the Mac release artifacts
     needs: [ci]
     if: ${{ !failure() && !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') && inputs.desktop_run_id == '' }}
     runs-on: macos-15
@@ -194,7 +194,7 @@ jobs:
           target="$(pwd)/storage/framework/desktop-dmg"
           release_driver="$(pwd)/scripts/desktop-release-assets.ts"
           cd "$RUNNER_TEMP/postline-release"
-          bun "$release_driver" release "$TAG" "$target"
+          bun "$release_driver" prepare "$TAG" "$target"
           echo "path=storage/framework/desktop-dmg/Postline-$VERSION-macos-arm64.dmg" >> "$GITHUB_OUTPUT"
 
       - name: Preserve the verified release artifacts
@@ -206,26 +206,32 @@ jobs:
             storage/framework/desktop-dmg/checksums.txt
             storage/framework/desktop-dmg/checksums.txt.sig
             storage/framework/desktop-dmg/release-manifest.json
+            storage/framework/desktop-dmg/prepared
           if-no-files-found: error
           retention-days: 14
 
-  # GitHub can rerun this job using the original notarized DMG if Pantry or
-  # GitHub publication fails after the feed is live.
-  publish:
-    name: Publish the verified Mac app to Pantry and GitHub
+  # Publishes the retained signed update index and notarized bytes to the live
+  # desktop feed. Re-running this job (or resuming with desktop_run_id) reuses
+  # the exact retained bytes and succeeds idempotently if the feed already
+  # matches the same signed manifest and SHA-256 digests.
+  feed:
+    name: Publish the verified signed update feed
     needs: desktop
-    # Without an explicit condition GitHub skips this job whenever anything it
-    # depends on was skipped, and `ci` is skipped on every manual dispatch, so
-    # a dispatched release built and fed its DMG and then never published it.
     if: ${{ !failure() && !cancelled() && (needs.desktop.result == 'success' || (needs.desktop.result == 'skipped' && inputs.desktop_run_id != '')) }}
     runs-on: macos-15
-    timeout-minutes: 35
+    timeout-minutes: 30
     permissions:
       actions: read
-      contents: write
+      contents: read
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+      revision: ${{ steps.release.outputs.revision }}
+      run: ${{ steps.release.outputs.run }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Pantry and Bun
@@ -259,6 +265,89 @@ jobs:
           {
             printf 'tag=%s\nversion=%s\nrevision=%s\nrun=%s\n' "$tag" "$version" "$revision" "$run"
             printf 'dmg=storage/framework/desktop-dmg/Postline-%s-macos-arm64.dmg\n' "$version"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download the verified release artifacts
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: postline-desktop-${{ steps.release.outputs.tag }}
+          path: storage/framework/desktop-dmg
+          run-id: ${{ steps.release.outputs.run }}
+          github-token: ${{ github.token }}
+
+      - name: Verify and publish the prepared signed update feed
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+          REVISION: ${{ steps.release.outputs.revision }}
+          DMG: ${{ steps.release.outputs.dmg }}
+          POSTLINE_UPDATES_BUCKET: postline-desktop-updates-923076644019
+          POSTLINE_UPDATES_ACCESS_KEY_ID: ${{ secrets.POSTLINE_UPDATES_ACCESS_KEY_ID }}
+          POSTLINE_UPDATES_SECRET_ACCESS_KEY: ${{ secrets.POSTLINE_UPDATES_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          tag_ref="refs/tags/$TAG"
+          listing="$(git ls-remote --exit-code origin "$tag_ref" "$tag_ref^{}")"
+          actual="$(printf '%s\n' "$listing" | awk -v ref="$tag_ref" '$2 == ref { tag = $1 } $2 == ref "^{}" { peeled = $1 } END { print (peeled ? peeled : tag) }')"
+          test "$actual" = "$REVISION"
+          bun install --frozen-lockfile
+          bun scripts/release-checksums.ts verify "$DMG"
+          bun scripts/desktop-feed-check.ts --manifest "$(dirname "$DMG")/release-manifest.json" "$VERSION" "$REVISION"
+          xcrun stapler validate "$DMG"
+          git fetch --no-tags origin "$REVISION"
+          worktree="$(mktemp -d "$RUNNER_TEMP/postline-feed-XXXXXX")"
+          git worktree add --force --detach "$worktree" "$REVISION"
+          staged="$worktree/storage/framework/desktop/webview/release"
+          mkdir -p "$staged/darwin-arm64"
+          cp "$(dirname "$DMG")/prepared/release-index.json" "$staged/release-index.json"
+          cp "$(dirname "$DMG")/prepared/darwin-arm64/"* "$staged/darwin-arm64/"
+          cp "$DMG" "$staged/darwin-arm64/Postline-$VERSION-arm64.dmg"
+          (
+            cd "$worktree"
+            bun install --frozen-lockfile
+            ./buddy release:desktop --target darwin-arm64 --skip-build --channel stable --publish-prepared
+          )
+          bun scripts/desktop-feed-check.ts "$VERSION" "$REVISION"
+
+  # GitHub can rerun this job using the original notarized DMG if Pantry or
+  # GitHub publication fails after the feed is live.
+  publish:
+    name: Publish the verified Mac app to Pantry and GitHub
+    needs: [desktop, feed]
+    # Without an explicit condition GitHub skips this job whenever anything it
+    # depends on was skipped, and `ci` is skipped on every manual dispatch, so
+    # a dispatched release built and fed its DMG and then never published it.
+    if: ${{ !failure() && !cancelled() && needs.feed.result == 'success' }}
+    runs-on: macos-15
+    timeout-minutes: 35
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Pantry and Bun
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        with:
+          version: 0.11.231
+          install: 'false'
+          # Runner git, for the reason the desktop job gives.
+          packages: bun.sh@${{ env.BUN_VERSION }}
+
+      - name: Resolve the release being published
+        id: release
+        env:
+          FEED_TAG: ${{ needs.feed.outputs.tag }}
+          FEED_VERSION: ${{ needs.feed.outputs.version }}
+          FEED_REVISION: ${{ needs.feed.outputs.revision }}
+          FEED_RUN: ${{ needs.feed.outputs.run }}
+        run: |
+          set -euo pipefail
+          {
+            printf 'tag=%s\nversion=%s\nrevision=%s\nrun=%s\n' "$FEED_TAG" "$FEED_VERSION" "$FEED_REVISION" "$FEED_RUN"
+            printf 'dmg=storage/framework/desktop-dmg/Postline-%s-macos-arm64.dmg\n' "$FEED_VERSION"
           } >> "$GITHUB_OUTPUT"
 
       - name: Download the verified release artifacts
