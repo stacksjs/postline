@@ -6,12 +6,13 @@ create. The person at the Mac is the owner.
 ## What it needs
 
 - A Mac with Apple silicon (M1 or newer). Intel builds are tracked in #205.
-- The published 0.1.1 download requires macOS 15 (Sequoia) or later. The source
-  build targets macOS 13 (Ventura), with installation on Ventura tracked in
-  [#287](https://github.com/stacksjs/postline/issues/287).
+- macOS 13 (Ventura) or later for release builds from `0.2.0` onward (the earlier
+  `0.1.1` build required macOS 15). Installation verification on macOS 13 Ventura
+  is tracked in [#287](https://github.com/stacksjs/postline/issues/287).
 
-Gatekeeper rejected the published 0.1.1 installer in verification. For a
-browser-based installation, follow [Running Postline on a server](./self-hosting.md).
+Public releases from `0.2.0` onward are signed with a Developer ID Application
+certificate, notarized by Apple, and stapled so Gatekeeper accepts the download.
+For a browser-based installation, follow [Running Postline on a server](./self-hosting.md).
 
 ## Install
 
@@ -20,9 +21,10 @@ browser-based installation, follow [Running Postline on a server](./self-hosting
    [GitHub releases](https://github.com/stacksjs/postline/releases/latest).
    `checksums.txt` on the release lists each file's SHA-256.
 2. Open the disk image and drag **Postline** into **Applications**.
-3. Open Postline from **Applications**. If macOS cannot verify the download,
-   check GitHub Releases for a signed and notarized build. Notarization for
-   public builds is tracked in [#191](https://github.com/stacksjs/postline/issues/191).
+3. Open Postline from **Applications**. You can verify the disk image signature
+   and checksum before opening it with
+   `bun scripts/release-checksums.ts verify /path/to/Postline-<version>-macos-arm64.dmg`
+   and `spctl --assess --type open --context context:primary-signature --verbose=2 /path/to/Postline-<version>-macos-arm64.dmg`.
 
 The app opens on the composer. Connect a network next:
 [Connecting networks](./networks/index.md).

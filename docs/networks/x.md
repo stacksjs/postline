@@ -117,3 +117,11 @@ Queue and choose **Delete from X**. Confirm the account and post in the dialog.
 Postline uses that post’s menu in the isolated X window. A confirmed deletion
 keeps the Queue history and removes the live link. If X does not confirm the
 deletion, open the post on X to check whether it is still available.
+
+In **Inbox**, you can also import messages rendered in X Chat (`x.com/i/chat`)
+from the isolated Mac browser session without enabling paid X DM API reads.
+Choose **Open X Chat** on the account in Inbox, unlock your encrypted chat
+session directly in X if prompted, open a conversation, and choose **Import
+visible X Chat** in Postline. Postline reads only the decrypted text visible in
+the open window, never touches your X Chat passcode, and saves the imported
+messages into your local Inbox mirror.

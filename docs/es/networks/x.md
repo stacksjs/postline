@@ -54,6 +54,8 @@ Si X no confirma un envío desde el navegador, la **Cola** detiene ese destino p
 
 Para quitar una publicación enviada desde el navegador, abre su menú de acciones en la **Cola** y elige **Eliminar de X**. Confirma la cuenta y la publicación. Postline usa el menú de esa publicación en la ventana aislada de X. Si X confirma la eliminación, Postline conserva el historial en Cola y quita el enlace. Si X no confirma, abre la publicación en X para verificar si sigue disponible.
 
+En **Bandeja de entrada**, también puedes importar los mensajes visibles en X Chat (`x.com/i/chat`) desde la sesión aislada del navegador en el Mac sin activar las lecturas de pago de la API de mensajes directos de X. Elige **Abrir X Chat** en la cuenta dentro de la bandeja de entrada, desbloquea el chat cifrado directamente en X si te lo pide, abre una conversación y selecciona **Importar X Chat visible** en Postline. Postline lee únicamente el texto ya descifrado visible en la ventana abierta, nunca solicita ni guarda tu clave de X Chat y guarda los mensajes importados en la bandeja de entrada local.
+
 [Guía en inglés](../../networks/x.md)
 
 </div>
