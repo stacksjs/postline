@@ -149,7 +149,10 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
     await craft.window._call('loadURL', { url: `${origin}/queue` }, name)
     await waitFor('hydrate Queue', `document.readyState === 'complete' &&
       Boolean(document.querySelector('[data-queue-tab][aria-selected="true"]') &&
-        document.querySelector('[data-posting-slots] [role="status"]:not([x-cloak])'))`)
+        document.querySelector('[data-posting-slots]') &&
+        !document.querySelector('[data-posting-slots]').hasAttribute('@toggle') &&
+        document.querySelector('[data-posting-slots] [data-stx-defer-fragment="queue-posting-slots"]') &&
+        !document.querySelector('[data-posting-slots] [data-stx-defer-fragment="queue-posting-slots"]').hasAttribute(':active'))`)
     await activate('[data-posting-slots] summary')
     await waitFor('load the posting slots form', `Boolean(document.querySelector('[data-posting-slot-form]') &&
       document.querySelector('[data-posting-slots]').open && !document.querySelector('[data-posting-slots] [data-stx-fragment]'))`)

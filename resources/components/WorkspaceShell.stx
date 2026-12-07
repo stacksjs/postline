@@ -152,6 +152,7 @@ function dismissOutside(event: MouseEvent) {
 
 effect(() => {
   const value = collapsed()
+  if (!native()) return
   void bridge()?.window?.setWebSidebarCollapsed?.(value).catch(() => {})
 })
 
