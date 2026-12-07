@@ -99,6 +99,44 @@ describe('blog feed discovery, parsing, and OPML', () => {
     expect(outlines[0]?.feedUrl).toBe('https://system-cleaner.app/blog/feed.json')
     expect(outlines[1]?.name).toBe('Scout Blog')
   })
+
+  test('drops out-of-range and surrogate numeric HTML entities instead of throwing (#299)', () => {
+    const rss = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Entity Test</title><link>https://example.org</link><item>
+  <title>Entity Post</title>
+  <link>https://example.org/post-1</link>
+  <guid>https://example.org/post-1</guid>
+  <description><![CDATA[<p>Safe &#x41; &#x110000; &#xD800; &#999999999; &#66; end</p>]]></description>
+</item></channel></rss>`
+    const feed = parseBlogFeed(new TextEncoder().encode(rss), new URL('https://example.org/feed.xml'))
+    expect(feed.items).toHaveLength(1)
+    expect(feed.items[0]?.bodyText).toContain('Safe A B end')
+
+    const json = JSON.stringify({
+      version: 'https://jsonfeed.org/version/1.1',
+      title: 'JSON Entity Test',
+      home_page_url: 'https://example.org',
+      items: [{
+        id: '1',
+        url: 'https://example.org/post-2',
+        title: 'JSON Post',
+        content_html: '<p>Start &#x110000; &#55296; &#x43; finish</p>',
+      }],
+    })
+    const jsonFeed = parseBlogFeed(new TextEncoder().encode(json), new URL('https://example.org/feed.json'))
+    expect(jsonFeed.items[0]?.bodyText).toContain('Start C finish')
+  })
+
+  test('enforces OPML payload size and nesting depth limits (#299)', () => {
+    const huge = `<?xml version="1.0"?><opml version="2.0"><body>${'a'.repeat(530_000)}</body></opml>`
+    expect(() => parseOpml(huge)).toThrow()
+
+    const open = '<outline text="Group">'.repeat(24)
+    const close = '</outline>'.repeat(24)
+    const deep = `<?xml version="1.0"?><opml version="2.0"><body>${open}<outline text="Deep" xmlUrl="https://example.org/feed.xml"/>${close}<outline text="Top" xmlUrl="https://example.org/top.xml"/></body></opml>`
+    const outlines = parseOpml(deep)
+    expect(outlines.map(item => item.feedUrl)).toEqual(['https://example.org/top.xml'])
+  })
 })
 
 describe('personalized timeline ranking', () => {

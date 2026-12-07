@@ -239,7 +239,7 @@ async function fetchAndDiscoverBlogFeed(
     }
   }
 
-  throw new UserFacingError('Could not find an RSS, Atom, or JSON feed at that address.')
+  throw new UserFacingError(workspaceText('workspace.timeline.feedNotFound'))
 }
 
 export class FollowedBlogService {
@@ -308,7 +308,7 @@ export class FollowedBlogService {
       .executeTakeFirst()
 
     if (!existing && existingCount.length >= MAX_BLOGS_PER_ACCOUNT)
-      throw new UserFacingError(`You can follow up to ${MAX_BLOGS_PER_ACCOUNT} blogs in one workspace.`)
+      throw new UserFacingError(workspaceText('workspace.timeline.followLimitReached', { limit: MAX_BLOGS_PER_ACCOUNT }))
 
     const at = now()
     const name = String(input.name || feed.title || new URL(feed.siteUrl).hostname).trim().slice(0, 120)
@@ -392,19 +392,19 @@ export class FollowedBlogService {
     active?: unknown
   }): Promise<FollowedBlogView> {
     const accountId = await ensureAccount()
-    const key = assertUuid(blogUuid, 'Choose a followed blog first.')
+    const key = assertUuid(blogUuid, workspaceText('workspace.timeline.chooseBlogFirst'))
     const row = await database
       .selectFrom('followed_blogs')
       .selectAll()
       .where('account_id', '=', accountId)
       .where('uuid', '=', key)
       .executeTakeFirst()
-    if (!row) throw new UserFacingError('That followed blog is no longer in your timeline.')
+    if (!row) throw new UserFacingError(workspaceText('workspace.timeline.blogMissing'))
 
     const values: Record<string, unknown> = { updated_at: now() }
     if (patch.name !== undefined) {
       const name = String(patch.name || '').trim().slice(0, 120)
-      if (!name) throw new UserFacingError('Blog name cannot be empty.')
+      if (!name) throw new UserFacingError(workspaceText('workspace.timeline.blogNameRequired'))
       values.name = name
     }
     if (patch.category !== undefined)
@@ -427,14 +427,14 @@ export class FollowedBlogService {
 
   async removeBlog(blogUuid: unknown): Promise<void> {
     const accountId = await ensureAccount()
-    const key = assertUuid(blogUuid, 'Choose a followed blog first.')
+    const key = assertUuid(blogUuid, workspaceText('workspace.timeline.chooseBlogFirst'))
     const row = await database
       .selectFrom('followed_blogs')
       .select(['id'])
       .where('account_id', '=', accountId)
       .where('uuid', '=', key)
       .executeTakeFirst()
-    if (!row) throw new UserFacingError('That followed blog is no longer in your timeline.')
+    if (!row) throw new UserFacingError(workspaceText('workspace.timeline.blogMissing'))
 
     await database.transaction((tx: typeof database) => {
       tx.deleteFrom('followed_blog_entries').where('followed_blog_id', '=', row.id).execute()
@@ -444,14 +444,14 @@ export class FollowedBlogService {
 
   async syncBlog(blogUuid: unknown, options: { force?: boolean } = {}): Promise<{ blog: FollowedBlogView, created: number, notModified: boolean }> {
     const accountId = await ensureAccount()
-    const key = assertUuid(blogUuid, 'Choose a followed blog first.')
+    const key = assertUuid(blogUuid, workspaceText('workspace.timeline.chooseBlogFirst'))
     const row = await database
       .selectFrom('followed_blogs')
       .selectAll()
       .where('account_id', '=', accountId)
       .where('uuid', '=', key)
       .executeTakeFirst()
-    if (!row) throw new UserFacingError('That followed blog is no longer in your timeline.')
+    if (!row) throw new UserFacingError(workspaceText('workspace.timeline.blogMissing'))
 
     const { created, notModified } = await this.pollRow(row, options)
     const refreshed = await database.selectFrom('followed_blogs').selectAll().where('id', '=', row.id).executeTakeFirstOrThrow()
@@ -501,14 +501,14 @@ export class FollowedBlogService {
     openedCount: number
   }> {
     const accountId = await ensureAccount()
-    const key = assertUuid(entryUuid, 'Choose a post first.')
+    const key = assertUuid(entryUuid, workspaceText('workspace.timeline.chooseEntryFirst'))
     const row = await database
       .selectFrom('followed_blog_entries')
       .selectAll()
       .where('account_id', '=', accountId)
       .where('uuid', '=', key)
       .executeTakeFirst()
-    if (!row) throw new UserFacingError('That timeline entry was not found.')
+    if (!row) throw new UserFacingError(workspaceText('workspace.timeline.entryNotFound'))
 
     const at = now()
     const values: Record<string, unknown> = { updated_at: at }
@@ -689,7 +689,7 @@ export class FollowedBlogService {
         if (topicFilter && !tags.some(t => t.toLowerCase() === topicFilter) && (blog.category || '').toLowerCase() !== topicFilter)
           continue
 
-        const title = String(row.title || 'Untitled')
+        const title = String(row.title || workspaceText('workspace.timeline.untitledPost'))
         const summary = String(row.summary || '')
         const bodyText = String(row.body_text || summary)
         if (search && !`${title} ${summary} ${blog.name} ${tags.join(' ')}`.toLowerCase().includes(search))

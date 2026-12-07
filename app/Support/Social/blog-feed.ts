@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { XMLParser, XMLValidator } from '@stacksjs/ts-xml'
 import { UserFacingError } from '../Http/user-error'
-import { workspaceQueueValidation } from '../Localization/workspace'
+import { workspaceQueueValidation, workspaceText } from '../Localization/workspace'
 import { stripHtml } from './text'
 import { isPublicBase } from './uploads'
 
@@ -72,20 +72,20 @@ function cleanLink(value: unknown, base: URL): string | null {
     : null
 }
 
+function safeCodePoint(code: number): string {
+  return Number.isSafeInteger(code) && code > 0 && code <= 0x10FFFF && (code < 0xD800 || code > 0xDFFF)
+    ? String.fromCodePoint(code)
+    : ''
+}
+
 function decodeHtmlEntities(input: string): string {
   return String(input || '')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, '\'')
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
-      const code = Number.parseInt(hex, 16)
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : ''
-    })
-    .replace(/&#(\d+);/g, (_, dec: string) => {
-      const code = Number.parseInt(dec, 10)
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : ''
-    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => safeCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => safeCodePoint(Number.parseInt(dec, 10)))
     .replace(/&amp;/g, '&')
 }
 
@@ -185,7 +185,7 @@ function makeEntry(input: {
   const summary = (input.summary || body.replace(/\s+/g, ' ')).trim().slice(0, 500)
   return {
     key: createHash('sha256').update(identity).digest('hex'),
-    title: title || 'Untitled post',
+    title: title || workspaceText('workspace.timeline.untitledPost'),
     url: input.url,
     authorName: input.authorName ? stripHtml(input.authorName).replace(/\s+/g, ' ').trim().slice(0, 120) : null,
     summary,
@@ -437,7 +437,12 @@ export function buildCandidateFeedUrls(pageUrl: URL, discovered: string[]): stri
   })
 }
 
+const MAX_OPML_BYTES = 512 * 1024
+const MAX_OPML_DEPTH = 16
+
 export function parseOpml(xml: string): OpmlOutline[] {
+  if (Buffer.byteLength(xml, 'utf8') > MAX_OPML_BYTES)
+    throw new UserFacingError(workspaceQueueValidation.feedTooLarge)
   const validation = XMLValidator(xml, { allowDoctype: false })
   if (validation !== true) throw new UserFacingError(workspaceQueueValidation.feedXml)
   let roots: FeedElement[]
@@ -450,8 +455,10 @@ export function parseOpml(xml: string): OpmlOutline[] {
 
   const results: OpmlOutline[] = []
   const seen = new Set<string>()
-  const walk = (nodes: XmlNode[], category: string | null) => {
+  const walk = (nodes: XmlNode[], category: string | null, depth: number) => {
+    if (depth > MAX_OPML_DEPTH || results.length >= 100) return
     for (const el of elements(nodes, 'outline')) {
+      if (results.length >= 100) return
       const feedRaw = el.attributes.xmlUrl || el.attributes.xmlurl || ''
       const label = (el.attributes.title || el.attributes.text || '').trim()
       if (feedRaw) {
@@ -473,10 +480,10 @@ export function parseOpml(xml: string): OpmlOutline[] {
           // Skip invalid or private URLs in OPML safely.
         }
       }
-      if (el.children.length) walk(el.children, feedRaw ? category : (label || category))
+      if (el.children.length) walk(el.children, feedRaw ? category : (label || category), depth + 1)
     }
   }
-  walk(body.children, null)
+  walk(body.children, null, 0)
   return results.slice(0, 100)
 }
 
@@ -486,6 +493,7 @@ function escapeXmlAttr(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;')
 }
 
 export function buildOpml(blogs: Array<{ name: string, feedUrl: string, siteUrl: string, category?: string | null }>): string {

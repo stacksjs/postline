@@ -170,7 +170,17 @@
       "allTopics": "Todos los temas",
       "clearFilter": "Quitar filtro",
       "blogBadge": "Blog",
-      "noBlogsYet": "Aún no sigues ningún blog. Pega cualquier dirección arriba o elige una recomendación."
+      "noBlogsYet": "Aún no sigues ningún blog. Pega cualquier dirección arriba o elige una recomendación.",
+      "description": "Lee tu cronología personalizada de blogs seguidos y Bluesky en Postline.",
+      "feedNotFound": "No se encontró ninguna fuente RSS, Atom o JSON en esa dirección.",
+      "followLimitReached": "Puedes seguir hasta {limit} blogs en un mismo espacio de trabajo.",
+      "chooseBlogFirst": "Elige primero un blog seguido.",
+      "blogMissing": "Ese blog seguido ya no está en tu cronología.",
+      "blogNameRequired": "El nombre del blog no puede estar vacío.",
+      "chooseEntryFirst": "Elige primero una publicación.",
+      "entryNotFound": "No se encontró esa entrada de la cronología.",
+      "untitledPost": "Publicación sin título",
+      "removeTopic": "Quitar {topic}"
     },
     "alerts": {
       "keywordTitle": "Nueva mención de {name} | {count} nuevas menciones de {name}",

@@ -170,7 +170,17 @@
       "allTopics": "All topics",
       "clearFilter": "Clear filter",
       "blogBadge": "Blog",
-      "noBlogsYet": "No blogs followed yet. Paste any blog URL above or pick a recommendation below."
+      "noBlogsYet": "No blogs followed yet. Paste any blog URL above or pick a recommendation below.",
+      "description": "Read your personalized timeline of followed blogs and Bluesky in Postline.",
+      "feedNotFound": "Could not find an RSS, Atom, or JSON feed at that address.",
+      "followLimitReached": "You can follow up to {limit} blogs in one workspace.",
+      "chooseBlogFirst": "Choose a followed blog first.",
+      "blogMissing": "That followed blog is no longer in your timeline.",
+      "blogNameRequired": "Blog name cannot be empty.",
+      "chooseEntryFirst": "Choose a post first.",
+      "entryNotFound": "That timeline entry was not found.",
+      "untitledPost": "Untitled post",
+      "removeTopic": "Remove {topic}"
     },
     "alerts": {
       "keywordTitle": "New mention of {name} | {count} new mentions of {name}",
