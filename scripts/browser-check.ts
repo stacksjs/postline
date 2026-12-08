@@ -62,6 +62,7 @@ const database = join(work, 'postline.sqlite')
 const env = {
   ...process.env,
   APP_ENV: production ? 'production' : 'local',
+  APP_DEBUG: 'false',
   APP_URL: site,
   APP_KEY: `base64:${randomBytes(32).toString('base64')}`,
   POSTLINE_SITE: '',

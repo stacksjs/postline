@@ -149,6 +149,30 @@ export function bindWorkspaceTooltips(panel: HTMLElement | null | undefined): ()
     hide()
   }
 
+  function onScroll(): void {
+    if (!activeTrigger || panel!.hidden) return
+    if (!activeTrigger.isConnected) {
+      hide()
+      return
+    }
+    if (doc.activeElement === activeTrigger) {
+      const rect = activeTrigger.getBoundingClientRect()
+      const vw = view?.innerWidth ?? 1024
+      const vh = view?.innerHeight ?? 768
+      if (rect.width === 0 && rect.height === 0) {
+        hide()
+        return
+      }
+      if (rect.bottom < 0 || rect.top > vh || rect.right < 0 || rect.left > vw) {
+        hide()
+        return
+      }
+      positionTooltip(activeTrigger, panel!)
+      return
+    }
+    hide()
+  }
+
   function onDismiss(): void {
     if (activeTrigger) hide()
   }
@@ -159,7 +183,7 @@ export function bindWorkspaceTooltips(panel: HTMLElement | null | undefined): ()
   doc.addEventListener('pointerout', onPointerOut)
   doc.addEventListener('keydown', onKeyDown, true)
   doc.addEventListener('click', onDismiss)
-  doc.addEventListener('scroll', onDismiss, true)
+  doc.addEventListener('scroll', onScroll, true)
   view?.addEventListener('stx:navigate', onDismiss)
 
   return () => {
@@ -170,7 +194,7 @@ export function bindWorkspaceTooltips(panel: HTMLElement | null | undefined): ()
     doc.removeEventListener('pointerout', onPointerOut)
     doc.removeEventListener('keydown', onKeyDown, true)
     doc.removeEventListener('click', onDismiss)
-    doc.removeEventListener('scroll', onDismiss, true)
+    doc.removeEventListener('scroll', onScroll, true)
     view?.removeEventListener('stx:navigate', onDismiss)
   }
 }
