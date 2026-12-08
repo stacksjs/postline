@@ -44,14 +44,11 @@ const moreLinks = links.filter(link => !link.mobile)
   <dialog id="workspace-more" ref="moreDialog" aria-labelledby="workspace-more-title" data-postline-mobile-menu @close="moreOpen.set(false)" @click="dismissOutside($event)">
     <div class="p-4">
       <header class="flex gap-3 items-center justify-between mb-2">
-        <h2 id="workspace-more-title" class="m-0 font-semibold text-base" tabindex="-1" autofocus>{{ shellText.moreViews }}</h2>
+        <h2 id="workspace-more-title" class="m-0 font-semibold text-base">{{ shellText.moreViews }}</h2>
+        <button type="button" class="min-h-11 workspace-toolbar-button workspace-toolbar-secondary ws-btn-sm" aria-label="{{ shellText.closeMenu }}" autofocus @click="closeMore">{{ shellText.closeMenu }}</button>
       </header>
       <WorkspaceDeferredContent name="workspace-more-links" :active="moreOpen()">
-        <div class="grid gap-2">
-          <div class="flex justify-end -mt-10">
-            <button type="button" class="gap-1.5 px-3 py-1.5 min-h-11 text-fg text-sm bg-surface-sunken hover:bg-surface-sunken-hover workspace-toolbar-button" aria-label="{{ shellText.closeMenu }}" @click="closeMore">{{ shellText.closeMenu }}</button>
-          </div>
-          <nav class="grid gap-1.5 grid-cols-2" aria-label="{{ shellText.moreViews }}" data-mobile-more-links>
+        <nav class="grid gap-1.5 grid-cols-2" aria-label="{{ shellText.moreViews }}" data-mobile-more-links>
             @foreach (moreLinks as link)
               <a
                 href="{{ link.href }}"
@@ -71,9 +68,8 @@ const moreLinks = links.filter(link => !link.mobile)
                   <span class="sr-only" x-show="unreadFor('/listening') > 0" :text="unreadLabel('/listening')"></span>
                 @endif
               </a>
-            @endforeach
-          </nav>
-        </div>
+          @endforeach
+        </nav>
       </WorkspaceDeferredContent>
     </div>
   </dialog>
@@ -97,7 +93,7 @@ const moreLinks = links.filter(link => !link.mobile)
         @foreach (primaryLinks as link)
           <a
             href="{{ link.href }}"
-            class="min-h-10 workspace-sidebar-link"
+            class="workspace-sidebar-link"
             data-stx-link
             data-craft-no-drag
             aria-keyshortcuts="{{ link.shortcut }}"

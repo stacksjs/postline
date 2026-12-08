@@ -659,7 +659,7 @@ export default {
     'workspace-command-button': 'flex gap-2 items-center justify-between px-3 py-2 min-h-10 w-full text-left text-body text-ui aria-selected:text-ink aria-selected:bg-nav-active hover:bg-panel-2 rounded-lg',
     'workspace-link-button': 'text-info underline focus-visible:ring-2 focus-visible:ring-info',
     'workspace-channel-button': 'inline-flex gap-1.5 items-center px-2.5 min-h-8 font-semibold text-xs border rounded-xl transition-colors',
-    'workspace-sidebar-link': 'flex gap-2.5 items-center px-2 font-medium text-ui rounded-xl transition-colors',
+    'workspace-sidebar-link': 'flex gap-2.5 items-center px-2 min-h-10 font-medium text-ui rounded-xl transition-colors',
     'workspace-mobile-link': 'grid relative justify-items-center content-center gap-0.5 mx-0.5 px-1 h-12 font-semibold text-muted text-xs rounded-xl aria-[current=page]:text-ink aria-[current=page]:bg-nav-active',
     'workspace-more-link': 'flex gap-2 items-center px-3 min-h-11 min-w-0 aria-[current=page]:text-ink font-medium text-body text-ui aria-[current=page]:bg-nav-active hover:bg-panel-2 rounded-xl',
     'workspace-unread-badge': 'px-1.5 min-w-5 font-semibold text-center text-xs rounded-full',
