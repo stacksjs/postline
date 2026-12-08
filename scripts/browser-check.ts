@@ -932,8 +932,8 @@ async function checkNetworkComponents(cdp: Cdp): Promise<void> {
     await evaluate(cdp, 'window.finishTimelineRefresh()')
     await waitUntil('Timeline refresh is available again when the request finishes', () => evaluate<boolean>(cdp, `
       !${refresh}.disabled && ${refresh}.getAttribute('aria-busy') === 'false' && ${refresh}.innerText.trim() === 'Refresh'`), 5_000)
-    if (production && !await evaluate<boolean>(cdp, `window.timelineFragments.join() === 'timeline-posts'`))
-      throw new Error('A populated Timeline should request its posts panel once across refreshes.')
+    if (production && !await evaluate<boolean>(cdp, `window.timelineFragments.slice().sort().join() === 'timeline-blogs-sidebar,timeline-posts'`))
+      throw new Error('A populated Timeline should request its posts and sidebar panels once across refreshes.')
 
     await auditPage(`${site}/composer`, { cdp })
     const target = `document.querySelector('[data-provider-toggle="bluesky:101"]')`
