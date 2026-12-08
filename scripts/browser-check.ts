@@ -7003,7 +7003,7 @@ async function checkSpanishComposerAttachments(cdp: Cdp): Promise<void> {
   `), 5_000)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Removing the last image returns focus to Attach', () => evaluate<boolean>(cdp, `
-    ${rows}.length === 0 && document.activeElement?.matches('[data-attach-button] button')
+    ${rows}.length === 0 && document.activeElement?.matches('button[data-attach-button], [data-attach-button] button')
   `), 5_000)
 
   await files(['prueba.mp4'], clip, 'video/mp4')

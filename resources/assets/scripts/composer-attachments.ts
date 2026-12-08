@@ -86,8 +86,8 @@ export function removeAttachedImage(
   const button = focusedButton(event)
   const row = button?.closest('[data-attached-image]')
   const neighbor = row?.nextElementSibling ?? row?.previousElementSibling
-  const nextButton = neighbor?.querySelector<HTMLButtonElement>('[data-image-remove] button')
-    ?? attachInput?.parentElement?.querySelector<HTMLButtonElement>('[data-attach-button] button')
+  const nextButton = neighbor?.querySelector<HTMLButtonElement>('button[data-image-remove], [data-image-remove] button')
+    ?? attachInput?.parentElement?.querySelector<HTMLButtonElement>('button[data-attach-button], [data-attach-button] button')
   if (removed.file && removed.preview) URL.revokeObjectURL(removed.preview)
   restoreFocus(button, nextButton, schedule)
   return { images: images.filter(image => image.id !== id), removedKept: Boolean(removed.kept) }
