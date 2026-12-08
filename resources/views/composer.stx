@@ -48,7 +48,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
 
         <div class="grid gap-1 p-4">
           <div class="flex flex-wrap gap-2 mb-3" role="group" aria-label="{{ composerText.channels }}">
-            <span class="flex items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 border border-line rounded-xl" :class="{ 'hidden': !providersPending() }">{{ composerText.loadingAccounts }}</span>
+            <span class="items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 border border-line rounded-xl" :class="providersPending() ? 'flex' : 'hidden'">{{ composerText.loadingAccounts }}</span>
             <WorkspaceDeferredContent name="composer-channel-state" :active="providersEmpty() || providersFailed()">
               <a class="flex hidden items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 hover:bg-raised border border-line rounded-xl transition-colors" :class="{ 'hidden': !providersEmpty() }" href="/settings?pane=channels" data-stx-link data-no-router>{{ composerText.connectAccount }}</a>
               <button type="button" class="workspace-toolbar-secondary ws-btn-xs" x-cloak x-show="providersFailed()" @click="retryProviders">
@@ -71,9 +71,9 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
                 <span :text="row.label"></span>
               </button>
             </span>
-            <button type="button" class="hidden ml-auto workspace-toolbar-secondary ws-btn-xs" :class="{ 'hidden': !channelBulk().show, 'inline-flex': channelBulk().show }" :text="channelBulk().label" data-channel-bulk-controls @click="toggleAllChannels"></button>
+            <button type="button" class="ml-auto workspace-toolbar-secondary ws-btn-xs" :class="channelBulk().show ? 'inline-flex' : 'hidden'" :text="channelBulk().label" data-channel-bulk-controls @click="toggleAllChannels"></button>
           </div>
-          <div class="hidden mb-3" :class="{ 'hidden': !variantsAvailable() }" data-variant-section>
+          <div class="mb-3" x-cloak x-show="variantsAvailable()" data-variant-section>
             <WorkspaceDeferredContent name="composer-variants" :active="variantsAvailable()">
               <button type="button" class="workspace-toolbar-secondary ws-btn-xs" data-variant-toggle aria-expanded="false" :aria-expanded="variantsOpen()" @click="toggleVariantPanel">
                 <span class="h-3.5 w-3.5 i-hugeicons-edit-02" aria-hidden="true"></span>
@@ -97,7 +97,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
             </WorkspaceDeferredContent>
           </div>
           <input class="hidden ws-c-title" :class="{ 'hidden': !showTitle(), 'block': showTitle() }" data-focus-outline type="text" maxlength="200" placeholder="{{ composerText.postTitle }}" aria-label="{{ composerText.blogTitle }}" x-model="postTitle" data-compose-title>
-          <div class="grid overflow-y-auto content-start gap-4 pr-1 max-h-72" :class="{ 'max-h-72': !showTitle(), 'max-h-[55vh]': showTitle() }" ref="composerPosts" data-composer-posts>
+          <div class="grid overflow-y-auto content-start gap-4 pr-1" :class="showTitle() ? 'max-h-[55vh]' : 'max-h-72'" data-composer-posts>
             <article class="ws-c-post" x-for="row in postRows()" :key="row.id" :class="composerFormat() === 'thread' || row.number === 1 ? 'grid' : 'hidden'" data-composer-post :data-active="row.id === activeSegmentId()">
               <header class="flex gap-3 items-center justify-between" x-show="composerFormat() === 'thread'">
                 <button type="button" class="workspace-toolbar-secondary ws-btn-xs ws-c-seg" data-select-post :aria-pressed="row.id === activeSegmentId()" @click="activateSegment(row.id)">
@@ -114,7 +114,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
           </div>
         </div>
 
-        <div class="grid hidden gap-2 pb-3 px-3" :class="{ 'hidden': imageRows().length === 0 && imageWarnings().length === 0 }" data-attached-images>
+        <div class="grid gap-2 pb-3 px-3" x-cloak x-show="imageRows().length || imageWarnings().length" data-attached-images>
           <WorkspaceDeferredContent name="composer-attachments" :active="imageRows().length > 0 || imageWarnings().length > 0">
             <div class="grid gap-2">
               <div class="grid gap-2" x-show="imageRows().length">
@@ -237,7 +237,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
           </div>
           <div class="flex flex-wrap gap-2 items-center justify-end w-full sm:w-auto">
             <button type="button" class="workspace-toolbar-secondary ws-btn-sm" aria-haspopup="dialog" :disabled="submitting()" @click="savedTextOpen.set(true)" data-composer-saved-text>{{ savedTextTitle }}</button>
-            <input class="hidden" type="file" accept="{{ composerAccept }}" multiple aria-label="{{ composerText.attach }}" ref="attachInput" @change="chooseImages" data-attach-input>
+            <input class="hidden" type="file" accept="{{ composerAccept }}" multiple aria-label="{{ composerText.attach }}" @change="chooseImages" data-attach-input>
             <button type="button" class="workspace-toolbar-secondary ws-btn-sm" aria-label="{{ composerText.attach }}" aria-describedby="postline-tooltip" data-tooltip="{{ composerText.attachHelp }}" :disabled="submitting()" @click="openImageChooser" data-attach-button>
               <span class="size-4 i-hugeicons-image-01" aria-hidden="true"></span>
             </button>
@@ -247,12 +247,12 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
             <div class="inline-flex ml-auto sm:ml-0 text-on-accent bg-accent rounded-xl">
               <button type="button" class="workspace-toolbar-primary ws-btn-sm ws-c-pub" data-bluesky-publish aria-keyshortcuts="Meta+Enter Control+Enter"
                 :aria-busy="submitting() ? 'true' : null" :disabled="submitting() || !canPublish() || attaching() || mediaWarnings().length > 0" @click="runPostAction">
-                <span class="shrink-0 h-4 w-4 i-hugeicons-sent" aria-hidden="true"></span>
+                <span class="shrink-0 size-4 i-hugeicons-sent" aria-hidden="true"></span>
                 <span data-bluesky-publish-label :text="postActionLabel()">{{ composerText.publish }}</span>
               </button>
               <details class="relative border-current border-l" ref="publishActions" data-composer-actions @toggle="publishMenuOpen.set($event.currentTarget.open)" @keydown="closePublishActionsOnEscape">
                 <summary class="ws-c-trig" aria-label="{{ composerText.publishMenu }}">
-                  <span class="h-4 w-4 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
+                  <span class="size-4 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
                 </summary>
                 <div class="ws-c-pop">
                   <WorkspaceDeferredContent name="composer-publish-actions" :active="publishMenuOpen()">
@@ -446,10 +446,12 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const segments = state<ComposerSegment[]>([{ id: 1, text: '', preview: null }])
     const activeSegmentId = state(1)
     const segmentFocus = state({ id: 0, revision: 0 })
-    const composerPosts = useRef<HTMLElement>('composerPosts')
+    const composerRoot = () => publishActions.current?.closest<HTMLElement>('[data-composer-image-drop]') ?? null
+    const composerPosts = () => composerRoot()?.querySelector<HTMLElement>('[data-composer-posts]') ?? null
+    const attachInput = () => composerRoot()?.querySelector<HTMLInputElement>('input[data-attach-input]') ?? null
     effect(() => {
       const rows = segments()
-      const container = composerPosts.current
+      const container = composerPosts()
       if (!container) return
       void nextTick(() => {
         for (const segment of rows) {
@@ -465,7 +467,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       const target = segmentFocus()
       if (!target.revision) return
       void nextTick(() => {
-        const editor = composerPosts.current?.querySelector<HTMLTextAreaElement>(`textarea[data-segment-id="${target.id}"]`)
+        const editor = composerPosts()?.querySelector<HTMLTextAreaElement>(`textarea[data-segment-id="${target.id}"]`)
         if (editor?.dispatchEvent(new Event('postline:composer-focus', { cancelable: true }))) editor.focus()
       })
     })
@@ -551,7 +553,6 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       variantChanged()
     }
 
-    const attachInput = useRef('attachInput')
     const dragDepth = state(0)
     const imageError = state('')
     const attachedImages = state<ComposerImage[]>([])
@@ -589,7 +590,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
 
     function removeImage(id: string, event: Event) {
       if (submitting()) return
-      const result = attachmentRules()?.removeAttachedImage(attachedImages(), id, event, attachInput.current, fn => void nextTick(fn))
+      const result = attachmentRules()?.removeAttachedImage(attachedImages(), id, event, attachInput(), fn => void nextTick(fn))
       if (!result) return
       if (result.removedKept && editingId()) editRemoveImage = true
       attachedImages.set(result.images)
@@ -632,7 +633,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       }
     }
 
-    const openImageChooser = () => attachInput.current?.click()
+    const openImageChooser = () => attachInput()?.click()
 
     function chooseImages(event: Event) {
       const input = event.target as HTMLInputElement

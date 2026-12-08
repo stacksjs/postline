@@ -32,7 +32,6 @@ type WorkspaceBridge = CraftBridgeAPI & {
 
 const shell = useRef('shell')
 const profile = useRef<HTMLDetailsElement>('profile')
-const profileTrigger = useRef<HTMLElement>('profileTrigger')
 const moreDialog = useRef<HTMLDialogElement>('moreDialog')
 const profileOpen = state(false)
 const moreOpen = state(false)
@@ -106,7 +105,7 @@ function syncHistory(event?: Event) {
 function closeProfile(restoreFocus = false) {
   if (!profile.current?.open) return
   profile.current.open = false
-  if (restoreFocus) profileTrigger.current?.focus()
+  if (restoreFocus) profile.current.querySelector<HTMLElement>('summary')?.focus()
 }
 
 function syncRoute(event?: Event) {
@@ -289,7 +288,7 @@ onDestroy(() => {
         <div class="flex gap-1 items-center justify-end min-w-0" data-craft-no-drag>
           <WorkspaceCommands compact="true" />
           <details class="relative min-w-0" ref="profile" data-workspace-profile data-command-ignore @toggle="profileOpen.set($event.currentTarget.open)" @keydown.escape="closeProfile(true)">
-            <summary class="ws-prof" ref="profileTrigger">
+            <summary class="ws-prof">
               <span class="ws-prof-ava" aria-hidden="true">
                 <span x-show="ownerInitial()" :text="ownerInitial()"></span>
                 <span class="size-3.5 i-hugeicons-user-circle" x-show="!ownerInitial()"></span>

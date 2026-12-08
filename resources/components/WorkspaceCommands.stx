@@ -152,7 +152,7 @@ onDestroy(() => {
 </script>
 
 <template>
-  <div class="contents" lang="{{ language }}">
+  <div class="contents">
     <button type="button" class="workspace-toolbar-button {{ compact ? 'hover:bg-surface-hover text-fg-strong p-0 size-9 lg:size-8' : 'bg-surface-sunken hover:bg-surface-sunken-hover text-fg gap-1.5 px-3 py-1.5 min-h-11 text-sm sm:min-h-9' }}"
       aria-label="{{ commandText.open }}" aria-describedby="postline-tooltip" data-tooltip="{{ commandText.tooltip }}" aria-controls="workspace-commands" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K"
       aria-expanded="false" :aria-expanded="open() ? 'true' : 'false'" data-command-ignore @click="showCommands()">
@@ -165,7 +165,6 @@ onDestroy(() => {
     <dialog
       id="workspace-commands"
       ref="commandDialog"
-      class="overflow-hidden p-0 text-ink bg-panel border border-line rounded-2xl shadow-xl"
       aria-labelledby="workspace-commands-title"
       data-command-dialog
       data-command-navigation="{{ commandText.navigation }}"
@@ -175,17 +174,17 @@ onDestroy(() => {
       <div class="grid gap-3 p-4">
         <header class="flex gap-3 items-center justify-between">
           <h2 class="m-0 font-semibold text-base" id="workspace-commands-title" ref="commandHeading" tabindex="-1" autofocus :text="sheet() ? modeText.shortcutsTitle : modeText.title">{{ commandText.title }}</h2>
+          <div class="flex gap-2 items-center">
+            <button type="button" class="min-h-9 text-fg-strong hover:bg-surface-hover ws-btn-xs" data-command-mode @click="sheet.set(!sheet())">
+              <span :text="sheet() ? modeText.label : modeText.shortcuts">{{ commandText.shortcuts }}</span>
+            </button>
+            <button type="button" class="p-0 size-9 text-fg bg-surface-sunken hover:bg-surface-sunken-hover ws-btn-xs" aria-label="{{ commandText.close }}" aria-describedby="postline-tooltip" data-tooltip data-command-close @click="closeCommands">
+              <span class="size-5 i-hugeicons-cancel-01" aria-hidden="true"></span>
+            </button>
+          </div>
         </header>
         <WorkspaceDeferredContent name="workspace-command-panel" :active="open()" @loaded="focusCommandSearch($event)">
           <div class="grid gap-3">
-            <div class="flex gap-2 items-center justify-end -mt-10">
-              <button type="button" class="px-2.5 py-1.5 min-h-9 text-fg-strong text-xs hover:bg-surface-hover workspace-toolbar-button" data-command-mode @click="sheet.set(!sheet())">
-                <span :text="sheet() ? modeText.label : modeText.shortcuts">{{ commandText.shortcuts }}</span>
-              </button>
-              <button type="button" class="p-0 size-9 text-fg bg-surface-sunken hover:bg-surface-sunken-hover workspace-toolbar-button" aria-label="{{ commandText.close }}" aria-describedby="postline-tooltip" data-tooltip data-command-close @click="closeCommands">
-                <span class="size-5 i-hugeicons-cancel-01" aria-hidden="true"></span>
-              </button>
-            </div>
             <div class="grid gap-2" x-cloak x-show="!sheet()">
               <input
                 class="px-3 h-11 w-full text-sm bg-bg border border-field-line rounded-xl"
