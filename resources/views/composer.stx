@@ -96,7 +96,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
               </div>
             </WorkspaceDeferredContent>
           </div>
-          <input class="ws-c-title" x-cloak x-show="showTitle()" data-focus-outline type="text" maxlength="200" placeholder="{{ composerText.postTitle }}" aria-label="{{ composerText.blogTitle }}" x-model="postTitle" data-compose-title>
+          <input class="hidden ws-c-title" :class="{ 'hidden': !showTitle(), 'block': showTitle() }" data-focus-outline type="text" maxlength="200" placeholder="{{ composerText.postTitle }}" aria-label="{{ composerText.blogTitle }}" x-model="postTitle" data-compose-title>
           <div class="grid overflow-y-auto content-start gap-4 pr-1" :class="showTitle() ? 'max-h-[55vh]' : 'max-h-72'" data-composer-posts>
             <article class="ws-c-post" x-for="row in postRows()" :key="row.id" :class="isThread() || row.number === 1 ? 'grid' : 'hidden'" data-composer-post :data-active="row.id === activeSegmentId()">
               <header class="flex gap-3 items-center justify-between" x-show="isThread()">
