@@ -19,7 +19,7 @@ export const errorStateText = workspaceErrorStateText
         <span :show="inboxSection() === 'public'">{{ inboxText.publicDescription }}</span></template>
       <div class="flex flex-wrap gap-2 items-center" :show="inboxSection() === 'messages'">
         <WorkspaceActionButton variant="toolbar-secondary" className="gap-1.5 px-3 py-1.5 text-sm" disabled="true" :disabled="unreadCount() === 0" @click="markAllRead">{{ inboxText.markAllRead }}</WorkspaceActionButton>
-        <button type="button" class="gap-1.5 px-3 py-1.5 text-sm workspace-toolbar-button workspace-toolbar-primary" x-show="providerFilter() !== 'twitter'" :disabled="connectedCount() === 0 || syncing()" :aria-busy="syncing() ? 'true' : null" @click="runSync">
+        <button type="button" class="gap-1.5 px-3 py-1.5 text-sm workspace-toolbar-button workspace-toolbar-primary" x-show="providerFilter() !== 'twitter'" :disabled="connectedCount() === 0 || syncing()" :aria-busy="syncing() ? 'true' : 'false'" @click="runSync">
           <span class="size-4 i-hugeicons-refresh" aria-hidden="true"></span>
           <span :text="syncing() ? copy.syncing : copy.sync">{{ inboxText.sync }}</span>
         </button>

@@ -246,7 +246,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
             </button>
             <div class="inline-flex ml-auto sm:ml-0 text-on-accent bg-accent rounded-xl">
               <button type="button" class="workspace-toolbar-primary ws-btn-sm ws-c-pub" data-bluesky-publish aria-keyshortcuts="Meta+Enter Control+Enter"
-                :aria-busy="submitting() ? 'true' : null" :disabled="submitting() || !canPublish() || attaching() || mediaWarnings().length > 0" @click="runPostAction">
+                :aria-busy="submitting() ? 'true' : 'false'" :disabled="submitting() || !canPublish() || attaching() || mediaWarnings().length > 0" @click="runPostAction">
                 <span class="shrink-0 size-4 i-hugeicons-sent" aria-hidden="true"></span>
                 <span data-bluesky-publish-label :text="postActionLabel()">{{ composerText.publish }}</span>
               </button>

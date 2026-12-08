@@ -17,7 +17,7 @@ export const errorStateText = workspaceErrorStateText
     <WorkspacePageHeader titleKey="workspace.pages.timeline.title" descriptionKey="workspace.pages.timeline.description">
       <div class="grid sm:flex gap-2 grid-cols-2 items-center">
         <a class="inline-flex items-center justify-center px-4 h-9 font-semibold text-ink text-sm bg-panel hover:bg-hover border border-line rounded-xl shadow-sm transition-colors" href="/composer" data-stx-link>{{ timelineText.compose }}</a>
-        <button type="button" class="gap-1.5 px-3 py-1.5 text-sm workspace-toolbar-button workspace-toolbar-primary" data-timeline-refresh :disabled="busy()" :aria-busy="busy() ? 'true' : null" @click="refreshManual">
+        <button type="button" class="gap-1.5 px-3 py-1.5 text-sm workspace-toolbar-button workspace-toolbar-primary" data-timeline-refresh :disabled="busy()" :aria-busy="busy() ? 'true' : 'false'" @click="refreshManual">
           <span class="size-4 i-hugeicons-refresh" aria-hidden="true"></span>
           <span :text="refreshLabel()">{{ timelineText.refresh }}</span>
         </button>

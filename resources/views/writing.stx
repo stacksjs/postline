@@ -28,7 +28,7 @@ export const errorStateText = workspaceErrorStateText
           <div>
             <h2 class="m-0 font-semibold text-ink text-sm" id="writing-posts-heading" ref="postsHeading" tabindex="-1">{{ writingText.posts }}</h2>
           </div>
-          <button type="button" class="gap-1 px-2.5 py-1.5 text-xs workspace-toolbar-button workspace-toolbar-secondary" :disabled="Boolean(pending()) || importing() || loading()" :aria-busy="loading() ? 'true' : null" @click="loadPosts">
+          <button type="button" class="gap-1 px-2.5 py-1.5 text-xs workspace-toolbar-button workspace-toolbar-secondary" :disabled="Boolean(pending()) || importing() || loading()" :aria-busy="loading() ? 'true' : 'false'" @click="loadPosts">
             <span class="size-3.5 i-hugeicons-refresh" aria-hidden="true"></span>
             <span :text="loading() ? copy.loading : copy.refresh">{{ writingText.refresh }}</span>
           </button>
@@ -97,7 +97,7 @@ export const errorStateText = workspaceErrorStateText
           <span :text="importName() || copy.chooseFile">{{ writingText.chooseFile }}</span>
           <input class="sr-only" type="file" aria-label="{{ writingText.chooseFile }}" accept=".csv,.json,text/csv,application/json" :disabled="importing()" @change="chooseImport($event)">
         </label>
-        <button type="button" class="gap-1.5 px-3 py-1.5 text-sm workspace-toolbar-button workspace-toolbar-primary" x-cloak x-show="importResult()?.report.dryRun" :disabled="actionsLocked() || importing()" :aria-busy="importing() ? 'true' : null" @click="runImport" :text="importing() ? copy.importing : copy.importAction">{{ writingText.importAction }}</button>
+        <button type="button" class="gap-1.5 px-3 py-1.5 text-sm workspace-toolbar-button workspace-toolbar-primary" x-cloak x-show="importResult()?.report.dryRun" :disabled="actionsLocked() || importing()" :aria-busy="importing() ? 'true' : 'false'" @click="runImport" :text="importing() ? copy.importing : copy.importAction">{{ writingText.importAction }}</button>
       </div>
       <p class="m-0 text-xs" x-show="importMessage()" :class="importTone() === 'error' ? 'text-danger' : 'text-body'" :text="importMessage()" role="status" aria-live="polite"></p>
       <ul class="grid gap-1 m-0 pl-5 list-disc text-muted text-xs" x-show="importSkipped().length">
