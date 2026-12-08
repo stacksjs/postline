@@ -98,7 +98,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
           </div>
           <input class="ws-c-title" x-cloak x-show="showTitle()" data-focus-outline type="text" maxlength="200" placeholder="{{ composerText.postTitle }}" aria-label="{{ composerText.blogTitle }}" x-model="postTitle" data-compose-title>
           <div class="grid overflow-y-auto content-start gap-4 pr-1" :class="showTitle() ? 'max-h-[55vh]' : 'max-h-72'" data-composer-posts>
-            <article class="ws-c-post" x-for="row in postRows()" :key="row.id" :class="row.show ? 'grid' : 'hidden'" data-composer-post :data-active="row.id === activeSegmentId()">
+            <article class="ws-c-post" x-for="row in postRows()" :key="row.id" :class="isThread() || row.number === 1 ? 'grid' : 'hidden'" data-composer-post :data-active="row.id === activeSegmentId()">
               <header class="flex gap-3 items-center justify-between" x-show="isThread()">
                 <button type="button" class="workspace-toolbar-secondary ws-btn-xs ws-c-seg" data-select-post :aria-pressed="row.id === activeSegmentId()" @click="activateSegment(row.id)">
                   <span class="h-3.5 w-3.5 i-hugeicons-edit-02" aria-hidden="true"></span>
@@ -474,8 +474,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const isThread = derived(() => composerFormat() === 'thread')
     const postRows = derived(() => {
       const posts = segments()
-      const thread = isThread()
-      return posts.map((post, index) => ({ ...post, number: index + 1, canRemove: posts.length > 1, show: thread || index === 0 }))
+      return posts.map((post, index) => ({ ...post, number: index + 1, canRemove: posts.length > 1 }))
     })
     const linkCardShown = derived(() => selectedNetworkIds().includes('bluesky') && Boolean(segments()[0]?.preview))
 
