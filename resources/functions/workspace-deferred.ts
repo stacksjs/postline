@@ -36,6 +36,7 @@ export function bindWorkspaceDeferredFragments(
   const doc = root.ownerDocument
   const view = doc.defaultView
   const inFlight = new Map<HTMLElement, AbortController>()
+  const failed = new WeakSet<HTMLElement>()
 
   function clearStatus(host: HTMLElement): void {
     removeSibling(host, LOADING_ATTR)
@@ -69,6 +70,7 @@ export function bindWorkspaceDeferredFragments(
     button.setAttribute('data-deferred-retry', '')
     button.textContent = copy.retry
     button.addEventListener('click', () => {
+      failed.delete(host)
       host.tabIndex = -1
       host.focus({ preventScroll: true })
       void load(host)
@@ -90,8 +92,14 @@ export function bindWorkspaceDeferredFragments(
     catch {
       if (!controller.signal.aborted) {
         if (reveal) host.removeAttribute('aria-busy')
-        if (isActive(host)) showError(host)
-        else clearStatus(host)
+        if (isActive(host)) {
+          failed.add(host)
+          showError(host)
+        }
+        else {
+          failed.delete(host)
+          clearStatus(host)
+        }
       }
       return
     }
@@ -103,6 +111,7 @@ export function bindWorkspaceDeferredFragments(
       }
     }
     if (!controller.signal.aborted) {
+      failed.delete(host)
       clearStatus(host)
       host.dispatchEvent(new CustomEvent('loaded', { detail: host }))
     }
@@ -111,9 +120,10 @@ export function bindWorkspaceDeferredFragments(
   function checkHost(host: HTMLElement): void {
     if (!host.hasAttribute('data-stx-defer-fragment')) return
     if (isActive(host)) {
-      if (host.hasAttribute('data-stx-fragment')) void load(host)
+      if (host.hasAttribute('data-stx-fragment') && !failed.has(host)) void load(host)
     }
     else {
+      failed.delete(host)
       clearStatus(host)
     }
   }

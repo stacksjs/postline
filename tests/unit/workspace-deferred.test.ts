@@ -185,4 +185,51 @@ describe('shared workspace deferred fragments', () => {
     expect(wrapper.children.length).toBe(1)
     unbind()
   })
+
+  test('waits for explicit retry or re-activation instead of auto-retrying on redundant active mutations', async () => {
+    const { doc, notify } = makeDoc()
+    const wrapper = makeElement('div', doc)
+    const host = makeElement('div', doc)
+    host.setAttribute('data-stx-defer-fragment', 'inbox-conversation')
+    host.setAttribute('data-stx-fragment', 'request:inbox-conversation')
+    host.setAttribute('active', '')
+    wrapper.append(host)
+    doc.body.append(wrapper)
+
+    let attempts = 0
+    const unbind = bindWorkspaceDeferredFragments(doc.body, copy, async (target) => {
+      attempts++
+      if (attempts === 1) throw new Error('503')
+      target.removeAttribute('data-stx-fragment')
+    })
+
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(attempts).toBe(1)
+    expect(host.nextElementSibling?.getAttribute('data-deferred-error')).toBe('inbox-conversation')
+
+    // Redundant active re-writes while already active must keep the retry UI visible.
+    host.setAttribute('active', '')
+    notify([{ type: 'attributes', target: host }])
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(attempts).toBe(1)
+    expect(host.nextElementSibling?.getAttribute('data-deferred-error')).toBe('inbox-conversation')
+
+    // Closing and reopening clears the failure state and retries cleanly.
+    host.removeAttribute('active')
+    notify([{ type: 'attributes', target: host }])
+    expect(host.nextElementSibling).toBeNull()
+
+    host.setAttribute('active', '')
+    notify([{ type: 'attributes', target: host }])
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(attempts).toBe(2)
+    expect(host.hasAttribute('data-stx-fragment')).toBe(false)
+    unbind()
+  })
 })
