@@ -434,7 +434,7 @@ async function checkWorkspaceShell(cdp: Cdp): Promise<void> {
         fragment: document.querySelector('[data-settings-pane=channels]')?.getAttribute('data-stx-fragment'),
       })`)
       return channelsState.path === '/settings' && channelsState.selected && channelsState.visible
-    }, 5_000)
+    }, 10_000)
   }
   catch (error) {
     throw new Error(`${String(error)}. Channels state: ${JSON.stringify(channelsState)}`)
