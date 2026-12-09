@@ -5,7 +5,7 @@ import * as path from 'node:path'
 import process from 'node:process'
 import { renderWebviewEntry } from '@stacksjs/desktop-build'
 
-export const HOME_APP_VERSION = '0.3.3'
+export const HOME_APP_VERSION = '0.3.4'
 export const HOME_APP_TAG = `home-app-v${HOME_APP_VERSION}`
 export const HOME_APP_REPO = 'home-lang/home'
 
@@ -23,17 +23,17 @@ export const HOME_APP_ASSETS: Record<HomeAppTarget, HomeAppAsset> = {
   'darwin-arm64': {
     filename: 'home-app-darwin-arm64',
     url: `${RELEASE_BASE}/home-app-darwin-arm64`,
-    sha256: '97149908960d36c425d9f6ce355936db571dc93ece0636dfe44cc73535abd460',
+    sha256: 'e73700da752e478cf1f24ead9efe8753d690d51f6347d025af7bcbca8558ee6a',
   },
   'linux-x64': {
     filename: 'home-app-linux-x64',
     url: `${RELEASE_BASE}/home-app-linux-x64`,
-    sha256: '86aa62c563fe9e230d496e58e6e7f16e2a9ea3abce82736715af57faf46d289c',
+    sha256: '55dbca2ab8383e8a610c2bbd7cfb34e6c48fa2c3b0ba6e20419891580ffd1b5c',
   },
   'windows-x64': {
     filename: 'home-app-windows-x64.exe',
     url: `${RELEASE_BASE}/home-app-windows-x64.exe`,
-    sha256: '3702bc3d2d5875c7c0b079ff75589f94f913f49c9c7a16b1c17f461cc65b4b5c',
+    sha256: 'e7385506ac2127bc56c3533478afb34322d435960bbbf47b4ad3be230bf78654',
   },
 }
 
@@ -113,82 +113,12 @@ const PRUNED_MODULE_SHIM = [
   'module.exports.noopAsync = noopAsync;',
 ].join('\n')
 
-export const HOME_APP_SHIMS: Record<string, string> = {
-  'bun': 'const b = globalThis.Bun || {}; module.exports = { ...b, default: b, RedisClient: class { constructor() { throw new Error("RedisClient not supported in desktop runtime"); } } };',
-  'node:http2': 'module.exports = { constants: {}, connect: () => { throw new Error("http2 not supported"); }, createServer: () => { throw new Error("http2 not supported"); } };',
-  'http2': 'module.exports = { constants: {}, connect: () => { throw new Error("http2 not supported"); }, createServer: () => { throw new Error("http2 not supported"); } };',
-  'node:dgram': 'module.exports = { createSocket: () => { throw new Error("dgram not supported"); } };',
-  'dgram': 'module.exports = { createSocket: () => { throw new Error("dgram not supported"); } };',
-  'node:cluster': 'module.exports = { isPrimary: true, isMaster: true, isWorker: false, workers: {} };',
-  'cluster': 'module.exports = { isPrimary: true, isMaster: true, isWorker: false, workers: {} };',
-  'node:buffer': 'module.exports = { Buffer: globalThis.Buffer, default: { Buffer: globalThis.Buffer } };',
-  'buffer': 'module.exports = { Buffer: globalThis.Buffer, default: { Buffer: globalThis.Buffer } };',
-  'node:tty': 'module.exports = { isatty: () => false, ReadStream: class {}, WriteStream: class {} };',
-  'tty': 'module.exports = { isatty: () => false, ReadStream: class {}, WriteStream: class {} };',
-  'node:readline': 'const rl = { createInterface: () => ({ question: (_q, cb) => cb && cb(""), close() {}, on() { return this; }, once() { return this; } }), emitKeypressEvents() {}, cursorTo() {}, clearLine() {}, moveCursor() {}, clearScreenDown() {} }; module.exports = { ...rl, default: rl };',
-  'readline': 'const rl = { createInterface: () => ({ question: (_q, cb) => cb && cb(""), close() {}, on() { return this; }, once() { return this; } }), emitKeypressEvents() {}, cursorTo() {}, clearLine() {}, moveCursor() {}, clearScreenDown() {} }; module.exports = { ...rl, default: rl };',
-  'node:stream': 'const { EventEmitter } = globalThis.__zigjs_require("node:events"); class Stream extends EventEmitter {} module.exports = { Stream, Readable: Stream, Writable: Stream, Duplex: Stream, Transform: Stream, PassThrough: Stream, default: Stream };',
-  'stream': 'const { EventEmitter } = globalThis.__zigjs_require("node:events"); class Stream extends EventEmitter {} module.exports = { Stream, Readable: Stream, Writable: Stream, Duplex: Stream, Transform: Stream, PassThrough: Stream, default: Stream };',
-  'node:stream/promises': 'module.exports = { finished: async () => {}, pipeline: async () => {} };',
-  'stream/promises': 'module.exports = { finished: async () => {}, pipeline: async () => {} };',
-  'node:dns': [
-    'const { isIP } = globalThis.__zigjs_require("node:net");',
-    'async function lookup(host, opts) {',
-    '  const all = Boolean(opts && typeof opts === "object" && opts.all);',
-    '  const clean = String(host || "").replace(/^\\[|\\]$/g, "");',
-    '  const ipVer = isIP(clean);',
-    '  if (ipVer) return all ? [{ address: clean, family: ipVer }] : { address: clean, family: ipVer };',
-    '  if (clean.toLowerCase() === "localhost") return all ? [{ address: "127.0.0.1", family: 4 }, { address: "::1", family: 6 }] : { address: "127.0.0.1", family: 4 };',
-    '  const records = [];',
-    '  const seen = new Set();',
-    '  const push = (addr) => { const a = String(addr || "").trim(); const f = isIP(a); if (f && !seen.has(a)) { seen.add(a); records.push({ address: a, family: f }); } };',
-    '  if (process.platform === "darwin") {',
-    '    const r = Bun.spawnSync(["/usr/bin/dscacheutil", "-q", "host", "-a", "name", clean], { stdout: "pipe", stderr: "pipe" });',
-    '    if (r.exitCode === 0) for (const line of r.stdout.toString().split("\\n")) { const m = /^ipv?[46]?_address:\\s*(\\S+)/.exec(line.trim()); if (m) push(m[1]); }',
-    '  } else if (process.platform === "win32") {',
-    '    const r = Bun.spawnSync(["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "[System.Net.Dns]::GetHostAddresses($env:POSTLINE_DNS_HOST) | ForEach-Object { $_.IPAddressToString }"], { stdout: "pipe", stderr: "pipe", env: { ...process.env, POSTLINE_DNS_HOST: clean } });',
-    '    if (r.exitCode === 0) for (const line of r.stdout.toString().split(/\\r?\\n/)) push(line);',
-    '  } else {',
-    '    const r = Bun.spawnSync(["getent", "ahosts", clean], { stdout: "pipe", stderr: "pipe" });',
-    '    if (r.exitCode === 0) for (const line of r.stdout.toString().split("\\n")) push(line.trim().split(/\\s+/)[0]);',
-    '  }',
-    '  if (!records.length) { const e = new Error("getaddrinfo ENOTFOUND " + clean); e.code = "ENOTFOUND"; throw e; }',
-    '  return all ? records : records[0];',
-    '}',
-    'const promises = { lookup, resolve4: async (h) => (await lookup(h, { all: true })).filter(r => r.family === 4).map(r => r.address), resolve6: async (h) => (await lookup(h, { all: true })).filter(r => r.family === 6).map(r => r.address) };',
-    'module.exports = { lookup: (h, o, cb) => { const fn = typeof o === "function" ? o : cb; const opt = typeof o === "function" ? {} : o; lookup(h, opt).then(r => Array.isArray(r) ? fn(null, r) : fn(null, r.address, r.family), err => fn(err)); }, promises, default: { lookup, promises } };',
-  ].join('\n'),
-  'dns': 'module.exports = require("node:dns");',
-  'node:dns/promises': 'module.exports = require("node:dns").promises;',
-  'dns/promises': 'module.exports = require("node:dns").promises;',
-  'node:perf_hooks': 'const p = globalThis.performance || { now: () => Date.now() }; module.exports = { performance: p, default: { performance: p } };',
-  'perf_hooks': 'const p = globalThis.performance || { now: () => Date.now() }; module.exports = { performance: p, default: { performance: p } };',
-  'node:worker_threads': 'module.exports = { isMainThread: true, parentPort: null, workerData: null, threadId: 0, Worker: class { constructor() { throw new Error("worker_threads not supported"); } } };',
-  'worker_threads': 'module.exports = { isMainThread: true, parentPort: null, workerData: null, threadId: 0, Worker: class { constructor() { throw new Error("worker_threads not supported"); } } };',
-  'node:diagnostics_channel': 'const ch = { subscribe() {}, unsubscribe() {}, publish() {}, hasSubscribers: false }; module.exports = { channel: () => ch, tracingChannel: () => ({ subscribe() {}, unsubscribe() {}, traceSync: (fn, _c, t, ...a) => fn.apply(t, a), tracePromise: (fn, _c, t, ...a) => fn.apply(t, a) }), default: { channel: () => ch } };',
-  'diagnostics_channel': 'const ch = { subscribe() {}, unsubscribe() {}, publish() {}, hasSubscribers: false }; module.exports = { channel: () => ch, tracingChannel: () => ({ subscribe() {}, unsubscribe() {}, traceSync: (fn, _c, t, ...a) => fn.apply(t, a), tracePromise: (fn, _c, t, ...a) => fn.apply(t, a) }), default: { channel: () => ch } };',
-  'node:v8': 'module.exports = { serialize: (v) => Buffer.from(JSON.stringify(v)), deserialize: (b) => JSON.parse(Buffer.from(b).toString("utf8")), getHeapStatistics: () => ({}) };',
-  'v8': 'module.exports = { serialize: (v) => Buffer.from(JSON.stringify(v)), deserialize: (b) => JSON.parse(Buffer.from(b).toString("utf8")), getHeapStatistics: () => ({}) };',
-  'node:vm': 'module.exports = { runInNewContext: () => undefined, runInThisContext: () => undefined, createContext: (x) => x || {} };',
-  'vm': 'module.exports = { runInNewContext: () => undefined, runInThisContext: () => undefined, createContext: (x) => x || {} };',
-  'node:inspector': 'module.exports = { url: () => undefined, open() {}, close() {}, Session: class {} };',
-  'inspector': 'module.exports = { url: () => undefined, open() {}, close() {}, Session: class {} };',
-}
-
-const RUNTIME_PRELUDE = [
-  'if(typeof globalThis.performance==="undefined")globalThis.performance={now:()=>Date.now()};',
-  'if(!globalThis.process.stdin)globalThis.process.stdin={isTTY:false,on(){return this},once(){return this},off(){return this},removeListener(){return this},resume(){return this},pause(){return this},setRawMode(){return this}};',
-  'if(globalThis.Bun&&!globalThis.Bun.stdout){const _so={_std:1},_se={_std:2},_bw=globalThis.Bun.write.bind(globalThis.Bun);globalThis.Bun.stdout=_so;globalThis.Bun.stderr=_se;globalThis.Bun.write=async(d,data)=>{if(d===_so||d===_se){const t=typeof data==="string"?data:new TextDecoder().decode(data instanceof Uint8Array?data:new Uint8Array(data));(d===_se?globalThis.process.stderr:globalThis.process.stdout).write(t);return t.length}return _bw(d,data)}};',
-  'const _fsM=globalThis.__zigjs_require("node:fs");if(_fsM&&_fsM.realpathSync&&!_fsM.realpathSync.native)_fsM.realpathSync.native=_fsM.realpathSync;',
-  'const _osM=globalThis.__zigjs_require("node:os");if(!_osM.networkInterfaces)_osM.networkInterfaces=()=>({});',
-  'const _oST=globalThis.setTimeout,_oCT=globalThis.clearTimeout,_oSI=globalThis.setInterval,_oCI=globalThis.clearInterval;',
-  'globalThis.clearTimeout=(t)=>_oCT(t&&typeof t==="object"&&"_id" in t?t._id:t);',
-  'globalThis.clearInterval=(t)=>_oCI(t&&typeof t==="object"&&"_id" in t?t._id:t);',
-  'globalThis.setTimeout=(f,d,...a)=>{const id=_oST(f,d,...a);if(id&&typeof id==="object"&&typeof id.unref==="function")return id;return{_id:id,[Symbol.toPrimitive](){return id},unref(){return this},ref(){return this}}};',
-  'globalThis.setInterval=(f,d,...a)=>{const id=_oSI(f,d,...a);if(id&&typeof id==="object"&&typeof id.unref==="function")return id;return{_id:id,[Symbol.toPrimitive](){return id},unref(){return this},ref(){return this}}};',
-  'if(typeof globalThis.URL!=="undefined"&&typeof globalThis.URL.canParse!=="function"){globalThis.URL.canParse=(u,b)=>{try{void new URL(u,b);return true}catch{return false}};globalThis.URL.parse=(u,b)=>{try{return new URL(u,b)}catch{return null}}}',
-  'if(typeof globalThis.Intl==="undefined"){const _days=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];const _months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];globalThis.Intl={DateTimeFormat:class{constructor(_l,o){this.o=o||{}}format(d){const dt=d instanceof Date?d:new Date(d);return `${_months[dt.getUTCMonth()]} ${dt.getUTCDate()}, ${dt.getUTCFullYear()}`}formatToParts(d){const dt=d instanceof Date?d:new Date(d);return[{type:"year",value:String(dt.getUTCFullYear())},{type:"month",value:String(dt.getUTCMonth()+1).padStart(2,"0")},{type:"day",value:String(dt.getUTCDate()).padStart(2,"0")},{type:"hour",value:String(dt.getUTCHours()).padStart(2,"0")},{type:"minute",value:String(dt.getUTCMinutes()).padStart(2,"0")},{type:"second",value:String(dt.getUTCSeconds()).padStart(2,"0")},{type:"weekday",value:_days[dt.getUTCDay()]}]}resolvedOptions(){return{timeZone:"UTC",locale:"en-US"}}},NumberFormat:class{format(n){return String(n)}},Collator:class{compare(a,b){return a<b?-1:a>b?1:0}},Segmenter:class{segment(s){return Array.from(String(s)).map((segment,index)=>({segment,index,input:String(s)}))}}}}',
-].join('\n')
+/**
+ * Optional per-builtin overrides. `home-app` v0.3.4+ provides Node/Bun
+ * built-in shims (including OS-native `node:dns`, `Bun.stdout`/`stderr`,
+ * timer `.unref()`/`.ref()`, and fallback modules) natively in the runtime.
+ */
+export const HOME_APP_SHIMS: Record<string, string> = {}
 
 export function sha256File(filePath: string): string {
   const hash = createHash('sha256')
@@ -344,7 +274,7 @@ export async function bundleForHomeApp(
           namespace: 'home-app-builtin',
         }))
         build.onLoad({ filter: /.*/, namespace: 'home-app-builtin' }, args => ({
-          contents: shims[args.path] ?? `module.exports = globalThis.__zigjs_require(${JSON.stringify(args.path)});`,
+          contents: shims[args.path] ?? `module.exports = (globalThis.__home_require || globalThis.__zigjs_require)(${JSON.stringify(args.path)});`,
           loader: 'js',
         }))
         build.onResolve({ filter: HOME_APP_PACKAGE_SHIM_FILTER }, args => ({
@@ -396,9 +326,9 @@ export async function bundleForHomeApp(
   const rawCode = (await output.text())
     .replace(/^#![^\n]*\n/, '')
     .replace(/\bimport\s+([$\w]+)\s+from\s*["'](?:node:)?process["'];?/g, 'const $1=globalThis.process;')
-    .replace(/\bimport\.meta\.require\b/g, 'globalThis.__zigjs_require')
+    .replace(/\bimport\.meta\.require\b/g, '(globalThis.__home_require||globalThis.__zigjs_require)')
     .replace(/\bimport\.meta\.resolve\b/g, '(s=>s)')
-  return `(async () => {\n${RUNTIME_PRELUDE}\n${rawCode}\n})().catch(e => { console.error(e && e.stack ? e.stack : String(e)); process.exit(1); });\n`
+  return `(async () => {\n${rawCode}\n})().catch(e => { console.error(e && e.stack ? e.stack : String(e)); process.exit(1); });\n`
 }
 
 /**
