@@ -7,7 +7,61 @@ import { release } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
 import { desktopAppPaths, runWebviewApp as launch } from '@stacksjs/desktop-build'
-import { WORKSPACE_KEY_ID_FILE, WORKSPACE_KEY_SERVICE } from '../../app/Desktop/keychain'
+import { defaultWorkspaceKeychain, WORKSPACE_KEY_ID_FILE, WORKSPACE_KEY_SERVICE } from '../../app/Desktop/keychain'
+
+function findFragmentPath(html: string, selector: string): string | null {
+  if (typeof HTMLRewriter !== 'undefined') {
+    let path: string | null = null
+    new HTMLRewriter().on(selector, { element(element) { path = element.getAttribute('data-stx-fragment') } }).transform(html)
+    return path
+  }
+  const attrPattern = (expr: string): RegExp => {
+    const idMatch = /^#([\w-]+)$/.exec(expr)
+    if (idMatch) return new RegExp(`\\bid="${idMatch[1]}"`)
+    const attrEq = /^\[([\w-]+)="([^"]*)"\]$/.exec(expr)
+    if (attrEq) return new RegExp(`\\b${attrEq[1]}="${attrEq[2]}"`)
+    const attrOnly = /^\[([\w-]+)\]$/.exec(expr)
+    if (attrOnly) return new RegExp(`\\b${attrOnly[1]}(?:=[\\s"']|[\\s>/])`)
+    return /$^/
+  }
+  const parts = selector.trim().split(/\s+/)
+  const first = parts[0]
+  if (!first) return null
+  const getFrag = (tag: string): string | null => /\bdata-stx-fragment="([^"]+)"/.exec(tag)?.[1] ?? null
+  if (parts.length === 1) {
+    const pat = attrPattern(first)
+    for (const m of html.matchAll(/<[^/!][^>]*>/g)) {
+      if (pat.test(m[0])) {
+        const frag = getFrag(m[0])
+        if (frag) return frag
+      }
+    }
+    return null
+  }
+  const parentPat = attrPattern(first)
+  const parentMatch = new RegExp(`<([a-zA-Z][\\w-]*)\\b[^>]*${parentPat.source}[^>]*>`).exec(html)
+  if (!parentMatch) return null
+  const slice = html.slice(parentMatch.index + parentMatch[0].length)
+  return getFrag(slice)
+}
+
+function countDisabledHistoryButtons(html: string): number {
+  if (typeof HTMLRewriter !== 'undefined') {
+    let count = 0
+    new HTMLRewriter().on('button[disabled]', { element(element) {
+      if (element.hasAttribute('data-workspace-back') || element.hasAttribute('data-workspace-forward'))
+        count++
+    } }).transform(html)
+    return count
+  }
+  let count = 0
+  for (const m of html.matchAll(/<button\b[^>]*>/g)) {
+    const tag = m[0]
+    if (/\bdisabled(?:\s*=|[\s>/])/.test(tag) && (/\bdata-workspace-back\b/.test(tag) || /\bdata-workspace-forward\b/.test(tag)))
+      count++
+  }
+  return count
+}
 
 export async function runWebviewApp(options: RunWebviewAppOptions): Promise<number> {
   const testHome = process.cwd()
@@ -78,7 +132,7 @@ export async function runWebviewApp(options: RunWebviewAppOptions): Promise<numb
   finally {
     const keyId = join(paths.dataDir, WORKSPACE_KEY_ID_FILE)
     if (existsSync(keyId))
-      await Bun.secrets.delete({ service: WORKSPACE_KEY_SERVICE, name: readFileSync(keyId, 'utf8').trim() })
+      await defaultWorkspaceKeychain(paths.dataDir).delete({ service: WORKSPACE_KEY_SERVICE, name: readFileSync(keyId, 'utf8').trim() })
     process.chdir(testHome)
   }
 }
@@ -126,7 +180,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   check('the working directory is the data directory', realpathSync(process.cwd()) === realpathSync(dataDir))
   check('the launcher points SQLite at the workspace', process.env.DB_CONNECTION === 'sqlite' && process.env.DB_DATABASE_PATH === join(dataDir, 'postline.sqlite'))
   const keychainItem = { service: WORKSPACE_KEY_SERVICE, name: readFileSync(join(dataDir, WORKSPACE_KEY_ID_FILE), 'utf8').trim() }
-  const storedKey = await Bun.secrets.get(keychainItem)
+  const storedKey = await defaultWorkspaceKeychain(dataDir).get(keychainItem)
   check('the workspace key is in Keychain', Boolean(storedKey) && storedKey === process.env.APP_KEY)
   check('there is no plaintext key file', !existsSync(join(dataDir, 'app.key')))
 
@@ -141,8 +195,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   }
 
   async function checkDeferredControls(html: string, name: string, selector: string, expectedMarkup: string): Promise<string> {
-    let path: string | null = null
-    new HTMLRewriter().on(selector, { element(element) { path = element.getAttribute('data-stx-fragment') } }).transform(html)
+    const path = findFragmentPath(html, selector)
     check(`the compiled ${name} is deferred`, Boolean(path) && !html.includes(expectedMarkup))
     if (!path) return ''
     const anonymous = await fetch(origin + path)
@@ -155,11 +208,7 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
 
   const page = await call('GET', '/composer')
   check('Composer comes from the built views', page.status === 200 && page.text.includes('data-testid="composer-page"'), `${page.status} ${page.type}`)
-  let disabledHistoryButtons = 0
-  new HTMLRewriter().on('button[disabled]', { element(element) {
-    if (element.hasAttribute('data-workspace-back') || element.hasAttribute('data-workspace-forward'))
-      disabledHistoryButtons++
-  } }).transform(page.text)
+  const disabledHistoryButtons = countDisabledHistoryButtons(page.text)
   check('the history controls are disabled before they know the window history', disabledHistoryButtons === 2)
   const stylesheet = /href="(\/_stx\/style\.[a-f0-9]{16}\.css)"/.exec(page.text)?.[1]
   check('the compiled Composer links a fingerprinted stylesheet', Boolean(stylesheet))
