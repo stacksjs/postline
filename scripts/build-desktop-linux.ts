@@ -52,6 +52,7 @@ console.log(`[linux-x64] building ${appName} ${version}`)
 const craftRuntime = await fetchCraftRuntime({
   target: 'linux-x64',
   version: craftVersion,
+  profile: 'webview',
   directory: craftDirectory,
   onFetch: url => console.log(`[linux-x64] fetching ${url}`),
 })

@@ -17,7 +17,7 @@
         "@iconify-json/hugeicons": "^1.2.36",
         "@iconify-json/simple-icons": "^1.2.105",
         "better-dx": "^0.2.40",
-        "craft-native": "0.0.585",
+        "craft-native": "0.0.589",
         "entities": "^6.0.1",
         "typescript": "^7.0.2",
       },
@@ -435,7 +435,7 @@
 
     "clone": ["clone@2.1.2", "", {}, "sha512-3Pe/CF1Nn94hyhIYpjtiLhdCoEoz0DqQ+988E9gmeEdQZlojxnOb74wctFyuwWQHzqyf9X7C7MG8juUpqBJT8w=="],
 
-    "craft-native": ["craft-native@0.0.585", "", { "bin": { "craft-sdk": "dist/cli.js" } }, "sha512-GIy4IhMixMMOMD6rsZ2qZy22JxCcgUZU00IHDieBXj3CwMjkRsMSQqUTFRvvJJ6VB5Ddw0ckpnLfzUOIHKjqpw=="],
+    "craft-native": ["craft-native@0.0.589", "", { "bin": { "craft-sdk": "dist/cli.js" } }, "sha512-KXMAJTtCdaRe1kRoKb1PPhX4eUY2K832F5ZjL7LEAr4TxXDb7zT8qpovZH03CaPsYY0iPsiZcj7XBioKA6ljFg=="],
 
     "cz-git": ["cz-git@1.14.1", "", {}, "sha512-dc6Bg+CeulQoc9gKRl7KZoZ13ayUBvKkLaAyP5TuY7V/rKsZjz6l3KfpAoTr/drvVfKVLcH9asr/wDjGE1NMBg=="],
 
