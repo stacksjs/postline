@@ -4165,7 +4165,9 @@ async function checkQueueRescheduling(cdp: Cdp): Promise<void> {
       && ${checkboxes}.every(checkbox => checkbox.getClientRects().length > 0)`), 5_000)
   await evaluate(cdp, `${checkboxes}.forEach(checkbox => checkbox.click())`)
   const clearSelection = `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Clear selection')`
-  await waitUntil('Selected posts can be cleared', () => evaluate<boolean>(cdp, `Boolean(${clearSelection} && !${clearSelection}.disabled)`), 5_000)
+  await waitUntil('Selected posts can be cleared', () => evaluate<boolean>(cdp, `
+    Boolean(${clearSelection} && !${clearSelection}.disabled)
+      && [...document.querySelectorAll('[role=status]')].some(status => status.textContent === '5 selected')`), 10_000)
   await evaluate(cdp, `${clearSelection}.focus()`)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Clearing the selection leaves all five posts available', () => evaluate<boolean>(cdp, `
