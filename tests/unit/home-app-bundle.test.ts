@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
+  bundleForHomeApp,
   crc32,
   HOME_APP_ASSETS,
   HOME_APP_TAG,
@@ -142,6 +143,50 @@ describe('home-app desktop bundler', () => {
     finally {
       if (prev === undefined) delete process.env.HOME_APP_RUNTIME_DARWIN_ARM64
       else process.env.HOME_APP_RUNTIME_DARWIN_ARM64 = prev
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('bundleForHomeApp shims hash-wasm via node:crypto and bunfig via defaultConfig', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'postline-bundle-shims-'))
+    try {
+      const entry = join(dir, 'entry.ts')
+      writeFileSync(entry, [
+        'import { md5, sha256 } from "hash-wasm"',
+        'import { loadConfig } from "bunfig"',
+        'import * as hl from "ts-syntax-highlighter"',
+        'const m = await md5("abc")',
+        'const s = await sha256("abc")',
+        'const c = await loadConfig({ name: "auth", defaultConfig: { ok: true } })',
+        'globalThis.__shimTestResult = { m, s, c, hasHl: Boolean(hl) }',
+      ].join('\n'))
+
+      const bundled = await bundleForHomeApp(entry, join(dir, 'app'), { minify: true })
+      expect(bundled).not.toContain('WASM')
+      expect(bundled).not.toContain('github-light')
+      expect(bundled.length).toBeLessThan(12_000)
+
+      // Execute the bundled output with a minimal __zigjs_require bridge.
+      const prevRequire = (globalThis as Record<string, unknown>).__zigjs_require
+      ;(globalThis as Record<string, unknown>).__zigjs_require = (id: string) => require(id)
+      try {
+        // eslint-disable-next-line no-new-func
+        await new Function(bundled)()
+        // Wait a microtask turn for the top-level async IIFE in the bundle to resolve.
+        await new Promise(resolve => setTimeout(resolve, 20))
+        const result = (globalThis as Record<string, unknown>).__shimTestResult as { m: string, s: string, c: { ok: boolean }, hasHl: boolean }
+        expect(result.m).toBe('900150983cd24fb0d6963f7d28e17f72')
+        expect(result.s).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+        expect(result.c).toEqual({ ok: true })
+        expect(result.hasHl).toBe(true)
+      }
+      finally {
+        delete (globalThis as Record<string, unknown>).__shimTestResult
+        if (prevRequire === undefined) delete (globalThis as Record<string, unknown>).__zigjs_require
+        else (globalThis as Record<string, unknown>).__zigjs_require = prevRequire
+      }
+    }
+    finally {
       rmSync(dir, { recursive: true, force: true })
     }
   })

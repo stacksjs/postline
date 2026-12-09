@@ -47,7 +47,45 @@ const HOME_APP_BUILTIN_FILTER = /^(?:node:|bun$|bun:|fs$|fs\/promises$|path$|pat
  * referenced by Stacks framework barrels but never executed by the local
  * Postline desktop workspace (which serves prerendered views and SQLite data).
  */
-const HOME_APP_PRUNED_PACKAGE_FILTER = /^(?:@stacksjs\/stx(?:\/.*)?|@stacksjs\/ts-cloud(?:\/.*)?|@stacksjs\/ts-validation(?:\/.*)?|stripe(?:\/.*)?|@stacksjs\/payments(?:\/.*)?|localtunnels(?:\/.*)?|ts-videos(?:\/.*)?)$/
+const HOME_APP_PRUNED_PACKAGE_FILTER = /^(?:@stacksjs\/stx(?:\/.*)?|@stacksjs\/ts-cloud(?:\/.*)?|@stacksjs\/ts-validation(?:\/.*)?|stripe(?:\/.*)?|@stacksjs\/payments(?:\/.*)?|localtunnels(?:\/.*)?|ts-videos(?:\/.*)?|ts-syntax-highlighter(?:\/.*)?|@stacksjs\/bun-queue(?:\/.*)?|@stacksjs\/clapp(?:\/.*)?|@stacksjs\/mail(?:\/.*)?|@stacksjs\/debugbar(?:\/.*)?)$/
+
+/**
+ * Lightweight native-backed shims for heavy third-party packages whose desktop
+ * usage is narrow (e.g. `hash-wasm` -> native `node:crypto`, `bunfig` -> default config).
+ */
+const HOME_APP_PACKAGE_SHIMS: Record<string, string> = {
+  'hash-wasm': [
+    'const { createHash } = globalThis.__zigjs_require("node:crypto");',
+    'const digestHex = (alg) => async (data) => {',
+    '  const input = typeof data === "string" ? data : Buffer.from(data instanceof Uint8Array ? data : new Uint8Array(data));',
+    '  return createHash(alg).update(input).digest("hex");',
+    '};',
+    'const makeHasher = (alg) => async () => {',
+    '  let h = createHash(alg);',
+    '  return {',
+    '    init() { h = createHash(alg); return this; },',
+    '    update(data) { h.update(typeof data === "string" ? data : Buffer.from(data instanceof Uint8Array ? data : new Uint8Array(data))); return this; },',
+    '    digest(outputType) { return outputType === "binary" ? new Uint8Array(h.digest()) : h.digest("hex"); },',
+    '  };',
+    '};',
+    'module.exports = {',
+    '  md5: digestHex("md5"),',
+    '  sha1: digestHex("sha1"),',
+    '  sha256: digestHex("sha256"),',
+    '  sha512: digestHex("sha512"),',
+    '  createMD5: makeHasher("md5"),',
+    '  createSHA1: makeHasher("sha1"),',
+    '  createSHA256: makeHasher("sha256"),',
+    '  createSHA512: makeHasher("sha512"),',
+    '};',
+  ].join('\n'),
+  'bunfig': [
+    'async function loadConfig(options) { return (options && options.defaultConfig) || {}; }',
+    'module.exports = { loadConfig, config: loadConfig, default: { loadConfig, config: loadConfig } };',
+  ].join('\n'),
+}
+
+const HOME_APP_PACKAGE_SHIM_FILTER = /^(?:hash-wasm|bunfig)$/
 
 const PRUNED_MODULE_SHIM = [
   'const noop = () => {};',
@@ -216,6 +254,31 @@ export async function resolveHomeAppRuntime(
   return cached
 }
 
+function resolveCanonicalPackageFile(pkgDir: string, subpath: string | undefined): string | undefined {
+  const pkgJsonPath = path.join(pkgDir, 'package.json')
+  if (!fs.existsSync(pkgJsonPath)) return undefined
+  const pkg = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8')) as {
+    main?: string
+    module?: string
+    exports?: Record<string, string | { import?: string, default?: string }>
+  }
+  const key = subpath ? `./${subpath}` : '.'
+  const pickTarget = (entry: string | { import?: string, default?: string } | undefined): string | undefined => {
+    if (typeof entry === 'string') return entry
+    if (entry && typeof entry === 'object') return entry.import ?? entry.default
+    return undefined
+  }
+  let target = pickTarget(pkg.exports?.[key])
+  if (!target && subpath && pkg.exports?.['./*']) {
+    const pattern = pickTarget(pkg.exports['./*'])
+    if (pattern) target = pattern.replace('*', subpath)
+  }
+  if (!target && !subpath) target = pkg.module ?? pkg.main
+  if (!target) return undefined
+  const resolved = path.join(pkgDir, target)
+  return fs.existsSync(resolved) ? resolved : undefined
+}
+
 /**
  * Bundle a TypeScript/JS desktop entrypoint into a single minified JS bundle
  * ready to execute under `home-app` on macOS, Linux, or Windows.
@@ -227,10 +290,33 @@ export async function bundleForHomeApp(
 ): Promise<string> {
   const shims = { ...HOME_APP_SHIMS, ...options.shims }
   const root = options.root ?? process.cwd()
-  const canonicalTsImages = [
-    path.join(root, 'node_modules/ts-images/dist/index.js'),
-    path.join(root, 'node_modules/@stacksjs/image/node_modules/ts-images/dist/index.js'),
-  ].find(candidate => fs.existsSync(candidate))
+  const canonicalPackages: Array<{ name: string, dir: string }> = [
+    {
+      name: 'ts-images',
+      candidates: [
+        path.join(root, 'node_modules/ts-images'),
+        path.join(root, 'node_modules/@stacksjs/image/node_modules/ts-images'),
+      ],
+    },
+    {
+      name: 'bun-query-builder',
+      candidates: [
+        path.join(root, 'node_modules/bun-query-builder'),
+        path.join(root, 'node_modules/@stacksjs/query-builder/node_modules/bun-query-builder'),
+        path.join(root, 'node_modules/@stacksjs/orm/node_modules/bun-query-builder'),
+      ],
+    },
+    {
+      name: 'ts-rate-limiter',
+      candidates: [
+        path.join(root, 'node_modules/ts-rate-limiter'),
+        path.join(root, 'node_modules/@stacksjs/bun-router/node_modules/ts-rate-limiter'),
+      ],
+    },
+  ].flatMap(({ name, candidates }) => {
+    const dir = candidates.find(candidate => fs.existsSync(path.join(candidate, 'package.json')))
+    return dir ? [{ name, dir }] : []
+  })
 
   const built = await Bun.build({
     entrypoints: [entrypoint],
@@ -254,6 +340,14 @@ export async function bundleForHomeApp(
           contents: shims[args.path] ?? `module.exports = globalThis.__zigjs_require(${JSON.stringify(args.path)});`,
           loader: 'js',
         }))
+        build.onResolve({ filter: HOME_APP_PACKAGE_SHIM_FILTER }, args => ({
+          path: args.path,
+          namespace: 'home-app-pkg-shim',
+        }))
+        build.onLoad({ filter: /.*/, namespace: 'home-app-pkg-shim' }, args => ({
+          contents: HOME_APP_PACKAGE_SHIMS[args.path] ?? PRUNED_MODULE_SHIM,
+          loader: 'js',
+        }))
         build.onResolve({ filter: HOME_APP_PRUNED_PACKAGE_FILTER }, args => ({
           path: args.path,
           namespace: 'home-app-pruned',
@@ -262,10 +356,13 @@ export async function bundleForHomeApp(
           contents: PRUNED_MODULE_SHIM,
           loader: 'js',
         }))
-        if (canonicalTsImages) {
-          build.onResolve({ filter: /^ts-images$/ }, () => ({
-            path: canonicalTsImages,
-          }))
+        for (const pkg of canonicalPackages) {
+          const escaped = pkg.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+          build.onResolve({ filter: new RegExp(`^${escaped}(?:/(.*))?$`) }, (args) => {
+            const subpath = args.path === pkg.name ? undefined : args.path.slice(pkg.name.length + 1)
+            const resolved = resolveCanonicalPackageFile(pkg.dir, subpath)
+            return resolved ? { path: resolved } : undefined
+          })
         }
       },
     }],
@@ -321,7 +418,7 @@ export function stageDesktopWebAssets(
   }
 
   const manifestPath = path.join(destWebDir, 'web-manifest.json')
-  fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest))
   return { count: entries.length, totalBytes, manifestPath }
 }
 
