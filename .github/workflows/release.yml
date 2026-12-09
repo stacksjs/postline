@@ -150,6 +150,14 @@ jobs:
           rustup toolchain install 1.98.1 --profile minimal
           dirname "$(rustup which --toolchain 1.98.1 cargo)" >> "$GITHUB_PATH"
 
+      - name: Restore Bun package cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: postline-bun-cache-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            postline-bun-cache-${{ runner.os }}-
+
       - name: Prepare the approved tag
         id: source
         env:
@@ -270,6 +278,14 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
+      - name: Restore Bun package cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: postline-bun-cache-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            postline-bun-cache-${{ runner.os }}-
+
       - name: Prepare the approved tag
         id: source
         env:
@@ -376,6 +392,14 @@ jobs:
           install: 'false'
           packages: bun.sh@${{ env.BUN_VERSION }}
 
+      - name: Restore Bun package cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: postline-bun-cache-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            postline-bun-cache-${{ runner.os }}-
+
       - name: Prepare the approved tag
         id: source
         env:
@@ -457,6 +481,14 @@ jobs:
           # Runner git, for the reason the desktop job gives.
           packages: bun.sh@${{ env.BUN_VERSION }}
 
+      - name: Restore Bun package cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: postline-bun-cache-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            postline-bun-cache-${{ runner.os }}-
+
       - name: Resolve the release being published
         id: release
         env:
@@ -519,7 +551,11 @@ jobs:
           cp "$DMG" "$staged/darwin-arm64/Postline-$VERSION-arm64.dmg"
           (
             cd "$worktree"
-            bun install --frozen-lockfile
+            if cmp -s "$GITHUB_WORKSPACE/bun.lock" bun.lock && [[ -d "$GITHUB_WORKSPACE/node_modules" ]]; then
+              ln -s "$GITHUB_WORKSPACE/node_modules" node_modules
+            else
+              bun install --frozen-lockfile
+            fi
             ./buddy release:desktop --target darwin-arm64 --skip-build --channel stable --publish-prepared
           )
           bun scripts/desktop-feed-check.ts "$VERSION" "$REVISION"
@@ -550,6 +586,14 @@ jobs:
           install: 'false'
           # Runner git, for the reason the desktop job gives.
           packages: bun.sh@${{ env.BUN_VERSION }}
+
+      - name: Restore Bun package cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: postline-bun-cache-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            postline-bun-cache-${{ runner.os }}-
 
       - name: Resolve the release being published
         id: release

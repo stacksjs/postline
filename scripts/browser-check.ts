@@ -2,7 +2,7 @@
  * Open every workspace view in a real browser and fail on what a person
  * would see break (#80).
  *
- *   bun scripts/browser-check.ts [--production] [--shard views|flows] [--marketing-screenshots] [--workspace-spanish] [--workspace-bootstrap] [--campaign-brief]
+ *   bun scripts/browser-check.ts [--production] [--shard views|flows|flows-1|flows-2] [--marketing-screenshots] [--workspace-spanish] [--workspace-bootstrap] [--campaign-brief]
  *
  * Starts the API and the site on ports of their own against a fresh, migrated
  * database in a temporary directory, creates the workspace account, signs in,
@@ -46,9 +46,11 @@ const shardArg = (() => {
   if (index >= 0) return process.argv[index + 1]
   return process.argv.find(arg => arg.startsWith('--shard='))?.slice('--shard='.length)
 })()
-if (shardArg !== undefined && shardArg !== 'views' && shardArg !== 'flows')
-  throw new Error(`Unsupported --shard value "${shardArg}". Use "views" or "flows".`)
-const workspaceShard: 'all' | 'views' | 'flows' = shardArg ?? 'all'
+type WorkspaceShard = 'all' | 'views' | 'flows' | 'flows-1' | 'flows-2'
+const VALID_SHARDS: readonly WorkspaceShard[] = ['views', 'flows', 'flows-1', 'flows-2']
+if (shardArg !== undefined && !VALID_SHARDS.includes(shardArg as WorkspaceShard))
+  throw new Error(`Unsupported --shard value "${shardArg}". Use "views", "flows", "flows-1", or "flows-2".`)
+const workspaceShard: WorkspaceShard = (shardArg as WorkspaceShard | undefined) ?? 'all'
 const ports = [0, 0].map(() => Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() }))
 const API_PORT = Number(process.env.BROWSER_CHECK_API_PORT) || ports[0]!.port
 const SITE_PORT = Number(process.env.BROWSER_CHECK_PORT) || ports[1]!.port
@@ -7659,8 +7661,9 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
   await checkSpanishComposerEditing(cdp)
 }
 
-async function checkWorkspace(cdp: Cdp, shard: 'all' | 'views' | 'flows' = 'all'): Promise<void> {
-  if (shard !== 'flows')
+async function checkWorkspace(cdp: Cdp, shard: WorkspaceShard = 'all'): Promise<void> {
+  const isFlowsOnly = shard === 'flows' || shard === 'flows-1' || shard === 'flows-2'
+  if (!isFlowsOnly)
     await checkSetupProviderRetry(cdp)
   const fixturesReady = await evaluate<string>(cdp, `(async () => {
     const draft = await fetch('/api/postline/queue', { method: 'POST', body: new URLSearchParams({ text: 'A draft for the keyboard smoke test', providers: 'bluesky' }) })
@@ -7669,7 +7672,7 @@ async function checkWorkspace(cdp: Cdp, shard: 'all' | 'views' | 'flows' = 'all'
   })()`)
   if (fixturesReady !== 'ok') throw new Error(fixturesReady)
 
-  if (shard !== 'flows') {
+  if (!isFlowsOnly) {
     for (const mode of MODES) {
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: mode.width, height: mode.height, deviceScaleFactor: 1, mobile: mode.mobile })
       await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode.scheme }] })
@@ -7697,48 +7700,52 @@ async function checkWorkspace(cdp: Cdp, shard: 'all' | 'views' | 'flows' = 'all'
     }
   }
   if (shard === 'views') return
-  await checkDesktopUpdateControls(cdp)
-  await checkNotificationSettings(cdp)
-  await checkActivityAlertFocus(cdp)
-  await checkWorkspaceShell(cdp)
-  await checkWorkspaceCommands(cdp)
-  await checkWorkspaceBootstrap(cdp)
-  await checkSettingsChannels(cdp)
-  await checkChannels(cdp)
-  await checkUnreadableNetworkApp(cdp)
-  await checkXPublicAppSettings(cdp)
-  await checkThreadsCleanupSettings(cdp)
-  await checkCleanupPreview(cdp)
-  await checkDesktopNetworkConsent(cdp)
-  await checkPublicInbox(cdp)
-  await checkInboxRequestOwnership(cdp)
-  await checkTwitterDmControls(cdp)
-  await checkXBrowserSession(cdp)
-  await checkInstagramPagePicker(cdp)
-  await checkNetworkComponents(cdp)
-  await checkLocalComposerDraft(cdp)
-  await checkBrowserShare(cdp)
-  await checkComposerThreadDraft(cdp)
-  await checkComposerPreferences(cdp)
-  await checkSavedComposerText(cdp)
-  await checkBrowserPasskey(cdp)
-  await checkPhoneNavigation(cdp)
-  await checkQueueRescheduling(cdp)
-  await checkQueueCalendar(cdp)
-  await checkQueueTargetStatuses(cdp)
-  await checkPostingSlots(cdp)
-  await checkRecurringPosts(cdp)
-  await checkDraftFeeds(cdp)
-  await checkCampaignScheduling(cdp)
-  await checkCampaignLocalDates(cdp)
-  await checkAnalytics(cdp)
-  await checkSelectedXPostMetrics(cdp)
-  await checkTrackedLinks(cdp)
-  await checkListStates(cdp)
-  await checkComposerNetworkOptions(cdp)
-  await checkComposerVideo(cdp)
-  await checkFirstComments(cdp)
-  await checkWorkspaceErasure(cdp)
+  if (shard === 'all' || shard === 'flows' || shard === 'flows-1') {
+    await checkDesktopUpdateControls(cdp)
+    await checkNotificationSettings(cdp)
+    await checkActivityAlertFocus(cdp)
+    await checkWorkspaceShell(cdp)
+    await checkWorkspaceCommands(cdp)
+    await checkWorkspaceBootstrap(cdp)
+    await checkSettingsChannels(cdp)
+    await checkChannels(cdp)
+    await checkUnreadableNetworkApp(cdp)
+    await checkXPublicAppSettings(cdp)
+    await checkThreadsCleanupSettings(cdp)
+    await checkCleanupPreview(cdp)
+    await checkDesktopNetworkConsent(cdp)
+    await checkPublicInbox(cdp)
+    await checkInboxRequestOwnership(cdp)
+    await checkTwitterDmControls(cdp)
+    await checkXBrowserSession(cdp)
+    await checkInstagramPagePicker(cdp)
+    await checkNetworkComponents(cdp)
+    await checkLocalComposerDraft(cdp)
+    await checkBrowserShare(cdp)
+  }
+  if (shard === 'all' || shard === 'flows' || shard === 'flows-2') {
+    await checkComposerThreadDraft(cdp)
+    await checkComposerPreferences(cdp)
+    await checkSavedComposerText(cdp)
+    await checkBrowserPasskey(cdp)
+    await checkPhoneNavigation(cdp)
+    await checkQueueRescheduling(cdp)
+    await checkQueueCalendar(cdp)
+    await checkQueueTargetStatuses(cdp)
+    await checkPostingSlots(cdp)
+    await checkRecurringPosts(cdp)
+    await checkDraftFeeds(cdp)
+    await checkCampaignScheduling(cdp)
+    await checkCampaignLocalDates(cdp)
+    await checkAnalytics(cdp)
+    await checkSelectedXPostMetrics(cdp)
+    await checkTrackedLinks(cdp)
+    await checkListStates(cdp)
+    await checkComposerNetworkOptions(cdp)
+    await checkComposerVideo(cdp)
+    await checkFirstComments(cdp)
+    await checkWorkspaceErasure(cdp)
+  }
 }
 
 interface FixtureServer {
