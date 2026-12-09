@@ -102,12 +102,13 @@ async function scannerKey(minimum: string): Promise<string> {
 
 function buildEnvironment(minimum: string, opensslPrefix: string) {
   const { PATH, HOME, TMPDIR, DEVELOPER_DIR, RUSTUP_HOME, HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, NO_PROXY } = process.env
+  const cargoJobs = String(Math.max(1, Math.min(4, Number.parseInt(process.env.POSTLINE_CARGO_JOBS || (process.env.CI ? '4' : '2'), 10) || 2)))
   return {
     PATH, HOME, TMPDIR, DEVELOPER_DIR, RUSTUP_HOME, HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, NO_PROXY,
     MACOSX_DEPLOYMENT_TARGET: minimum,
     OPENSSL_DIR: opensslPrefix,
     OPENSSL_STATIC: '0',
-    CARGO_BUILD_JOBS: '2',
+    CARGO_BUILD_JOBS: cargoJobs,
     // Optimize ClamAV's Rust staticlib (libclamav_rust) for compact release size.
     CARGO_PROFILE_RELEASE_OPT_LEVEL: 'z',
     CARGO_PROFILE_RELEASE_LTO: 'thin',
@@ -250,23 +251,27 @@ async function compileScanner(minimum: string, stage: string, payload: string, p
     '-DCMAKE_POSITION_INDEPENDENT_CODE=ON', '-DCMAKE_AR=/usr/bin/ar', '-DCMAKE_RANLIB=/usr/bin/ranlib',
     `-DCMAKE_OSX_DEPLOYMENT_TARGET=${minimum}`, `-DCMAKE_INSTALL_PREFIX=${prefix}`,
     `-DCMAKE_C_FLAGS=${sizeFlags}`, `-DCMAKE_CXX_FLAGS=${sizeFlags}`,
-    '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-dead_strip -Wl,-unexported_symbol,__R*',
-    '-DCMAKE_EXE_LINKER_FLAGS=-Wl,-dead_strip',
+    '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-dead_strip -Wl,-dead_strip_dylibs -Wl,-unexported_symbol,__R*',
+    '-DCMAKE_EXE_LINKER_FLAGS=-Wl,-dead_strip -Wl,-dead_strip_dylibs',
   ]
   const nativeLibraries = join(prefix, 'lib')
 
   // Build and remove each dependency source tree in turn to keep peak disk usage low.
   // Build OpenSSL as shared libraries once so libclamav and libfreshclam share
   // libcrypto/libssl instead of statically duplicating ~3.8 MB of OpenSSL twice.
-  // Omit legacy/unused algorithms and unused network protocols while keeping
-  // hashes, TLS 1.2/1.3, X509, RSA, EC, AES, and CMS/PKCS7 required by ClamAV.
+  // Omit legacy/unused algorithms, post-quantum suites, and unused protocols
+  // while keeping hashes, TLS 1.2/1.3, X509, RSA, EC, AES, and PKCS7 for ClamAV.
   const openssl = await prepareSource(sources.openssl, stage, payloadResources)
   run([
     '/usr/bin/perl', 'Configure', 'darwin64-arm64-cc',
     'shared', 'no-apps', 'no-docs', 'no-tests',
     'no-legacy', 'no-engine', 'no-dso', 'no-comp', 'no-srp', 'no-psk',
     'no-dtls', 'no-dtls1', 'no-dtls1_2', 'no-quic', 'no-ssl3', 'no-tls1', 'no-tls1_1',
-    'no-srtp', 'no-nextprotoneg', 'no-ct',
+    'no-srtp', 'no-nextprotoneg', 'no-ct', 'no-ocsp', 'no-cmp', 'no-cms', 'no-ts',
+    'no-http', 'no-ui-console', 'no-async', 'no-ec2m', 'no-dsa', 'no-dh',
+    'no-ml-dsa', 'no-ml-kem', 'no-slh-dsa', 'no-argon2', 'no-lms',
+    'no-chacha', 'no-poly1305', 'no-siphash', 'no-scrypt', 'no-blake2', 'no-rmd160',
+    'no-bf', 'no-rc2', 'no-ocb', 'no-siv',
     'no-gost', 'no-aria', 'no-camellia', 'no-cast', 'no-idea', 'no-mdc2',
     'no-rc5', 'no-seed', 'no-sm2', 'no-sm3', 'no-sm4', 'no-whirlpool',
     '-Os', '-ffunction-sections', '-fdata-sections',
