@@ -4,15 +4,17 @@
  */
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { desktopLauncherCompileArgs, renderWebviewEntry } from '@stacksjs/desktop-build'
-import desktop from '../config/desktop'
-import { startClamavFixture } from '../tests/support/clamav-fixture'
-import { collectPostlineDesktopInputs } from './desktop-inputs'
-import { bundleForHomeApp, renderHomeAppWebviewEntry, stageDesktopWebAssets } from './home-app-bundle'
 
-const root = join(import.meta.dir, '..')
+const root = process.env.POSTLINE_DESKTOP_ROOT ? resolve(process.env.POSTLINE_DESKTOP_ROOT) : join(import.meta.dir, '..')
+const [{ default: desktop }, { startClamavFixture }, { collectPostlineDesktopInputs }, { bundleForHomeApp, renderHomeAppWebviewEntry, stageDesktopWebAssets }] = await Promise.all([
+  import(join(root, 'config/desktop.ts')),
+  import(join(root, 'tests/support/clamav-fixture.ts')),
+  import(join(root, 'scripts/desktop-inputs.ts')),
+  import(join(root, 'scripts/home-app-bundle.ts')),
+])
 const contents = join(root, 'storage/framework/desktop/webview/darwin-arm64/Postline.app/Contents')
 const appBinary = join(contents, 'MacOS', desktop.webview.appName)
 const clamd = join(contents, 'Helpers', 'clamd')
@@ -76,6 +78,14 @@ try {
     stageDesktopWebAssets(inputs.viewFiles, webRoot)
     copyFileSync(appBinary, outfile)
     chmodSync(outfile, 0o755)
+    // Developer ID-signed Postline.app binds its signature to the app bundle.
+    // Re-sign the temporary standalone copy ad-hoc so macOS AMFI allows running
+    // it outside Postline.app while leaving the signed app bundle untouched.
+    if (process.platform === 'darwin') {
+      const resign = Bun.spawnSync(['codesign', '--force', '--sign', '-', outfile], { stdout: 'ignore', stderr: 'pipe' })
+      if (resign.exitCode !== 0)
+        throw new Error(`Could not ad-hoc sign temporary desktop-check binary: ${resign.stderr.toString().trim()}`)
+    }
   }
 
   // The launcher sets its own workspace and keys. A checkout's OAuth

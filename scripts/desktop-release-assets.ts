@@ -97,7 +97,23 @@ const plistVersion = Bun.spawnSync(['/usr/libexec/PlistBuddy', '-c', 'Print :CFB
 if (plistVersion.exitCode !== 0 || plistVersion.stdout.toString().trim() !== version)
   throw new Error('The built app version must match the release tag.')
 
-await run('Check the compiled agent', [process.execPath, 'scripts/desktop-check.ts'])
+const checkSource = join(import.meta.dir, 'desktop-check.ts')
+const checkScript = resolve(import.meta.dir) === resolve(root, 'scripts')
+  ? checkSource
+  : join(root, 'storage/framework/desktop/webview/.build/desktop-check.ts')
+if (checkScript !== checkSource) {
+  await mkdir(dirname(checkScript), { recursive: true })
+  await copyFile(checkSource, checkScript)
+}
+try {
+  await run('Check the compiled agent', [process.execPath, checkScript], {
+    ...process.env,
+    POSTLINE_DESKTOP_ROOT: root,
+  })
+}
+finally {
+  if (checkScript !== checkSource) await rm(checkScript, { force: true })
+}
 
 await mkdir(dirname(destination), { recursive: true })
 const stage = await mkdtemp(join(dirname(destination), '.postline-release-'))
