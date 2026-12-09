@@ -1,0 +1,148 @@
+import { Buffer } from 'node:buffer'
+import { describe, expect, test } from 'bun:test'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  crc32,
+  HOME_APP_ASSETS,
+  HOME_APP_TAG,
+  HOME_APP_VERSION,
+  patchPeSubsystemGui,
+  renderHomeAppWebviewEntry,
+  resolveHomeAppRuntime,
+  sha256File,
+  stageDesktopWebAssets,
+  writeStandaloneHomeApp,
+} from '../../scripts/home-app-bundle'
+
+function makeSyntheticPe(subsystem = 3): Buffer {
+  const peOff = 0x80
+  const buf = Buffer.alloc(peOff + 24 + 96)
+  buf[0] = 0x4D // M
+  buf[1] = 0x5A // Z
+  buf.writeUInt32LE(peOff, 0x3C)
+  buf[peOff] = 0x50 // P
+  buf[peOff + 1] = 0x45 // E
+  const optOff = peOff + 24
+  buf.writeUInt16LE(0x20B, optOff) // PE32+
+  buf.writeUInt32LE(0x12345678, optOff + 64) // CheckSum
+  buf.writeUInt16LE(subsystem, optOff + 68) // Subsystem
+  return buf
+}
+
+describe('home-app desktop bundler', () => {
+  test('pins all three platform assets to SHA-256 digests under the release tag', () => {
+    expect(HOME_APP_TAG).toBe(`home-app-v${HOME_APP_VERSION}`)
+    for (const target of ['darwin-arm64', 'linux-x64', 'windows-x64'] as const) {
+      const asset = HOME_APP_ASSETS[target]
+      expect(asset.url).toBe(`https://github.com/home-lang/home/releases/download/${HOME_APP_TAG}/${asset.filename}`)
+      expect(asset.sha256).toMatch(/^[a-f0-9]{64}$/)
+    }
+  })
+
+  test('crc32 matches the standard IEEE 802.3 check value', () => {
+    expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xCBF43926)
+  })
+
+  test('patchPeSubsystemGui switches Console PE32+ to Windows GUI and clears checksum', () => {
+    const pe = makeSyntheticPe(3)
+    expect(patchPeSubsystemGui(pe)).toBe(true)
+    const optOff = 0x80 + 24
+    expect(pe.readUInt16LE(optOff + 68)).toBe(2)
+    expect(pe.readUInt32LE(optOff + 64)).toBe(0)
+    expect(patchPeSubsystemGui(Buffer.from('not a pe'))).toBe(false)
+  })
+
+  test('writeStandaloneHomeApp writes HOMEAPP1 trailer and strips prior trailers on re-pack', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'postline-home-app-pack-'))
+    try {
+      const runtime = join(dir, 'home-app.exe')
+      const out1 = join(dir, 'app1.exe')
+      const out2 = join(dir, 'app2.exe')
+      const pe = makeSyntheticPe(3)
+      writeFileSync(runtime, pe)
+
+      writeStandaloneHomeApp(runtime, 'console.log("one")', out1, { windowsGui: true })
+      const bytes1 = readFileSync(out1)
+      expect(bytes1.subarray(bytes1.length - 8).toString('ascii')).toBe('HOMEAPP1')
+      expect(Number(bytes1.readBigUInt64LE(bytes1.length - 20))).toBe(Buffer.byteLength('console.log("one")'))
+      expect(bytes1.readUInt32LE(bytes1.length - 12)).toBe(crc32(Buffer.from('console.log("one")')))
+      expect(bytes1.readUInt16LE(0x80 + 24 + 68)).toBe(2)
+
+      // Re-packing from an already-compiled binary strips the first payload cleanly.
+      writeStandaloneHomeApp(out1, 'console.log("two")', out2)
+      const bytes2 = readFileSync(out2)
+      expect(bytes2.length).toBe(pe.length + Buffer.byteLength('console.log("two")') + 20)
+      expect(bytes2.subarray(pe.length, bytes2.length - 20).toString('utf8')).toBe('console.log("two")')
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('stageDesktopWebAssets preserves compiled script extensions and rejects path traversal', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'postline-web-stage-'))
+    try {
+      const src = join(dir, 'src')
+      const dst = join(dir, 'web')
+      mkdirSync(src, { recursive: true })
+      writeFileSync(join(src, 'composer.html'), '<h1>Composer</h1>')
+      writeFileSync(join(src, 'composer.ts.js'), 'console.log("ok")')
+      writeFileSync(join(src, 'postline-workspace-language.txt'), 'en')
+
+      const result = stageDesktopWebAssets({
+        '/composer.html': join(src, 'composer.html'),
+        '/assets/scripts/composer.ts': join(src, 'composer.ts.js'),
+        '/postline-workspace-language.txt': join(src, 'postline-workspace-language.txt'),
+      }, dst)
+
+      expect(result.count).toBe(3)
+      expect(existsSync(join(dst, 'composer.html'))).toBe(true)
+      expect(existsSync(join(dst, 'assets/scripts/composer.ts.js'))).toBe(true)
+      const manifest = JSON.parse(readFileSync(result.manifestPath, 'utf8')) as Record<string, string>
+      expect(manifest['/composer.html']).toBe('composer.html')
+      expect(manifest['/assets/scripts/composer.ts']).toBe('assets/scripts/composer.ts.js')
+      expect(manifest['/postline-workspace-language.txt']).toBe('postline-workspace-language.txt')
+
+      expect(() => stageDesktopWebAssets({ '/../escape.html': join(src, 'composer.html') }, dst)).toThrow('unsafe desktop web asset path')
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('renderHomeAppWebviewEntry wires staged web-manifest.json resolution', () => {
+    const entry = renderHomeAppWebviewEntry({
+      manifest: {
+        appName: 'Postline',
+        appId: 'org.stacksjs.postline',
+        version: '0.3.0',
+        runtime: 'beside',
+        window: { title: 'Postline', width: 1400, height: 900 },
+      },
+    })
+    expect(entry).toContain('web-manifest.json')
+    expect(entry).toContain('POSTLINE_WEB_ROOT')
+    expect(entry).toContain('views: __loadStagedWebViews()')
+  })
+
+  test('resolveHomeAppRuntime honors local env overrides and sha256 verification', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'postline-runtime-resolve-'))
+    const prev = process.env.HOME_APP_RUNTIME_DARWIN_ARM64
+    try {
+      const bin = join(dir, 'fake-home-app')
+      writeFileSync(bin, 'fake-runtime-bytes')
+      process.env.HOME_APP_RUNTIME_DARWIN_ARM64 = bin
+
+      expect(await resolveHomeAppRuntime('darwin-arm64')).toBe(bin)
+      expect(sha256File(bin)).toMatch(/^[a-f0-9]{64}$/)
+      await expect(resolveHomeAppRuntime('darwin-arm64', { verifyEnvHash: true })).rejects.toThrow('SHA-256 mismatch')
+    }
+    finally {
+      if (prev === undefined) delete process.env.HOME_APP_RUNTIME_DARWIN_ARM64
+      else process.env.HOME_APP_RUNTIME_DARWIN_ARM64 = prev
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
