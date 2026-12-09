@@ -26,7 +26,7 @@ const { values: { locale }, positionals: [directory = 'dist'] } = parseArgs({
 })
 const dist = resolve(import.meta.dir, '..', directory)
 const KB = 1024
-export const BUDGETS = { script: 150 * KB, css: 30 * KB, fonts: 60 * KB, navigationCss: 5 * KB, html: 30_000 }
+export const BUDGETS = { script: 150 * KB, stx: 60 * KB, css: 30 * KB, fonts: 60 * KB, navigationCss: 5 * KB, html: 30_000 }
 const REMOTE_ASSET = /^(?:https?:)?\/\//i
 const ASSET_BASE = new URL('https://postline-build.invalid')
 const ASSET_LINK_RELS = new Set(['stylesheet', 'preload', 'modulepreload', 'icon'])
@@ -187,6 +187,7 @@ for (const page of APP_PAGES) {
   rows.push(`${page.padEnd(10)} script ${(script / KB).toFixed(1).padStart(6)} KB   STX ${(stx / KB).toFixed(1).padStart(5)} KB   css ${(css / KB).toFixed(1).padStart(5)} KB   fonts ${(fonts / KB).toFixed(1).padStart(5)} KB   HTML ${String(htmlBytes).padStart(6)} B`)
   const limit = BUDGETS
   if (script > limit.script) failures.push(`${page}: scripts ${(script / KB).toFixed(1)} KB gzipped, budget ${limit.script / KB} KB`)
+  if (stx >= limit.stx) failures.push(`${page}: STX runtime and router ${(stx / KB).toFixed(1)} KB gzipped, must be under ${limit.stx / KB} KB`)
   if (css > limit.css) failures.push(`${page}: CSS ${(css / KB).toFixed(1)} KB gzipped, budget ${limit.css / KB} KB`)
   if (fonts > limit.fonts) failures.push(`${page}: fonts ${(fonts / KB).toFixed(1)} KB, budget ${limit.fonts / KB} KB`)
 }

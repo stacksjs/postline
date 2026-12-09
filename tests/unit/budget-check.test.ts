@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -83,4 +84,23 @@ test('rejects any app page whose initial HTML reaches 30,000 bytes', () => {
   expect(result.code).toBe(1)
   expect(result.output).toContain('composer: HTML is')
   expect(result.output).toContain('must be smaller than 30,000 bytes')
+})
+
+test('rejects an STX runtime and router bundle reaching 60 KB gzipped', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'postline-budget-'))
+  try {
+    writeFileSync(join(directory, 'runtime.js'), `const runtime = "${randomBytes(45 * 1024).toString('base64')}"`)
+    writeFileSync(join(directory, 'router.js'), `const router = "${randomBytes(20 * 1024).toString('base64')}"`)
+    const tags = '<script data-stx-runtime src="/runtime.js" defer></script><script data-stx-router src="/router.js" defer></script>'
+    for (const page of pages)
+      writeFileSync(join(directory, page + '.html'), page === 'composer' ? `<html><head>${tags}</head></html>` : '<html></html>')
+    const result = Bun.spawnSync([process.execPath, '--no-env-file', script, directory], { cwd: directory })
+    const output = result.stdout.toString() + result.stderr.toString()
+    expect(result.exitCode).toBe(1)
+    expect(output).toContain('composer: STX runtime and router')
+    expect(output).toContain('must be under 60 KB')
+  }
+  finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
 })
