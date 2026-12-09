@@ -10,7 +10,7 @@
         "@stacksjs/ts-xml": "0.1.3",
         "stacks": "^0.75.800",
         "ts-backups": "https://github.com/stacksjs/ts-backups/releases/download/v0.1.6/ts-backups-0.1.6.tgz",
-        "ts-images": "^0.2.35",
+        "ts-images": "^0.2.39",
         "ts-medium-editor": "0.2.3",
       },
       "devDependencies": {
@@ -487,7 +487,7 @@
 
     "ts-gif": ["ts-gif@0.1.7", "", {}, "sha512-40L7biCLCvAMlcpgaPtqFlWMRqrJiuZNKAy+NkYeq30t5BcqOy27iN8hNrgYA7NRlQJ4G7PXeZtPpxawDOhDWg=="],
 
-    "ts-images": ["ts-images@0.2.38", "", { "dependencies": { "@stacksjs/ts-avif": "^0.1.4", "@stacksjs/ts-bmp": "^0.1.0", "@stacksjs/ts-heic": "^0.0.3", "@stacksjs/ts-png": "^0.1.2", "@stacksjs/ts-svg": "0.1.8", "@stacksjs/ts-webp": "^0.1.7", "ts-gif": "^0.1.7", "ts-jpeg": "^0.3.1" }, "bin": { "imgx": "./dist/bin/cli.js" } }, "sha512-h1wlL1xg4BmLPGyp7g+TcOsDQGrqK5wnE6w82+rh4YQhTpsFGTyCkSx19gMu4Do1nv1G2Adi4V+7Dzr7J108Bg=="],
+    "ts-images": ["ts-images@0.2.39", "", { "dependencies": { "@stacksjs/ts-avif": "^0.1.4", "@stacksjs/ts-bmp": "^0.1.0", "@stacksjs/ts-heic": "^0.0.3", "@stacksjs/ts-png": "^0.1.2", "@stacksjs/ts-svg": "0.1.8", "@stacksjs/ts-webp": "^0.1.7", "ts-gif": "^0.1.7", "ts-jpeg": "^0.3.1" }, "bin": { "imgx": "./dist/bin/cli.js" } }, "sha512-Ygyl9ukRJ8UFtWgitNZGW8l0In5TG7QkpSGhcDocMxOAreZjlU2EO5WzXBJWuigC6Vj2jIiPfGJZC9K2Pf1dCg=="],
 
     "ts-jpeg": ["ts-jpeg@0.3.6", "", {}, "sha512-BJB8NzbRx/vWH97iA17D065J/LaaJfdgoSvspV+EcpPHTN/aXvWhUf9LNhSclu0kd4SSoBecD9qIiFAnjwXT0g=="],
 

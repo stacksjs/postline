@@ -59,7 +59,10 @@ export async function fitImage(image: ImageBytes, rule: MediaRule, network = 'Th
   if (!rule.formats.includes('image/jpeg'))
     throw new Error(`${network} does not take this kind of image.`)
 
-  const { decode, encode, resize } = await import('ts-images')
+  const [{ decode, encode }, { resize }] = await Promise.all([
+    import('ts-images/codecs'),
+    import('ts-images/resize'),
+  ])
   const decoded = await decode(image.bytes, { applyOrientation: true })
   let current = decoded
   const longest = Math.max(decoded.width, decoded.height)

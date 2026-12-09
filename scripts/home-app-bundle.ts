@@ -47,7 +47,7 @@ const HOME_APP_BUILTIN_FILTER = /^(?:node:|bun$|bun:|fs$|fs\/promises$|path$|pat
  * referenced by Stacks framework barrels but never executed by the local
  * Postline desktop workspace (which serves prerendered views and SQLite data).
  */
-const HOME_APP_PRUNED_PACKAGE_FILTER = /^(?:@stacksjs\/stx(?:\/.*)?|@stacksjs\/ts-cloud(?:\/.*)?|@stacksjs\/ts-validation(?:\/.*)?|stripe(?:\/.*)?|@stacksjs\/payments(?:\/.*)?|localtunnels(?:\/.*)?|ts-videos(?:\/.*)?|ts-syntax-highlighter(?:\/.*)?|@stacksjs\/bun-queue(?:\/.*)?|@stacksjs\/clapp(?:\/.*)?|@stacksjs\/mail(?:\/.*)?|@stacksjs\/debugbar(?:\/.*)?)$/
+const HOME_APP_PRUNED_PACKAGE_FILTER = /^(?:@stacksjs\/stx(?:\/.*)?|@stacksjs\/ts-cloud(?:\/.*)?|@stacksjs\/ts-validation(?:\/.*)?|stripe(?:\/.*)?|@stacksjs\/payments(?:\/.*)?|localtunnels(?:\/.*)?|ts-videos(?:\/.*)?|ts-syntax-highlighter(?:\/.*)?|@stacksjs\/bun-queue(?:\/.*)?|@stacksjs\/clapp(?:\/.*)?|@stacksjs\/mail(?:\/.*)?|@stacksjs\/debugbar(?:\/.*)?|@stacksjs\/ts-avif(?:\/.*)?|@stacksjs\/ts-heic(?:\/.*)?|@stacksjs\/ts-bmp(?:\/.*)?|@stacksjs\/ts-svg(?:\/.*)?)$/
 
 /**
  * Lightweight native-backed shims for heavy third-party packages whose desktop
@@ -360,7 +360,13 @@ export async function bundleForHomeApp(
           const escaped = pkg.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
           build.onResolve({ filter: new RegExp(`^${escaped}(?:/(.*))?$`) }, (args) => {
             const subpath = args.path === pkg.name ? undefined : args.path.slice(pkg.name.length + 1)
-            const resolved = resolveCanonicalPackageFile(pkg.dir, subpath)
+            // Desktop only calls codec/metadata APIs (`decode`, `encode`, `getMetadata`)
+            // on root `ts-images` imports (e.g. `@stacksjs/storage/dist/file-info.js`);
+            // route bare `ts-images` to `ts-images/codecs` so OG/icon/splash generators
+            // stay out of the desktop bundle.
+            const resolved = pkg.name === 'ts-images' && !subpath
+              ? (resolveCanonicalPackageFile(pkg.dir, 'codecs') ?? resolveCanonicalPackageFile(pkg.dir, undefined))
+              : resolveCanonicalPackageFile(pkg.dir, subpath)
             return resolved ? { path: resolved } : undefined
           })
         }
