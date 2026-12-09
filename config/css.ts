@@ -549,7 +549,7 @@ a.ws-c-conn:hover { background: var(--raised); }
 .ws-c-post { gap: 0.5rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
 .ws-c-post:last-child { padding-bottom: 0; border-bottom: 0; }
 .ws-c-seg[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); }
-.ws-c-seg[aria-pressed="true"]:hover { color: var(--on-accent); background: var(--accent-hover); }
+.workspace-toolbar-secondary[aria-pressed="true"]:hover, .ws-c-seg[aria-pressed="true"]:hover { color: var(--on-accent); background: var(--accent-hover); }
 .ws-c-foot { display: flex; flex-direction: column; gap: 0.75rem; align-items: stretch; justify-content: space-between; padding: 0.75rem; border-top: 1px solid var(--line); }
 @media (min-width: 640px) { .ws-c-foot { flex-direction: row; align-items: center; } }
 .ws-c-pub { min-height: 2.25rem; border-radius: 10px 0 0 10px !important; box-shadow: none !important; }
@@ -630,10 +630,8 @@ const RICHTEXT: string = `
  */
 const SETTINGS_STATUS: string = `
 [data-retention-message] { color: var(--muted); }
-[data-retention-message][data-tone="success"] { color: rgb(4 120 87); }
-[data-retention-message][data-tone="error"] { color: rgb(185 28 28); }
-html.dark [data-retention-message][data-tone="success"] { color: rgb(110 231 183); }
-html.dark [data-retention-message][data-tone="error"] { color: rgb(252 165 165); }
+[data-retention-message][data-tone="success"] { color: var(--success); }
+[data-retention-message][data-tone="error"] { color: var(--danger); }
 `
 
 // The marketing site's own rules live in resources/assets/styles/marketing.css,

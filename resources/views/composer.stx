@@ -32,7 +32,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
             <a class="inline-flex items-center px-2.5 min-h-6 font-semibold text-info bg-panel hover:bg-info-line border border-info-line rounded-lg transition-colors" href="/composer" data-stx-link>{{ composerText.cancel }}</a>
           </div>
         </WorkspaceDeferredContent>
-        <header class="flex flex-wrap gap-3 items-center justify-between p-3 border-b border-line">
+        <header class="flex flex-wrap gap-3 items-center justify-between p-3 min-h-14 border-b border-line">
           <div class="flex gap-2 items-center">
             <strong class="text-ui" :text="editHeading() || copy.newPost" data-composer-heading>{{ composerText.newPost }}</strong>
             <a class="ws-c-conn" :class="accountsConnected() ? 'text-success bg-success-soft border-success-line' : 'text-muted bg-panel-2 border-line'" href="/settings?pane=channels" data-stx-link data-no-router data-bluesky-connection data-craft-no-drag>
@@ -271,29 +271,36 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
         </WorkspaceDeferredContent>
       </section>
 
-      <aside class="grid content-start gap-3 min-w-0" aria-labelledby="composer-preview-title">
-        <h2 id="composer-preview-title" class="m-0 font-semibold text-ink text-sm">{{ composerText.livePreview }}</h2>
-        <p :if="providersLoaded() && !hasNetworks()" class="m-0 p-4 text-muted text-ui ws-panel">{{ composerText.selectPreviewChannel }}</p>
+      <aside class="grid content-start self-start min-w-0 ws-panel" aria-labelledby="composer-preview-title">
+        <header class="flex gap-3 items-center justify-between p-3 min-h-14 border-b border-line">
+          <h2 id="composer-preview-title" class="m-0 font-semibold text-ink text-ui">{{ composerText.livePreview }}</h2>
+        </header>
+        <p :if="providersLoaded() && !hasNetworks()" class="m-0 p-4 text-muted text-ui">{{ composerText.selectPreviewChannel }}</p>
         <div class="contents" x-cloak x-show="hasNetworks()">
           <WorkspaceDeferredContent name="composer-preview" revealAfterLoad :active="hasNetworks()">
-            <div class="grid gap-3">
-              <section x-for="card in previewCards()" :key="card.provider" :data-network-preview="card.provider" class="grid overflow-hidden min-w-0 bg-panel border border-line rounded-2xl">
-                <header class="flex gap-2.5 items-center p-3 bg-panel-2 border-b border-line">
-                  <span class="shrink-0 h-4 w-4 text-ink" :class="card.icon" aria-hidden="true"></span>
-                  <h3 class="m-0 font-semibold text-ink text-sm" :text="card.name"></h3>
+            <div class="grid gap-3 p-3">
+              <section x-for="card in previewCards()" :key="card.provider" :data-network-preview="card.provider" class="grid overflow-hidden min-w-0 bg-bg border border-line rounded-xl">
+                <header class="flex gap-2 items-center px-3 py-2.5 bg-panel-2 border-b border-line">
+                  <span class="shrink-0 size-4 text-ink" :class="card.icon" aria-hidden="true"></span>
+                  <h3 class="m-0 font-semibold text-ink text-ui" :text="card.name"></h3>
                   <span :if="card.handle" class="min-w-0 text-muted text-xs truncate" :text="card.handle"></span>
+                  <span :if="card.single" class="inline-flex gap-1.5 items-center ml-auto tabular-nums text-xs" :class="card.single.overflow ? 'text-danger' : 'text-muted'">
+                    <span class="shrink-0 size-3.5" :data-preview-count-ring="card.single.progress" aria-hidden="true"></span>
+                    <span class="sr-only">{{ composerText.characters }}</span>
+                    <span :text="card.single.count" data-preview-count></span>
+                  </span>
                 </header>
-                <article x-for="(post, index) in card.posts" :key="post.id" class="grid gap-2 p-3 min-w-0 border-b border-line last:border-b-0" data-preview-segment>
-                  <div class="flex gap-2 items-center justify-between text-xs" :class="post.overflow ? 'text-danger' : 'text-muted'">
-                    <span :if="card.posts.length > 1" :text="card.chained && index > 0 ? numberedPost(copy.replyNumber, index) : numberedPost(copy.postNumber, index + 1)"></span>
+                <article x-for="(post, index) in card.posts" :key="post.id" class="grid content-start gap-2.5 p-3.5 min-w-0 border-b border-line last:border-b-0" :class="card.single ? 'min-h-24' : ''" data-preview-segment>
+                  <div :if="!card.single" class="flex gap-2 items-center justify-between text-xs" :class="post.overflow ? 'text-danger' : 'text-muted'">
+                    <span :text="card.chained && index > 0 ? numberedPost(copy.replyNumber, index) : numberedPost(copy.postNumber, index + 1)"></span>
                     <span class="inline-flex gap-1.5 items-center ml-auto tabular-nums">
-                      <span class="shrink-0 h-4 w-4" :data-preview-count-ring="post.progress" aria-hidden="true"></span>
+                      <span class="shrink-0 size-3.5" :data-preview-count-ring="post.progress" aria-hidden="true"></span>
                       <span class="sr-only">{{ composerText.characters }}</span>
                       <span :text="post.count" data-preview-count></span>
                     </span>
                   </div>
                   <p :if="post.spoiler" class="m-0 px-2 py-1 text-muted text-ui bg-panel-2 rounded-md" :text="post.spoiler"></p>
-                  <h4 :if="post.title" class="m-0 break-words font-semibold text-ink text-lg" :text="post.title"></h4>
+                  <h4 :if="post.title" class="m-0 break-words font-semibold text-base text-ink" :text="post.title"></h4>
                   <div :if="post.html" class="max-w-none break-words text-ui prose" x-html="post.html" data-preview-copy></div>
                   <p :if="!post.html" class="m-0 leading-normal text-ui whitespace-pre-wrap [overflow-wrap:anywhere]" :class="post.text ? 'text-ink' : 'text-muted'" :text="post.text ? post.text + (post.overflow ? '…' : '') : copy.previewEmpty" data-preview-copy></p>
                   <p :if="post.overflow" class="m-0 text-danger text-xs" :text="previewOverflow(post.overflow)" data-preview-overflow></p>
