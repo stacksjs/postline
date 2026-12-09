@@ -21,6 +21,8 @@ const workflow = Bun.YAML.parse(readFileSync(join(root, '.github/workflows/relea
   jobs: {
     ci: { uses: string }
     desktop: { steps: WorkflowStep[] }
+    'desktop-windows': { 'runs-on': string, steps: WorkflowStep[] }
+    'desktop-linux': { 'runs-on': string, steps: WorkflowStep[] }
     feed: { needs: string, steps: WorkflowStep[] }
     publish: { needs: string[], steps: WorkflowStep[] }
   }
@@ -336,16 +338,35 @@ describe('the release gate (#234)', () => {
     expect(feed.steps[feedPublish]?.run).toContain('bun scripts/desktop-feed-check.ts "$VERSION" "$REVISION"')
 
     const { steps } = publication
-    expect(publication.needs).toEqual(['desktop', 'feed'])
+    expect(publication.needs).toEqual(['desktop', 'desktop-windows', 'desktop-linux', 'feed'])
+    expect(workflow.jobs['desktop-windows']['runs-on']).toBe('windows-latest')
+    expect(workflow.jobs['desktop-windows'].steps.find(step => step.name === 'Build and verify the slim Windows bundle')?.run).toContain('bun scripts/build-desktop-windows.ts')
+    expect(workflow.jobs['desktop-windows'].steps.find(step => step.name === 'Preserve the verified Windows release artifact')?.with?.name).toBe('postline-desktop-windows-${{ steps.version.outputs.tag }}')
+    expect(workflow.jobs['desktop-linux']['runs-on']).toBe('ubuntu-24.04')
+    expect(workflow.jobs['desktop-linux'].steps.find(step => step.name === 'Build and verify the slim Linux bundle')?.run).toContain('bun scripts/build-desktop-linux.ts')
+    expect(workflow.jobs['desktop-linux'].steps.find(step => step.name === 'Preserve the verified Linux release artifact')?.with?.name).toBe('postline-desktop-linux-${{ steps.version.outputs.tag }}')
+
     const resolve = steps.findIndex(step => step.name === 'Resolve the release being published')
     const download = steps.findIndex(step => step.name === 'Download the verified release artifacts')
+    const downloadWindows = steps.findIndex(step => step.name === 'Download the verified Windows release artifact')
+    const downloadLinux = steps.findIndex(step => step.name === 'Download the verified Linux release artifact')
     const verify = steps.findIndex(step => step.name === 'Recheck the tag and signed disk image')
     expect(resolve).toBeGreaterThanOrEqual(0)
     expect(download).toBeGreaterThan(resolve)
+    expect(downloadWindows).toBeGreaterThan(resolve)
+    expect(downloadLinux).toBeGreaterThan(resolve)
     expect(steps[download]?.with?.name).toBe('postline-desktop-${{ steps.release.outputs.tag }}')
     expect(steps[download]?.with?.['run-id']).toBe('${{ steps.release.outputs.run }}')
+    expect(steps[downloadWindows]?.with?.name).toBe('postline-desktop-windows-${{ steps.release.outputs.tag }}')
+    expect(steps[downloadWindows]?.with?.['run-id']).toBe('${{ steps.release.outputs.run }}')
+    expect(steps[downloadLinux]?.with?.name).toBe('postline-desktop-linux-${{ steps.release.outputs.tag }}')
+    expect(steps[downloadLinux]?.with?.['run-id']).toBe('${{ steps.release.outputs.run }}')
     expect(verify).toBeGreaterThan(download)
-    expect(steps[verify]?.run).toContain('bun scripts/release-checksums.ts verify')
+    expect(verify).toBeGreaterThan(downloadWindows)
+    expect(verify).toBeGreaterThan(downloadLinux)
+    expect(steps[verify]?.run).toContain('bun scripts/release-checksums.ts verify "$DMG"')
+    expect(steps[verify]?.run).toContain('bun scripts/release-checksums.ts sign "$DMG" "$WINDOWS_ZIP" "$LINUX_TAR"')
+    expect(steps[verify]?.run).toContain('bun scripts/release-checksums.ts verify "$DMG" "$WINDOWS_ZIP" "$LINUX_TAR"')
     expect(steps[verify]?.run).toContain('bun scripts/desktop-feed-check.ts --manifest')
     expect(steps.findIndex(step => step.name === 'Publish to Pantry registry and GitHub release')).toBeGreaterThan(verify)
     const publish = steps.find(step => step.name === 'Publish to Pantry registry and GitHub release')
@@ -357,6 +378,10 @@ describe('the release gate (#234)', () => {
     expect(publish?.with?.['release-pantry-domain']).toBe('github.com/stacksjs/postline')
     expect(publish?.with?.['release-pantry-artifact']).toBe('${{ steps.release.outputs.dmg }}')
     expect(publish?.with?.['release-files']).toContain('${{ steps.release.outputs.dmg }}')
+    expect(publish?.with?.['release-files']).toContain('${{ steps.release.outputs.windows }}')
+    expect(publish?.with?.['release-files']).toContain('${{ steps.release.outputs.linux }}')
+    expect(publish?.with?.['release-files']).toContain('storage/framework/desktop-dmg/checksums.txt')
+    expect(publish?.with?.['release-files']).toContain('storage/framework/desktop-dmg/checksums.txt.sig')
     expect(publish?.with?.['release-source-revision']).toBe('${{ steps.release.outputs.revision }}')
   })
 
@@ -546,5 +571,49 @@ exit 0
     finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  test('release-checksums signs and verifies macOS, Windows, and Linux artifacts together and detects tampering', () => {
+    releaseFixture(({ checkout, env }) => {
+      const { privateKey, publicKey } = generateUpdateKeypair()
+      mkdirSync(join(checkout, 'scripts'), { recursive: true })
+      mkdirSync(join(checkout, 'config'), { recursive: true })
+      writeFileSync(join(checkout, 'config/desktop.ts'), `export const RELEASE_UPDATE_PUBLIC_KEY = ${JSON.stringify(publicKey)}\n`)
+      writeFileSync(join(checkout, 'scripts/release-checksums.ts'), readFileSync(join(root, 'scripts/release-checksums.ts')))
+
+      const dmgDir = join(checkout, 'storage/framework/desktop-dmg')
+      const winDir = join(checkout, 'storage/framework/desktop-windows')
+      const linuxDir = join(checkout, 'storage/framework/desktop-linux')
+      mkdirSync(dmgDir, { recursive: true })
+      mkdirSync(winDir, { recursive: true })
+      mkdirSync(linuxDir, { recursive: true })
+
+      const dmg = join(dmgDir, 'Postline-0.3.0-macos-arm64.dmg')
+      const win = join(winDir, 'Postline-0.3.0-windows-x64.zip')
+      const linux = join(linuxDir, 'Postline-0.3.0-linux-x64.tar.gz')
+      writeFileSync(dmg, Buffer.from('mac-dmg-bytes'))
+      writeFileSync(win, Buffer.from('win-zip-bytes'))
+      writeFileSync(linux, Buffer.from('linux-tar-bytes'))
+
+      const script = join(checkout, 'scripts/release-checksums.ts')
+      const run = (...args: string[]) => Bun.spawnSync([process.execPath, '--no-env-file', script, ...args], {
+        cwd: checkout,
+        env: { ...env, DESKTOP_UPDATE_PRIVATE_KEY: privateKey },
+      })
+
+      expect(run('sign', dmg, win, linux).exitCode).toBe(0)
+      const checksums = readFileSync(join(dmgDir, 'checksums.txt'), 'utf8').trim().split('\n')
+      expect(checksums).toHaveLength(3)
+      expect(checksums.map(line => line.split('  ')[1])).toEqual([
+        'Postline-0.3.0-linux-x64.tar.gz',
+        'Postline-0.3.0-macos-arm64.dmg',
+        'Postline-0.3.0-windows-x64.zip',
+      ])
+      expect(run('verify', dmg).exitCode).toBe(0)
+      expect(run('verify', dmg, win, linux).exitCode).toBe(0)
+
+      writeFileSync(win, Buffer.from('tampered-win-bytes'))
+      expect(run('verify', dmg, win, linux).exitCode).not.toBe(0)
+    })
   })
 })

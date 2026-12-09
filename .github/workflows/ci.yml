@@ -137,6 +137,34 @@ jobs:
       - name: Check the compiled agent and bundled browser
         run: bun scripts/desktop-check.ts --browser
 
+  desktop-cross:
+    name: Desktop bundles (Linux & Windows)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Set up Pantry and Bun
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        with:
+          version: 0.11.231
+          install: 'false'
+          packages: bun.sh@${{ env.BUN_VERSION }}
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build and verify slim Linux x64 bundle
+        run: |
+          set -euo pipefail
+          bun scripts/build-desktop-linux.ts
+          ./storage/framework/desktop-linux/Postline/Postline --version
+          ls -lh storage/framework/desktop-linux/Postline-*-linux-x64.tar.gz
+      - name: Build and verify slim Windows x64 bundle
+        run: |
+          set -euo pipefail
+          bun scripts/build-desktop-windows.ts --skip-views
+          ls -lh storage/framework/desktop-windows/Postline-*-windows-x64.zip
+
   # The site as a static host serves it (#179): every page built, every client
   # script bundled to JavaScript, and no TypeScript left for a browser to fetch.
   site:
@@ -284,7 +312,7 @@ jobs:
   # Single canonical CI verdict checked by `scripts/publication-check.ts`.
   ci:
     name: CI
-    needs: [lint, typecheck, test, desktop, site, browser]
+    needs: [lint, typecheck, test, desktop, desktop-cross, site, browser]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
