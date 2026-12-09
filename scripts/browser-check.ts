@@ -2,7 +2,7 @@
  * Open every workspace view in a real browser and fail on what a person
  * would see break (#80).
  *
- *   bun scripts/browser-check.ts [--production] [--marketing-screenshots] [--workspace-spanish] [--workspace-bootstrap] [--campaign-brief]
+ *   bun scripts/browser-check.ts [--production] [--shard views|flows] [--marketing-screenshots] [--workspace-spanish] [--workspace-bootstrap] [--campaign-brief]
  *
  * Starts the API and the site on ports of their own against a fresh, migrated
  * database in a temporary directory, creates the workspace account, signs in,
@@ -41,6 +41,14 @@ const marketingScreenshots = process.argv.includes('--marketing-screenshots')
 const spanishWorkspace = process.argv.includes('--workspace-spanish')
 const workspaceBootstrapOnly = process.argv.includes('--workspace-bootstrap')
 const campaignBriefOnly = process.argv.includes('--campaign-brief')
+const shardArg = (() => {
+  const index = process.argv.indexOf('--shard')
+  if (index >= 0) return process.argv[index + 1]
+  return process.argv.find(arg => arg.startsWith('--shard='))?.slice('--shard='.length)
+})()
+if (shardArg !== undefined && shardArg !== 'views' && shardArg !== 'flows')
+  throw new Error(`Unsupported --shard value "${shardArg}". Use "views" or "flows".`)
+const workspaceShard: 'all' | 'views' | 'flows' = shardArg ?? 'all'
 const ports = [0, 0].map(() => Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: () => new Response() }))
 const API_PORT = Number(process.env.BROWSER_CHECK_API_PORT) || ports[0]!.port
 const SITE_PORT = Number(process.env.BROWSER_CHECK_PORT) || ports[1]!.port
@@ -7649,8 +7657,9 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
   await checkSpanishComposerEditing(cdp)
 }
 
-async function checkWorkspace(cdp: Cdp): Promise<void> {
-  await checkSetupProviderRetry(cdp)
+async function checkWorkspace(cdp: Cdp, shard: 'all' | 'views' | 'flows' = 'all'): Promise<void> {
+  if (shard !== 'flows')
+    await checkSetupProviderRetry(cdp)
   const fixturesReady = await evaluate<string>(cdp, `(async () => {
     const draft = await fetch('/api/postline/queue', { method: 'POST', body: new URLSearchParams({ text: 'A draft for the keyboard smoke test', providers: 'bluesky' }) })
     if (!draft.ok) return 'could not create the queue fixture: ' + await draft.text()
@@ -7658,31 +7667,34 @@ async function checkWorkspace(cdp: Cdp): Promise<void> {
   })()`)
   if (fixturesReady !== 'ok') throw new Error(fixturesReady)
 
-  for (const mode of MODES) {
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width: mode.width, height: mode.height, deviceScaleFactor: 1, mobile: mode.mobile })
-    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode.scheme }] })
-    for (const view of VIEWS) {
-      const report = await auditPage(`${site}/${view}`, { cdp })
-      for (const error of report.errors) fail(view, mode.name, `console: ${error}`)
-      for (const request of report.failed) fail(view, mode.name, `request failed: ${request}`)
-      if (report.finalUrl && !report.finalUrl.includes(`/${view}`)) fail(view, mode.name, `landed on ${report.finalUrl}`)
+  if (shard !== 'flows') {
+    for (const mode of MODES) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: mode.width, height: mode.height, deviceScaleFactor: 1, mobile: mode.mobile })
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode.scheme }] })
+      for (const view of VIEWS) {
+        const report = await auditPage(`${site}/${view}`, { cdp })
+        for (const error of report.errors) fail(view, mode.name, `console: ${error}`)
+        for (const request of report.failed) fail(view, mode.name, `request failed: ${request}`)
+        if (report.finalUrl && !report.finalUrl.includes(`/${view}`)) fail(view, mode.name, `landed on ${report.finalUrl}`)
 
-      const overflow = await evaluate<number>(cdp, 'document.documentElement.scrollWidth - window.innerWidth')
-      if (overflow > 1) fail(view, mode.name, `${overflow}px wider than the screen`)
+        const overflow = await evaluate<number>(cdp, 'document.documentElement.scrollWidth - window.innerWidth')
+        if (overflow > 1) fail(view, mode.name, `${overflow}px wider than the screen`)
 
-      const shot = await cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'png' })
-      writeFileSync(join(out, `${view}-${mode.name}.png`), Buffer.from(shot.data, 'base64'))
-      if (mode.name === 'light') {
-        if (view !== 'settings' && !await evaluate<boolean>(cdp, `(() => {
-          const headers = document.querySelectorAll('#workspace-content [data-workspace-page-header]')
-          return headers.length === 1 && Boolean(headers[0].querySelector('h1')?.textContent.trim())
-        })()`)) fail(view, mode.name, 'the workspace page has no named shared header')
-        await checkAccessibleControls(cdp, view)
-        await checkWorkspaceSkipLink(cdp, view)
-        if (view === 'queue') await checkQueueKeyboard(cdp)
+        const shot = await cdp.send<{ data: string }>('Page.captureScreenshot', { format: 'png' })
+        writeFileSync(join(out, `${view}-${mode.name}.png`), Buffer.from(shot.data, 'base64'))
+        if (mode.name === 'light') {
+          if (view !== 'settings' && !await evaluate<boolean>(cdp, `(() => {
+            const headers = document.querySelectorAll('#workspace-content [data-workspace-page-header]')
+            return headers.length === 1 && Boolean(headers[0].querySelector('h1')?.textContent.trim())
+          })()`)) fail(view, mode.name, 'the workspace page has no named shared header')
+          await checkAccessibleControls(cdp, view)
+          await checkWorkspaceSkipLink(cdp, view)
+          if (view === 'queue') await checkQueueKeyboard(cdp)
+        }
       }
     }
   }
+  if (shard === 'views') return
   await checkDesktopUpdateControls(cdp)
   await checkNotificationSettings(cdp)
   await checkActivityAlertFocus(cdp)
@@ -7785,7 +7797,7 @@ ${migration.stderr.toString()}`)
   try {
     if (production) await watchPageSecurity(cdp)
     await checkFirstRun(cdp)
-    if (!marketingScreenshots && !workspaceBootstrapOnly && !campaignBriefOnly) {
+    if (!marketingScreenshots && !workspaceBootstrapOnly && !campaignBriefOnly && workspaceShard !== 'flows') {
       await checkRejectedPublishInputs(cdp)
       await checkWorkspaceRequestErrors(cdp)
       await checkDeferredGeneralSettings(cdp)
@@ -7818,7 +7830,7 @@ ${migration.stderr.toString()}`)
           && document.querySelector('[data-testid=not-found-page] a[href="/queue"]')?.textContent === 'Ver la cola'
       `), 5_000)
     }
-    else await checkWorkspace(cdp)
+    else await checkWorkspace(cdp, workspaceShard)
   }
   finally {
     await close()

@@ -243,13 +243,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Every workspace view in a real browser, signed in, light, dark and on a
-  # phone (#80): fails on console errors, failed requests and pages wider than
-  # the screen.
-  browser:
-    name: Browser checks
+  # Extension share flow and clean-checkout README verification run in parallel
+  # with the sharded production browser checks to minimize CI wall-clock time.
+  browser-readme:
+    name: README and extension checks
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -267,8 +266,6 @@ jobs:
           chrome_line="$(bunx @puppeteer/browsers install chrome@stable --path "$RUNNER_TEMP/chrome-for-testing" | tail -n 1)"
           chrome_bin="${chrome_line#* }"
           test -x "$chrome_bin"
-          # Ubuntu's Chrome profile covers the system binary. Allow this
-          # separately installed browser to start its own renderer sandbox.
           chrome_dir=/opt/postline-chrome-for-testing
           sudo install -d -m 755 "$chrome_dir"
           sudo cp -R "$(dirname "$chrome_bin")/." "$chrome_dir/"
@@ -302,27 +299,129 @@ jobs:
           )
           check_readme --bootstrap
           check_readme
+      - name: Save extension package artifacts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-extension
+          path: share-to-postline-*.zip
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Every workspace view in a real browser, signed in, light, dark and on a
+  # phone (#80): sharded into views and interactive flows in parallel.
+  browser:
+    name: Browser checks (views)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Set up Pantry and Bun
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        with:
+          version: 0.11.231
+          install: 'false'
+          packages: bun.sh@${{ env.BUN_VERSION }}
+      - name: Install Chrome for Testing
+        run: |
+          set -euo pipefail
+          chrome_line="$(bunx @puppeteer/browsers install chrome@stable --path "$RUNNER_TEMP/chrome-for-testing" | tail -n 1)"
+          chrome_bin="${chrome_line#* }"
+          test -x "$chrome_bin"
+          chrome_dir=/opt/postline-chrome-for-testing
+          sudo install -d -m 755 "$chrome_dir"
+          sudo cp -R "$(dirname "$chrome_bin")/." "$chrome_dir/"
+          chrome_bin="$chrome_dir/chrome"
+          if [[ -r /proc/sys/kernel/apparmor_restrict_unprivileged_userns && $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns) == 1 ]]; then
+            sudo tee /etc/apparmor.d/postline-chrome-for-testing > /dev/null <<'APPARMOR'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile postline-chrome-for-testing /opt/postline-chrome-for-testing/chrome flags=(unconfined) {
+            userns,
+          }
+          APPARMOR
+            sudo apparmor_parser -r /etc/apparmor.d/postline-chrome-for-testing
+          fi
+          "$chrome_bin" --version
+          echo "CHROME_PATH=$chrome_bin" >> "$GITHUB_ENV"
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
       - name: Install ClamAV for the production browser checks
         run: |
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends clamav-daemon
           echo 'POSTLINE_TEST_CLAMD=/usr/sbin/clamd' >> "$GITHUB_ENV"
-      - name: Open every view under the production security policy
-        run: bun scripts/browser-check.ts --production
-      - name: Save browser check artifacts
+      - name: Open every view under the production security policy (views shard)
+        run: bun scripts/browser-check.ts --production --shard views
+      - name: Save browser view screenshots
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: browser-check
-          path: |
-            storage/framework/browser-check/*.png
-            share-to-postline-*.zip
+          name: browser-check-views
+          path: storage/framework/browser-check/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+  browser-flows:
+    name: Browser checks (flows)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Set up Pantry and Bun
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        with:
+          version: 0.11.231
+          install: 'false'
+          packages: bun.sh@${{ env.BUN_VERSION }}
+      - name: Install Chrome for Testing
+        run: |
+          set -euo pipefail
+          chrome_line="$(bunx @puppeteer/browsers install chrome@stable --path "$RUNNER_TEMP/chrome-for-testing" | tail -n 1)"
+          chrome_bin="${chrome_line#* }"
+          test -x "$chrome_bin"
+          chrome_dir=/opt/postline-chrome-for-testing
+          sudo install -d -m 755 "$chrome_dir"
+          sudo cp -R "$(dirname "$chrome_bin")/." "$chrome_dir/"
+          chrome_bin="$chrome_dir/chrome"
+          if [[ -r /proc/sys/kernel/apparmor_restrict_unprivileged_userns && $(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns) == 1 ]]; then
+            sudo tee /etc/apparmor.d/postline-chrome-for-testing > /dev/null <<'APPARMOR'
+          abi <abi/4.0>,
+          include <tunables/global>
+          profile postline-chrome-for-testing /opt/postline-chrome-for-testing/chrome flags=(unconfined) {
+            userns,
+          }
+          APPARMOR
+            sudo apparmor_parser -r /etc/apparmor.d/postline-chrome-for-testing
+          fi
+          "$chrome_bin" --version
+          echo "CHROME_PATH=$chrome_bin" >> "$GITHUB_ENV"
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Install ClamAV for the production browser checks
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends clamav-daemon
+          echo 'POSTLINE_TEST_CLAMD=/usr/sbin/clamd' >> "$GITHUB_ENV"
+      - name: Verify interactive workspace flows under the production security policy
+        run: bun scripts/browser-check.ts --production --shard flows
+      - name: Save browser flow screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: browser-check-flows
+          path: storage/framework/browser-check/*.png
           if-no-files-found: ignore
           retention-days: 14
 
   # Run the Spanish workspace production browser check in parallel with the
-  # English check to keep total CI wall-clock time under ~10 minutes.
+  # English shards to keep total CI wall-clock time around ~5-6 minutes.
   browser-es:
     name: Browser checks (Spanish)
     runs-on: ubuntu-24.04
@@ -382,7 +481,7 @@ jobs:
   # Single canonical CI verdict checked by `scripts/publication-check.ts`.
   ci:
     name: CI
-    needs: [lint, typecheck, test, desktop, desktop-cross, site, browser, browser-es]
+    needs: [lint, typecheck, test, desktop, desktop-cross, site, browser-readme, browser, browser-flows, browser-es]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
