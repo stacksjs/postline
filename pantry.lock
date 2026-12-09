@@ -17,7 +17,7 @@
         "@iconify-json/hugeicons": "^1.2.36",
         "@iconify-json/simple-icons": "^1.2.105",
         "better-dx": "^0.2.40",
-        "craft-native": "0.0.585",
+        "craft-native": "0.0.589",
         "entities": "^6.0.1",
         "typescript": "^7.0.2"
       },

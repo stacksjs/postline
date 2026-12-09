@@ -1,5 +1,15 @@
 # Changelog
 
+[Compare changes](https://github.com/stacksjs/postline/compare/v0.3.2...v0.3.3)
+
+## ⚡ Performance Improvements
+
+- **desktop**: adopt Craft 0.0.589 webview profile for Linux and Windows ([b082eb1](https://github.com/stacksjs/postline/commit/b082eb1)) _(by Chris)_
+
+## Contributors
+
+- _Chris_
+
 [Compare changes](https://github.com/stacksjs/postline/compare/v0.3.1...v0.3.2)
 
 ## ⚡ Performance Improvements
