@@ -549,10 +549,11 @@ jobs:
           cp "$(dirname "$DMG")/prepared/release-index.json" "$staged/release-index.json"
           cp "$(dirname "$DMG")/prepared/darwin-arm64/"* "$staged/darwin-arm64/"
           cp "$DMG" "$staged/darwin-arm64/Postline-$VERSION-arm64.dmg"
+          workspace_root="$(pwd)"
           (
             cd "$worktree"
-            if cmp -s "$GITHUB_WORKSPACE/bun.lock" bun.lock && [[ -d "$GITHUB_WORKSPACE/node_modules" ]]; then
-              ln -s "$GITHUB_WORKSPACE/node_modules" node_modules
+            if cmp -s "$workspace_root/bun.lock" bun.lock && [[ -d "$workspace_root/node_modules" ]]; then
+              ln -s "$workspace_root/node_modules" node_modules
             else
               bun install --frozen-lockfile
             fi
