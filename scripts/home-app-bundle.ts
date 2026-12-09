@@ -23,7 +23,7 @@ export const HOME_APP_ASSETS: Record<HomeAppTarget, HomeAppAsset> = {
   'darwin-arm64': {
     filename: 'home-app-darwin-arm64',
     url: `${RELEASE_BASE}/home-app-darwin-arm64`,
-    sha256: 'cd7db314575d7da208553d18284a579b7138835aa6b379ce0428b94e58224a9a',
+    sha256: '97149908960d36c425d9f6ce355936db571dc93ece0636dfe44cc73535abd460',
   },
   'linux-x64': {
     filename: 'home-app-linux-x64',
