@@ -5,7 +5,7 @@ import * as path from 'node:path'
 import process from 'node:process'
 import { renderWebviewEntry } from '@stacksjs/desktop-build'
 
-export const HOME_APP_VERSION = '0.3.2'
+export const HOME_APP_VERSION = '0.3.3'
 export const HOME_APP_TAG = `home-app-v${HOME_APP_VERSION}`
 export const HOME_APP_REPO = 'home-lang/home'
 
@@ -23,17 +23,17 @@ export const HOME_APP_ASSETS: Record<HomeAppTarget, HomeAppAsset> = {
   'darwin-arm64': {
     filename: 'home-app-darwin-arm64',
     url: `${RELEASE_BASE}/home-app-darwin-arm64`,
-    sha256: '459e1255a237c77b63c3016255eb2c202eb850719fe12a0dee039031a6561d00',
+    sha256: 'cd7db314575d7da208553d18284a579b7138835aa6b379ce0428b94e58224a9a',
   },
   'linux-x64': {
     filename: 'home-app-linux-x64',
     url: `${RELEASE_BASE}/home-app-linux-x64`,
-    sha256: 'afc8a3a959fbdb4cc375548b6671eb45623d12ff48a9b607fa6c0ca3f4e1ef8c',
+    sha256: '86aa62c563fe9e230d496e58e6e7f16e2a9ea3abce82736715af57faf46d289c',
   },
   'windows-x64': {
     filename: 'home-app-windows-x64.exe',
     url: `${RELEASE_BASE}/home-app-windows-x64.exe`,
-    sha256: '777b156570a49a0097ab9257a782c8c4f675f49474b67ce2863e3e80019976df',
+    sha256: '3702bc3d2d5875c7c0b079ff75589f94f913f49c9c7a16b1c17f461cc65b4b5c',
   },
 }
 
@@ -47,7 +47,14 @@ const HOME_APP_BUILTIN_FILTER = /^(?:node:|bun$|bun:|fs$|fs\/promises$|path$|pat
  * referenced by Stacks framework barrels but never executed by the local
  * Postline desktop workspace (which serves prerendered views and SQLite data).
  */
-const HOME_APP_PRUNED_PACKAGE_FILTER = /^(?:@stacksjs\/stx(?:\/.*)?|@stacksjs\/ts-cloud(?:\/.*)?|@stacksjs\/ts-validation(?:\/.*)?|stripe(?:\/.*)?|@stacksjs\/payments(?:\/.*)?|localtunnels(?:\/.*)?|ts-videos(?:\/.*)?|ts-syntax-highlighter(?:\/.*)?|@stacksjs\/bun-queue(?:\/.*)?|@stacksjs\/clapp(?:\/.*)?|@stacksjs\/mail(?:\/.*)?|@stacksjs\/debugbar(?:\/.*)?|@stacksjs\/ts-avif(?:\/.*)?|@stacksjs\/ts-heic(?:\/.*)?|@stacksjs\/ts-bmp(?:\/.*)?|@stacksjs\/ts-svg(?:\/.*)?)$/
+const HOME_APP_PRUNED_PACKAGE_FILTER = /^(?:@stacksjs\/stx(?:\/.*)?|@stacksjs\/ts-cloud(?:\/.*)?|@stacksjs\/ts-validation(?:\/.*)?|@stacksjs\/ts-faker(?:\/.*)?|dynamodb-tooling(?:\/.*)?|@stacksjs\/search-engine(?:\/.*)?|@stacksjs\/notifications(?:\/.*)?|@stacksjs\/realtime(?:\/.*)?|stripe(?:\/.*)?|@stacksjs\/payments(?:\/.*)?|localtunnels(?:\/.*)?|ts-videos(?:\/.*)?|ts-syntax-highlighter(?:\/.*)?|@stacksjs\/bun-queue(?:\/.*)?|@stacksjs\/clapp(?:\/.*)?|@stacksjs\/mail(?:\/.*)?|@stacksjs\/debugbar(?:\/.*)?|@stacksjs\/ts-avif(?:\/.*)?|@stacksjs\/ts-heic(?:\/.*)?|@stacksjs\/ts-bmp(?:\/.*)?|@stacksjs\/ts-svg(?:\/.*)?)$/
+
+/**
+ * Relative imports inside `@stacksjs/storage` pointing to remote/cloud adapters
+ * (S3, GCS, Azure, SFTP, TUS) that the local SQLite/filesystem desktop workspace
+ * never executes.
+ */
+const HOME_APP_PRUNED_STORAGE_ADAPTER_FILTER = /(?:\.\/adapters\/(?:azure|gcs|s3|sftp)|\.\/drivers\/aws|\.\.?\/(?:azure-signing|s3-presigned-post|tus))(?:\.js)?$/
 
 /**
  * Lightweight native-backed shims for heavy third-party packages whose desktop
@@ -352,6 +359,12 @@ export async function bundleForHomeApp(
           path: args.path,
           namespace: 'home-app-pruned',
         }))
+        build.onResolve({ filter: HOME_APP_PRUNED_STORAGE_ADAPTER_FILTER }, (args) => {
+          if (args.importer.includes('@stacksjs/storage') || args.importer.includes('@stacksjs\\storage')) {
+            return { path: args.path, namespace: 'home-app-pruned' }
+          }
+          return undefined
+        })
         build.onLoad({ filter: /.*/, namespace: 'home-app-pruned' }, () => ({
           contents: PRUNED_MODULE_SHIM,
           loader: 'js',
