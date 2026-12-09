@@ -32,7 +32,7 @@ const sources = {
   },
 } as const
 
-const clamavLibraryFamilies = ['libclamav', 'libclammspack', 'libclamunrar', 'libclamunrar_iface', 'libfreshclam']
+const clamavLibraryFamilies = ['libclamav', 'libclammspack', 'libfreshclam']
 const opensslLibraryFamilies = ['libcrypto', 'libssl']
 const libraryFamilies = [...clamavLibraryFamilies, ...opensslLibraryFamilies]
 const scannerCommands = ['clamd', 'freshclam']
@@ -111,7 +111,7 @@ function buildEnvironment(minimum: string, opensslPrefix: string) {
     CARGO_BUILD_JOBS: cargoJobs,
     // Optimize ClamAV's Rust staticlib (libclamav_rust) for compact release size.
     CARGO_PROFILE_RELEASE_OPT_LEVEL: 'z',
-    CARGO_PROFILE_RELEASE_LTO: 'thin',
+    CARGO_PROFILE_RELEASE_LTO: 'fat',
     CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1',
     CARGO_PROFILE_RELEASE_STRIP: 'symbols',
     CARGO_PROFILE_RELEASE_PANIC: 'abort',
@@ -161,7 +161,6 @@ async function describePayload(directory: string) {
   if (!(await lstat(resourcesDir)).isDirectory()) throw new Error('Invalid scanner cache directory Resources.')
   const requiredResources = [
     'certs/clamav.crt',
-    'unrar-license.txt',
     'SOURCE_OFFER.txt',
     ...Object.values(sources).map(spec => `${spec.name}-license.txt`),
   ]
@@ -244,7 +243,7 @@ async function compileScanner(minimum: string, stage: string, payload: string, p
   const build = join(stage, 'clamav-build')
   const env = buildEnvironment(minimum, prefix)
   const jobs = String(Math.max(1, Math.min(4, Number.parseInt(process.env.POSTLINE_SCANNER_JOBS || '4', 10) || 4)))
-  const sizeFlags = '-Os -ffunction-sections -fdata-sections -Werror=unguarded-availability-new'
+  const sizeFlags = '-Os -ffunction-sections -fdata-sections -fno-unwind-tables -fno-asynchronous-unwind-tables -Werror=unguarded-availability-new'
   const staticDepFlags = `${sizeFlags} -fvisibility=hidden`
   const cmakeOptions = [
     '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_OSX_ARCHITECTURES=arm64',
@@ -274,7 +273,7 @@ async function compileScanner(minimum: string, stage: string, payload: string, p
     'no-bf', 'no-rc2', 'no-ocb', 'no-siv',
     'no-gost', 'no-aria', 'no-camellia', 'no-cast', 'no-idea', 'no-mdc2',
     'no-rc5', 'no-seed', 'no-sm2', 'no-sm3', 'no-sm4', 'no-whirlpool',
-    '-Os', '-ffunction-sections', '-fdata-sections',
+    '-Os', '-ffunction-sections', '-fdata-sections', '-fno-unwind-tables', '-fno-asynchronous-unwind-tables',
     `--prefix=${prefix}`, '--openssldir=/etc/ssl', '--libdir=lib',
   ], openssl, env)
   run(['/usr/bin/make', `-j${jobs}`, 'build_libs'], openssl, env)
@@ -323,7 +322,6 @@ async function compileScanner(minimum: string, stage: string, payload: string, p
 
   const clamav = await prepareSource(sources.clamav, stage, payloadResources)
   await cp(join(clamav, 'certs', 'clamav.crt'), join(payloadResources, 'certs', 'clamav.crt'))
-  await cp(join(clamav, 'libclamunrar', 'license.txt'), join(payloadResources, 'unrar-license.txt'))
   await Bun.write(join(payloadResources, 'SOURCE_OFFER.txt'), renderSourceOffer())
 
   run([
@@ -332,13 +330,13 @@ async function compileScanner(minimum: string, stage: string, payload: string, p
     '-DCMAKE_INSTALL_RPATH=@loader_path/../Frameworks',
     '-DENABLE_TESTS=OFF', '-DENABLE_MILTER=OFF', '-DENABLE_CLAMONACC=OFF',
     '-DENABLE_EXAMPLES=OFF', '-DENABLE_MAN_PAGES=OFF', '-DENABLE_JSON_SHARED=OFF',
+    '-DENABLE_UNRAR=OFF',
     `-DOPENSSL_ROOT_DIR=${prefix}`, '-DOPENSSL_USE_STATIC_LIBS=OFF',
     `-DCMAKE_PREFIX_PATH=${prefix}`, `-DJSONC_LIBRARY=${join(nativeLibraries, 'libjson-c.a')}`,
     `-DPCRE2_LIBRARY=${join(nativeLibraries, 'libpcre2-8.a')}`,
     `-DPCRE2_LIBRARY_RELEASE=${join(nativeLibraries, 'libpcre2-8.a')}`,
   ], stage, env)
-  // ClamAV loads archive support at runtime, so the helper targets do not build it.
-  run(['cmake', '--build', build, '--target', 'clamd', 'freshclam-bin', 'clamunrar_iface', '--parallel', jobs], stage, env)
+  run(['cmake', '--build', build, '--target', 'clamd', 'freshclam-bin', '--parallel', jobs], stage, env)
 
   const helpers = join(payload, 'Helpers')
   const frameworks = join(payload, 'Frameworks')
