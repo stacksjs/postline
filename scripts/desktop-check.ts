@@ -9,7 +9,7 @@ import process from 'node:process'
 import { desktopLauncherCompileArgs, renderWebviewEntry } from '@stacksjs/desktop-build'
 
 const root = process.env.POSTLINE_DESKTOP_ROOT ? resolve(process.env.POSTLINE_DESKTOP_ROOT) : join(import.meta.dir, '..')
-const [{ default: desktop }, { startClamavFixture }, { collectPostlineDesktopInputs }, { bundleForHomeApp, renderHomeAppWebviewEntry, stageDesktopWebAssets }] = await Promise.all([
+const [{ default: desktop }, { startZavFixture }, { collectPostlineDesktopInputs }, { bundleForHomeApp, renderHomeAppWebviewEntry, stageDesktopWebAssets }] = await Promise.all([
   import(join(root, 'config/desktop.ts')),
   import(join(root, 'tests/support/clamav-fixture.ts')),
   import(join(root, 'scripts/desktop-inputs.ts')),
@@ -17,15 +17,15 @@ const [{ default: desktop }, { startClamavFixture }, { collectPostlineDesktopInp
 ])
 const contents = join(root, 'storage/framework/desktop/webview/darwin-arm64/Postline.app/Contents')
 const appBinary = join(contents, 'MacOS', desktop.webview.appName)
-const clamd = join(contents, 'Helpers', 'clamd')
+const zav = join(contents, 'Helpers', 'zav')
 const scratch = mkdtempSync(join(tmpdir(), 'postline-desktop-check-'))
 const { appName, appId, window, agent } = desktop.webview
 
 try {
   if (!await Bun.file(appBinary).exists())
     throw new Error('Run bun scripts/build-desktop-release.ts before checking the compiled agent.')
-  const hasClamd = await Bun.file(clamd).exists()
-  if (!hasClamd && process.env.POSTLINE_SKIP_MAC_SCANNER !== '1')
+  const hasZav = await Bun.file(zav).exists()
+  if (!hasZav && process.env.POSTLINE_SKIP_MAC_SCANNER !== '1')
     throw new Error('Run bun scripts/build-desktop-release.ts before checking the compiled agent.')
 
   const skipViews = process.argv.includes('--skip-views') || process.env.POSTLINE_SKIP_VIEWS === '1'
@@ -93,12 +93,8 @@ try {
   // redirects and other application settings must not leak into the fixture.
   const withBrowser = process.argv.includes('--browser')
   const modes = withBrowser ? ['http', 'browser'] : ['http']
-  const scanner = hasClamd
-    ? await startClamavFixture(clamd, {
-        PATH: '/usr/bin:/bin',
-        CVD_CERTS_DIR: join(contents, 'Resources', 'ClamAV', 'certs'),
-        LD_LIBRARY_PATH: join(contents, 'Frameworks'),
-      })
+  const scanner = hasZav
+    ? await startZavFixture(zav, { PATH: '/usr/bin:/bin' })
     : null
   try {
     for (const mode of modes) {
@@ -106,7 +102,7 @@ try {
         cwd: scratch,
         env: {
           PATH: process.env.PATH,
-          ...(scanner ? { CLAMD_SOCKET: scanner.socket } : {}),
+          ...(scanner ? { ZAVD_SOCKET: scanner.socket } : {}),
           ...(webRoot ? { POSTLINE_WEB_ROOT: webRoot } : {}),
           POSTLINE_SMOKE_MODE: mode,
           ...(withBrowser && { POSTLINE_SMOKE_CRAFT: join(contents, 'MacOS', 'craft-runtime') }),

@@ -144,7 +144,7 @@ try {
   console.log(`Verified bundled Craft ${version}.`)
 
   if (process.env.POSTLINE_SKIP_MAC_SCANNER === '1') {
-    console.log('Skipped bundling macOS ClamAV scanner (POSTLINE_SKIP_MAC_SCANNER=1).')
+    console.log('Skipped bundling macOS malware scanner (POSTLINE_SKIP_MAC_SCANNER=1).')
   }
   else {
     await bundleMacScanner(root, app, runtimeDirectory, signingIdentity)

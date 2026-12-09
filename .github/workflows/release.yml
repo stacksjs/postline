@@ -139,16 +139,10 @@ jobs:
           # libexpat.1.13.0.dylib (libexpat 2.9.0) by its full file name, and
           # Pantry resolves libexpat 2.11.0, so git-remote-https aborts in dyld
           # on the first HTTPS fetch (v0.1.2 release run, attempt 2).
-          packages: bun.sh@${{ env.BUN_VERSION }} cmake.org@4.5.0 ninja-build.org@1.12.1 rust-lang.org/rustup@1.29.0
+          packages: bun.sh@${{ env.BUN_VERSION }}
           apple-signing: 'true'
           apple-signing-application-certificate: ${{ secrets.APPLE_APPLICATION_CERTIFICATE }}
           apple-signing-certificate-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-
-      - name: Install the pinned Rust toolchain
-        run: |
-          set -euo pipefail
-          rustup toolchain install 1.98.1 --profile minimal
-          dirname "$(rustup which --toolchain 1.98.1 cargo)" >> "$GITHUB_PATH"
 
       - name: Restore Bun package cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
