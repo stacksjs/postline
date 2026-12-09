@@ -2,15 +2,14 @@ import type { ComposerPreviewImage } from '../../functions/composer-preview'
 import type { ComposerTarget } from '../../functions/composer-targets'
 import type { ComposerLinkPreview, ComposerSegment } from '../../functions/composer-thread'
 import type { QueueEditView } from '../../../app/Services/Social/QueueService'
-import { blogArticle } from '../../../app/Support/Social/blog-article'
 import { countText, textWithinLimit } from '../../../app/Support/Social/count-text'
 import { providerIcon, providerLabel } from '../../functions/networks'
 import { formatHandle } from '../../functions/social-client'
 import { requestJson } from '../../functions/postline-client'
 import { firstComposerLink } from '../../functions/composer-thread'
 
-export async function fetchBlogPreview(texts: string[], title: string | undefined, signal: AbortSignal): Promise<ReadonlyMap<string, string>> {
-  const bodies = [...new Set(texts.map((text, index) => blogArticle(text.trim(), index === 0 ? title : undefined).body).filter(Boolean))]
+export async function fetchBlogPreview(texts: string[], signal: AbortSignal): Promise<ReadonlyMap<string, string>> {
+  const bodies = [...new Set(texts.map(text => text.trim()).filter(Boolean))]
   if (!bodies.length) return new Map()
   const { data } = await requestJson('/api/postline/blog/preview', {
     method: 'POST', body: JSON.stringify({ bodies }), signal,
@@ -50,8 +49,7 @@ export function composerPreviewCards(input: {
       const count = countText(provider, text)
       const overflow = limit > 0 ? Math.max(0, count - limit) : 0
       const shown = overflow > 0 ? textWithinLimit(provider, text, limit) : text
-      const title = index === 0 ? input.title : undefined
-      const article = blog && (text || title) ? blogArticle(text, title) : null
+      const title = blog && index === 0 ? input.title.trim() : ''
       const images = index === 0 ? input.images : []
       const card = index === 0 && images.length === 0 && !input.hasVideo && (provider === 'bluesky' || provider === 'linkedin')
         ? segment.preview
@@ -61,9 +59,9 @@ export function composerPreviewCards(input: {
         count: limit > 0 ? `${count} / ${limit}` : String(count),
         progress: limit > 0 ? Math.min(100, 5 * Math.ceil(20 * count / limit)) : 0,
         overflow,
-        text: article?.body || shown,
-        title: article?.title || '',
-        html: article ? input.blogHtml.get(article.body) || '' : '',
+        text: shown,
+        title,
+        html: blog && text ? input.blogHtml.get(text) ?? input.blogHtml.get(`segment:${segment.id}`) ?? '' : '',
         spoiler: provider === 'mastodon' ? input.spoiler.trim() : '',
         card,
         images,

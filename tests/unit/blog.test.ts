@@ -11,6 +11,8 @@ import { postQueue } from '../../app/Services/Social/QueueService'
 import { workspaceArchive } from '../../app/Services/WorkspaceArchiveService'
 import { workspaceBlogErrors, workspaceLocale } from '../../app/Support/Localization/workspace'
 import { readBlogAttachments } from '../../app/Support/Social/blog-attachments'
+import { blogArticle, plainMarkdownTitle } from '../../app/Support/Social/blog-article'
+import { composerPreviewCards } from '../../resources/assets/scripts/composer-previews'
 import { referencedMediaFiles } from '../../app/Support/Social/stored-content'
 import { buildMediaUrl, MEDIA_DIR } from '../../app/Support/Social/uploads'
 import { restorePublishedBlog } from '../../app/Support/Social/blog-files'
@@ -228,5 +230,48 @@ describe('the blog', () => {
     snapshot.run('INSERT INTO blog_posts VALUES (?, ?, ?, ?, ?, ?)', ['old-url', 'Old title', 'Old text', 'published', null, '2025-04-02 10:00:00'])
     await restorePublishedBlog(snapshot, recovered)
     expect(readFileSync(join(recovered, 'old-url.md'), 'utf8')).toContain('date: 2025-04-02\nauthor: Postline\n---\n\nOld text')
+  })
+
+  test('fallback titles strip Markdown syntax and live preview never duplicates an untitled body', () => {
+    expect(plainMarkdownTitle('**dasdsadada**')).toBe('dasdsadada')
+    expect(plainMarkdownTitle('## Launch [Postline](https://postline.sh) `1.0`')).toBe('Launch Postline 1.0')
+    expect(blogArticle('**dasdsadada**')).toEqual({ title: 'dasdsadada', body: '**dasdsadada**' })
+
+    const target = {
+      key: 'blog',
+      provider: 'blog',
+      handle: 'Postline Blog',
+      account: null,
+      connected: true,
+      authStatus: 'connected' as const,
+      canPublish: true,
+      characterLimit: 10000,
+      configured: true,
+      multi: false,
+    }
+    const html = new Map([['**dasdsadada**', '<p><strong>dasdsadada</strong></p>']])
+    const untitled = composerPreviewCards({
+      networks: [target],
+      segments: [{ id: 1, text: '**dasdsadada**', preview: null }],
+      variants: {},
+      images: [],
+      title: '',
+      spoiler: '',
+      blogHtml: html,
+    })
+    expect(untitled[0]?.posts[0]?.title).toBe('')
+    expect(untitled[0]?.posts[0]?.html).toBe('<p><strong>dasdsadada</strong></p>')
+
+    const titled = composerPreviewCards({
+      networks: [target],
+      segments: [{ id: 1, text: '**dasdsadada**', preview: null }],
+      variants: {},
+      images: [],
+      title: 'Release notes',
+      spoiler: '',
+      blogHtml: html,
+    })
+    expect(titled[0]?.posts[0]?.title).toBe('Release notes')
+    expect(titled[0]?.posts[0]?.html).toBe('<p><strong>dasdsadada</strong></p>')
   })
 })

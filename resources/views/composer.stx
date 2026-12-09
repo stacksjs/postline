@@ -1132,28 +1132,37 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     })
 
     let blogPreviewRequest: AbortController | undefined
-    const renderBlogPreview = useDebounce(async (texts: string[], title?: string) => {
-      if (!texts.some(text => text.trim())) {
+    const renderBlogPreview = useDebounce(async (entries: Array<{ id: number, text: string }>) => {
+      if (!entries.some(entry => entry.text.trim())) {
         blogPreviewHtml.set(new Map())
         return
       }
       const controller = new AbortController()
       blogPreviewRequest = controller
       try {
-        const preview = await (await loadComposerModule('previews')).fetchBlogPreview(texts, title, controller.signal)
-        if (!controller.signal.aborted) blogPreviewHtml.set(preview)
+        const preview = await (await loadComposerModule('previews')).fetchBlogPreview(entries.map(entry => entry.text), controller.signal)
+        if (!controller.signal.aborted) {
+          const next = new Map(preview)
+          for (const entry of entries) {
+            const trimmed = entry.text.trim()
+            const html = trimmed ? preview.get(trimmed) : undefined
+            if (html) next.set(`segment:${entry.id}`, html)
+          }
+          blogPreviewHtml.set(next)
+        }
       }
       catch {
         // Keep the plain text when the formatted preview is unavailable.
       }
-    }, 250)
+    }, 80)
 
     effect(() => {
       blogPreviewRequest?.abort()
-      const texts = selectedNetworkIds().includes('blog')
-        ? previewSegments().map(post => variantsPayload().blog || post.text)
+      const override = variantsPayload().blog
+      const entries = selectedNetworkIds().includes('blog')
+        ? previewSegments().map(post => ({ id: post.id, text: override || post.text }))
         : []
-      renderBlogPreview(texts, composedTitle())
+      renderBlogPreview(entries)
     })
     onDestroy(() => {
       toast.dismiss('browser-share')

@@ -154,9 +154,9 @@ const APP_DARK: string = `
 /**
  * The marketing site is light-locked: its product shots and illustrations are
  * drawn for a light page. It opts in with `class="marketing"` on the root
- * element and takes the light tokens whatever theme the workspace remembers.
+ * element, so `html.dark:not(.marketing)` leaves the `:root` light tokens in
+ * place whatever theme the workspace remembers.
  */
-const MARKETING: string = APP_LIGHT
 
 /**
  * Two faces, declared once at `:root`.
@@ -196,9 +196,8 @@ const TOKENS: string = `
 .brand-mark::before { content: ''; position: absolute; left: 27.3%; top: 23.4%; width: 10.9%; height: 53.2%; border-radius: 999px; background: var(--bg); }
 .brand-mark::after { content: ''; position: absolute; left: 40.2%; top: 23.4%; width: 32.8%; height: 32.8%; border-radius: 50%; background: var(--brand); }
 :root { ${APP_LIGHT} }
-html.dark { ${APP_DARK} }
-html.marketing { ${MARKETING} }
-html.dark body { color: var(--ink); }
+html.dark:not(.marketing) { ${APP_DARK} }
+html.dark:not(.marketing) body { color: var(--ink); }
 `
 
 /**
@@ -523,9 +522,9 @@ const QUEUE_STATUS: string = `
 const COMPOSER_CHIPS: string = `
 [data-provider-toggle] { border-color: var(--line); background: var(--panel-2); color: var(--muted); }
 [data-provider-toggle]:not([disabled]):not([data-selected="true"]):hover { border-color: var(--line-strong); background: var(--raised); color: var(--ink); }
-[data-provider-toggle][data-selected="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-[data-provider-toggle][data-selected="true"]:not([disabled]):hover { border-color: var(--accent-hover); background: var(--accent-hover); color: var(--on-accent); }
-[data-provider-toggle][disabled] { color: var(--muted); cursor: not-allowed; }
+[data-provider-toggle][data-selected="true"] { border-color: var(--accent); }
+[data-provider-toggle][data-selected="true"]:not([disabled]):hover { border-color: var(--accent-hover); }
+[data-provider-toggle][disabled] { cursor: not-allowed; }
 [data-provider-toggle][data-connect="true"] { border-style: dashed; color: var(--body); }
 
 [data-provider-toggle] [data-provider-dot] { background: var(--line-strong); }
@@ -548,8 +547,8 @@ a.ws-c-conn:hover { background: var(--raised); }
 .ws-c-body { min-height: 9rem; font-size: 1.25rem; line-height: 1.625; resize: none; }
 .ws-c-post { gap: 0.5rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
 .ws-c-post:last-child { padding-bottom: 0; border-bottom: 0; }
-.ws-c-seg[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); }
-.workspace-toolbar-secondary[aria-pressed="true"]:hover, .ws-c-seg[aria-pressed="true"]:hover { color: var(--on-accent); background: var(--accent-hover); }
+[data-provider-toggle][data-selected="true"], .ws-c-seg[aria-pressed="true"], .medium-editor-toolbar .medium-editor-button-active { color: var(--on-accent); background: var(--accent); }
+[data-provider-toggle][data-selected="true"]:not([disabled]):hover, .workspace-toolbar-secondary[aria-pressed="true"]:hover, .ws-c-seg[aria-pressed="true"]:hover, .medium-editor-toolbar .medium-editor-button-active:hover { color: var(--on-accent); background: var(--accent-hover); }
 .ws-c-foot { display: flex; flex-direction: column; gap: 0.75rem; align-items: stretch; justify-content: space-between; padding: 0.75rem; border-top: 1px solid var(--line); }
 @media (min-width: 640px) { .ws-c-foot { flex-direction: row; align-items: center; } }
 .ws-c-pub { min-height: 2.25rem; border-radius: 10px 0 0 10px !important; box-shadow: none !important; }
@@ -611,8 +610,6 @@ const RICHTEXT: string = `
 .medium-editor-toolbar .medium-editor-action { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; min-height: 2rem; padding: 0 0.5rem; font-size: 0.8125rem; line-height: 1; color: var(--muted); vertical-align: middle; background: transparent; border: 0; border-radius: 0.4375rem; cursor: pointer; transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease; }
 .medium-editor-toolbar .medium-editor-action:hover { color: var(--ink); background: var(--panel-3); }
 .medium-editor-toolbar .medium-editor-action:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.medium-editor-toolbar .medium-editor-button-active { color: var(--on-accent); background: var(--accent); }
-.medium-editor-toolbar .medium-editor-button-active:hover { color: var(--on-accent); background: var(--accent-hover); }
 .medium-editor-toolbar-form { align-items: center; gap: 0.375rem; min-height: 2rem; }
 .medium-editor-toolbar-form .medium-editor-toolbar-input { flex: 1; min-width: 0; padding: 0.25rem 0.5rem; font-size: 0.8125rem; color: var(--ink); background: var(--panel); border: 1px solid var(--field-line); border-radius: 0.4375rem; outline: none; }
 .medium-editor-toolbar-form .medium-editor-toolbar-input:focus { border-color: var(--focus); }
