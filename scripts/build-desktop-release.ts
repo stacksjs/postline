@@ -32,10 +32,14 @@ const signingIdentity = process.env.DESKTOP_SIGNING_IDENTITY || '-'
 const version = installedCraftVersion(root)
 if (!version) throw new Error('Install the locked Craft SDK before building Postline.')
 
+const skipViews = process.argv.includes('--skip-views')
 const runtimeDirectory = await mkdtemp(join(tmpdir(), 'postline-craft-release-'))
+const craftDirectory = signingIdentity === '-'
+  ? join(root, 'storage/framework/cache/craft', version, target)
+  : runtimeDirectory
 try {
   // The dedicated WebView has a lower macOS minimum than the full Craft binary.
-  const runtime = await fetchCraftRuntime({ target, version, profile: 'webview', directory: runtimeDirectory })
+  const runtime = await fetchCraftRuntime({ target, version, profile: 'webview', directory: craftDirectory })
 
   if (process.env.DESKTOP_RUNTIME === 'bun') {
     const build = Bun.spawn([process.execPath, 'node_modules/@stacksjs/buddy/dist/cli.js', 'build:desktop', '--target', target], {
@@ -50,7 +54,7 @@ try {
     const output = join(root, 'storage/framework/desktop/webview')
     const work = join(output, '.build')
     const targetDir = join(output, target)
-    const inputs = await collectPostlineDesktopInputs(root, work)
+    const inputs = await collectPostlineDesktopInputs(root, work, { skipViews })
     const homeAppBinary = await resolveHomeAppRuntime(target, { root })
 
     const entryPath = join(work, `home-app-entry-${target}.ts`)

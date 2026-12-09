@@ -27,7 +27,7 @@ export interface PostlineDesktopInputs {
 export async function collectPostlineDesktopInputs(
   root: string,
   workDir: string,
-  options: { skipViews?: boolean } = {},
+  options: { skipViews?: boolean, viewsDir?: string } = {},
 ): Promise<PostlineDesktopInputs> {
   const pkg = existsSync(join(root, 'package.json'))
     ? JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version?: string }
@@ -45,8 +45,9 @@ export async function collectPostlineDesktopInputs(
   if (prepareEntry && !existsSync(prepareEntry))
     throw new Error(`desktop.webview.agent.prepare does not exist: ${prepareEntry}`)
 
-  const builtViews = join(workDir, 'views')
-  if (!options.skipViews || !existsSync(join(builtViews, 'composer.html'))) {
+  const builtViews = options.viewsDir ?? join(root, 'storage/framework/desktop/.build/views')
+  const skipViews = Boolean(options.skipViews || process.env.POSTLINE_SKIP_VIEWS === '1')
+  if (!skipViews || !existsSync(join(builtViews, 'composer.html'))) {
     rmSync(builtViews, { recursive: true, force: true })
     const buildViews = Bun.spawn([process.execPath, join(root, 'app/Desktop/build-views.ts')], {
       cwd: root,

@@ -28,7 +28,8 @@ try {
   if (!hasClamd && process.env.POSTLINE_SKIP_MAC_SCANNER !== '1')
     throw new Error('Run bun scripts/build-desktop-release.ts before checking the compiled agent.')
 
-  const inputs = await collectPostlineDesktopInputs(root, join(scratch, 'work'))
+  const skipViews = process.argv.includes('--skip-views') || process.env.POSTLINE_SKIP_VIEWS === '1'
+  const inputs = await collectPostlineDesktopInputs(root, join(scratch, 'work'), { skipViews })
   const entry = join(scratch, 'entry.ts')
   const manifest = {
     appName,

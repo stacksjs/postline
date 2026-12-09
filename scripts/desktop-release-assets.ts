@@ -109,6 +109,7 @@ try {
   await run('Check the compiled agent', [process.execPath, checkScript], {
     ...process.env,
     POSTLINE_DESKTOP_ROOT: root,
+    POSTLINE_SKIP_VIEWS: '1',
   })
 }
 finally {

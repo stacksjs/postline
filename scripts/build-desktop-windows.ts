@@ -15,8 +15,6 @@
  */
 import { Buffer } from 'node:buffer'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { basename, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import {
@@ -42,21 +40,37 @@ if (!craftVersion) throw new Error('Install the locked Craft SDK before building
 
 function zipDirectory(sourceDir: string, archivePath: string): void {
   rmSync(archivePath, { force: true })
+  const resolvedArchive = resolve(archivePath)
+  const parentDir = join(sourceDir, '..')
+  const folderName = basename(sourceDir)
   if (process.platform === 'win32') {
+    // Prefer 7-Zip max Deflate (-mx=9) when available (pre-installed on GitHub
+    // Actions windows-latest); it produces noticeably smaller .zip archives than
+    // .NET's Compress-Archive DeflateStream.
+    const sevenZip = Bun.which('7z')
+    if (sevenZip) {
+      const result = Bun.spawnSync([sevenZip, 'a', '-tzip', '-mx=9', '-bso0', '-bsp0', resolvedArchive, folderName], {
+        cwd: parentDir,
+        stdout: 'inherit',
+        stderr: 'inherit',
+      })
+      if (result.exitCode === 0) return
+      rmSync(resolvedArchive, { force: true })
+    }
     const result = Bun.spawnSync([
       'powershell.exe',
       '-NoLogo',
       '-NoProfile',
       '-NonInteractive',
       '-Command',
-      `Compress-Archive -Path '${sourceDir}' -DestinationPath '${archivePath}' -CompressionLevel Optimal -Force`,
+      `Compress-Archive -Path '${sourceDir}' -DestinationPath '${resolvedArchive}' -CompressionLevel Optimal -Force`,
     ], { cwd: root, stdout: 'inherit', stderr: 'inherit' })
     if (result.exitCode !== 0)
       throw new Error(`Compress-Archive failed with exit code ${result.exitCode}`)
     return
   }
-  const result = Bun.spawnSync(['zip', '-r', '-9', '-q', resolve(archivePath), basename(sourceDir)], {
-    cwd: join(sourceDir, '..'),
+  const result = Bun.spawnSync(['zip', '-r', '-9', '-q', resolvedArchive, folderName], {
+    cwd: parentDir,
     stdout: 'inherit',
     stderr: 'inherit',
   })
@@ -66,98 +80,93 @@ function zipDirectory(sourceDir: string, archivePath: string): void {
 
 const outDir = join(root, 'storage/framework/desktop-windows')
 const workDir = join(outDir, '.build')
-const runtimeDirectory = await mkdtemp(join(tmpdir(), 'postline-craft-windows-'))
+const craftDirectory = join(root, 'storage/framework/cache/craft', craftVersion, 'win32-x64')
 
-try {
-  const inputs = await collectPostlineDesktopInputs(root, workDir, { skipViews })
-  const appName = inputs.config.appName
-  const version = inputs.config.version
-  const stageDir = join(outDir, appName)
-  const resourcesDir = join(stageDir, 'resources')
+const inputs = await collectPostlineDesktopInputs(root, workDir, { skipViews })
+const appName = inputs.config.appName
+const version = inputs.config.version
+const stageDir = join(outDir, appName)
+const resourcesDir = join(stageDir, 'resources')
 
-  console.log(`[windows-x64] building ${appName} ${version}`)
+console.log(`[windows-x64] building ${appName} ${version}`)
 
-  const craftRuntime = await fetchCraftRuntime({
-    target: 'win32-x64',
-    version: craftVersion,
-    directory: runtimeDirectory,
-    onFetch: url => console.log(`[windows-x64] fetching ${url}`),
-  })
-  const companions = windowsRuntimeCompanions(craftRuntime.binary)
-  if (!companions.some(file => basename(file).toLowerCase() === 'webview2loader.dll'))
-    throw new Error(`Craft ${craftVersion} Windows archive is missing WebView2Loader.dll.`)
+const craftRuntime = await fetchCraftRuntime({
+  target: 'win32-x64',
+  version: craftVersion,
+  directory: craftDirectory,
+  onFetch: url => console.log(`[windows-x64] fetching ${url}`),
+})
+const companions = windowsRuntimeCompanions(craftRuntime.binary)
+if (!companions.some(file => basename(file).toLowerCase() === 'webview2loader.dll'))
+  throw new Error(`Craft ${craftVersion} Windows archive is missing WebView2Loader.dll.`)
 
-  const supportedWindowArgs = inputs.config.window.arguments?.length
-    ? probeCraftFlags(craftRuntime.binary, inputs.config.window.arguments)
-    : undefined
-  const winConfig = {
-    ...inputs.config,
-    window: {
-      ...inputs.config.window,
-      arguments: supportedWindowArgs,
-    },
-  }
-
-  const entryPath = join(workDir, 'home-app-entry-windows-x64.ts')
-  writeFileSync(entryPath, renderHomeAppWebviewEntry({
-    manifest: webviewManifest(winConfig, {
-      runtime: 'beside',
-      runtimeFlags: probeCraftFlags(craftRuntime.binary),
-      sourceRevision: inputs.sourceRevision,
-    }),
-    agentEntry: inputs.agentEntry,
-    prepareEntry: inputs.prepareEntry,
-    databaseFilename: inputs.databaseFilename,
-    databaseAuth: inputs.databaseAuth,
-    ...inputs.appFiles,
-    ...(inputs.migrationFiles ? { migrations: inputs.migrationFiles } : {}),
-    ...(inputs.configFiles ? { configFiles: inputs.configFiles } : {}),
-    migrationRunner: inputs.migrationRunner,
-  }))
-
-  const homeAppBinary = await resolveHomeAppRuntime('windows-x64', { root })
-  const launcherOut = join(stageDir, `${inputs.config.executable}.exe`)
-  console.log(`[windows-x64] bundling launcher for slim Home runtime (${basename(homeAppBinary)})`)
-  const bundleSource = await bundleForHomeApp(entryPath, launcherOut, { root })
-
-  rmSync(stageDir, { recursive: true, force: true })
-  mkdirSync(resourcesDir, { recursive: true })
-
-  // Patch PE subsystem to Windows GUI so opening Postline.exe never flashes a console window.
-  const runtimeBytes = Buffer.from(readFileSync(homeAppBinary))
-  if (!patchPeSubsystemGui(runtimeBytes))
-    throw new Error(`Could not patch PE GUI subsystem on ${homeAppBinary}`)
-  writeFileSync(launcherOut, runtimeBytes)
-  writeFileSync(join(resourcesDir, 'launcher.bundle.js'), bundleSource)
-
-  const stagedWeb = stageDesktopWebAssets(inputs.viewFiles, join(resourcesDir, 'web'))
-
-  const craftOut = join(stageDir, 'craft-runtime.exe')
-  copyFileSync(craftRuntime.binary, craftOut)
-  for (const companion of companions)
-    copyFileSync(companion, join(stageDir, basename(companion)))
-
-  for (const required of [
-    launcherOut,
-    craftOut,
-    join(stageDir, 'WebView2Loader.dll'),
-    join(resourcesDir, 'launcher.bundle.js'),
-    stagedWeb.manifestPath,
-  ]) {
-    if (!existsSync(required))
-      throw new Error(`Missing required Windows bundle file: ${required}`)
-  }
-
-  const archivePath = join(outDir, `${appName}-${version}-windows-x64.zip`)
-  zipDirectory(stageDir, archivePath)
-
-  const runtimeMb = (statSync(launcherOut).size / 1e6).toFixed(2)
-  const bundleMb = (Buffer.byteLength(bundleSource) / 1e6).toFixed(2)
-  const craftMb = (statSync(craftOut).size / 1e6).toFixed(2)
-  const archiveMb = (statSync(archivePath).size / 1e6).toFixed(2)
-  console.log(`[windows-x64] staged ${basename(launcherOut)} (${runtimeMb} MB) + craft-runtime.exe (${craftMb} MB) + launcher.bundle.js (${bundleMb} MB) + ${stagedWeb.count} web files`)
-  console.log(`[windows-x64] packaged ${relative(root, archivePath)} (${archiveMb} MB)`)
+const supportedWindowArgs = inputs.config.window.arguments?.length
+  ? probeCraftFlags(craftRuntime.binary, inputs.config.window.arguments)
+  : undefined
+const winConfig = {
+  ...inputs.config,
+  window: {
+    ...inputs.config.window,
+    arguments: supportedWindowArgs,
+  },
 }
-finally {
-  await rm(runtimeDirectory, { recursive: true, force: true })
+
+const entryPath = join(workDir, 'home-app-entry-windows-x64.ts')
+writeFileSync(entryPath, renderHomeAppWebviewEntry({
+  manifest: webviewManifest(winConfig, {
+    runtime: 'beside',
+    runtimeFlags: probeCraftFlags(craftRuntime.binary),
+    sourceRevision: inputs.sourceRevision,
+  }),
+  agentEntry: inputs.agentEntry,
+  prepareEntry: inputs.prepareEntry,
+  databaseFilename: inputs.databaseFilename,
+  databaseAuth: inputs.databaseAuth,
+  ...inputs.appFiles,
+  ...(inputs.migrationFiles ? { migrations: inputs.migrationFiles } : {}),
+  ...(inputs.configFiles ? { configFiles: inputs.configFiles } : {}),
+  migrationRunner: inputs.migrationRunner,
+}))
+
+const homeAppBinary = await resolveHomeAppRuntime('windows-x64', { root })
+const launcherOut = join(stageDir, `${inputs.config.executable}.exe`)
+console.log(`[windows-x64] bundling launcher for slim Home runtime (${basename(homeAppBinary)})`)
+const bundleSource = await bundleForHomeApp(entryPath, launcherOut, { root })
+
+rmSync(stageDir, { recursive: true, force: true })
+mkdirSync(resourcesDir, { recursive: true })
+
+// Patch PE subsystem to Windows GUI so opening Postline.exe never flashes a console window.
+const runtimeBytes = Buffer.from(readFileSync(homeAppBinary))
+if (!patchPeSubsystemGui(runtimeBytes))
+  throw new Error(`Could not patch PE GUI subsystem on ${homeAppBinary}`)
+writeFileSync(launcherOut, runtimeBytes)
+writeFileSync(join(resourcesDir, 'launcher.bundle.js'), bundleSource)
+
+const stagedWeb = stageDesktopWebAssets(inputs.viewFiles, join(resourcesDir, 'web'))
+
+const craftOut = join(stageDir, 'craft-runtime.exe')
+copyFileSync(craftRuntime.binary, craftOut)
+for (const companion of companions)
+  copyFileSync(companion, join(stageDir, basename(companion)))
+
+for (const required of [
+  launcherOut,
+  craftOut,
+  join(stageDir, 'WebView2Loader.dll'),
+  join(resourcesDir, 'launcher.bundle.js'),
+  stagedWeb.manifestPath,
+]) {
+  if (!existsSync(required))
+    throw new Error(`Missing required Windows bundle file: ${required}`)
 }
+
+const archivePath = join(outDir, `${appName}-${version}-windows-x64.zip`)
+zipDirectory(stageDir, archivePath)
+
+const runtimeMb = (statSync(launcherOut).size / 1e6).toFixed(2)
+const bundleMb = (Buffer.byteLength(bundleSource) / 1e6).toFixed(2)
+const craftMb = (statSync(craftOut).size / 1e6).toFixed(2)
+const archiveMb = (statSync(archivePath).size / 1e6).toFixed(2)
+console.log(`[windows-x64] staged ${basename(launcherOut)} (${runtimeMb} MB) + craft-runtime.exe (${craftMb} MB) + launcher.bundle.js (${bundleMb} MB) + ${stagedWeb.count} web files`)
+console.log(`[windows-x64] packaged ${relative(root, archivePath)} (${archiveMb} MB)`)
