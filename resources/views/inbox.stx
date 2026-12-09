@@ -27,8 +27,8 @@ export const errorStateText = workspaceErrorStateText
     </WorkspacePageHeader>
 
     <div class="flex flex-wrap gap-2" role="group" aria-label="{{ inboxText.sections }}">
-      <WorkspaceActionButton variant="toolbar-secondary" className="px-3 py-1.5 text-sm aria-pressed:text-on-accent aria-pressed:bg-accent" aria-pressed="true" :aria-pressed="inboxSection() === 'messages' ? 'true' : 'false'" @click="inboxSection.set('messages')">{{ inboxText.direct }}</WorkspaceActionButton>
-      <WorkspaceActionButton variant="toolbar-secondary" className="px-3 py-1.5 text-sm aria-pressed:text-on-accent aria-pressed:bg-accent" aria-controls="inbox-public-activity" aria-pressed="false" :aria-pressed="inboxSection() === 'public' ? 'true' : 'false'" @click="inboxSection.set('public')">{{ inboxText.publicActivity }}</WorkspaceActionButton>
+      <WorkspaceActionButton variant="toolbar-secondary" className="px-3 py-1.5 text-sm aria-pressed:text-on-accent aria-pressed:bg-accent aria-pressed:hover:bg-accent-hover" aria-pressed="true" :aria-pressed="inboxSection() === 'messages' ? 'true' : 'false'" @click="inboxSection.set('messages')">{{ inboxText.direct }}</WorkspaceActionButton>
+      <WorkspaceActionButton variant="toolbar-secondary" className="px-3 py-1.5 text-sm aria-pressed:text-on-accent aria-pressed:bg-accent aria-pressed:hover:bg-accent-hover" aria-controls="inbox-public-activity" aria-pressed="false" :aria-pressed="inboxSection() === 'public' ? 'true' : 'false'" @click="inboxSection.set('public')">{{ inboxText.publicActivity }}</WorkspaceActionButton>
     </div>
 
     <div id="inbox-public-activity" x-cloak x-show="inboxSection() === 'public'">
