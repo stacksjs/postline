@@ -13,6 +13,7 @@ const INTERNAL = new Set([
   'DOTENV_PRIVATE_KEY', // the framework's encrypted-env key, held outside .env
   'DESKTOP_VIEWS_OUT', // set by buddy build:desktop
   'POSTLINE_DESKTOP_AGENT', // set by the Mac app's agent process
+  'POSTLINE_WEB_ROOT', // set by the desktop launcher to its staged web directory
   'POSTLINE_BLOG_DIR', // the test suite's blog folder
   'POSTLINE_MEDIA_TUNNEL', // set inside the process that opens a temporary image link
 ])

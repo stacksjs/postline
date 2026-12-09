@@ -92,6 +92,9 @@ const config: PickierOptions = {
     // 0.75.599 ships unused imports in both, which failed `buddy lint` here.
     // The desktop build's output: generated entries and built views.
     '**/storage/framework/desktop/**',
+    '**/storage/framework/desktop-dmg/**',
+    '**/storage/framework/desktop-windows/**',
+    '**/storage/framework/desktop-linux/**',
     '**/storage/framework/server/**',
     '**/storage/framework/types/**',
     '**/.bunpress/**',
