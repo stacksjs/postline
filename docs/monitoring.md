@@ -19,8 +19,8 @@ the X window, then choose **Import visible mentions** in Channels. Follow the
 
 Publishing totals come from posts sent through Postline. Bluesky and Mastodon
 report engagement using their existing connections. LinkedIn, Instagram, and
-Threads require opt-in read access in **Settings > Channels > Your network
-apps**. The**Engagement by network** list shows the counts each network
+Threads require opt-in read access in
+**Settings > Channels > Your network apps**. The **Engagement by network** list shows the counts each network
 reports. Unmeasured posts still count toward publishing totals.
 
 Analytics uses the date each destination published, including successful

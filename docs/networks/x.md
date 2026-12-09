@@ -66,8 +66,8 @@ an attachment notice. Open X to view the media.
 
 ## Browser session on the Mac
 
-In a Postline build with isolated WebKit windows, open **Settings > Channels >
-X browser session**and choose**Open X**. Sign in directly on X, then return
+In a Postline build with isolated WebKit windows, open
+**Settings > Channels > X browser session** and choose **Open X**. Sign in directly on X, then return
 to Postline and choose **Check sign-in**. This requires macOS 14 or later.
 WebKit keeps the sign-in on this Mac, and Postline remembers the confirmed
 handle. To connect another account, choose **Add X account**, sign in to the
@@ -91,8 +91,8 @@ app credentials.
 
 To refresh one published post, select **Read X engagement** on its row in **Analytics**. Postline opens that post in the same X browser session and saves the exact counts it can read.
 
-For Listening, create an active watch with **X** selected and choose **X
-browser session**under**X source**. Choose**Open X Mentions** in Channels, or
+For Listening, create an active watch with **X** selected and choose
+**X browser session** under **X source**. Choose **Open X Mentions** in Channels, or
 open Search in the X window. Once the results load, choose **Import visible mentions**. Posts matching the
 watch appear in Listening. Browser-session watches do not make scheduled X API
 requests. If you also chose other networks, the scheduler still checks those.
