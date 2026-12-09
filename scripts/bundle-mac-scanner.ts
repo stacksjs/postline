@@ -32,7 +32,9 @@ const sources = {
   },
 } as const
 
-const libraryFamilies = ['libclamav', 'libclammspack', 'libclamunrar', 'libclamunrar_iface', 'libfreshclam']
+const clamavLibraryFamilies = ['libclamav', 'libclammspack', 'libclamunrar', 'libclamunrar_iface', 'libfreshclam']
+const opensslLibraryFamilies = ['libcrypto', 'libssl']
+const libraryFamilies = [...clamavLibraryFamilies, ...opensslLibraryFamilies]
 const scannerCommands = ['clamd', 'freshclam']
 const scannerCachePath = 'storage/framework/cache/mac-scanner'
 
@@ -45,8 +47,8 @@ function renderSourceOffer(): string {
     '=================================================================',
     '',
     'Postline bundles ClamAV (licensed under the GNU General Public License,',
-    'version 2, with the OpenSSL linking exception) along with statically',
-    'linked dependencies (OpenSSL, PCRE2, json-c) built from pinned upstream',
+    'version 2, with the OpenSSL linking exception) along with bundled',
+    'dependencies (OpenSSL, PCRE2, json-c) built from pinned upstream',
     'source releases by scripts/bundle-mac-scanner.ts in:',
     '  https://github.com/stacksjs/postline',
     '',
@@ -98,12 +100,13 @@ async function scannerKey(minimum: string): Promise<string> {
   return new Bun.CryptoHasher('sha256').update(JSON.stringify({ minimum, versions, recipe })).digest('hex')
 }
 
-function buildEnvironment(minimum: string) {
+function buildEnvironment(minimum: string, opensslPrefix: string) {
   const { PATH, HOME, TMPDIR, DEVELOPER_DIR, RUSTUP_HOME, HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, NO_PROXY } = process.env
   return {
     PATH, HOME, TMPDIR, DEVELOPER_DIR, RUSTUP_HOME, HTTP_PROXY, HTTPS_PROXY, ALL_PROXY, NO_PROXY,
     MACOSX_DEPLOYMENT_TARGET: minimum,
-    OPENSSL_STATIC: '1',
+    OPENSSL_DIR: opensslPrefix,
+    OPENSSL_STATIC: '0',
     CARGO_BUILD_JOBS: '2',
     // Optimize ClamAV's Rust staticlib (libclamav_rust) for compact release size.
     CARGO_PROFILE_RELEASE_OPT_LEVEL: 'z',
@@ -238,34 +241,57 @@ function verifyMacBinary(binary: string, supported: string, libraries: ReadonlyS
 async function compileScanner(minimum: string, stage: string, payload: string, payloadResources: string) {
   const prefix = join(stage, 'scanner-dependencies')
   const build = join(stage, 'clamav-build')
-  const env = buildEnvironment(minimum)
+  const env = buildEnvironment(minimum, prefix)
+  const jobs = String(Math.max(1, Math.min(4, Number.parseInt(process.env.POSTLINE_SCANNER_JOBS || '4', 10) || 4)))
   const sizeFlags = '-Os -ffunction-sections -fdata-sections -Werror=unguarded-availability-new'
+  const staticDepFlags = `${sizeFlags} -fvisibility=hidden`
   const cmakeOptions = [
     '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_OSX_ARCHITECTURES=arm64',
     '-DCMAKE_POSITION_INDEPENDENT_CODE=ON', '-DCMAKE_AR=/usr/bin/ar', '-DCMAKE_RANLIB=/usr/bin/ranlib',
     `-DCMAKE_OSX_DEPLOYMENT_TARGET=${minimum}`, `-DCMAKE_INSTALL_PREFIX=${prefix}`,
     `-DCMAKE_C_FLAGS=${sizeFlags}`, `-DCMAKE_CXX_FLAGS=${sizeFlags}`,
-    '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-dead_strip',
+    '-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-dead_strip -Wl,-unexported_symbol,__R*',
     '-DCMAKE_EXE_LINKER_FLAGS=-Wl,-dead_strip',
   ]
   const nativeLibraries = join(prefix, 'lib')
 
   // Build and remove each dependency source tree in turn to keep peak disk usage low.
-  // Omit legacy/unused OpenSSL algorithms while keeping hashes, TLS, X509, RSA,
-  // EC, AES, and CMS/PKCS7 required by ClamAV and FreshClam.
+  // Build OpenSSL as shared libraries once so libclamav and libfreshclam share
+  // libcrypto/libssl instead of statically duplicating ~3.8 MB of OpenSSL twice.
+  // Omit legacy/unused algorithms and unused network protocols while keeping
+  // hashes, TLS 1.2/1.3, X509, RSA, EC, AES, and CMS/PKCS7 required by ClamAV.
   const openssl = await prepareSource(sources.openssl, stage, payloadResources)
   run([
     '/usr/bin/perl', 'Configure', 'darwin64-arm64-cc',
-    'no-shared', 'no-apps', 'no-docs', 'no-tests',
+    'shared', 'no-apps', 'no-docs', 'no-tests',
     'no-legacy', 'no-engine', 'no-dso', 'no-comp', 'no-srp', 'no-psk',
+    'no-dtls', 'no-dtls1', 'no-dtls1_2', 'no-quic', 'no-ssl3', 'no-tls1', 'no-tls1_1',
+    'no-srtp', 'no-nextprotoneg', 'no-ct',
     'no-gost', 'no-aria', 'no-camellia', 'no-cast', 'no-idea', 'no-mdc2',
     'no-rc5', 'no-seed', 'no-sm2', 'no-sm3', 'no-sm4', 'no-whirlpool',
     '-Os', '-ffunction-sections', '-fdata-sections',
     `--prefix=${prefix}`, '--openssldir=/etc/ssl', '--libdir=lib',
   ], openssl, env)
-  run(['/usr/bin/make', '-j4', 'build_libs'], openssl, env)
+  run(['/usr/bin/make', `-j${jobs}`, 'build_libs'], openssl, env)
   run(['/usr/bin/make', 'install_dev'], openssl, env)
   await rm(openssl, { recursive: true, force: true })
+
+  // Remove static OpenSSL archives so CMake and Rust openssl-sys link the
+  // shared @rpath dylibs instead of statically embedding duplicates.
+  await Promise.all([
+    rm(join(nativeLibraries, 'libcrypto.a'), { force: true }),
+    rm(join(nativeLibraries, 'libssl.a'), { force: true }),
+  ])
+  const libcryptoDylib = join(nativeLibraries, 'libcrypto.3.dylib')
+  const libsslDylib = join(nativeLibraries, 'libssl.3.dylib')
+  run(['/bin/chmod', '0755', libcryptoDylib, libsslDylib], stage)
+  run(['/usr/bin/install_name_tool', '-id', '@rpath/libcrypto.3.dylib', libcryptoDylib], stage)
+  run(['/usr/bin/install_name_tool', '-id', '@rpath/libssl.3.dylib', libsslDylib], stage)
+  const sslLinks = Bun.spawnSync(['/usr/bin/otool', '-L', libsslDylib]).stdout.toString()
+  for (const match of sslLinks.matchAll(/^\s+(.+?\/libcrypto\.3\.dylib) \(compatibility version /gm))
+    run(['/usr/bin/install_name_tool', '-change', match[1]!, '@rpath/libcrypto.3.dylib', libsslDylib], stage)
+  for (const dylib of [libcryptoDylib, libsslDylib])
+    verifyDeploymentTarget(dylib, minimum, ['/usr/bin/vtool', '-show-build', dylib])
 
   for (const [spec, options] of [
     [sources.pcre2, ['-DPCRE2_BUILD_TESTS=OFF', '-DPCRE2_BUILD_PCRE2GREP=OFF']],
@@ -273,15 +299,19 @@ async function compileScanner(minimum: string, stage: string, payload: string, p
   ] as const) {
     const directory = await prepareSource(spec, stage, payloadResources)
     const output = join(stage, `${basename(directory)}-build`)
-    run(['cmake', '-S', directory, '-B', output, ...cmakeOptions, '-DBUILD_SHARED_LIBS=OFF', ...options], stage, env)
-    run(['cmake', '--build', output, '--target', 'install', '--parallel', '4'], stage, env)
+    run([
+      'cmake', '-S', directory, '-B', output, ...cmakeOptions,
+      `-DCMAKE_C_FLAGS=${staticDepFlags}`, `-DCMAKE_CXX_FLAGS=${staticDepFlags}`,
+      '-DBUILD_SHARED_LIBS=OFF', ...options,
+    ], stage, env)
+    run(['cmake', '--build', output, '--target', 'install', '--parallel', jobs], stage, env)
     await rm(directory, { recursive: true, force: true })
     await rm(output, { recursive: true, force: true })
   }
 
   // The linker can accept archive members targeting a newer OS and still
   // write the requested deployment target into the resulting library.
-  for (const name of ['libssl.a', 'libcrypto.a', 'libpcre2-8.a', 'libjson-c.a']) {
+  for (const name of ['libpcre2-8.a', 'libjson-c.a']) {
     const archive = join(nativeLibraries, name)
     verifyDeploymentTarget(archive, minimum, ['/usr/bin/otool', '-arch', 'arm64', '-l', archive])
   }
@@ -297,18 +327,18 @@ async function compileScanner(minimum: string, stage: string, payload: string, p
     '-DCMAKE_INSTALL_RPATH=@loader_path/../Frameworks',
     '-DENABLE_TESTS=OFF', '-DENABLE_MILTER=OFF', '-DENABLE_CLAMONACC=OFF',
     '-DENABLE_EXAMPLES=OFF', '-DENABLE_MAN_PAGES=OFF', '-DENABLE_JSON_SHARED=OFF',
-    `-DOPENSSL_ROOT_DIR=${prefix}`, '-DOPENSSL_USE_STATIC_LIBS=ON',
+    `-DOPENSSL_ROOT_DIR=${prefix}`, '-DOPENSSL_USE_STATIC_LIBS=OFF',
     `-DCMAKE_PREFIX_PATH=${prefix}`, `-DJSONC_LIBRARY=${join(nativeLibraries, 'libjson-c.a')}`,
     `-DPCRE2_LIBRARY=${join(nativeLibraries, 'libpcre2-8.a')}`,
     `-DPCRE2_LIBRARY_RELEASE=${join(nativeLibraries, 'libpcre2-8.a')}`,
   ], stage, env)
   // ClamAV loads archive support at runtime, so the helper targets do not build it.
-  run(['cmake', '--build', build, '--target', 'clamd', 'freshclam-bin', 'clamunrar_iface', '--parallel', '4'], stage, env)
+  run(['cmake', '--build', build, '--target', 'clamd', 'freshclam-bin', 'clamunrar_iface', '--parallel', jobs], stage, env)
 
   const helpers = join(payload, 'Helpers')
   const frameworks = join(payload, 'Frameworks')
   await Promise.all([helpers, frameworks].map(path => mkdir(path, { recursive: true })))
-  for (const directory of libraryFamilies) {
+  for (const directory of clamavLibraryFamilies) {
     const source = join(build, directory)
     const files = (await readdir(source)).filter(name => name.endsWith('.dylib'))
     for (const name of files) {
@@ -317,6 +347,13 @@ async function compileScanner(minimum: string, stage: string, payload: string, p
       if (!(await lstat(target)).isSymbolicLink())
         run(['/usr/bin/strip', '-x', target], stage)
     }
+  }
+  for (const name of (await readdir(nativeLibraries)).filter(file =>
+    opensslLibraryFamilies.some(family => file === `${family}.dylib` || (file.startsWith(`${family}.`) && /^\d+(\.\d+)*\.dylib$/.test(file.slice(family.length + 1)))))) {
+    const target = join(frameworks, name)
+    await cp(join(nativeLibraries, name), target, { verbatimSymlinks: true })
+    if (!(await lstat(target)).isSymbolicLink())
+      run(['/usr/bin/strip', '-x', target], stage)
   }
   for (const name of scannerCommands) {
     const target = join(helpers, name)
