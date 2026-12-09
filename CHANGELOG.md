@@ -1,5 +1,57 @@
 # Changelog
 
+[Compare changes](https://github.com/stacksjs/postline/compare/v0.2.0...v0.3.0)
+
+## ✨ Features
+
+- **desktop**: pin home-app v0.3.1 with minor-GC and socket fixes ([a89e69c](https://github.com/stacksjs/postline/commit/a89e69c)) _(by Chris)_
+- **desktop**: switch macOS DMG and add slim Windows and Linux home-app builders ([63976b4](https://github.com/stacksjs/postline/commit/63976b4)) _(by Chris)_
+- **desktop**: add slim home-app bundler and web asset staging ([9b2c8ac](https://github.com/stacksjs/postline/commit/9b2c8ac)) _(by Chris)_
+- **desktop**: add home-app keychain, workspace language, and scanner adapters ([bd9a168](https://github.com/stacksjs/postline/commit/bd9a168)) _(by Chris)_
+- **release**: stage and retain notarized Mac artifacts before feed publication (#297) ([0922064](https://github.com/stacksjs/postline/commit/0922064)) _(by Chris)_ ([#297](https://github.com/stacksjs/postline/issues/297))
+- **inbox**: import rendered X Chat threads from Mac browser session and verify independent Bluesky PDS link cards ([c37c62b](https://github.com/stacksjs/postline/commit/c37c62b)) _(by Chris)_ ([#121](https://github.com/stacksjs/postline/issues/121), [#132](https://github.com/stacksjs/postline/issues/132))
+
+## 🐛 Bug Fixes
+
+- **a11y**: restore keyboard focus directly to remove and attach buttons after removing composer images (#160) ([4ed3d73](https://github.com/stacksjs/postline/commit/4ed3d73)) _(by Chris)_ ([#160](https://github.com/stacksjs/postline/issues/160))
+- **composer**: keep hidden class on blog title input so rich-text editor waits for single blog mode ([36ea4b5](https://github.com/stacksjs/postline/commit/36ea4b5)) _(by Chris)_
+- **composer**: keep postRows independent of format toggle so x-for preserves textarea focus ([0a763b8](https://github.com/stacksjs/postline/commit/0a763b8)) _(by Chris)_
+- **composer**: keep attachment warnings outside deferred rows and trim composer HTML (#187) ([5b54927](https://github.com/stacksjs/postline/commit/5b54927)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **a11y**: reposition focused tooltips on scroll and disable dev debugbar in browser checks (#160) ([f85015a](https://github.com/stacksjs/postline/commit/f85015a)) _(by Chris)_ ([#160](https://github.com/stacksjs/postline/issues/160))
+- **a11y**: autofocus Close button in mobile More dialog header (#160) ([6752cd8](https://github.com/stacksjs/postline/commit/6752cd8)) _(by Chris)_ ([#160](https://github.com/stacksjs/postline/issues/160))
+- **ci**: expect timeline-blogs-sidebar alongside timeline-posts in populated Timeline check ([b11cd78](https://github.com/stacksjs/postline/commit/b11cd78)) _(by Chris)_
+- **a11y**: report aria-busy='false' on idle workspace action buttons (#160) ([5687634](https://github.com/stacksjs/postline/commit/5687634)) _(by Chris)_ ([#160](https://github.com/stacksjs/postline/issues/160))
+- **workspace**: avoid auto-retrying failed deferred fragments on redundant active mutations ([e693ce2](https://github.com/stacksjs/postline/commit/e693ce2)) _(by Chris)_
+- **a11y**: keep command palette header actions focusable while panel loads (#160) ([8d89c62](https://github.com/stacksjs/postline/commit/8d89c62)) _(by Chris)_ ([#160](https://github.com/stacksjs/postline/issues/160))
+- **ci**: sync sidebar collapse on late Craft bridge ready and update Queue hydration check ([963ffba](https://github.com/stacksjs/postline/commit/963ffba)) _(by Chris)_
+- **timeline**: harden feed/OPML parsing, localize FollowedBlog errors, and improve timeline a11y (#299, #160, #252) ([1188f92](https://github.com/stacksjs/postline/commit/1188f92)) _(by Chris)_ ([#299](https://github.com/stacksjs/postline/issues/299), [#160](https://github.com/stacksjs/postline/issues/160), [#252](https://github.com/stacksjs/postline/issues/252))
+- **ci**: align production CSS groups, tooltip aria-describedby, Craft 0.0.585 same-origin smoke, and marketing CSS bundle ([0a4b236](https://github.com/stacksjs/postline/commit/0a4b236)) _(by Chris)_
+- **desktop**: restore exact pinned OpenSSL 3.6.5 sha256 digest ([0cfafb2](https://github.com/stacksjs/postline/commit/0cfafb2)) _(by Chris)_
+- **deploy**: derive SSH public key for Hetzner production deploy ([fbfb300](https://github.com/stacksjs/postline/commit/fbfb300)) _(by Chris)_
+
+## ⚡ Performance Improvements
+
+- **workspace**: keep every app page under 30 KB HTML and sync tooltip aria-label (#187) ([1782205](https://github.com/stacksjs/postline/commit/1782205)) _(by Chris)_ ([#187](https://github.com/stacksjs/postline/issues/187))
+- **marketing**: reduce mobile homepage style/layout work and bundle marketing CSS ([478961d](https://github.com/stacksjs/postline/commit/478961d)) _(by Chris)_ ([#257](https://github.com/stacksjs/postline/issues/257), [#160](https://github.com/stacksjs/postline/issues/160))
+- **desktop**: shrink Mac app & DMG by >120 MB and speed up startup ([0eb0fdb](https://github.com/stacksjs/postline/commit/0eb0fdb)) _(by Chris)_
+
+## 📝 Documentation
+
+- update Mac install guide for notarized v0.2.0, X Chat import, and staged release resume (#227, #228, #121, #297) ([da4b4dc](https://github.com/stacksjs/postline/commit/da4b4dc)) _(by Chris)_ ([#227](https://github.com/stacksjs/postline/issues/227), [#228](https://github.com/stacksjs/postline/issues/228), [#121](https://github.com/stacksjs/postline/issues/121), [#297](https://github.com/stacksjs/postline/issues/297))
+
+## 💚 Continuous Integration
+
+- **release**: build slim macOS, Windows, and Linux bundles and attach via Pantry ([fe515a2](https://github.com/stacksjs/postline/commit/fe515a2)) _(by Chris)_
+
+## 🔧 Chores
+
+- **desktop**: ignore desktop build outputs and register internal web root env ([259c5f8](https://github.com/stacksjs/postline/commit/259c5f8)) _(by Chris)_
+- **deps**: adopt Stacks 0.75.800, STX 0.2.1020, Craft 0.0.585 and share workspace tooltip ([c23b753](https://github.com/stacksjs/postline/commit/c23b753)) _(by Chris)_ ([stacksjs/stacks#3537](https://github.com/stacksjs/stacks/issues/3537), [#135](https://github.com/stacksjs/postline/issues/135), [#187](https://github.com/stacksjs/postline/issues/187), [#160](https://github.com/stacksjs/postline/issues/160), [#61](https://github.com/stacksjs/postline/issues/61))
+
+## Contributors
+
+- _Chris_
+
 [Compare changes](https://github.com/stacksjs/postline/compare/v0.1.2...v0.2.0)
 
 ## ✨ Features
