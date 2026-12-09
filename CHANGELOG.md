@@ -1,5 +1,48 @@
 # Changelog
 
+[Compare changes](https://github.com/stacksjs/postline/compare/v0.3.0...v0.3.1)
+
+## 🐛 Bug Fixes
+
+- **release**: use pwd instead of GITHUB_WORKSPACE in feed worktree reuse ([2eb6587](https://github.com/stacksjs/postline/commit/2eb6587)) _(by Chris)_
+- **blog**: prevent untitled preview duplication and strip markdown ([7dab39c](https://github.com/stacksjs/postline/commit/7dab39c)) _(by glennmichael123)_
+- **composer**: align live preview panel and trim settings css ([028fcdc](https://github.com/stacksjs/postline/commit/028fcdc)) _(by glennmichael123)_
+- **ui**: preserve contrast when hovering selected controls ([e26b174](https://github.com/stacksjs/postline/commit/e26b174)) _(by glennmichael123)_
+- **ci**: wait for queue selection status hydration before clearing selection ([5817b88](https://github.com/stacksjs/postline/commit/5817b88)) _(by Chris)_
+- **ci**: allow cold deferred Channels fragment load in sharded browser flows ([aae397b](https://github.com/stacksjs/postline/commit/aae397b)) _(by Chris)_
+- **desktop**: ad-hoc sign temporary desktop-check copy for Developer ID builds ([9168074](https://github.com/stacksjs/postline/commit/9168074)) _(by Chris)_
+- **desktop**: invoke buddy CLI via bun on Windows and allow Windows resume in release ([e3dc7df](https://github.com/stacksjs/postline/commit/e3dc7df)) _(by Chris)_
+
+## ⚡ Performance Improvements
+
+- **desktop**: update @stacksjs/ts-cache to 0.1.11 with externalized dependencies ([fc6690b](https://github.com/stacksjs/postline/commit/fc6690b)) _(by Chris)_
+- **desktop**: enable Rust fat LTO, strip unwind tables, and disable UnRAR in macOS ClamAV scanner ([3aaa4fb](https://github.com/stacksjs/postline/commit/3aaa4fb)) _(by Chris)_
+- **desktop**: update bun-query-builder to 0.6.9 and pin macOS 13.0 home-app v0.3.3 digest ([4a7a316](https://github.com/stacksjs/postline/commit/4a7a316)) _(by Chris)_
+- **ci**: split browser flows shard, upgrade cache action to v6.1, and optimize release installs ([b395663](https://github.com/stacksjs/postline/commit/b395663)) _(by Chris)_
+- **desktop**: upgrade to slim home-app v0.3.3 and prune unused desktop adapters ([001fb3e](https://github.com/stacksjs/postline/commit/001fb3e)) _(by Chris)_
+- **ci**: shard browser checks into parallel views, flows, and README jobs ([5e03089](https://github.com/stacksjs/postline/commit/5e03089)) _(by Chris)_
+- **desktop**: upgrade slim home-app runtime to v0.3.2 ([7040660](https://github.com/stacksjs/postline/commit/7040660)) _(by Chris)_
+- **desktop**: adopt ts-images 0.2.39 codecs/resize subpaths and prune unused codecs ([31ea364](https://github.com/stacksjs/postline/commit/31ea364)) _(by Chris)_
+- **desktop**: trim unused OpenSSL 3.6 algorithms and scale CI Cargo jobs ([dc08364](https://github.com/stacksjs/postline/commit/dc08364)) _(by Chris)_
+- **ci**: parallelize Spanish browser checks, cache desktop runtimes, and clean up release workflow ([5c24310](https://github.com/stacksjs/postline/commit/5c24310)) _(by Chris)_
+- **desktop**: share built views, cache Craft runtimes, and use 7-Zip on Windows ([0bc28ac](https://github.com/stacksjs/postline/commit/0bc28ac)) _(by Chris)_
+- **desktop**: share OpenSSL libraries and strip Rust symbols in macOS ClamAV scanner ([dd40eb0](https://github.com/stacksjs/postline/commit/dd40eb0)) _(by Chris)_
+- **desktop**: deduplicate nested packages and prune unused modules from desktop bundle ([d152e02](https://github.com/stacksjs/postline/commit/d152e02)) _(by Chris)_
+- **stx**: adopt STX 0.2.1021 and enforce 60 KB runtime budget ([47acb8b](https://github.com/stacksjs/postline/commit/47acb8b)) _(by glennmichael123)_ ([#186](https://github.com/stacksjs/postline/issues/186), [#55](https://github.com/stacksjs/postline/issues/55), [#61](https://github.com/stacksjs/postline/issues/61))
+
+## ♻️ Code Refactoring
+
+- **desktop**: adopt home-app v0.3.4 and remove duplicated runtime shims ([15f4b87](https://github.com/stacksjs/postline/commit/15f4b87)) _(by Chris)_
+
+## 📝 Documentation
+
+- fix missing spaces around bold spans ([edb3270](https://github.com/stacksjs/postline/commit/edb3270)) _(by glennmichael123)_
+
+## Contributors
+
+- _Chris_
+- _glennmichael123_
+
 [Compare changes](https://github.com/stacksjs/postline/compare/v0.2.0...v0.3.0)
 
 ## ✨ Features
