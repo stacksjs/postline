@@ -214,7 +214,7 @@ jobs:
   desktop-windows:
     name: Build and retain the slim Windows x64 bundle
     needs: [ci]
-    if: ${{ !failure() && !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') }}
+    if: ${{ !failure() && !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') && inputs.desktop_run_id == '' }}
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:
@@ -303,7 +303,6 @@ jobs:
           set -euo pipefail
           out_dir="$(pwd)/storage/framework/desktop-windows"
           mkdir -p "$out_dir"
-          cp "$(pwd)/scripts/desktop-inputs.ts" "$(pwd)/scripts/build-desktop-windows.ts" "$RUNNER_TEMP/postline-release-win/scripts/"
           cd "$RUNNER_TEMP/postline-release-win"
           bun install --frozen-lockfile
           bun scripts/build-desktop-windows.ts
