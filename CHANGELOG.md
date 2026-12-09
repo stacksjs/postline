@@ -1,5 +1,16 @@
 # Changelog
 
+[Compare changes](https://github.com/stacksjs/postline/compare/v0.3.1...v0.3.2)
+
+## ⚡ Performance Improvements
+
+- **desktop**: replace ClamAV with slim multi-call zav v0.5.4 scanner ([2bb286a](https://github.com/stacksjs/postline/commit/2bb286a)) _(by Chris)_
+- **desktop**: update ts-rate-limiter and clarity and prune ts-qr-codes ([668bba4](https://github.com/stacksjs/postline/commit/668bba4)) _(by Chris)_
+
+## Contributors
+
+- _Chris_
+
 [Compare changes](https://github.com/stacksjs/postline/compare/v0.3.0...v0.3.1)
 
 ## 🐛 Bug Fixes
