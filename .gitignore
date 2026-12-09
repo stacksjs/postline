@@ -96,7 +96,9 @@ storage/framework/desktop-linux/
 # kill -9'd run) out of commits.
 .tmp-upgrade/
 .claude/scheduled_tasks.lock
+.agents/
 storage/app/postline-media/
+storage/app/20*/
 
 storage/framework/desktop/
 

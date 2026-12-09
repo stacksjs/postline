@@ -5,7 +5,7 @@ import * as path from 'node:path'
 import process from 'node:process'
 import { renderWebviewEntry } from '@stacksjs/desktop-build'
 
-export const HOME_APP_VERSION = '0.3.0'
+export const HOME_APP_VERSION = '0.3.1'
 export const HOME_APP_TAG = `home-app-v${HOME_APP_VERSION}`
 export const HOME_APP_REPO = 'home-lang/home'
 
@@ -23,17 +23,17 @@ export const HOME_APP_ASSETS: Record<HomeAppTarget, HomeAppAsset> = {
   'darwin-arm64': {
     filename: 'home-app-darwin-arm64',
     url: `${RELEASE_BASE}/home-app-darwin-arm64`,
-    sha256: '7b744abe0dbf0e44343b8ddcb497836c7dd1bedd36cd6dc57ec09108034dcbb5',
+    sha256: '0a229e50d375fbdada2feb9b411ba014bb26d745730bf58d2531e88e469c48dd',
   },
   'linux-x64': {
     filename: 'home-app-linux-x64',
     url: `${RELEASE_BASE}/home-app-linux-x64`,
-    sha256: 'c4a29017358664c795981f46a647d88b80ee2d4a4686818d438c39f6508df53f',
+    sha256: 'f4b03e632963e451af0d23adb9b074843fa9ad99da90bb9ce02d5bd5b0b12f6d',
   },
   'windows-x64': {
     filename: 'home-app-windows-x64.exe',
     url: `${RELEASE_BASE}/home-app-windows-x64.exe`,
-    sha256: 'e6cf69fa8692788f6f5231a97f32247eb2f899cd044df614e7fc999787625dbb',
+    sha256: 'a9e772a896813256cc6200713b32c7ab0c509b9c1be4f4b8c35d55b332001898',
   },
 }
 
