@@ -34,7 +34,7 @@ import {
   stageDesktopWebAssets,
 } from './home-app-bundle'
 
-const root = join(import.meta.dir, '..')
+const root = process.env.POSTLINE_DESKTOP_ROOT ? resolve(process.env.POSTLINE_DESKTOP_ROOT) : join(import.meta.dir, '..')
 const skipViews = process.argv.includes('--skip-views')
 const craftVersion = installedCraftVersion(root)
 if (!craftVersion) throw new Error('Install the locked Craft SDK before building Postline for Linux.')

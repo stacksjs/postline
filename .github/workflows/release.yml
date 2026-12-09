@@ -214,7 +214,7 @@ jobs:
   desktop-windows:
     name: Build and retain the slim Windows x64 bundle
     needs: [ci]
-    if: ${{ !failure() && !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') && inputs.desktop_run_id == '' }}
+    if: ${{ !failure() && !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') }}
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:
@@ -303,6 +303,7 @@ jobs:
           set -euo pipefail
           out_dir="$(pwd)/storage/framework/desktop-windows"
           mkdir -p "$out_dir"
+          cp "$(pwd)/scripts/desktop-inputs.ts" "$(pwd)/scripts/build-desktop-windows.ts" "$RUNNER_TEMP/postline-release-win/scripts/"
           cd "$RUNNER_TEMP/postline-release-win"
           bun install --frozen-lockfile
           bun scripts/build-desktop-windows.ts
@@ -558,10 +559,15 @@ jobs:
           FEED_VERSION: ${{ needs.feed.outputs.version }}
           FEED_REVISION: ${{ needs.feed.outputs.revision }}
           FEED_RUN: ${{ needs.feed.outputs.run }}
+          WIN_RESULT: ${{ needs.desktop-windows.result }}
         run: |
           set -euo pipefail
+          win_run="$FEED_RUN"
+          if [[ "$WIN_RESULT" == "success" ]]; then
+            win_run="$GITHUB_RUN_ID"
+          fi
           {
-            printf 'tag=%s\nversion=%s\nrevision=%s\nrun=%s\n' "$FEED_TAG" "$FEED_VERSION" "$FEED_REVISION" "$FEED_RUN"
+            printf 'tag=%s\nversion=%s\nrevision=%s\nrun=%s\nwindows_run=%s\n' "$FEED_TAG" "$FEED_VERSION" "$FEED_REVISION" "$FEED_RUN" "$win_run"
             printf 'dmg=storage/framework/desktop-dmg/Postline-%s-macos-arm64.dmg\n' "$FEED_VERSION"
             printf 'windows=storage/framework/desktop-windows/Postline-%s-windows-x64.zip\n' "$FEED_VERSION"
             printf 'linux=storage/framework/desktop-linux/Postline-%s-linux-x64.tar.gz\n' "$FEED_VERSION"
@@ -580,7 +586,7 @@ jobs:
         with:
           name: postline-desktop-windows-${{ steps.release.outputs.tag }}
           path: storage/framework/desktop-windows
-          run-id: ${{ steps.release.outputs.run }}
+          run-id: ${{ steps.release.outputs.windows_run }}
           github-token: ${{ github.token }}
 
       - name: Download the verified Linux release artifact

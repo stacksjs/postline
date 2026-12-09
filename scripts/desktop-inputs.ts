@@ -58,10 +58,22 @@ export async function collectPostlineDesktopInputs(
       throw new Error('app/Desktop/build-views.ts failed.')
   }
 
+  const runMigrationCommand = (command: readonly string[], env: Record<string, string | undefined>) => {
+    const executable = command[0]
+    const resolvedCommand = process.platform === 'win32' && (executable === './buddy' || executable === 'buddy')
+      ? [process.execPath, join(root, 'node_modules/@stacksjs/buddy/dist/cli.js'), ...command.slice(1)]
+      : [...command]
+    const result = Bun.spawnSync(resolvedCommand, { cwd: root, env, stdout: 'pipe', stderr: 'pipe' })
+    return {
+      exitCode: result.exitCode ?? 1,
+      output: `${result.stderr.toString()}${result.stdout.toString()}`,
+    }
+  }
+
   const [appFiles, clientScripts, migrationFiles] = await Promise.all([
     config.agent.appRoutes ? appBundleFiles(root, agentEntry ? [agentEntry] : []) : Promise.resolve(undefined),
     appClientScripts(root, join(workDir, 'client-scripts')),
-    config.agent.database ? appMigrationFiles(root) : Promise.resolve(undefined),
+    config.agent.database ? appMigrationFiles(root, runMigrationCommand) : Promise.resolve(undefined),
   ])
 
   const configFiles = config.agent.config ? appConfigFiles(root) : undefined

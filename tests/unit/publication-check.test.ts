@@ -340,7 +340,7 @@ describe('the release gate (#234)', () => {
     const { steps } = publication
     expect(publication.needs).toEqual(['desktop', 'desktop-windows', 'desktop-linux', 'feed'])
     expect(workflow.jobs['desktop-windows']['runs-on']).toBe('windows-latest')
-    expect(workflow.jobs['desktop-windows'].steps.find(step => step.name === 'Build and verify the slim Windows bundle')?.run).toContain('bun scripts/build-desktop-windows.ts')
+    expect(workflow.jobs['desktop-windows'].steps.find(step => step.name === 'Build and verify the slim Windows bundle')?.run).toContain('build-desktop-windows.ts')
     expect(workflow.jobs['desktop-windows'].steps.find(step => step.name === 'Preserve the verified Windows release artifact')?.with?.name).toBe('postline-desktop-windows-${{ steps.version.outputs.tag }}')
     expect(workflow.jobs['desktop-linux']['runs-on']).toBe('ubuntu-24.04')
     expect(workflow.jobs['desktop-linux'].steps.find(step => step.name === 'Build and verify the slim Linux bundle')?.run).toContain('bun scripts/build-desktop-linux.ts')
@@ -358,7 +358,7 @@ describe('the release gate (#234)', () => {
     expect(steps[download]?.with?.name).toBe('postline-desktop-${{ steps.release.outputs.tag }}')
     expect(steps[download]?.with?.['run-id']).toBe('${{ steps.release.outputs.run }}')
     expect(steps[downloadWindows]?.with?.name).toBe('postline-desktop-windows-${{ steps.release.outputs.tag }}')
-    expect(steps[downloadWindows]?.with?.['run-id']).toBe('${{ steps.release.outputs.run }}')
+    expect(steps[downloadWindows]?.with?.['run-id']).toBe('${{ steps.release.outputs.windows_run }}')
     expect(steps[downloadLinux]?.with?.name).toBe('postline-desktop-linux-${{ steps.release.outputs.tag }}')
     expect(steps[downloadLinux]?.with?.['run-id']).toBe('${{ steps.release.outputs.run }}')
     expect(verify).toBeGreaterThan(download)
