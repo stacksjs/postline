@@ -23,12 +23,12 @@ export const HOME_APP_ASSETS: Record<HomeAppTarget, HomeAppAsset> = {
   'darwin-arm64': {
     filename: 'home-app-darwin-arm64',
     url: `${RELEASE_BASE}/home-app-darwin-arm64`,
-    sha256: '997164cb9cb9894865937f3b6783cc4a006562f3e77de81361c5b09369d8c2ae',
+    sha256: '7b744abe0dbf0e44343b8ddcb497836c7dd1bedd36cd6dc57ec09108034dcbb5',
   },
   'linux-x64': {
     filename: 'home-app-linux-x64',
     url: `${RELEASE_BASE}/home-app-linux-x64`,
-    sha256: '73dcf446f19c960cc20d948c2d415e701e95ddb06053992b0b72794ce1ccca8a',
+    sha256: 'c4a29017358664c795981f46a647d88b80ee2d4a4686818d438c39f6508df53f',
   },
   'windows-x64': {
     filename: 'home-app-windows-x64.exe',
@@ -40,14 +40,14 @@ export const HOME_APP_ASSETS: Record<HomeAppTarget, HomeAppAsset> = {
 const HOME_APP_TRAILER_MAGIC = Buffer.from('HOMEAPP1', 'ascii')
 const TRAILER_SIZE = 20 // [u64 len][u32 crc32][8-byte magic]
 
-const HOME_APP_BUILTIN_FILTER = /^(?:node:|bun:|fs$|fs\/promises$|path$|os$|process$|crypto$|child_process$|events$|url$|util$|stream$|stream\/consumers$|zlib$|tty$|readline$|buffer$|http$|https$|net$|tls$|dns$|assert$|querystring$|string_decoder$|timers$|timers\/promises$|async_hooks$|module$|perf_hooks$|worker_threads$|diagnostics_channel$|v8$|vm$|inspector$)/
+const HOME_APP_BUILTIN_FILTER = /^(?:node:|bun$|bun:|fs$|fs\/promises$|path$|path\/posix$|path\/win32$|os$|process$|crypto$|child_process$|events$|url$|util$|util\/types$|stream$|stream\/consumers$|stream\/promises$|zlib$|tty$|readline$|buffer$|http$|https$|http2$|net$|tls$|dns$|dns\/promises$|dgram$|cluster$|assert$|assert\/strict$|querystring$|string_decoder$|timers$|timers\/promises$|async_hooks$|module$|perf_hooks$|worker_threads$|diagnostics_channel$|v8$|vm$|inspector$|punycode$|constants$)/
 
 /**
  * Heavy server/cloud/payment/template-compiler packages that are transitively
  * referenced by Stacks framework barrels but never executed by the local
  * Postline desktop workspace (which serves prerendered views and SQLite data).
  */
-const HOME_APP_PRUNED_PACKAGE_FILTER = /^(?:@stacksjs\/stx(?:\/.*)?|@stacksjs\/ts-cloud(?:\/.*)?|stripe(?:\/.*)?|@stacksjs\/payments(?:\/.*)?|localtunnels(?:\/.*)?|ts-videos(?:\/.*)?)$/
+const HOME_APP_PRUNED_PACKAGE_FILTER = /^(?:@stacksjs\/stx(?:\/.*)?|@stacksjs\/ts-cloud(?:\/.*)?|@stacksjs\/ts-validation(?:\/.*)?|stripe(?:\/.*)?|@stacksjs\/payments(?:\/.*)?|localtunnels(?:\/.*)?|ts-videos(?:\/.*)?)$/
 
 const PRUNED_MODULE_SHIM = [
   'const noop = () => {};',
@@ -69,6 +69,13 @@ const PRUNED_MODULE_SHIM = [
 ].join('\n')
 
 export const HOME_APP_SHIMS: Record<string, string> = {
+  'bun': 'const b = globalThis.Bun || {}; module.exports = { ...b, default: b, RedisClient: class { constructor() { throw new Error("RedisClient not supported in desktop runtime"); } } };',
+  'node:http2': 'module.exports = { constants: {}, connect: () => { throw new Error("http2 not supported"); }, createServer: () => { throw new Error("http2 not supported"); } };',
+  'http2': 'module.exports = { constants: {}, connect: () => { throw new Error("http2 not supported"); }, createServer: () => { throw new Error("http2 not supported"); } };',
+  'node:dgram': 'module.exports = { createSocket: () => { throw new Error("dgram not supported"); } };',
+  'dgram': 'module.exports = { createSocket: () => { throw new Error("dgram not supported"); } };',
+  'node:cluster': 'module.exports = { isPrimary: true, isMaster: true, isWorker: false, workers: {} };',
+  'cluster': 'module.exports = { isPrimary: true, isMaster: true, isWorker: false, workers: {} };',
   'node:buffer': 'module.exports = { Buffer: globalThis.Buffer, default: { Buffer: globalThis.Buffer } };',
   'buffer': 'module.exports = { Buffer: globalThis.Buffer, default: { Buffer: globalThis.Buffer } };',
   'node:tty': 'module.exports = { isatty: () => false, ReadStream: class {}, WriteStream: class {} };',
@@ -77,6 +84,38 @@ export const HOME_APP_SHIMS: Record<string, string> = {
   'readline': 'const rl = { createInterface: () => ({ question: (_q, cb) => cb && cb(""), close() {}, on() { return this; }, once() { return this; } }), emitKeypressEvents() {}, cursorTo() {}, clearLine() {}, moveCursor() {}, clearScreenDown() {} }; module.exports = { ...rl, default: rl };',
   'node:stream': 'const { EventEmitter } = globalThis.__zigjs_require("node:events"); class Stream extends EventEmitter {} module.exports = { Stream, Readable: Stream, Writable: Stream, Duplex: Stream, Transform: Stream, PassThrough: Stream, default: Stream };',
   'stream': 'const { EventEmitter } = globalThis.__zigjs_require("node:events"); class Stream extends EventEmitter {} module.exports = { Stream, Readable: Stream, Writable: Stream, Duplex: Stream, Transform: Stream, PassThrough: Stream, default: Stream };',
+  'node:stream/promises': 'module.exports = { finished: async () => {}, pipeline: async () => {} };',
+  'stream/promises': 'module.exports = { finished: async () => {}, pipeline: async () => {} };',
+  'node:dns': [
+    'const { isIP } = globalThis.__zigjs_require("node:net");',
+    'async function lookup(host, opts) {',
+    '  const all = Boolean(opts && typeof opts === "object" && opts.all);',
+    '  const clean = String(host || "").replace(/^\\[|\\]$/g, "");',
+    '  const ipVer = isIP(clean);',
+    '  if (ipVer) return all ? [{ address: clean, family: ipVer }] : { address: clean, family: ipVer };',
+    '  if (clean.toLowerCase() === "localhost") return all ? [{ address: "127.0.0.1", family: 4 }, { address: "::1", family: 6 }] : { address: "127.0.0.1", family: 4 };',
+    '  const records = [];',
+    '  const seen = new Set();',
+    '  const push = (addr) => { const a = String(addr || "").trim(); const f = isIP(a); if (f && !seen.has(a)) { seen.add(a); records.push({ address: a, family: f }); } };',
+    '  if (process.platform === "darwin") {',
+    '    const r = Bun.spawnSync(["/usr/bin/dscacheutil", "-q", "host", "-a", "name", clean], { stdout: "pipe", stderr: "pipe" });',
+    '    if (r.exitCode === 0) for (const line of r.stdout.toString().split("\\n")) { const m = /^ipv?[46]?_address:\\s*(\\S+)/.exec(line.trim()); if (m) push(m[1]); }',
+    '  } else if (process.platform === "win32") {',
+    '    const r = Bun.spawnSync(["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", "[System.Net.Dns]::GetHostAddresses($env:POSTLINE_DNS_HOST) | ForEach-Object { $_.IPAddressToString }"], { stdout: "pipe", stderr: "pipe", env: { ...process.env, POSTLINE_DNS_HOST: clean } });',
+    '    if (r.exitCode === 0) for (const line of r.stdout.toString().split(/\\r?\\n/)) push(line);',
+    '  } else {',
+    '    const r = Bun.spawnSync(["getent", "ahosts", clean], { stdout: "pipe", stderr: "pipe" });',
+    '    if (r.exitCode === 0) for (const line of r.stdout.toString().split("\\n")) push(line.trim().split(/\\s+/)[0]);',
+    '  }',
+    '  if (!records.length) { const e = new Error("getaddrinfo ENOTFOUND " + clean); e.code = "ENOTFOUND"; throw e; }',
+    '  return all ? records : records[0];',
+    '}',
+    'const promises = { lookup, resolve4: async (h) => (await lookup(h, { all: true })).filter(r => r.family === 4).map(r => r.address), resolve6: async (h) => (await lookup(h, { all: true })).filter(r => r.family === 6).map(r => r.address) };',
+    'module.exports = { lookup: (h, o, cb) => { const fn = typeof o === "function" ? o : cb; const opt = typeof o === "function" ? {} : o; lookup(h, opt).then(r => Array.isArray(r) ? fn(null, r) : fn(null, r.address, r.family), err => fn(err)); }, promises, default: { lookup, promises } };',
+  ].join('\n'),
+  'dns': 'module.exports = require("node:dns");',
+  'node:dns/promises': 'module.exports = require("node:dns").promises;',
+  'dns/promises': 'module.exports = require("node:dns").promises;',
   'node:perf_hooks': 'const p = globalThis.performance || { now: () => Date.now() }; module.exports = { performance: p, default: { performance: p } };',
   'perf_hooks': 'const p = globalThis.performance || { now: () => Date.now() }; module.exports = { performance: p, default: { performance: p } };',
   'node:worker_threads': 'module.exports = { isMainThread: true, parentPort: null, workerData: null, threadId: 0, Worker: class { constructor() { throw new Error("worker_threads not supported"); } } };',

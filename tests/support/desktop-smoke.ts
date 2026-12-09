@@ -9,6 +9,8 @@ import process from 'node:process'
 import { desktopAppPaths, runWebviewApp as launch } from '@stacksjs/desktop-build'
 import { defaultWorkspaceKeychain, WORKSPACE_KEY_ID_FILE, WORKSPACE_KEY_SERVICE } from '../../app/Desktop/keychain'
 
+const HTML_TAG_RE = /<[^/!][^>"']*(?:"[^"]*"[^>"']*|'[^']*'[^>"']*)*>/g
+
 function findFragmentPath(html: string, selector: string): string | null {
   if (typeof HTMLRewriter !== 'undefined') {
     let path: string | null = null
@@ -30,7 +32,7 @@ function findFragmentPath(html: string, selector: string): string | null {
   const getFrag = (tag: string): string | null => /\bdata-stx-fragment="([^"]+)"/.exec(tag)?.[1] ?? null
   if (parts.length === 1) {
     const pat = attrPattern(first)
-    for (const m of html.matchAll(/<[^/!][^>]*>/g)) {
+    for (const m of html.matchAll(HTML_TAG_RE)) {
       if (pat.test(m[0])) {
         const frag = getFrag(m[0])
         if (frag) return frag
@@ -39,10 +41,13 @@ function findFragmentPath(html: string, selector: string): string | null {
     return null
   }
   const parentPat = attrPattern(first)
-  const parentMatch = new RegExp(`<([a-zA-Z][\\w-]*)\\b[^>]*${parentPat.source}[^>]*>`).exec(html)
-  if (!parentMatch) return null
-  const slice = html.slice(parentMatch.index + parentMatch[0].length)
-  return getFrag(slice)
+  for (const m of html.matchAll(HTML_TAG_RE)) {
+    if (parentPat.test(m[0])) {
+      const slice = html.slice((m.index ?? 0) + m[0].length)
+      return getFrag(slice)
+    }
+  }
+  return null
 }
 
 function countDisabledHistoryButtons(html: string): number {
@@ -55,9 +60,10 @@ function countDisabledHistoryButtons(html: string): number {
     return count
   }
   let count = 0
-  for (const m of html.matchAll(/<button\b[^>]*>/g)) {
+  for (const m of html.matchAll(HTML_TAG_RE)) {
     const tag = m[0]
-    if (/\bdisabled(?:\s*=|[\s>/])/.test(tag) && (/\bdata-workspace-back\b/.test(tag) || /\bdata-workspace-forward\b/.test(tag)))
+    if (!/^<button\b/i.test(tag)) continue
+    if (/(?:^|\s)disabled(?:\s*=|[\s>/])/.test(tag) && (/\bdata-workspace-back\b/.test(tag) || /\bdata-workspace-forward\b/.test(tag)))
       count++
   }
   return count
