@@ -47,7 +47,7 @@ const HOME_APP_BUILTIN_FILTER = /^(?:node:|bun$|bun:|fs$|fs\/promises$|path$|pat
  * referenced by Stacks framework barrels but never executed by the local
  * Postline desktop workspace (which serves prerendered views and SQLite data).
  */
-const HOME_APP_PRUNED_PACKAGE_FILTER = /^(?:@stacksjs\/stx(?:\/.*)?|@stacksjs\/ts-cloud(?:\/.*)?|@stacksjs\/ts-validation(?:\/.*)?|@stacksjs\/ts-faker(?:\/.*)?|dynamodb-tooling(?:\/.*)?|@stacksjs\/search-engine(?:\/.*)?|@stacksjs\/notifications(?:\/.*)?|@stacksjs\/realtime(?:\/.*)?|stripe(?:\/.*)?|@stacksjs\/payments(?:\/.*)?|localtunnels(?:\/.*)?|ts-videos(?:\/.*)?|ts-syntax-highlighter(?:\/.*)?|@stacksjs\/bun-queue(?:\/.*)?|@stacksjs\/clapp(?:\/.*)?|@stacksjs\/mail(?:\/.*)?|@stacksjs\/debugbar(?:\/.*)?|@stacksjs\/ts-avif(?:\/.*)?|@stacksjs\/ts-heic(?:\/.*)?|@stacksjs\/ts-bmp(?:\/.*)?|@stacksjs\/ts-svg(?:\/.*)?)$/
+const HOME_APP_PRUNED_PACKAGE_FILTER = /^(?:@stacksjs\/stx(?:\/.*)?|@stacksjs\/ts-cloud(?:\/.*)?|@stacksjs\/ts-validation(?:\/.*)?|@stacksjs\/ts-faker(?:\/.*)?|dynamodb-tooling(?:\/.*)?|@stacksjs\/search-engine(?:\/.*)?|@stacksjs\/notifications(?:\/.*)?|@stacksjs\/realtime(?:\/.*)?|stripe(?:\/.*)?|@stacksjs\/payments(?:\/.*)?|localtunnels(?:\/.*)?|ts-videos(?:\/.*)?|ts-syntax-highlighter(?:\/.*)?|@stacksjs\/bun-queue(?:\/.*)?|@stacksjs\/clapp(?:\/.*)?|@stacksjs\/mail(?:\/.*)?|@stacksjs\/debugbar(?:\/.*)?|@stacksjs\/ts-avif(?:\/.*)?|@stacksjs\/ts-heic(?:\/.*)?|@stacksjs\/ts-bmp(?:\/.*)?|@stacksjs\/ts-svg(?:\/.*)?|ts-qr-codes(?:\/.*)?)$/
 
 /**
  * Relative imports inside `@stacksjs/storage` pointing to remote/cloud adapters
