@@ -1,5 +1,7 @@
 import type { WebviewAgentModule } from '@stacksjs/desktop-build'
 import type { Schedule } from './schedule'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import process from 'node:process'
 import { channelsPath } from '../Support/settings-paths'
 import { startWorkspaceScanner, stopWorkspaceScanner } from './malware-scanner'
@@ -8,6 +10,29 @@ import { finishWorkspacePreparation } from './Prepare'
 let schedule: Schedule | undefined
 let backgroundBoot: Promise<void> | undefined
 let stopping = false
+let webScriptFiles: Record<string, string> | null = null
+
+function resolveDesktopScriptFile(pathname: string): string | null {
+  const webRoot = process.env.POSTLINE_WEB_ROOT
+  if (!webRoot || !pathname.startsWith('/assets/scripts/')) return null
+  if (!webScriptFiles) {
+    const manifestPath = join(webRoot, 'web-manifest.json')
+    if (!existsSync(manifestPath)) return null
+    try {
+      const raw = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, string>
+      webScriptFiles = {}
+      for (const [urlPath, relPath] of Object.entries(raw)) {
+        if (urlPath.startsWith('/assets/scripts/'))
+          webScriptFiles[urlPath] = join(webRoot, ...String(relPath).split('/'))
+      }
+    }
+    catch {
+      return null
+    }
+  }
+  const file = webScriptFiles[pathname]
+  return file && existsSync(file) ? file : null
+}
 
 export default {
   async start() {
@@ -70,6 +95,17 @@ export default {
       return Response.redirect(new URL('/composer', request.url).toString(), 302)
     if (pathname === '/accounts' || pathname === '/accounts/')
       return new Response(null, { status: 302, headers: { Location: channelsPath(searchParams), 'Cache-Control': 'no-store' } })
+    if (request.method === 'GET' && pathname.startsWith('/assets/scripts/')) {
+      const scriptFile = resolveDesktopScriptFile(pathname)
+      if (scriptFile) {
+        return new Response(Bun.file(scriptFile), {
+          headers: {
+            'Content-Type': 'text/javascript; charset=utf-8',
+            'Cache-Control': 'no-store',
+          },
+        })
+      }
+    }
   },
 
   async beforeInstall() {

@@ -80,7 +80,7 @@
     "stacks": "^0.75.814",
     "ts-backups": "https://github.com/stacksjs/ts-backups/releases/download/v0.1.6/ts-backups-0.1.6.tgz",
     "ts-images": "^0.2.39",
-    "ts-medium-editor": "0.2.4"
+    "ts-medium-editor": "0.2.5"
   },
   "devDependencies": {
     "@iconify-json/hugeicons": "^1.2.36",

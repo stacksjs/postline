@@ -547,8 +547,8 @@ a.ws-c-conn:hover { background: var(--raised); }
 .ws-c-body { min-height: 9rem; font-size: 1.25rem; line-height: 1.625; resize: none; }
 .ws-c-post { gap: 0.5rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
 .ws-c-post:last-child { padding-bottom: 0; border-bottom: 0; }
-[data-provider-toggle][data-selected="true"], .ws-c-seg[aria-pressed="true"], .medium-editor-toolbar .medium-editor-button-active { color: var(--on-accent); background: var(--accent); }
-[data-provider-toggle][data-selected="true"]:not([disabled]):hover, .workspace-toolbar-secondary[aria-pressed="true"]:hover, .ws-c-seg[aria-pressed="true"]:hover, .medium-editor-toolbar .medium-editor-button-active:hover { color: var(--on-accent); background: var(--accent-hover); }
+[data-provider-toggle][data-selected="true"], .ws-c-seg[aria-pressed="true"], .medium-editor-toolbar .medium-editor-action.medium-editor-button-active { color: var(--on-accent); background: var(--accent); }
+[data-provider-toggle][data-selected="true"]:not([disabled]):hover, .workspace-toolbar-secondary[aria-pressed="true"]:hover, .ws-c-seg[aria-pressed="true"]:hover, .medium-editor-toolbar .medium-editor-action.medium-editor-button-active:hover { color: var(--on-accent); background: var(--accent-hover); }
 .ws-c-foot { display: flex; flex-direction: column; gap: 0.75rem; align-items: stretch; justify-content: space-between; padding: 0.75rem; border-top: 1px solid var(--line); }
 @media (min-width: 640px) { .ws-c-foot { flex-direction: row; align-items: center; } }
 .ws-c-pub { min-height: 2.25rem; border-radius: 10px 0 0 10px !important; box-shadow: none !important; }

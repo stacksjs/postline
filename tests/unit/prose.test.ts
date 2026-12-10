@@ -60,6 +60,13 @@ describe('Markdown blocks in a published post and its preview', () => {
     expect(rule('.medium-editor-placeholder::after')).toMatch(/content:\s*attr\(data-placeholder\)/)
   })
 
+  test('active toolbar buttons outrank the base transparent button rule so B and I visibly light up', () => {
+    expect(rule('.medium-editor-toolbar .medium-editor-action')).toMatch(/background:\s*transparent/)
+    expect(rule('.medium-editor-toolbar .medium-editor-action.medium-editor-button-active')).toMatch(/background:\s*var\(--accent\)/)
+    expect(rule('.medium-editor-toolbar .medium-editor-action.medium-editor-button-active')).toMatch(/color:\s*var\(--on-accent\)/)
+    expect(rule('.medium-editor-toolbar .medium-editor-action.medium-editor-button-active:hover')).toMatch(/background:\s*var\(--accent-hover\)/)
+  })
+
   test('colours come from tokens, so dark mode follows', () => {
     const prose = [...sheet.matchAll(/\.prose[^{]*\{([^}]*)\}/g)].map(match => match[1]).join(';')
     expect(prose).not.toMatch(/#[\da-f]{3,8}\b|rgb\(/i)

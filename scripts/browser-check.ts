@@ -1692,19 +1692,49 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
     fail('composer', 'Blog editor', 'Cmd+U added an underline, which Markdown cannot keep')
   await evaluate(cdp, `${rich}.replaceChildren(); ${rich}.dispatchEvent(new Event('input', { bubbles: true }))`)
   await clickToolbar('bold')
-  await waitUntil('Bold toggles on in an empty Blog editor', () => evaluate<boolean>(cdp, `
-    document.querySelector('[data-richtext-toolbar] [data-action="bold"]')?.getAttribute('aria-pressed') === 'true'`), 5_000)
+  await waitUntil('Bold toggles on and lights up visibly in an empty Blog editor', () => evaluate<boolean>(cdp, `(() => {
+    const btn = document.querySelector('[data-richtext-toolbar] [data-action="bold"]')
+    return btn?.getAttribute('aria-pressed') === 'true' && getComputedStyle(btn).backgroundColor !== 'rgba(0, 0, 0, 0)'
+  })()`), 5_000)
   await cdp.send('Input.insertText', { text: 'bold ' })
   await clickToolbar('bold')
-  await waitUntil('Bold toggles off at a trailing blank space', () => evaluate<boolean>(cdp, `
-    document.querySelector('[data-richtext-toolbar] [data-action="bold"]')?.getAttribute('aria-pressed') === 'false'`), 5_000)
+  await waitUntil('Bold toggles off at a trailing blank space', () => evaluate<boolean>(cdp, `(() => {
+    const btn = document.querySelector('[data-richtext-toolbar] [data-action="bold"]')
+    return btn?.getAttribute('aria-pressed') === 'false' && getComputedStyle(btn).backgroundColor === 'rgba(0, 0, 0, 0)'
+  })()`), 5_000)
   await clickToolbar('italic')
-  await waitUntil('Italic toggles on at a trailing blank space', () => evaluate<boolean>(cdp, `
-    document.querySelector('[data-richtext-toolbar] [data-action="italic"]')?.getAttribute('aria-pressed') === 'true'`), 5_000)
+  await waitUntil('Italic toggles on and lights up visibly at a trailing blank space', () => evaluate<boolean>(cdp, `(() => {
+    const btn = document.querySelector('[data-richtext-toolbar] [data-action="italic"]')
+    return btn?.getAttribute('aria-pressed') === 'true' && getComputedStyle(btn).backgroundColor !== 'rgba(0, 0, 0, 0)'
+  })()`), 5_000)
   await cdp.send('Input.insertText', { text: 'italic' })
   await waitUntil('Mid-line inline toggles produce valid Markdown emphasis', () => evaluate<boolean>(cdp, `
     ${blogText}.value === '**bold** _italic_'`), 5_000)
   await clickToolbar('italic')
+  // security-ignore: code/inner-html Static fixture verifying Google Docs uniform vs mixed selection active states.
+  await evaluate(cdp, `(() => {
+    ${rich}.innerHTML = '<p><strong><em>sdasdsadsada</em></strong></p><p><strong>bold</strong> plain</p>'
+    ${rich}.dispatchEvent(new Event('input', { bubbles: true }))
+    const range = new Range()
+    range.selectNodeContents(${rich}.children[0])
+    getSelection().removeAllRanges()
+    getSelection().addRange(range)
+  })()`)
+  await waitUntil('Highlighting bold+italic text visibly lights up both B and I buttons', () => evaluate<boolean>(cdp, `(() => {
+    const b = document.querySelector('[data-richtext-toolbar] [data-action="bold"]')
+    const i = document.querySelector('[data-richtext-toolbar] [data-action="italic"]')
+    return b?.getAttribute('aria-pressed') === 'true'
+      && i?.getAttribute('aria-pressed') === 'true'
+      && getComputedStyle(b).backgroundColor !== 'rgba(0, 0, 0, 0)'
+      && getComputedStyle(i).backgroundColor !== 'rgba(0, 0, 0, 0)'
+  })()`), 5_000)
+  await selectBlock(1)
+  await waitUntil('Highlighting mixed bold+plain text leaves B off like Google Docs', () => evaluate<boolean>(cdp, `
+    document.querySelector('[data-richtext-toolbar] [data-action="bold"]')?.getAttribute('aria-pressed') === 'false'`), 5_000)
+  await clickToolbar('bold')
+  await waitUntil('Clicking B on mixed bold+plain selection bolds the whole selection and lights up B', () => evaluate<boolean>(cdp, `
+    document.querySelector('[data-richtext-toolbar] [data-action="bold"]')?.getAttribute('aria-pressed') === 'true'
+      && ${blogText}.value.endsWith('**bold plain**')`), 5_000)
   await evaluate(cdp, `${rich}.replaceChildren(); ${rich}.dispatchEvent(new Event('input', { bubbles: true })); ${format}.focus()`)
   await waitUntil('The Blog editor is empty again', () => evaluate<boolean>(cdp, `${blogText}.value === '' && document.activeElement === ${format}`), 5_000)
   await pressKey(cdp, 'Enter', 13)
