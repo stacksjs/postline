@@ -1,19 +1,22 @@
 import { hiddenModelColumns } from '../../../../resources/functions/dashboard/model-columns'
 import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
+import { getDatabaseDialect } from '@stacksjs/database/runtime'
 import { anonymizedRows, personalColumns } from '@stacksjs/orm'
 import { response as routerResponse } from '@stacksjs/router'
 import { safeGet } from '../../../../resources/functions/dashboard/data'
 import { resolveDashboardModel } from '../../../../resources/functions/dashboard/model-access'
+import { containsPattern } from '../Content/content-list'
 import { dashboardOperationalError } from '../dashboard-response'
 import { type ModelCustomAction, modelActionApplies, modelActions, publicModelAction } from './model-actions'
 import { applyModelFilters, type ModelFilter, type ModelFilterValue, modelFilters, modelSortableColumns, parseFilters, withStoredChoices } from './model-filters'
 import { modelFormFields, reachableRelations } from './model-forms'
 import { isUnmigratedTable } from './model-migration'
 import { recordNames } from './model-options'
+import { addSecondFactorColumn, hasSecondFactorColumn, SECOND_FACTOR_COLUMN, SECOND_FACTOR_DISPLAY, SECOND_FACTOR_LABEL } from './model-second-factor'
 import { modelSwitchColumns, modelSwitchFields } from './model-switches'
 import type { ModelFieldDisplay } from './model-fields'
-import { humanizeIdentifier, isErasureSubject, isValidModelSlug, type ModelCreateField, type ModelWriteCapabilities, modelColumnDisplay, modelColumnLabel, modelFieldProblems, modelListColumns, modelSchemaColumns, modelWritableColumns, modelWriteCapabilities, slugToPascal } from './model-write'
+import { humanizeIdentifier, isErasureSubject, isValidModelSlug, type ModelCreateField, type ModelWriteCapabilities, modelColumnDisplay, modelColumnLabel, modelFieldProblems, modelListColumns, modelRowKey, modelSchemaColumns, modelWritableColumns, modelWriteCapabilities, parseRowKey, slugToPascal } from './model-write'
 
 /** Models already told, this process, that `dashboard.columns` names a column they lack. */
 const warnedColumns = new Set<string>()
@@ -138,10 +141,30 @@ function inferType(values: unknown[]): ColumnMeta['type'] {
   return 'text'
 }
 
-function typeForColumn(column: string, values: unknown[]): ColumnMeta['type'] {
-  if (column === 'id' || column.endsWith('_id')) return 'number'
+function isStringKeyedColumn(column: string, Model?: any): boolean {
+  if (!Model)
+    return false
+  if (column === modelRowKey(Model) && Model.autoIncrement === false)
+    return true
+  for (const [name, rawDef] of Object.entries((Model?.attributes ?? {}) as Record<string, any>)) {
+    const col = name.replace(/([a-z\d])([A-Z])/g, '$1_$2').toLowerCase()
+    if (col !== column)
+      continue
+    const ruleName = String(rawDef?.validation?.rule?.name ?? rawDef?.type ?? '').toLowerCase()
+    if (SEARCHABLE_RULE_NAMES.has(ruleName) || typeof rawDef?.default === 'string')
+      return true
+  }
+  return false
+}
+
+/** What a column holds, for its alignment, its words and its filter: by its name first, then by what is stored. */
+export function typeForColumn(column: string, values: unknown[], Model?: any): ColumnMeta['type'] {
+  if (column === 'id' || column.endsWith('_id'))
+    return isStringKeyedColumn(column, Model) ? 'text' : 'number'
   if (column.endsWith('_at') || column.endsWith('_date')) return 'date'
-  if (column.startsWith('is_') || column.startsWith('has_')) return 'boolean'
+  // A yes-or-no by its name, whatever the database answers: SQLite and MySQL
+  // store `two_factor_enabled` as 0 or 1, which would read as a count.
+  if (column.startsWith('is_') || column.startsWith('has_') || column.endsWith('_enabled')) return 'boolean'
   return inferType(values)
 }
 
@@ -154,10 +177,30 @@ function typeForColumn(column: string, values: unknown[]): ColumnMeta['type'] {
  * search failed with `operator does not exist: bigint ~~ unknown` on any
  * table with a row in it: `/models/team?q=PrimeSoft` answered 503.
  */
-export function searchColumnsFor(columns: Iterable<string>, sample: unknown): string[] {
+const SEARCHABLE_RULE_NAMES = new Set(['string', 'email', 'url', 'enum', 'uuid', 'text'])
+
+function modelTextColumns(Model: any): Set<string> {
+  const result = new Set<string>()
+  for (const [name, rawDef] of Object.entries((Model?.attributes ?? {}) as Record<string, any>)) {
+    const column = name.replace(/([a-z\d])([A-Z])/g, '$1_$2').toLowerCase()
+    const ruleName = String(rawDef?.validation?.rule?.name ?? rawDef?.type ?? '').toLowerCase()
+    const isStringDefault = typeof rawDef?.default === 'string'
+    const isTextRule = SEARCHABLE_RULE_NAMES.has(ruleName)
+    if ((isTextRule || isStringDefault) && typeForColumn(column, ['sample'], Model) === 'text')
+      result.add(column)
+  }
+  return result
+}
+
+export function searchColumnsFor(columns: Iterable<string>, sample: unknown, Model?: any): string[] {
+  const schemaText = Model ? modelTextColumns(Model) : null
   return [...columns].filter((column) => {
     const value = safeGet(sample, column, null)
-    return typeof value === 'string' && typeForColumn(column, [value]) === 'text'
+    if (typeof value === 'string')
+      return typeForColumn(column, [value], Model) === 'text'
+    if (value == null && schemaText?.has(column))
+      return true
+    return false
   })
 }
 
@@ -266,27 +309,33 @@ export default new Action({
         response.columns = schemaColumns.filter(column => !hiddenColumns.has(column))
 
       const allowed = new Set(response.columns)
-      if (record && (!allowed.has(primaryKey) || (primaryKey === 'id' && !/^\d+$/.test(record))))
+      const parsedRecordKey = record ? parseRowKey(Model, record) : null
+      if (record && (!allowed.has(primaryKey) || parsedRecordKey === null))
         return routerResponse.json({ message: 'Record not found.' }, 404)
       const unknownFilter = Object.keys(filters).find(column => !isSafeColumn(column, allowed))
       if (unknownFilter)
         return routerResponse.json({ message: `Unknown model filter column "${unknownFilter}".` }, 422)
+      const sortableColumns = modelSortableColumns(Model, response.columns)
+      const sortableSet = new Set(sortableColumns)
       if (requestedSort && !isSafeColumn(requestedSort, allowed))
         return routerResponse.json({ message: `Unknown model sort column "${requestedSort}".` }, 422)
+      if (requestedSort && !sortableSet.has(requestedSort))
+        return routerResponse.json({ message: `Model column "${requestedSort}" cannot be sorted.` }, 422)
 
-      const sort = isSafeColumn(requestedSort, allowed)
+      const sort = requestedSort && sortableSet.has(requestedSort)
         ? requestedSort
         : primaryKey
       response.sort = sort
-      const searchColumns = searchColumnsFor(allowed, first)
+      const searchColumns = searchColumnsFor(allowed, first, Model)
 
       // What the list offers to be narrowed and ordered by, from the model's
       // own fields. Read before the query: a comparison that does not suit a
       // field (a range of days on a name) is refused, not sent to the database.
       const offered = modelFilters(Model, response.columns)
-      offered.filters = await withStoredChoices(response.tableName, offered.filters)
+      if (!record)
+        offered.filters = await withStoredChoices(response.tableName, offered.filters)
       response.filterable = offered.filters
-      response.sortable = modelSortableColumns(Model, response.columns)
+      response.sortable = sortableColumns
       if (offered.problems.length > 0 && !warnedFilters.has(modelName)) {
         warnedFilters.add(modelName)
         for (const problem of offered.problems)
@@ -297,22 +346,25 @@ export default new Action({
       if (narrowed.error)
         return routerResponse.json({ message: narrowed.error }, 422)
 
+      const dialect = getDatabaseDialect()
       const build = () => {
         let chain = applyModelFilters(Model.query() as any, filters, offered.filters).query as any
-        if (record)
-          chain = chain.where(primaryKey, record)
+        if (record && parsedRecordKey !== null)
+          chain = chain.where(primaryKey, parsedRecordKey)
         if (q && searchColumns.length > 0) {
           // Lowercased on both sides, so the search ignores case on every
           // dialect. A model query's whereLike is a plain LIKE, which is
           // case-sensitive on PostgreSQL: "donald" did not find "Donald"
-          // there (stacksjs/stacks#3202). The column is one of the model's
-          // own (isSafeColumn), and the term is bound.
+          // there (stacksjs/stacks#3202). Cast via asText so uuid/enum columns
+          // do not fail on PostgreSQL.
+          const pattern = containsPattern(q)
           chain = chain.whereGroup((group: any) => {
             for (const [index, column] of searchColumns.entries()) {
-              const match = `LOWER(${column}) LIKE LOWER(?)`
+              const target = dialect === 'postgres' ? `CAST(${column} AS TEXT)` : column
+              const match = `LOWER(${target}) LIKE ? ESCAPE '!'`
               group = index === 0
-                ? group.whereRaw(match, `%${q}%`)
-                : group.orWhereRaw(match, `%${q}%`)
+                ? group.whereRaw(match, pattern)
+                : group.orWhereRaw(match, pattern)
             }
             return group
           })
@@ -353,6 +405,15 @@ export default new Action({
           response.anonymizedColumns = personal.filter(column => response.columns.includes(column))
         }
       }
+
+      // An account's second factor, which no column of the table says whole:
+      // the authenticator app is a flag, a passkey a row of its own
+      // (stacksjs/stacks#3601). Read for this page's rows only.
+      if (hasSecondFactorColumn(Model) && response.rows.length > 0 && !response.columns.includes(SECOND_FACTOR_COLUMN)) {
+        const { mfaStatuses } = await import('@stacksjs/auth')
+        const statuses = await mfaStatuses(response.rows.map(row => row[primaryKey] as number | string))
+        response.columns = addSecondFactorColumn(response.columns, response.rows, primaryKey, statuses, new Set((response.anonymizedIds ?? []).map(String)))
+      }
     }
     catch (error) {
       // Not an error to report: the table simply has not been created yet, and
@@ -381,13 +442,15 @@ export default new Action({
     response.updateFields = response.writeCapabilities.update ? [...formFields(), ...modelSwitchFields(Model)] : []
     response.displayColumns = response.columns.filter(col => !col.startsWith('_'))
     response.columnMeta = response.displayColumns.map((name) => {
+      if (name === SECOND_FACTOR_COLUMN && hasSecondFactorColumn(Model))
+        return { name, label: SECOND_FACTOR_LABEL, type: 'text' as const, format: SECOND_FACTOR_DISPLAY }
       const format = modelColumnDisplay(Model, name)
       return {
         name,
         // The model's own word for it, else "Team" and not "Team ID" (the
         // column shows which team), else the name in words.
         label: modelColumnLabel(Model, name, response.relations[name]?.label),
-        type: typeForColumn(name, response.rows.map(r => r[name])),
+        type: typeForColumn(name, response.rows.map(r => r[name]), Model),
         ...(format ? { format } : {}),
       }
     })
@@ -434,7 +497,8 @@ export default new Action({
       if (offered.length > 0)
         response.rowActions[id] = offered
     }
-    response.searchable = response.columnMeta.filter(c => c.type === 'text').map(c => c.name)
+    // Not the two-factor column: it is worked out for the page, not stored.
+    response.searchable = response.columnMeta.filter(c => c.type === 'text' && !(c.name === SECOND_FACTOR_COLUMN && hasSecondFactorColumn(Model))).map(c => c.name)
     response.lastPage = Math.max(1, Math.ceil(response.totalCount / perPage))
 
     return response

@@ -9,7 +9,10 @@ export type ResponseError = {
 } | ValidationError
 
 export function isGeneralError(error: ResponseError): error is { error: string } {
-  return 'error' in error
+  return typeof error === 'object'
+    && error !== null
+    && 'error' in error
+    && typeof (error as { error?: unknown }).error === 'string'
 }
 
 export interface RegisterError {
@@ -26,12 +29,18 @@ export type LoginError = RegisterError
 // `response.success()` or a JsonResource. These types mirror the actual
 // flat wire shape.
 export interface RegisterResponse {
+  access_token?: string
+  refresh_token?: string
+  token_type?: string
+  expires_in?: number
   token: string
   user: {
     id: number
     email: string
     name: string
   }
+  /** The account must set up a second factor before anything else (stacksjs/stacks#3601). */
+  mfa_enrollment_required?: true
 }
 
 // LoginAction additionally mints an OAuth2-compatible token pack; `token`
@@ -47,6 +56,8 @@ export interface LoginResponse {
     email: string
     name: string
   }
+  /** The account must set up a second factor before anything else (stacksjs/stacks#3601). */
+  mfa_enrollment_required?: true
 }
 
 export interface TwoFactorLoginChallenge {
@@ -56,10 +67,13 @@ export interface TwoFactorLoginChallenge {
 
 export type LoginResult = LoginResponse | TwoFactorLoginChallenge
 
-export interface Response<T> {
+export interface ApiEnvelope<T> {
   errors: ResponseError
   data: T
 }
+
+/** @deprecated Use `ApiEnvelope<T>` to avoid shadowing DOM `Response`. */
+export type Response<T> = ApiEnvelope<T>
 
 export interface AuthUser {
   email: string
@@ -78,6 +92,8 @@ export interface RegisterCredentials extends AuthUser {
   terms_accepted?: boolean
   /** The terms version the form showed, checked against the one in force. */
   terms_version?: string
+  /** Optional referral code attributed during registration. */
+  referralCode?: string
 }
 
 export interface ErrorResponse {
@@ -91,3 +107,17 @@ export interface UserData {
 }
 
 export type MeResponse = UserData
+
+export interface DashboardMeResponse {
+  user: {
+    id: number
+    name: string | null
+    email: string | null
+  } | null
+  roles: string[]
+  unauthenticated?: true
+  localDev?: boolean
+  capabilities?: {
+    sidebarOrder?: boolean
+  }
+}

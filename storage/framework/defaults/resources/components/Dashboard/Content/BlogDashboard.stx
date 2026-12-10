@@ -22,12 +22,12 @@ defineClientPayload({ blogUrl })
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <Button tag="a" href="{{ blogUrl }}" target="_blank" rel="noopener" variant="secondary">
-          <span class="h-4 w-4 i-hugeicons-view"></span>
+        <Button tag="a" href="{{ blogUrl }}" target="_blank" rel="noopener noreferrer" variant="secondary">
+          <span aria-hidden="true" class="h-4 w-4 i-hugeicons-view"></span>
           View blog
         </Button>
         <Button @click="openEditor(null)">
-          <span class="h-4 w-4 i-hugeicons-plus-sign"></span>
+          <span aria-hidden="true" class="h-4 w-4 i-hugeicons-plus-sign"></span>
           New post
         </Button>
       </div>
@@ -64,7 +64,7 @@ defineClientPayload({ blogUrl })
 
       <!-- Error: the list request failed. Offers a retry rather than a dead end. -->
       <div x-show="loadError()" class="flex flex-col gap-3 items-center px-6 py-12 text-center">
-        <span class="h-8 w-8 text-red-500 i-hugeicons-alert-02"></span>
+        <span aria-hidden="true" class="h-8 w-8 text-red-500 i-hugeicons-alert-02"></span>
         <p class="font-medium">Couldn't load posts</p>
         <p class="max-w-md text-neutral-500 text-sm dark:text-neutral-400">{{ loadError() }}</p>
         <Button variant="secondary" @click="load()">
@@ -85,7 +85,6 @@ defineClientPayload({ blogUrl })
             <span data-dashboard-bone class="h-3 w-20"></span>
           </div>
         @endforeach
-      </div>
       </div>
 
       <div x-show="!isLoading() && !loadError() && filteredPosts().length > 0" class="overflow-x-auto max-w-full w-full">
@@ -115,17 +114,17 @@ defineClientPayload({ blogUrl })
                 :if="!row.draft"
                 :href="row.publicUrl"
                 target="_blank"
-                rel="noopener"
+                rel="noopener noreferrer"
                 :title="'View ' + row.title"
                 class="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded"
               >
-                <span class="block h-4 w-4 text-neutral-500 dark:text-neutral-400 i-hugeicons-view"></span>
+                <span aria-hidden="true" class="block h-4 w-4 text-neutral-500 dark:text-neutral-400 i-hugeicons-view"></span>
               </a>
               <Button variant="ghost" size="sm" iconOnly :ariaLabel="'Edit ' + row.title" @click="openEditor(row.post)">
-                <span class="block h-4 w-4 text-blue-500 i-hugeicons-pencil-edit-02"></span>
+                <span aria-hidden="true" class="block h-4 w-4 text-blue-500 i-hugeicons-pencil-edit-02"></span>
               </Button>
               <Button variant="ghost" size="sm" iconOnly :ariaLabel="'Delete ' + row.title" @click="askDelete(row.post)">
-                <span class="block h-4 w-4 text-red-500 i-hugeicons-delete-02"></span>
+                <span aria-hidden="true" class="block h-4 w-4 text-red-500 i-hugeicons-delete-02"></span>
               </Button>
             </div>
           </template>
@@ -134,7 +133,7 @@ defineClientPayload({ blogUrl })
 
       <!-- Empty: distinguishes "no posts yet" from "nothing matched the filter". -->
       <div x-show="!isLoading() && !loadError() && filteredPosts().length === 0" class="flex flex-col gap-3 items-center px-6 py-16 text-center">
-        <span class="h-8 w-8 text-neutral-400 i-hugeicons-quill-write-02"></span>
+        <span aria-hidden="true" class="h-8 w-8 text-neutral-400 i-hugeicons-quill-write-02"></span>
         <p class="font-medium">{{ posts().length === 0 ? 'No posts yet' : 'No posts match your filters' }}</p>
         <p class="max-w-sm text-neutral-500 text-sm dark:text-neutral-400">
           {{ posts().length === 0 ? 'Your first post becomes a markdown file in content/blog.' : 'Try a different search term or status.' }}
@@ -332,8 +331,8 @@ function retryEditorBody() {
     void loadEditorBody(post)
 }
 
-function closeEditor() {
-  if (isSaving())
+function closeEditor(force = false) {
+  if (isSaving() && !force)
     return
 
   isEditorOpen.set(false)
@@ -346,6 +345,8 @@ function closeEditor() {
 }
 
 async function submit(draft: BlogPostDraft) {
+  if (isSaving())
+    return
   isSaving.set(true)
   formError.set('')
 
@@ -357,7 +358,7 @@ async function submit(draft: BlogPostDraft) {
       ? list.map(p => (p.slug === original ? saved : p))
       : [saved, ...list]))
 
-    closeEditor()
+    closeEditor(true)
   }
   catch (error) {
     // Keep the editor open on failure so the author's work is not thrown away.
@@ -382,7 +383,7 @@ function cancelDelete() {
 
 async function confirmDelete() {
   const post = postToDelete()
-  if (!post)
+  if (!post || isDeleting())
     return
 
   isDeleting.set(true)
@@ -401,18 +402,27 @@ async function confirmDelete() {
   }
 }
 
+let loadSeq = 0
+
 async function load() {
+  const req = ++loadSeq
+  isLoading.set(true)
   loadError.set('')
 
   try {
     const { posts: list } = await fetchBlogPosts()
+    if (req !== loadSeq)
+      return
     posts.set(list)
   }
   catch (error) {
+    if (req !== loadSeq)
+      return
     loadError.set(messageOf(error))
   }
   finally {
-    isLoading.set(false)
+    if (req === loadSeq)
+      isLoading.set(false)
   }
 }
 

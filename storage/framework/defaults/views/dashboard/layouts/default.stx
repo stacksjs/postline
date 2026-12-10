@@ -16,12 +16,15 @@
 // vendored or linked. `@stacksjs/defaults/*` is mapped onto the vendored tree in
 // `storage/framework/tsconfig.app.json` and falls back to the installed
 // package when there is none, so it resolves in both layouts.
+import { dashboardPageVisibility } from '@stacksjs/defaults/resources/functions/dashboard/page-availability'
 import { dashboardProjectIdentity } from '@stacksjs/defaults/resources/functions/dashboard/project-switcher'
 import { buildDashboardSectionHubs } from '@stacksjs/defaults/resources/functions/dashboard/section-navigation'
-import { buildWebSidebarSections, webSidebarRoleMap } from '@stacksjs/defaults/resources/functions/dashboard/sidebar'
+import { buildWebSidebarSections, webSidebarMatchPrefixMap, webSidebarRoleMap } from '@stacksjs/defaults/resources/functions/dashboard/sidebar'
 
 export const sidebarSections = buildWebSidebarSections()
 export const sectionHubs = buildDashboardSectionHubs(sidebarSections)
+const isShortcutPageAvailable = dashboardPageVisibility()
+export const availableShortcutPaths = ['/', '/deployments', '/logs', '/settings'].filter(path => path === '/' || isShortcutPageAvailable(path))
 
 // The project this dashboard serves, for the switcher at the top of the
 // sidebar. Only its name: the list of other projects is fetched by the
@@ -40,35 +43,24 @@ export const dashboardProject = dashboardProjectIdentity()
 // pairs, and called `.some()` on a single character. Every dashboard load
 // threw inside applyRoleFilter before it could filter anything.
 export const sidebarRoleMap: Record<string, string[]> = webSidebarRoleMap(sidebarSections)
+export const sidebarMatchPrefixes: Record<string, string[]> = webSidebarMatchPrefixMap(sidebarSections)
 
 // Declared, so the client block below gets the map typed rather than inferred
 // off the implicit bridge - which is what let the mismatch above go unseen.
-defineClientPayload({ sidebarRoleMap, sidebarSections })
+defineClientPayload({ sidebarRoleMap, sidebarMatchPrefixes, sidebarSections, availableShortcutPaths })
 </script>
 
 @head
 <link rel="icon" href="/images/logos/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/images/logos/favicon-dark.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="/__deps/dashboard-theme.css">
+<link rel="stylesheet" href="/__deps/dashboard-icons.css">
 <script src="/__deps/dashboard-theme.js"></script>
 @endhead
 
-<!-- Dashboard icon stylesheet. Most dashboard icons are applied via dynamic
-    `:class="…"` bindings whose class names live in client script state, which the
-    stx Crosswind extractor cannot see, so their CSS is never generated inline and
-    they render as empty boxes. The dashboard generates the full icon set once and
-    serves it here (browser-cached), instead of inlining ~260KB into every page.
-    Route: `/__deps/dashboard-icons.css` in actions/src/dashboard-assets.ts.
-
-    No angle-bracket tag names in this comment. stx parses them as elements, which
-    breaks OUT of the comment: the closing marker is then never emitted, and the
-    browser swallows everything after it as comment content. That is what hid the
-    entire sidebar once this layout started rendering it through a component. -->
-<link rel="stylesheet" href="/__deps/dashboard-icons.css">
-
-<!-- The native STX appearance bootstrap runs synchronously at this position.
-    It validates persisted values and stamps the root element before the shell
-    below is parsed, so hard reloads never flash the default skin or color mode. -->
+<!-- Kept after the head block on purpose: stx lifts that block out before it
+     expands directives, so a directive written inside it reaches the browser as
+     text. Here it becomes a synchronous script ahead of the first painted element. -->
 @appearanceBootstrap({
   storageKey: 'stacks-dashboard-appearance',
   appearance: {
@@ -174,7 +166,8 @@ html .dashboard-modal-layer {
  * the visitor sees. A drawer keeps the rule above: it is pinned to the right
  * edge, and starting beside the sidebar only caps how wide it can grow.
  */
-html .dashboard-modal-layer.dashboard-modal-dialog {
+html .dashboard-modal-layer.dashboard-modal-dialog,
+html .dashboard-modal-layer.dashboard-drawer-dialog {
   left: 0;
 }
 /*
@@ -291,7 +284,7 @@ html[data-appearance="arc"]:where(:not([data-dashboard-layout])) [data-stx-conte
      panel showing beneath it - would only ever appear at the end of a long
      page. This is also what Arc does: the sidebar is stationary and the card
      scrolls inside its frame. */
-  height: calc(100vh - (2 * var(--dash-arc-gap)));
+  height: calc(100dvh - (2 * var(--dash-arc-gap)));
   overflow: hidden;
   border-radius: var(--dash-arc-radius);
   background: #fff;
@@ -394,16 +387,16 @@ html[data-appearance="arc"]:where(:not([data-dashboard-layout])) [data-sidebar-s
   color: var(--stx-sidebar-icon, currentColor);
 }
 html[data-appearance="arc"]:where(:not([data-dashboard-layout])) [data-sidebar-selection="accent"][data-window-key="true"] [data-sidebar-item][data-active="true"] [data-sidebar-count] {
-  color: rgba(44, 42, 40, 0.45);
+  color: rgba(44, 42, 40, 0.68);
 }
 html[data-appearance="arc"]:where(:not([data-dashboard-layout])).dark [data-sidebar-selection="accent"][data-window-key="true"] [data-sidebar-item][data-active="true"] [data-sidebar-count] {
-  color: rgba(237, 237, 240, 0.45);
+  color: rgba(237, 237, 240, 0.68);
 }
 
 /* Section headers: sentence case and quieter than the macOS uppercase strip. */
 html[data-appearance="arc"]:where(:not([data-dashboard-layout])) [data-sidebar-section-header],
 html[data-appearance="arc"]:where(:not([data-dashboard-layout])) [data-sidebar-section] > div:first-child {
-  opacity: 0.55;
+  opacity: 0.78;
 }
 
 /* The project switcher's menu hangs below the sidebar header, over the rows.
@@ -495,16 +488,18 @@ html[data-appearance="arc"]:where(:not([data-dashboard-layout])) [data-sidebar-s
 // A package specifier for the same reason as the sidebar import above.
 import type { ToastType } from '@stacksjs/defaults/functions/toasts'
 import type { CraftSidebarSelectEvent } from '@stacksjs/defaults/functions/craft'
-import { useToasts, dismissToast } from '@stacksjs/defaults/functions/toasts'
+import { useToasts, dismissToast, pauseToast, resumeToast } from '@stacksjs/defaults/functions/toasts'
+import { openGlobalSearch } from '@stacksjs/defaults/functions/search'
 import { ensureCraftNativeSidebarMarker, useCraftSidebarSelection } from '@stacksjs/defaults/functions/craft'
 import { dashboardNavigationPath } from '@stacksjs/defaults/resources/functions/dashboard/section-navigation'
 import { useAppearance } from '@stacksjs/defaults/views/dashboard/composables/useAppearance'
 import { handleDashboardSettingsClick, listenForSettingsCommand, openDashboardSettings } from '@stacksjs/defaults/views/dashboard/composables/settings-window'
 import { useDashboardThemes } from '@stacksjs/defaults/views/dashboard/composables/useDashboardThemes'
-import { dashboardSidebarHosts } from '@stacksjs/defaults/views/dashboard/composables/dashboard-sidebar-hosts'
+import { dashboardSidebarHosts, dispatchCloseMobileSidebar, escapeCssSelectorValue } from '@stacksjs/defaults/views/dashboard/composables/dashboard-sidebar-hosts'
 import { authStore } from '@stacksjs/defaults/views/dashboard/stores/auth'
 import { kanbanStore } from '@stacksjs/defaults/views/dashboard/stores/kanban'
 import { createDashboardSidebarOrder } from '@stacksjs/defaults/functions/dashboard-sidebar-order'
+import { createDashboardShortcutHandler, filterDashboardShortcutGroups } from '@stacksjs/defaults/functions/dashboard-shortcuts'
 import { rbacStore } from '@stacksjs/defaults/views/dashboard/stores/rbac'
 const { toasts } = useToasts()
 registerStoresClient({ authStore, kanbanStore, rbacStore })
@@ -541,6 +536,7 @@ const auth = authStore
 const route = useRoute()
 const sidebarOrderStatus = state({ ready: false, saving: false, custom: false, message: 'Loading sidebar order…' })
 const sidebarReordering = state(false)
+const shortcutsHelpOpen = state(false)
 const sidebarOrder = createDashboardSidebarOrder({
   pane: () => sidebarPanes()[0],
   sections: sidebarSections,
@@ -602,6 +598,11 @@ function startSidebarOrder() {
   // subscribed to each (the same trap as applySectionVisibility).
   const allowed = auth.canOrderSidebar()
   const mounted = shellMounted()
+  if (!allowed && sidebarOrderStarted) {
+    sidebarOrderStarted = false
+    sidebarReordering.set(false)
+    sidebarOrder.detach()
+  }
   if (!allowed || !mounted || sidebarOrderStarted)
     return
   sidebarOrderStarted = true
@@ -663,11 +664,22 @@ function applySectionVisibility() {
 effect(applySectionVisibility)
 
 
-useEventListener('click', handleDashboardSettingsClick, { capture: true })
-useEventListener('keydown', (event) => {
-  if (!removeSettingsCommand && event.metaKey && event.key === ',' && openDashboardSettings())
-    event.preventDefault()
+const shortcutGroups = filterDashboardShortcutGroups(availableShortcutPaths)
+const shortcutHandler = createDashboardShortcutHandler({
+  openSearch: () => openGlobalSearch(),
+  openHelp: () => shortcutsHelpOpen.set(true),
+  openSettings: () => openDashboardSettings(),
+  isSettingsShortcutHandledByNative: () => Boolean(removeSettingsCommand),
+  availablePaths: availableShortcutPaths,
+  isReordering: () => sidebarReordering(),
+  exitReorderMode: () => sidebarReordering.set(false),
+  isHelpOpen: () => shortcutsHelpOpen(),
+  closeHelp: () => shortcutsHelpOpen.set(false),
+  navigate: href => navigate(href),
 })
+
+useEventListener('click', handleDashboardSettingsClick, { capture: true })
+useEventListener('keydown', (event: KeyboardEvent) => shortcutHandler.handleKeydown(event))
 
 // Highlight the current route. Longest-prefix matching keeps a detail page
 // such as /commerce/products/42 attached to its /commerce/products row while
@@ -690,10 +702,13 @@ function syncActiveSidebarRow(url?: string): void {
     for (const link of links) {
       const href = link.getAttribute('href') || ''
       if (href.startsWith('http')) continue
-      const candidatePath = dashboardNavigationPath(href)
-      if (`${currentPath}/`.startsWith(`${candidatePath}/`) && candidatePath.length > bestLength) {
-        bestMatch = link
-        bestLength = candidatePath.length
+      const prefixes = [href, ...(sidebarMatchPrefixes[href] ?? [])]
+      for (const prefix of prefixes) {
+        const candidatePath = dashboardNavigationPath(prefix)
+        if (`${currentPath}/`.startsWith(`${candidatePath}/`) && candidatePath.length > bestLength) {
+          bestMatch = link
+          bestLength = candidatePath.length
+        }
       }
     }
 
@@ -710,7 +725,7 @@ function syncActiveSidebarRow(url?: string): void {
       const activeRow = bestMatch.closest<HTMLElement>('[data-sidebar-row]')
       const ancestors = (activeRow?.dataset.parents || '').split('/').filter(Boolean)
       for (const ancestorId of ancestors) {
-        const ancestorRow = pane.querySelector<HTMLElement>(`[data-sidebar-row][data-item-id="${ancestorId}"][data-expanded="false"]`)
+        const ancestorRow = pane.querySelector<HTMLElement>(`[data-sidebar-row][data-item-id="${escapeCssSelectorValue(ancestorId)}"][data-expanded="false"]`)
         ancestorRow?.querySelector<HTMLElement>('[data-sidebar-disclosure]')?.click()
       }
     }
@@ -726,7 +741,7 @@ function handleSidebarItemClick(payload: { item?: { id?: string, href?: string }
     const itemId = payload?.item?.id
     if (itemId) {
       for (const pane of sidebarPanes()) {
-        const row = pane.querySelector<HTMLElement>(`[data-sidebar-row][data-item-id="${itemId}"]`)
+        const row = pane.querySelector<HTMLElement>(`[data-sidebar-row][data-item-id="${escapeCssSelectorValue(itemId)}"]`)
         const disclosure = row?.querySelector<HTMLElement>('[data-sidebar-disclosure]')
         if (disclosure) {
           disclosure.click()
@@ -738,6 +753,7 @@ function handleSidebarItemClick(payload: { item?: { id?: string, href?: string }
   }
   if (href.startsWith('http')) return
   payload.event?.preventDefault()
+  dispatchCloseMobileSidebar()
   if (!openDashboardSettings(href))
     navigate(href)
 }
@@ -774,18 +790,30 @@ function returnSidebarFromDrawer() {
 }
 
 function handleCraftSidebarSelection(event: CraftSidebarSelectEvent | undefined): void {
-  if (!event?.itemId) return
+  if (!event?.itemId) {
+    const rawHref = typeof event?.item?.href === 'string' ? event.item.href.trim() : ''
+    if (rawHref.startsWith('/') && !rawHref.startsWith('//')) {
+      if (!openDashboardSettings(rawHref))
+        navigate(rawHref)
+    }
+    return
+  }
   for (const pane of sidebarPanes()) {
-    const row = [...pane.querySelectorAll<HTMLElement>('[data-sidebar-row]')].find(
-      candidate => candidate.dataset.itemId === event.itemId,
+    const row = [...pane.querySelectorAll<HTMLElement>('[data-sidebar-row], [data-dashboard-section-entry]')].find(
+      candidate => candidate.dataset.itemId === event.itemId || candidate.dataset.sectionId === event.itemId,
     )
-    const link = row?.querySelector('a[data-sidebar-item][href]')
+    const link = row?.matches('a[href]') ? row : row?.querySelector('a[data-sidebar-item][href], a[href]')
     const href = link?.getAttribute('href')
     if (href) {
       if (!openDashboardSettings(href))
         navigate(href)
       return
     }
+  }
+  const fallbackHref = typeof event?.item?.href === 'string' ? event.item.href.trim() : ''
+  if (fallbackHref.startsWith('/') && !fallbackHref.startsWith('//')) {
+    if (!openDashboardSettings(fallbackHref))
+      navigate(fallbackHref)
   }
 }
 
@@ -800,10 +828,32 @@ function attachCraftSidebarSelection() {
 
 useEventListener('stx:navigate', (event: Event) => syncActiveSidebarRow((event as CustomEvent<{ url?: string }>).detail?.url))
 useEventListener('stx:hydrated', () => syncActiveSidebarRow(), { once: true })
+useEventListener('popstate', () => syncActiveSidebarRow())
+useEventListener('pageshow', () => syncActiveSidebarRow())
 useEventListener('craft:ready', () => {
   ensureCraftNativeSidebarMarker()
   attachCraftSidebarSelection()
   attachSettingsCommand()
+})
+
+const toastHost = useRef<HTMLElement>('dashboardToastHost')
+effect(() => {
+  const count = toasts().length
+  const host = toastHost.current as (HTMLElement & { showPopover?: () => void, hidePopover?: () => void }) | null
+  if (!host || typeof host.showPopover !== 'function')
+    return
+  try {
+    if (count > 0) {
+      if (!host.matches(':popover-open'))
+        host.showPopover()
+    }
+    else if (host.matches(':popover-open')) {
+      host.hidePopover?.()
+    }
+  }
+  catch {
+    // Ignore unsupported or disconnected popover state
+  }
 })
 
 onMount(() => {
@@ -819,9 +869,17 @@ onMount(() => {
 onDestroy(() => {
   sidebarOrder.destroy()
   removeSettingsCommand?.()
+  removeSettingsCommand = undefined
   removeCraftSidebarSelection()
 })
 </script>
+
+<a
+  href="#dashboard-main"
+  class="focus:fixed focus:left-4 focus:top-4 focus:z-[120] focus:px-3 focus:py-2 focus:font-medium focus:text-sm focus:text-white focus:bg-blue-600 focus:rounded-lg focus:shadow-lg sr-only focus:not-sr-only"
+>
+  Skip to main content
+</a>
 
 <div data-dashboard-web-sidebar>
   <Sidebar
@@ -870,26 +928,52 @@ onDestroy(() => {
 <MobileSidebar @open="showSidebarInDrawer()" @close="returnSidebarFromDrawer()">
   <template #actions>
     <div class="flex gap-1 items-center ml-auto">
+      <Button
+        variant="ghost"
+        size="sm"
+        iconOnly
+        ariaLabel="Open command palette"
+        title="Search (⌘K)"
+        @click="openGlobalSearch()"
+      >
+        <span aria-hidden="true" class="h-4 w-4 i-hugeicons-search-01"></span>
+      </Button>
       @if(dashboardProject.enabled)
         <nav aria-label="Workspace" data-dashboard-top-nav>
           <DashboardGitHubIssuesLink />
         </nav>
       @endif
       <DashboardColorModeSwitch />
+      <DashboardAccountMenu />
     </div>
   </template>
   <div data-dashboard-mobile-sidebar class="h-full"></div>
 </MobileSidebar>
 
-<main data-stx-content data-dashboard-content>
+<main data-stx-content id="dashboard-main" tabindex="-1" data-dashboard-content>
   <div data-stx-scroll="dashboard">
-    <div class="hidden lg:flex sticky top-0 z-10 gap-1 items-center justify-end px-6 h-12 bg-white/95 dark:bg-neutral-950/95 border-b border-neutral-200 dark:border-neutral-800" data-dashboard-top-bar>
-      @if(dashboardProject.enabled)
-        <nav aria-label="Workspace" data-dashboard-top-nav>
-          <DashboardGitHubIssuesLink />
-        </nav>
-      @endif
-      <DashboardColorModeSwitch />
+    <div class="sticky top-14 lg:top-0 z-40 flex flex-col" data-dashboard-sticky-header>
+      <ImpersonationBanner />
+      <div class="hidden lg:flex gap-2 items-center justify-end px-6 h-12 bg-white/95 dark:bg-neutral-950/95 border-b border-neutral-200 dark:border-neutral-800" data-dashboard-top-bar>
+        <Button
+          variant="secondary"
+          size="sm"
+          ariaLabel="Open command palette"
+          title="Search (⌘K)"
+          @click="openGlobalSearch()"
+        >
+          <span aria-hidden="true" class="h-3.5 w-3.5 text-neutral-400 i-hugeicons-search-01"></span>
+          <span class="text-neutral-500 dark:text-neutral-400">Search…</span>
+          <kbd class="ml-1 px-1 py-0.5 font-sans text-[10px] text-neutral-500 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 rounded dark:border-neutral-700">⌘K</kbd>
+        </Button>
+        @if(dashboardProject.enabled)
+          <nav aria-label="Workspace" data-dashboard-top-nav>
+            <DashboardGitHubIssuesLink />
+          </nav>
+        @endif
+        <DashboardColorModeSwitch />
+        <DashboardAccountMenu />
+      </div>
     </div>
     @slot('content')
   </div>
@@ -897,21 +981,75 @@ onDestroy(() => {
 
 <GlobalSearch />
 
-<!-- Global toast container. Top-right stack, newest at the bottom, over the
-    workspace bar rather than the sidebar's project switcher. Pointer-events-none
-    on the wrapper + auto on individual toasts so surrounding UI stays clickable
-    while a toast is up. -->
-<div class="flex fixed right-4 top-4 z-[60] flex-col gap-2 max-w-sm w-full pointer-events-none">
-  <div :for="toast in toasts" role="alert" aria-live="assertive" :class="toastWrapperClass(toast.type)">
-    <div class="flex gap-3 items-start p-4">
-      <div :class="toastIconClass(toast.type)"></div>
-      <div class="flex-1 min-w-0">
-        <p class="font-medium text-gray-900 text-sm dark:text-neutral-100">{{ toast.title }}</p>
-        <p :if="toast.detail" class="mt-1 break-words text-gray-500 text-xs dark:text-neutral-400">{{ toast.detail }}</p>
+<Modal
+  :isOpen="shortcutsHelpOpen()"
+  title="Keyboard Shortcuts"
+  description="Navigate the dashboard faster from the keyboard."
+  size="md"
+  @close="shortcutsHelpOpen.set(false)"
+>
+  <div class="flex flex-col gap-5">
+    <section :for="group in shortcutGroups" class="flex flex-col gap-2">
+      <h3 class="font-semibold text-neutral-500 text-xs tracking-wider uppercase dark:text-neutral-400">{{ group.title }}</h3>
+      <div class="divide-neutral-100 divide-y dark:divide-neutral-800">
+        <div :for="item in group.items" class="flex gap-4 items-center justify-between py-2">
+          <span class="text-neutral-700 text-sm dark:text-neutral-200">{{ item.description }}</span>
+          <span class="flex gap-1 items-center shrink-0">
+            <kbd :for="key in item.keys" class="px-1.5 py-0.5 font-mono text-neutral-700 text-xs dark:text-neutral-200 bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 rounded dark:border-neutral-700">{{ key }}</kbd>
+          </span>
+        </div>
       </div>
-      <Button variant="ghost" size="xs" iconOnly ariaLabel="Dismiss notification" @click="dismissToast(toast.id)">
-        <span aria-hidden="true" class="h-4 w-4 i-hugeicons-cancel-01"></span>
-      </Button>
+    </section>
+  </div>
+</Modal>
+
+<!-- Global toast container. Top-right stack, newest at the bottom, promoted via
+    popover="manual" above native <dialog> modals and MobileSidebar. -->
+<div ref="dashboardToastHost" popover="manual" class="flex fixed inset-auto right-4 top-4 z-[110] m-0 p-0 flex-col gap-2 max-w-sm w-full bg-transparent border-0 overflow-visible pointer-events-none">
+  <div aria-live="assertive" aria-atomic="false" class="flex flex-col gap-2">
+    <div
+      :for="toast in toasts().filter(item => item.type === 'error' || item.type === 'warning')"
+      :key="toast.id"
+      role="alert"
+      :class="toastWrapperClass(toast.type)"
+      @mouseenter="pauseToast(toast.id)"
+      @mouseleave="resumeToast(toast.id)"
+      @focusin="pauseToast(toast.id)"
+      @focusout="resumeToast(toast.id)"
+    >
+      <div class="flex gap-3 items-start p-4">
+        <div aria-hidden="true" :class="toastIconClass(toast.type)"></div>
+        <div class="flex-1 min-w-0">
+          <p class="font-medium text-gray-900 text-sm dark:text-neutral-100">{{ toast.title }}</p>
+          <p :if="toast.detail" class="mt-1 break-words text-gray-500 text-xs dark:text-neutral-400">{{ toast.detail }}</p>
+        </div>
+        <Button variant="ghost" size="xs" iconOnly ariaLabel="Dismiss notification" @click="dismissToast(toast.id)">
+          <span aria-hidden="true" class="h-4 w-4 i-hugeicons-cancel-01"></span>
+        </Button>
+      </div>
+    </div>
+  </div>
+  <div aria-live="polite" aria-atomic="false" class="flex flex-col gap-2">
+    <div
+      :for="toast in toasts().filter(item => item.type !== 'error' && item.type !== 'warning')"
+      :key="toast.id"
+      role="status"
+      :class="toastWrapperClass(toast.type)"
+      @mouseenter="pauseToast(toast.id)"
+      @mouseleave="resumeToast(toast.id)"
+      @focusin="pauseToast(toast.id)"
+      @focusout="resumeToast(toast.id)"
+    >
+      <div class="flex gap-3 items-start p-4">
+        <div aria-hidden="true" :class="toastIconClass(toast.type)"></div>
+        <div class="flex-1 min-w-0">
+          <p class="font-medium text-gray-900 text-sm dark:text-neutral-100">{{ toast.title }}</p>
+          <p :if="toast.detail" class="mt-1 break-words text-gray-500 text-xs dark:text-neutral-400">{{ toast.detail }}</p>
+        </div>
+        <Button variant="ghost" size="xs" iconOnly ariaLabel="Dismiss notification" @click="dismissToast(toast.id)">
+          <span aria-hidden="true" class="h-4 w-4 i-hugeicons-cancel-01"></span>
+        </Button>
+      </div>
     </div>
   </div>
 </div>

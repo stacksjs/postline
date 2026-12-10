@@ -67,6 +67,134 @@ function minorAmountResponse(field: string, message: string): Response {
   return response.json({ message, errors: { [field]: [message] } }, 422)
 }
 
+/**
+ * Validate a money column that may arrive under either snake_case or camelCase.
+ * Validates EVERY supplied alias and rejects conflicting values with 422 so
+ * callers cannot bypass validation by pairing a valid snake_case field with an
+ * invalid camelCase alias that later overwrites it during key normalization.
+ */
+export function commerceMinorAmountAliasError(
+  request: RequestInstance,
+  fields: readonly [string, ...string[]],
+  label: string,
+  options: CommerceMinorAmountOptions = {},
+): Response | undefined {
+  let seenValue: number | undefined
+  for (const field of fields) {
+    const raw = request.get(field) as unknown
+    if (raw === undefined || raw === null || raw === '')
+      continue
+    const err = commerceMinorAmountError(request, field, label, options)
+    if (err)
+      return err
+    const numeric = Number(raw)
+    if (seenValue !== undefined && seenValue !== numeric)
+      return minorAmountResponse(fields[0], `Conflicting values provided for ${label}.`)
+    seenValue = numeric
+  }
+  if (seenValue === undefined && options.required)
+    return minorAmountResponse(fields[0], `${label} is required.`)
+  return undefined
+}
+
+const VALID_ORDER_STATUSES = new Set([
+  'PENDING',
+  'PREPARING',
+  'PROCESSING',
+  'READY',
+  'SHIPPED',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+  'COMPLETED',
+  'CANCELED',
+  'CANCELLED',
+  'PARTIALLY_REFUNDED',
+  'REFUNDED',
+  'FAILED',
+])
+
+export function commerceOrderStatusError(request: RequestInstance): Response | undefined {
+  const raw = request.get('status') as unknown
+  if (raw === undefined || raw === null || raw === '')
+    return undefined
+  if (typeof raw !== 'string' || !VALID_ORDER_STATUSES.has(raw.trim().toUpperCase())) {
+    const message = 'Order status is not a recognized status value.'
+    return response.json({ message, errors: { status: [message] } }, 422)
+  }
+  return undefined
+}
+
+function resolveAliasedValue(
+  request: RequestInstance,
+  fields: readonly [string, ...string[]],
+  label: string,
+): { value: unknown, error?: Response } {
+  let seen = false
+  let resolved: unknown
+  for (const field of fields) {
+    const raw = request.get(field) as unknown
+    if (raw === undefined || raw === null || raw === '')
+      continue
+    if (seen && String(resolved) !== String(raw))
+      return { value: undefined, error: minorAmountResponse(fields[0], `Conflicting values provided for ${label}.`) }
+    seen = true
+    resolved = raw
+  }
+  return { value: seen ? resolved : undefined }
+}
+
+export function commerceCouponBoundsError(
+  request: RequestInstance,
+  existing?: Record<string, unknown> | null,
+): Response | undefined {
+  const typeAlias = resolveAliasedValue(request, ['discount_type', 'discountType'], 'Discount type')
+  if (typeAlias.error)
+    return typeAlias.error
+  const valueAlias = resolveAliasedValue(request, ['discount_value', 'discountValue'], 'Discount value')
+  if (valueAlias.error)
+    return valueAlias.error
+
+  const rawType = typeAlias.value ?? existing?.discount_type
+  const rawValue = valueAlias.value !== undefined ? valueAlias.value : existing?.discount_value
+  const discountType = typeof rawType === 'string' ? rawType.trim().toLowerCase() : ''
+
+  if (rawValue !== undefined && rawValue !== null && rawValue !== '') {
+    const num = Number(rawValue)
+    if (!Number.isFinite(num) || num < 0)
+      return minorAmountResponse('discount_value', 'Discount value must be a non-negative number.')
+    if (discountType === 'percentage' && num > 100)
+      return minorAmountResponse('discount_value', 'Percentage discount value cannot exceed 100.')
+    if (discountType === 'fixed_amount' && !Number.isSafeInteger(num))
+      return minorAmountResponse('discount_value', 'Fixed discount value must be a whole number of minor units.')
+  }
+
+  const minErr = commerceMinorAmountAliasError(request, ['min_order_amount', 'minOrderAmount'], 'Minimum order amount')
+  if (minErr)
+    return minErr
+
+  const maxErr = commerceMinorAmountAliasError(request, ['max_discount_amount', 'maxDiscountAmount'], 'Maximum discount amount')
+  if (maxErr)
+    return maxErr
+
+  const startAlias = resolveAliasedValue(request, ['start_date', 'startDate'], 'Start date')
+  if (startAlias.error)
+    return startAlias.error
+  const endAlias = resolveAliasedValue(request, ['end_date', 'endDate'], 'End date')
+  if (endAlias.error)
+    return endAlias.error
+
+  const rawStart = startAlias.value ?? existing?.start_date
+  const rawEnd = endAlias.value ?? existing?.end_date
+  if (rawStart && rawEnd) {
+    const startMs = new Date(String(rawStart)).getTime()
+    const endMs = new Date(String(rawEnd)).getTime()
+    if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs < startMs)
+      return minorAmountResponse('end_date', 'End date must be on or after the start date.')
+  }
+
+  return undefined
+}
+
 export const DEFAULT_INDEX_LIMIT = 100
 export const MAX_INDEX_PER_PAGE = 100
 

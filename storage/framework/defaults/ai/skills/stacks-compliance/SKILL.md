@@ -1,6 +1,6 @@
 ---
 name: stacks-compliance
-description: Use for SOC 2/HIPAA readiness - buddy compliance:check, its checks and criteria mapping, the config/compliance.ts profile, and adding a check. Covers @stacksjs/compliance.
+description: Use for SOC 2/HIPAA readiness - buddy compliance:check, the compliance:evidence bundle, the criteria each maps to, the config/compliance.ts profile, and adding a check. Covers @stacksjs/compliance.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -12,6 +12,10 @@ allowed-tools: Read Edit Write Bash Grep Glob
 this app?" from the app's own settings. Source:
 `storage/framework/core/compliance/src/`. The work is tracked in
 stacksjs/stacks#3595; each slice adds its check here.
+
+The support is general. Name no audit firm and no compliance platform in
+code, config, docs or a skill, and build no integration with one unless the
+user asks: say "an auditor" or "a compliance platform".
 
 ## Running the check
 
@@ -31,6 +35,40 @@ NODE_ENV=production buddy compliance:check --json
 - `--json` prints only the report: `{ version: 1, profile, configured,
   generatedAt, summary, checks: [{ id, title, status, soc2, hipaa, detail,
   fix }] }`. Ids are stable; `fix` is null on a pass.
+
+## Collecting evidence
+
+```bash
+buddy compliance:evidence                         # storage/compliance/evidence/<UTC time>
+buddy compliance:evidence --url https://app.example.com --out evidence-2030-q1
+NODE_ENV=production buddy compliance:evidence --json
+```
+
+It writes the evidence an audit asks for that no cloud API shows, one JSON file per
+`EVIDENCE_ITEMS` entry (`src/evidence.ts`) plus a README: `compliance-check`,
+`authentication`, `transport`, `access-review`, `backups`, `audit-log`,
+`retention`. Each file is `{ evidence: { id, title, supports, collectedAt,
+collectedBy, app }, status, reason?, data }`.
+
+- `supports` is `evidenceCriteria(item)`: the criteria of the checks the item
+  names, plus its `also` extras. Never list criteria by hand in a file.
+- Buddy collects in `core/buddy/src/compliance-evidence.ts`, each value from
+  the code that acts on it: `resolveBrowserSessionPolicy` and `authCookie`
+  (sessions), the user model's own `set.password` hook on a throwaway value
+  (hashing), a live `fetch` and TLS handshake that accept a bad certificate and
+  record it (transport), `accessReview()`, `newestBackupRecords()`,
+  `verifyAuditChains()` and `resolveProfileRetentionDays` with the app's own
+  profile, not `--profile`.
+- A collector that throws makes its file `unavailable` with the reason; the
+  rest is still written. Exit `1` when any file is unavailable, `9` for a bad
+  `--profile` or an `--out` that already holds files.
+- The folder is `0700` and each file `0600`: `access-review.json` lists every
+  email. `storage/compliance/` is gitignored. No secret is written; the backup
+  key appears as its id.
+
+To add a file, add an `EvidenceItem` naming its checks, a collector in
+`collectEvidence`, its row in `docs/compliance/evidence.md`, and the changed
+setting it must reflect in `core/buddy/tests/compliance-evidence.test.ts`.
 
 ## The library
 
@@ -58,22 +96,38 @@ manifest and restore-test receipt in the backups directory (`backupDir`),
 | --- | --- | --- | --- |
 | `app-key` | `config.app.key`, at least 32 characters | CC6.1 | 164.312(a)(2)(iv) |
 | `env-encrypted` | git-tracked env files, plaintext secret keys | CC6.1 | 164.312(a)(2)(iv) |
-| `security-headers` | COOP and Permissions-Policy not turned off; CSP state | CC6.6 | 164.312(c)(1) |
+| `security-headers` | `securityHeadersDisabled()`; COOP and Permissions-Policy not turned off; page CSP state, a profile's report-only included; the JSON policy (`jsonResponseCsp()`) | CC6.6 | 164.312(c)(1) |
 | `hsts` | resolved HSTS header; `hsts: false` vs a local `APP_URL` | CC6.7 | 164.312(e)(1), (e)(2)(ii) |
-| `database-tls` | default connection: sqlite, same host, `DB_SSL`, URL scheme | CC6.7 | 164.312(e)(1), (e)(2)(ii) |
-| `idle-timeout` | `auth.idleTimeout` | CC6.1 | 164.312(a)(2)(iii) |
-| `mfa` | always `manual` until `auth.mfa.required` exists (#3601) | CC6.1 | 164.312(d) |
+| `database-tls` | default connection: sqlite, same host, `DB_SSL`, URL scheme; a deployed profile's TLS and its refusal (`resolveDatabaseTls()`, `assertDatabaseTlsAtBoot()`) | CC6.7 | 164.312(e)(1), (e)(2)(ii) |
+| `idle-timeout` | `idleTimeoutMs()`: `auth.idleTimeout`, else the profile's 15 minutes; set, and at most 60 minutes for SOC 2 or 30 for HIPAA (`MAX_IDLE_TIMEOUT_MS`) | CC6.1 | 164.312(a)(2)(iii) |
+| `session-lifetime` | `sessionLifetimeMs()`: `auth.sessionLifetime`, else the profile's 12 hours; set, and at most 24 hours (`MAX_SESSION_LIFETIME_MS`, NIST SP 800-63B-4 AAL2) | CC6.1 | 164.312(a)(2)(iii) |
+| `mfa` | `mfaRequirement()` from `@stacksjs/auth/mfa-policy`: `auth.mfa.required`, else every account under a profile; passes for `true`, `manual` naming the roles for `{ roles }`, fails for `false`, no roles, or a value it throws on (`mfaInvalid`) | CC6.1 | 164.312(d) |
+| `password-policy` | `passwordPolicy()` from `@stacksjs/auth/password-policy`: `auth.passwordPolicy`, else the profile's 12 characters, breach check and history of 5; fails naming each rule below `COMPLIANCE_PROFILES[profile]`, or a value it throws on (`passwordPolicyInvalid`) | CC6.1 | 164.308(a)(5)(ii)(D) |
+| `api-key-lifetime` | `apiKeyMaxLifetimeMs()` from `@stacksjs/auth/api-key-policy`: `auth.apiKeys.maxLifetime`, else the profile's 90 days; fails when none, longer, or unreadable (`apiKeyMaxLifetimeInvalid`); then `apiKeysInUse()` in the app's database fails a key in use with no expiry or outliving it, `manual` when uncountable | CC6.1, CC6.2 | 164.312(a)(1) |
 | `access-review` | always `manual`: a person reviews `buddy access:review` each quarter | CC6.2, CC6.3 | 164.308(a)(4)(ii)(C) |
 | `audit-trail` | `useAudit`/`useActivityLog` on loaded `useAuth` models | CC6.2, CC7.2 | 164.312(b) |
 | `backups` | `DB_BACKUP_DESTINATION` or `database.backups.destination` | A1.2 | 164.308(a)(7)(ii)(A) |
 | `backup-encryption` | `DB_BACKUP_KEY` or `database.backups.key` parses; only its id is shown | CC6.1, CC6.7 | 164.312(a)(2)(iv), (e)(2)(ii) |
 | `backup-recent` | newest `<dump>.json` manifest under 26 hours old; `manual` when there is none | A1.2 | 164.308(a)(7)(ii)(A) |
 | `restore-test` | newest `receipts/*.json` passed and under 32 days old; `manual` when there is none | A1.3 | 164.308(a)(7)(ii)(D) |
+| `log-redaction` | `readScrubSettings()` from `@stacksjs/logging/scrub` on `logging.scrub`: fails for `enabled: false` or an entry the logger skips (`ignored`); the pass names the keys added | CC6.1 | 164.308(a)(5)(ii)(D), 164.312(a)(1) |
 | `log-retention` | log retention vs `COMPLIANCE_PROFILES[profile].auditRetentionDays` | CC7.2 | 164.312(b), 164.316(b)(2)(i) |
 | `audit-retention` | audit prune retention (env, `logging.auditRetentionDays`, the app's profile) vs the same minimum; 0 passes | CC7.2 | 164.312(b), 164.316(b)(2)(i) |
 
 `DB_SSL` is read from the raw env as `'true'` or `'1'`, the way
 bun-query-builder reads it. The `@stacksjs/env` proxy coerces it to a boolean.
+Under a profile, where the app is deployed, `resolveDatabaseTls()` in
+`@stacksjs/database` gives a server on another host TLS with `DB_SSL` unset and
+refuses any other value (#3616). `compliance-inputs.ts` gathers that refusal
+through `assertDatabaseTlsAtBoot()`, which waits for the app's config; the
+plain `assertDatabaseTls()` would still see the env's host.
+
+Where the app is deployed is `isDeployedEnvironment(APP_ENV, APP_URL)` in
+`@stacksjs/config`: `production`, `prod`, `staging` or `stage`, else a set
+`APP_URL` on a public host, else any `APP_ENV` but a local one.
+`deployedComplianceProfile()` gives the profile there and `false` elsewhere.
+The TLS refusal, the ignored `STACKS_SECURITY_HEADERS_DISABLE`
+(`securityHeadersDisabled()`) and the scheduled backups all decide with it.
 
 `backup-recent` and `restore-test` read files, so they are evidence only on
 the server that keeps the backups; elsewhere they stay `manual` rather than
@@ -87,6 +141,46 @@ The profile's retention settings (`auditRetentionDays`,
 one has a check; the other two are applied by the daily `gdpr/prune` through
 the GDPR retention plan (`gdprRetentionDefaults()` in `@stacksjs/orm`).
 
+The profile's `throwOnDecryptFailure` resolves in `@stacksjs/orm`
+(`utils/encrypted.ts`) against `database.encryptedAttributes.throwOnDecryptFailure`:
+an `encrypted` attribute that does not decrypt throws an
+`EncryptedAttributeError` under a profile and reads as null without one, and
+is logged and reported either way (#3615). It has no check.
+
+The profile's automatic logoff (`idleTimeout`, `sessionLifetime`, `rememberMe`)
+resolves in `@stacksjs/auth/session-policy` against the same keys in
+`config/auth.ts`, and both the checks and `authentication.json` read it from
+there, so they report what sign-in enforces (#3602). See `stacks-auth`.
+
+The profile's `securityEvents` resolves in `@stacksjs/auth`
+(`securityEventsEnabled()`, `security-events.ts`) against
+`auth.securityEvents`. On, the sign-ins, refused sign-ins, sign-outs and the
+password, second-factor, role, permission, token and API key changes the auth
+paths announce are recorded in `security_events`, a hash chain (#3608). It has
+no check. See `stacks-auth`.
+
+The profile's `mfaRequired` resolves in `@stacksjs/auth/mfa-policy`
+(`mfaRequirement()`) against `auth.mfa.required`, which the `mfa` check and
+`authentication.json` (`signIn.twoFactor`) read. The module imports only
+config, so the check loads no database. Enforcement is in `@stacksjs/auth/mfa`
+(#3601). See `stacks-auth`.
+
+The profile's `passwordMinLength`, `breachedPasswords` and `passwordHistory`
+resolve in `@stacksjs/auth/password-policy` (`passwordPolicy()`) against
+`auth.passwordPolicy`, which the `password-policy` check and
+`authentication.json` (`passwordPolicy`) read. Neither asks the breach range
+service anything. Enforcement is in `@stacksjs/auth/password-checks` (#3604).
+See `stacks-auth`.
+
+The profile's `apiKeyMaxLifetime` resolves in `@stacksjs/auth/api-key-policy`
+(`apiKeyMaxLifetimeMs()`) against `auth.apiKeys.maxLifetime`. Enforcement is
+in `@stacksjs/auth/api-keys` (#3607), which leaves keys made earlier working,
+so `api-key-lifetime` is the one check that reads the app's database: one
+`apiKeysInUse()` read, given 5 seconds, in `compliance-inputs.ts`. A SQLite
+file that does not exist is reported (`apiKeys.unreadable`), never created,
+and any error is `manual` with its message. `authentication.json` records the
+maximum and the counts (`apiKeys`).
+
 ## Adding a check
 
 1. Add the data it needs to `ComplianceInputs` and gather it in
@@ -98,16 +192,55 @@ the GDPR retention plan (`gdprRetentionDefaults()` in `@stacksjs/orm`).
 3. Pin the rule in `core/compliance/tests/checks.test.ts` (the id list there
    is deliberate), and add the gathering to
    `core/buddy/tests/compliance-check.test.ts` if it reads something new.
-4. Add its row to `docs/guide/buddy/compliance.md` and the table above.
+4. Add its row to `docs/guide/buddy/compliance.md` and the table above, and
+   name the check in the control's row in `docs/compliance/controls.md`.
 
 A setting a profile changes goes through `complianceDefault()` from
 `@stacksjs/config`; see `stacks-config`.
+
+## The docs
+
+Read the page before answering a question it covers, and keep it true when
+the behaviour changes.
+
+| Page | Covers |
+| --- | --- |
+| `docs/compliance/soc2.md` | What a SOC 2 audit asks, each criterion a Stacks app answers, what stays with the organization, and the open gaps |
+| `docs/compliance/hipaa.md` | The Security Rule section by section, required against addressable, the AWS Business Associate Addendum (accepted in AWS Artifact), HIPAA-eligible services, where PHI can leak |
+| `docs/compliance/controls.md` | The control matrix: control, criteria, feature, setting, evidence. A new control gets a row |
+| `docs/compliance/profile.md`, `evidence.md`, `access-reviews.md` | The profile's twenty settings and where the app is deployed, the evidence bundle, the access review |
+| `docs/compliance/audit-logging.md`, `backups.md`, `infrastructure.md`, `secure-development.md` | The hash-chained audit tables and `buddy audit-log:*`, encrypted dumps with the offsite copy and restore test, what is set in the AWS account (see `stacks-cloud`), CI checks and GitHub settings |
+| `docs/security.md`, `docs/security/*.md` | Authentication, authorization and encryption as an operator reads them (see `stacks-auth`, `stacks-security`) |
+
+Criteria numbers follow the 2017 Trust Services Criteria with the 2022 points
+of focus, and HIPAA sections follow 45 CFR Part 164 as in force. Check a
+section against the regulation text before citing one that is not already in
+`checks.ts` or these pages.
 
 ## Limits
 
 The command reads the app. It cannot see the AWS account, GitHub settings,
 policies, training, vendor agreements or the risk analysis. Say so rather than
-implying a passing report means an app is compliant. `docs/compliance/`
-covers the profile, access reviews, audit logging (the hash-chained audit
-tables and `buddy audit-log:*`), backups (encrypted dumps, the offsite copy,
-the restore test and its receipts) and the secure development settings.
+implying a passing report means an app is compliant: no software is SOC 2
+certified or HIPAA certified, and the reports are about the organization.
+
+A profile sets twenty things only: three retentions, four backup switches,
+`throwOnDecryptFailure`, automatic logoff (an idle timeout, a session
+lifetime, remember-me off), recording security events, a second factor on
+every account, a password policy, a 90-day API key lifetime, TLS to a
+database on another host, a report-only
+page CSP, a strict CSP on JSON responses, security headers that
+`STACKS_SECURITY_HEADERS_DISABLE` cannot turn off where the app is deployed,
+and, under `hipaa` only, a Multi-AZ standby for each RDS database a deploy
+creates (`multiAzDatabases`, applied by `withComplianceDefaults()` from
+`@stacksjs/cloud`).
+Its database TLS does not check the server's certificate, and no built-in
+model turns on `useAudit`, so a new app fails `audit-trail` until someone sets
+it.
+
+`buddy deploy` sets IMDSv2, buckets that refuse plain HTTP, roles scoped to
+the app's own resources, and RDS databases that are private, encrypted, kept
+7 days and given a password generated in Secrets Manager. `buddy cloud:harden`
+sets the account's IAM password policy and an alarm on use of the root user,
+once for each account, showing every change first. Neither has a check, and
+only the databases' Multi-AZ standby needs a profile.

@@ -250,7 +250,7 @@ function typeBarStyle(bytes: number): string {
 }
 
 function formatFileSize(bytes: number | null): string {
-  if (bytes === null)
+  if (bytes === null || !Number.isFinite(bytes) || bytes < 0)
     return 'Unavailable'
   if (bytes === 0)
     return '0 Bytes'
@@ -276,11 +276,16 @@ const fileRows = derived(() => filteredItems().map(item => ({
   item,
 })))
 
+let loadSeq = 0
+
 async function loadFiles(options: { resetPath?: boolean } = {}): Promise<void> {
+  const req = ++loadSeq
   loading.set(true)
   loadError.set('')
   try {
     const payload = await dashboardApi<FileSnapshot>(`/api/dashboard/files?disk=${encodeURIComponent(selectedDisk())}&limit=${scanLimit()}`)
+    if (req !== loadSeq)
+      return
     if (!payload?.root || !Array.isArray(payload.root.items) || !payload.stats || !Array.isArray(payload.disks))
       throw new TypeError('Storage data was not returned in the expected shape.')
     root.set(payload.root)
@@ -293,11 +298,14 @@ async function loadFiles(options: { resetPath?: boolean } = {}): Promise<void> {
       currentFolderPath.set('')
   }
   catch (error) {
+    if (req !== loadSeq)
+      return
     loadError.set(error instanceof Error ? error.message : String(error))
     pushToast('error', 'Could not load storage', { detail: loadError() })
   }
   finally {
-    loading.set(false)
+    if (req === loadSeq)
+      loading.set(false)
   }
 }
 
@@ -363,6 +371,8 @@ function closeCreateFolder(): void {
 }
 
 async function createFolder(name: string): Promise<void> {
+  if (creatingFolder())
+    return
   creatingFolder.set(true)
   createError.set('')
   try {
@@ -393,7 +403,7 @@ function closeUpload(): void {
 }
 
 async function uploadFiles(files: File[]): Promise<void> {
-  if (!files.length)
+  if (!files.length || uploading())
     return
   uploading.set(true)
   uploadError.set('')
@@ -441,7 +451,7 @@ function deleteDescription(): string {
 
 async function deleteItem(): Promise<void> {
   const item = itemToDelete()
-  if (!item)
+  if (!item || deleting())
     return
   deleting.set(true)
   deleteError.set('')
@@ -478,12 +488,12 @@ onMount(() => { void loadFiles() })
     <header class="sticky top-0 z-10 p-4 bg-white/85 dark:bg-neutral-900/85 border-b border-black/[0.06] dark:border-white/[0.08] backdrop-blur-xl">
       <div class="flex flex-wrap gap-3 items-center justify-between">
         <div class="flex items-center min-w-0">
-          <Button variant="ghost" iconOnly ariaLabel="Toggle storage sidebar" @click="toggleSidePanel()"><span class="block h-5 w-5 i-hugeicons-menu-01"></span></Button>
+          <Button variant="ghost" iconOnly ariaLabel="Toggle storage sidebar" @click="toggleSidePanel()"><span aria-hidden="true" class="block h-5 w-5 i-hugeicons-menu-01"></span></Button>
           <div class="ml-3 min-w-0"><p class="font-semibold text-stone-900 truncate dark:text-white">{{ currentFolderLabel }}</p><p class="mt-0.5 text-stone-500 text-xs dark:text-neutral-400">{{ selectedDisk }} disk</p></div>
         </div>
         <div class="flex flex-wrap gap-2 items-center">
           <SearchFilter v-model:searchValue="searchQuery" placeholder="Search this folder" ariaLabel="Search current folder" />
-          <div class="flex gap-0.5 p-0.5 bg-black/[0.05] dark:bg-white/[0.06] rounded-lg"><button type="button" aria-label="Grid view" :class="gridViewClass()" @click="viewMode.set('grid')"><span class="h-5 w-5 i-hugeicons-grid-view"></span></button><button type="button" aria-label="List view" :class="listViewClass()" @click="viewMode.set('list')"><span class="h-5 w-5 i-hugeicons-right-to-left-list-number"></span></button></div>
+          <div class="flex gap-0.5 p-0.5 bg-black/[0.05] dark:bg-white/[0.06] rounded-lg"><button type="button" aria-label="Grid view" :class="gridViewClass()" @click="viewMode.set('grid')"><span aria-hidden="true" class="h-5 w-5 i-hugeicons-grid-view"></span></button><button type="button" aria-label="List view" :class="listViewClass()" @click="viewMode.set('list')"><span aria-hidden="true" class="h-5 w-5 i-hugeicons-right-to-left-list-number"></span></button></div>
           <Select v-model:value="sortBy" ariaLabel="Sort files" placeholder="" :options="[{ value: 'name', label: 'Name' }, { value: 'lastModified', label: 'Date' }, { value: 'size', label: 'Size' }]" />
           <Button variant="ghost" iconOnly ariaLabel="Reverse sort order" @click="toggleSortOrder()"><span :class="sortOrderIconClass()"></span></Button>
           <Button :loading="loading()" variant="secondary" @click="loadFiles()"><span :if="!loading()" aria-hidden="true" class="h-4 w-4 i-hugeicons-refresh"></span>Refresh</Button>
@@ -517,14 +527,14 @@ onMount(() => { void loadFiles() })
       </div>
 
       <div :else-if="!loadError() && filteredItems().length === 0" class="flex flex-col items-center justify-center min-h-[55dvh] text-center">
-        <span class="h-14 w-14 text-stone-300 dark:text-neutral-700 i-hugeicons-folder-02"></span><h2 class="mt-3 font-semibold text-stone-900 dark:text-white">No items</h2><p class="mt-1 text-sm text-stone-500 dark:text-neutral-400">{{ emptyHint }}</p><div :if="!searchQuery()" class="flex gap-2 mt-5"><Button variant="secondary" @click="openCreateFolder()">Create folder</Button><Button @click="openUpload()">Upload files</Button></div>
+        <span aria-hidden="true" class="h-14 w-14 text-stone-300 dark:text-neutral-700 i-hugeicons-folder-02"></span><h2 class="mt-3 font-semibold text-stone-900 dark:text-white">No items</h2><p class="mt-1 text-sm text-stone-500 dark:text-neutral-400">{{ emptyHint }}</p><div :if="!searchQuery()" class="flex gap-2 mt-5"><Button variant="secondary" @click="openCreateFolder()">Create folder</Button><Button @click="openUpload()">Upload files</Button></div>
       </div>
 
-      <div :else-if="viewMode() === 'grid'" class="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+      <div :else-if="!loadError() && viewMode() === 'grid'" class="grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         <article :for="item in filteredItems" role="button" tabindex="0" :aria-label="(item.type === 'folder' ? 'Open folder ' : 'View file ') + item.name" :class="gridCardClass(item)" @click="onItemClick(item)" @keydown="onItemKeydown(item, $event)">
           <MediaCard :item="item" />
           <span :if="scanLabel(item)" :class="scanBadgeClass(item)" :title="scanTitle(item)">{{ scanLabel(item) }}</span>
-          <div class="absolute right-2 top-2 opacity-0 focus-within:opacity-100 group-hover:opacity-100 transition-opacity"><Button variant="secondary" size="sm" iconOnly :ariaLabel="'Delete ' + item.name" @click="openDelete(item, $event)"><span class="block h-4 w-4 text-red-500 i-hugeicons-delete-02"></span></Button></div>
+          <div class="absolute right-2 top-2 opacity-0 focus-within:opacity-100 group-hover:opacity-100 transition-opacity"><Button variant="secondary" size="sm" iconOnly :ariaLabel="'Delete ' + item.name" @click="openDelete(item, $event)"><span aria-hidden="true" class="block h-4 w-4 text-red-500 i-hugeicons-delete-02"></span></Button></div>
         </article>
       </div>
 
@@ -535,7 +545,7 @@ onMount(() => { void loadFiles() })
         opens a folder, and size is slotted so it reads as a size while
         sorting on the byte count underneath.
       --}}
-      <div :else>
+      <div :else-if="!loadError()">
         <Table :columns="FILE_COLUMNS" :data="fileRows()" paginated :page-size="50" empty-title="No items" empty-description="Nothing to show in this folder.">
           <template #cell="{ row, column }">
             <template :if="column.key === 'name'">
@@ -546,7 +556,7 @@ onMount(() => { void loadFiles() })
             </template>
           </template>
           <template #actions="{ row }">
-            <div class="text-right"><Button variant="ghost" size="sm" iconOnly :ariaLabel="'Delete ' + row.name" @click="openDelete(row.item, $event)"><span class="block h-4 w-4 text-red-500 i-hugeicons-delete-02"></span></Button></div>
+            <div class="text-right"><Button variant="ghost" size="sm" iconOnly :ariaLabel="'Delete ' + row.name" @click="openDelete(row.item, $event)"><span aria-hidden="true" class="block h-4 w-4 text-red-500 i-hugeicons-delete-02"></span></Button></div>
           </template>
         </Table>
       </div>

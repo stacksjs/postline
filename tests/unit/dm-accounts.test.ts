@@ -222,10 +222,13 @@ test('Mastodon Inbox reads and writes through the selected account’s guarded c
       ? 'Comprueba que el token de Mastodon tenga el permiso write:conversations'
       : 'Check that your Mastodon token allows write:conversations')
 
+    // A plain-HTTP server is no usable instance at all (Stacks normalizeInstance
+    // refuses http:// since 0.75.814), so the owner is sent to reconnect before
+    // any request goes out.
     await db.updateTable('social_identities').set({ external_id: 'http://mastodon.example.org' }).where('id', '=', identity.id).execute()
     await expect(inbox.listConversations(10, identity.id)).rejects.toThrow(workspaceLocale === 'es'
-      ? 'Las conexiones de la Bandeja de entrada requieren un servidor de cuenta con HTTPS.'
-      : 'Inbox connections require an HTTPS account server.')
+      ? 'Vuelve a conectar Mastodon en Configuración > Canales para guardar la dirección de tu servidor.'
+      : 'Reconnect Mastodon under Settings, Channels to save your server address.')
     expect(request).toHaveBeenCalledTimes(5)
     expect(rawFetch).not.toHaveBeenCalled()
   }

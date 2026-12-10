@@ -74,16 +74,31 @@ export const rbacStore = defineStore('rbac', () => {
 
   // ─── Initial load ──────────────────────────────────────────────
 
+  let sessionGeneration = 0
+  let loadSeq = 0
+  let sessionAbort: AbortController | null = null
+
+  function currentSignal(): AbortSignal | undefined {
+    if (!sessionAbort && typeof AbortController !== 'undefined')
+      sessionAbort = new AbortController()
+    return sessionAbort?.signal
+  }
+
   async function load(): Promise<void> {
+    const gen = sessionGeneration
+    const req = ++loadSeq
+    const signal = currentSignal()
     loading.set(true)
     error.set(null)
     try {
       const [rolesData, permsData, usersData] = await Promise.all([
-        dashboardApi<{ roles?: RoleRow[], error?: string }>('/api/dashboard/rbac/roles'),
-        dashboardApi<{ permissions?: PermissionRow[], error?: string }>('/api/dashboard/rbac/permissions'),
-        dashboardApi<{ users?: UserRow[], error?: string }>('/api/dashboard/rbac/users'),
+        dashboardApi<{ roles?: RoleRow[], error?: string }>('/api/dashboard/rbac/roles', { signal }),
+        dashboardApi<{ permissions?: PermissionRow[], error?: string }>('/api/dashboard/rbac/permissions', { signal }),
+        dashboardApi<{ users?: UserRow[], error?: string }>('/api/dashboard/rbac/users', { signal }),
       ])
-      // Pick the first error if any of the three failed — the page
+      if (gen !== sessionGeneration || req !== loadSeq)
+        return
+      // Pick the first error if any of the three failed - the page
       // renders a single banner rather than three.
       const firstError = rolesData.error || permsData.error || usersData.error
       if (firstError)
@@ -92,12 +107,17 @@ export const rbacStore = defineStore('rbac', () => {
       roles.set(rolesData.roles ?? [])
       permissions.set(permsData.permissions ?? [])
       users.set(usersData.users ?? [])
+      userRoles.set({})
+      rolePermissions.set({})
     }
     catch (e) {
+      if (gen !== sessionGeneration || req !== loadSeq || (e instanceof Error && e.name === 'AbortError'))
+        return
       error.set(e instanceof Error ? e.message : String(e))
     }
     finally {
-      loading.set(false)
+      if (gen === sessionGeneration && req === loadSeq)
+        loading.set(false)
     }
   }
 
@@ -210,13 +230,17 @@ export const rbacStore = defineStore('rbac', () => {
     if (userRoles()[cacheKey] !== undefined) return
     const loadingKey = `user:${cacheKey}`
     if (loadingPivots()[loadingKey]) return
+    const gen = sessionGeneration
     loadingPivots.set({ ...loadingPivots(), [loadingKey]: true })
     try {
       const data = await dashboardApi<{ roles?: Array<{ name: string }>, error?: string }>(
         `/api/dashboard/rbac/users/${userId}/roles?guard=${encodeURIComponent(guardName)}`,
+        { signal: currentSignal() },
       )
+      if (gen !== sessionGeneration)
+        return
       if (data.error) {
-        userRoles.set({ ...userRoles(), [cacheKey]: [] })
+        error.set(data.error)
         return
       }
       userRoles.set({
@@ -225,13 +249,16 @@ export const rbacStore = defineStore('rbac', () => {
       })
     }
     catch (e) {
-      userRoles.set({ ...userRoles(), [cacheKey]: [] })
+      if (gen !== sessionGeneration || (e instanceof Error && e.name === 'AbortError'))
+        return
       error.set(e instanceof Error ? e.message : String(e))
     }
     finally {
-      const next = { ...loadingPivots() }
-      delete next[loadingKey]
-      loadingPivots.set(next)
+      if (gen === sessionGeneration) {
+        const next = { ...loadingPivots() }
+        delete next[loadingKey]
+        loadingPivots.set(next)
+      }
     }
   }
 
@@ -268,13 +295,17 @@ export const rbacStore = defineStore('rbac', () => {
     if (rolePermissions()[cacheKey] !== undefined) return
     const loadingKey = `role:${cacheKey}`
     if (loadingPivots()[loadingKey]) return
+    const gen = sessionGeneration
     loadingPivots.set({ ...loadingPivots(), [loadingKey]: true })
     try {
       const data = await dashboardApi<{ permissions?: Array<{ name: string }>, error?: string }>(
         `/api/dashboard/rbac/roles/${encodeURIComponent(roleName)}/permissions?guard=${encodeURIComponent(guardName)}`,
+        { signal: currentSignal() },
       )
+      if (gen !== sessionGeneration)
+        return
       if (data.error) {
-        rolePermissions.set({ ...rolePermissions(), [cacheKey]: [] })
+        error.set(data.error)
         return
       }
       rolePermissions.set({
@@ -283,13 +314,16 @@ export const rbacStore = defineStore('rbac', () => {
       })
     }
     catch (e) {
-      rolePermissions.set({ ...rolePermissions(), [cacheKey]: [] })
+      if (gen !== sessionGeneration || (e instanceof Error && e.name === 'AbortError'))
+        return
       error.set(e instanceof Error ? e.message : String(e))
     }
     finally {
-      const next = { ...loadingPivots() }
-      delete next[loadingKey]
-      loadingPivots.set(next)
+      if (gen === sessionGeneration) {
+        const next = { ...loadingPivots() }
+        delete next[loadingKey]
+        loadingPivots.set(next)
+      }
     }
   }
 
@@ -320,6 +354,29 @@ export const rbacStore = defineStore('rbac', () => {
     }
   }
 
+  function reset(): void {
+    sessionGeneration++
+    loadSeq++
+    sessionAbort?.abort()
+    sessionAbort = null
+    roles.set([])
+    permissions.set([])
+    users.set([])
+    userRoles.set({})
+    rolePermissions.set({})
+    loadingPivots.set({})
+    error.set(null)
+    loading.set(false)
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    const g = globalThis as typeof globalThis & { __stacksRbacAuthListener?: () => void }
+    if (g.__stacksRbacAuthListener)
+      window.removeEventListener('stacks:auth-changed', g.__stacksRbacAuthListener)
+    g.__stacksRbacAuthListener = reset
+    window.addEventListener('stacks:auth-changed', reset)
+  }
+
   return {
     roles,
     permissions,
@@ -342,6 +399,7 @@ export const rbacStore = defineStore('rbac', () => {
     syncUserRoles,
     loadRolePermissions,
     syncRolePermissions,
+    reset,
   }
 }, {
   persist: {

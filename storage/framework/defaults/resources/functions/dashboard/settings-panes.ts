@@ -12,8 +12,13 @@ export function settingsPanePath(href: string): string {
   return href.split(/[?#]/, 1)[0]?.replace(/\/+$/, '') || '/settings'
 }
 
-export function settingsPaneLabel(href: string): string {
+export function settingsPaneLabel(href: string, translatedLabels?: Record<string, string>): string {
   const pathname = settingsPanePath(href)
+  if (translatedLabels && Object.prototype.hasOwnProperty.call(translatedLabels, pathname)) {
+    const custom = translatedLabels[pathname]
+    if (custom)
+      return custom
+  }
   if (pathname === '/settings/environment')
     return 'Environment Variables'
   const pane = settingsPanes.find(item => item.href === pathname)
@@ -22,5 +27,8 @@ export function settingsPaneLabel(href: string): string {
   if (pathname === '/settings')
     return 'General'
   const prefix = '/settings/config/'
-  return (pathname.startsWith(prefix) && projectConfigSection(pathname.slice(prefix.length))?.label) || 'Settings'
+  const section = pathname.startsWith(prefix) ? projectConfigSection(pathname.slice(prefix.length)) : undefined
+  if (section)
+    return section.label
+  return translatedLabels?.['*'] || 'Settings'
 }

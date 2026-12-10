@@ -23,8 +23,12 @@ const modelRequirements = {
   '/data/teams': ['Team'],
   '/data/subscribers': ['Subscriber'],
   '/teams': ['Team'],
+  '/team-invitations': ['Team', 'TeamInvitation'],
   '/releases': ['Release'],
   '/deployments': ['Deployment'],
+  '/jobs': ['Job'],
+  '/queue': ['Job'],
+  '/webhooks': ['OutboundWebhookEndpoint'],
   '/requests': ['Request'],
   '/queries': ['QueryLog'],
   '/analytics/events': ['AnalyticsEvent'],
@@ -32,6 +36,7 @@ const modelRequirements = {
   '/notifications': ['Notification'],
   '/settings/billing': ['PaymentTransaction'],
   '/management/permissions': ['Role', 'Permission'],
+  '/security/quarantine': ['QuarantinedFile'],
   '/kanban': ['Board', 'Card', 'Column'],
   '/inbox/settings': ['MailPreference'],
 }
@@ -44,7 +49,7 @@ const sectionPages = {
   commerce: ['/commerce', '/analytics/commerce', '/marketing/abandoned-carts', '/marketing/reviews'],
   marketing: ['/marketing'],
   analytics: ['/analytics'],
-  management: ['/management', '/cloud', '/servers', '/remote', '/serverless', '/dns', '/mailboxes', '/logs', '/health', '/insights', '/kanban'],
+  management: ['/management', '/security', '/cloud', '/servers', '/remote', '/serverless', '/dns', '/mailboxes', '/logs', '/health', '/insights', '/kanban'],
   // Settings is also opened by the native application menu and the browser account menu.
   utilities: ['/buddy', '/access-tokens'],
   ci: ['/ci'],
@@ -54,10 +59,10 @@ const dataPages = {
   dashboard: '/data/dashboard',
   activity: '/data/activity',
   users: '/data/users',
-  teams: '/data/teams',
+  teams: ['/data/teams', '/teams', '/team-invitations'],
   subscribers: '/data/subscribers',
   allModels: '/models',
-} as const satisfies Record<keyof ResolvedDashboardToggles['data'], string>
+} as const satisfies Record<keyof ResolvedDashboardToggles['data'], string | readonly string[]>
 
 export function unavailableDashboardPages({ sections, schemaModels, inbox, remote, providers }: DashboardPageAvailability): DashboardPageExclusion[] {
   const unavailable = new Map<string, DashboardPageExclusion>()
@@ -73,9 +78,12 @@ export function unavailableDashboardPages({ sections, schemaModels, inbox, remot
           exclude(path)
       }
     }
-    for (const [row, path] of Object.entries(dataPages)) {
-      if (!sections.data[row as keyof typeof dataPages])
-        exclude(path, row === 'allModels')
+    for (const [row, entry] of Object.entries(dataPages)) {
+      if (!sections.data[row as keyof typeof dataPages]) {
+        const paths = Array.isArray(entry) ? entry : [entry]
+        for (const path of paths)
+          exclude(path, row === 'allModels')
+      }
     }
   }
 
@@ -121,17 +129,50 @@ export function dashboardViewExclusions(root: string, availability: DashboardPag
   })
 }
 
+const AVAILABILITY_SCAN_TTL_MS = 5_000
+let cachedFilesystemAvailability: { cwd: string, at: number, schemaModels: string[], remote: boolean } | null = null
+
+export function invalidateDashboardPageAvailabilityCache(): void {
+  cachedFilesystemAvailability = null
+}
+
 /** Both dashboard hosts and the STX server scripts read the settled app configuration. */
 export function readDashboardPageAvailability(): Required<DashboardPageAvailability> {
   const require = createRequire(import.meta.url)
   const { config, feature } = require('@stacksjs/config') as typeof import('@stacksjs/config')
-  const { listModelSources } = require('@stacksjs/database/model-sources') as typeof import('@stacksjs/database/model-sources')
   const { projectPath } = require('@stacksjs/path') as typeof import('@stacksjs/path')
-  const remoteConfig = projectPath('config/remote.ts')
-  const remote = existsSync(remoteConfig) && Boolean(require(remoteConfig).hosts?.length)
+  const cwd = projectPath()
+  const now = Date.now()
+  let schemaModels: string[]
+  let remote: boolean
+
+  if (cachedFilesystemAvailability && cachedFilesystemAvailability.cwd === cwd && now - cachedFilesystemAvailability.at < AVAILABILITY_SCAN_TTL_MS) {
+    schemaModels = cachedFilesystemAvailability.schemaModels
+    remote = cachedFilesystemAvailability.remote
+  }
+  else {
+    const { listModelSources } = require('@stacksjs/database/model-sources') as typeof import('@stacksjs/database/model-sources')
+    const remoteConfig = projectPath('config/remote.ts')
+    remote = false
+    if (existsSync(remoteConfig)) {
+      try {
+        const resolved = require.resolve(remoteConfig)
+        delete require.cache[resolved]
+        const loaded = require(resolved) as { default?: { hosts?: unknown[] }, hosts?: unknown[] }
+        const hosts = loaded?.default?.hosts ?? loaded?.hosts
+        remote = Array.isArray(hosts) && hosts.length > 0
+      }
+      catch {
+        remote = false
+      }
+    }
+    const schemaModels = (listModelSources() ?? []).map(model => model.name)
+    cachedFilesystemAvailability = { cwd, at: now, schemaModels, remote }
+  }
+  schemaModels = cachedFilesystemAvailability.schemaModels
+
   const mailServer = config.email?.server
   const sections = resolveDashboardToggles(config.dashboard, feature)
-  const schemaModels = (listModelSources() ?? []).map(model => model.name)
   return {
     sections: { ...sections, ci: sections.management && sections.ci },
     schemaModels,

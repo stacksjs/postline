@@ -4,8 +4,8 @@ import { transaction } from '@stacksjs/orm'
 import { response } from '@stacksjs/router'
 import { safeGet } from '../../../../resources/functions/dashboard/data'
 import { dashboardOperationalError } from '../dashboard-response'
-import type { RelatedPanel } from './model-related'
-import { relatedPanel } from './model-related'
+import type { RelatedPanelMeta } from './model-related'
+import { relatedPanelMeta } from './model-related'
 import { hasRelations } from './model-relations'
 import type { RowRefusal } from './model-row-writes'
 import { destroyModelRow, formFields, requestAccountId, storeModelRow, updateModelRow } from './model-row-writes'
@@ -35,7 +35,7 @@ interface SaveLocation {
 
 interface PanelPlan {
   changes: PanelChanges
-  panel: RelatedPanel
+  panel: RelatedPanelMeta
   target: ResolvedModel
 }
 
@@ -63,12 +63,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * The related changes the form sent, checked for shape before anything is
  * read or written. A string is what is wrong with them.
  */
+const MAX_RELATED_PANELS = 25
+const MAX_RELATED_CHANGES = 200
+
 function readRelatedChanges(raw: unknown): PanelChanges[] | string {
   if (raw === undefined || raw === null)
     return []
   if (!Array.isArray(raw))
     return '`related` must be a list of panels.'
+  if (raw.length > MAX_RELATED_PANELS)
+    return `At most ${MAX_RELATED_PANELS} related panels can be saved at once.`
   const panels: PanelChanges[] = []
+  let totalChanges = 0
   for (const entry of raw) {
     if (!isRecord(entry) || typeof entry.slug !== 'string' || !isValidModelSlug(entry.slug))
       return 'Each related panel needs the related model\'s slug.'
@@ -103,6 +109,9 @@ function readRelatedChanges(raw: unknown): PanelChanges[] | string {
       if (!destroy.some(other => String(other) === String(id)))
         destroy.push(id)
     }
+    totalChanges += create.length + update.length + destroy.length
+    if (totalChanges > MAX_RELATED_CHANGES)
+      return `At most ${MAX_RELATED_CHANGES} related row changes can be saved in a single request.`
     panels.push({ slug: entry.slug, create, update, destroy })
   }
   return panels
@@ -113,8 +122,16 @@ function readRelatedChanges(raw: unknown): PanelChanges[] | string {
  * out the link back to this record. A row is not moved to another record
  * from this one's page, and a new row belongs to this one whatever was sent.
  */
-function panelFields(panel: RelatedPanel, fields: Record<string, unknown>): Record<string, unknown> {
-  const allowed = new Set(panel.fields.map(field => field.name))
+function snakeCaseField(name: string): string {
+  return name.replace(/([a-z\d])([A-Z])/g, '$1_$2').replace(/[\s-]+/g, '_').toLowerCase()
+}
+
+function panelFields(panel: RelatedPanelMeta, fields: Record<string, unknown>): Record<string, unknown> {
+  const allowed = new Set<string>()
+  for (const field of panel.fields) {
+    allowed.add(field.name)
+    allowed.add(snakeCaseField(field.name))
+  }
   return Object.fromEntries(Object.entries(fields).filter(([name]) => allowed.has(name)))
 }
 
@@ -189,7 +206,7 @@ export default new Action({
       const plans: PanelPlan[] = []
       for (const changes of related) {
         const relation = hasRelations(resolved.Model).find(candidate => candidate.slug === changes.slug)
-        const panel = relation ? await relatedPanel(resolved.modelName, id, relation) : null
+        const panel = relation ? await relatedPanelMeta(resolved.modelName, relation) : null
         if (!panel)
           return refusedBefore(422, `A ${resolved.modelName.toLowerCase()} has no ${changes.slug} rows to save from here.`, { operation: 'update', panel: changes.slug })
         if (changes.create.length > 0 && !panel.canCreate)

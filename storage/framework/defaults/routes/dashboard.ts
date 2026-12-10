@@ -15,7 +15,8 @@
  * ```
  */
 
-import { feature } from '@stacksjs/config'
+import { config, feature } from '@stacksjs/config'
+import { listModelSources } from '@stacksjs/database/model-sources'
 import { isLocalDeployment } from '@stacksjs/env'
 import { projectPath } from '@stacksjs/path'
 import { dashboardGroupMiddleware, describeUnknownDashboardGroups, resolveDashboardAccess, route } from '@stacksjs/router'
@@ -265,11 +266,16 @@ route.group({ prefix: '/payments', middleware: guarded('/payments', undefined, {
   route.post('/create-subscription/{id}', 'Actions/Payment/CreateSubscriptionAction').rateLimit(10, 'minute')
   route.post('/update-subscription/{id}', 'Actions/Payment/UpdateSubscriptionAction').rateLimit(10, 'minute')
   route.post('/cancel-subscription/{id}', 'Actions/Payment/CancelSubscriptionAction').rateLimit(10, 'minute')
-  route.post('/create-invoice-subscription/{id}', 'Actions/Payment/CreateInvoiceSubscription').rateLimit(10, 'minute')
   route.patch('/update-customer/{id}', 'Actions/Payment/UpdateCustomerAction').rateLimit(15, 'minute')
   route.post('/checkout/{id}', 'Actions/Payment/CreateCheckoutAction').rateLimit(15, 'minute')
   route.get('/fetch-product/{id}', 'Actions/Payment/FetchProductAction').rateLimit(60, 'minute')
   route.post('/store-transaction/{id}', 'Actions/Payment/StoreTransactionAction').rateLimit(15, 'minute')
+})
+
+// Net-30 invoiced subscriptions extend credit before payment settles — require
+// an explicit admin or billing role rather than exposing to every signed-in user.
+route.group({ prefix: '/payments', middleware: guarded('/payments', undefined, { defaultRoles: ['admin', 'billing_admin'] }) }, () => {
+  route.post('/create-invoice-subscription/{id}', 'Actions/Payment/CreateInvoiceSubscription').rateLimit(10, 'minute')
 })
 
 // ============================================================================
@@ -307,17 +313,22 @@ route.group({ prefix: '/api/queries', middleware: guarded('/api/queries') }, () 
 // Monitoring / Error Tracking
 // ============================================================================
 
-route.group({ prefix: '/api/monitoring', middleware: guarded('/api/monitoring') }, () => {
-  route.get('/errors', 'Actions/Monitoring/ErrorIndexAction')
-  route.get('/errors/stats', 'Actions/Monitoring/ErrorStatsAction')
-  route.get('/errors/timeline', 'Actions/Monitoring/ErrorTimelineAction')
-  route.get('/errors/group', 'Actions/Monitoring/ErrorGroupAction')
-  route.get('/errors/{id}', 'Actions/Monitoring/ErrorShowAction')
-  route.patch('/errors/resolve', 'Actions/Monitoring/ErrorResolveAction')
-  route.patch('/errors/ignore', 'Actions/Monitoring/ErrorIgnoreAction')
-  route.patch('/errors/unresolve', 'Actions/Monitoring/ErrorUnresolveAction')
-  route.delete('/errors', 'Actions/Monitoring/ErrorDestroyAction')
-})
+const hasErrorModel = listModelSources()?.some(model => model.name === 'Error')
+if (hasErrorModel || config.dashboard?.providers?.errors?.driver === 'hq') {
+  route.group({ prefix: '/api/monitoring', middleware: guarded('/api/monitoring') }, () => {
+    route.get('/errors', 'Actions/Monitoring/ErrorIndexAction')
+    route.get('/errors/stats', 'Actions/Monitoring/ErrorStatsAction')
+    route.get('/errors/timeline', 'Actions/Monitoring/ErrorTimelineAction')
+    route.get('/errors/group', 'Actions/Monitoring/ErrorGroupAction')
+    route.get('/errors/{id}', 'Actions/Monitoring/ErrorShowAction')
+    if (hasErrorModel) {
+      route.patch('/errors/resolve', 'Actions/Monitoring/ErrorResolveAction')
+      route.patch('/errors/ignore', 'Actions/Monitoring/ErrorIgnoreAction')
+      route.patch('/errors/unresolve', 'Actions/Monitoring/ErrorUnresolveAction')
+      route.delete('/errors', 'Actions/Monitoring/ErrorDestroyAction')
+    }
+  })
+}
 
 // ============================================================================
 // CMS (admin surface, auth-gated)
@@ -696,11 +707,13 @@ if (feature('cms')) {
 // Marketing
 // ============================================================================
 
-route.group({ prefix: '/api/marketing', middleware: guarded('/api/marketing') }, () => {
-  route.get('/campaigns', 'Actions/Dashboard/Marketing/CampaignIndexAction')
-  route.get('/lists', 'Actions/Dashboard/Marketing/ListIndexAction')
-  route.get('/social-posts', 'Actions/Dashboard/Marketing/SocialPostIndexAction')
-})
+if (feature('marketing')) {
+  route.group({ prefix: '/api/marketing', middleware: guarded('/api/marketing') }, () => {
+    route.get('/campaigns', 'Actions/Dashboard/Marketing/CampaignIndexAction')
+    route.get('/lists', 'Actions/Dashboard/Marketing/ListIndexAction')
+    route.get('/social-posts', 'Actions/Dashboard/Marketing/SocialPostIndexAction')
+  })
+}
 
 // ============================================================================
 // Notifications
@@ -741,10 +754,10 @@ route.group({ prefix: '/deployments', middleware: guarded('/deployments') }, () 
   route.get('/count', 'Actions/Dashboard/Deployments/GetDeploymentCount')
   route.get('/recent', 'Actions/Dashboard/Deployments/GetRecentDeployments')
   route.get('/avg-time', 'Actions/Dashboard/Deployments/GetAverageDeploymentTime')
-  route.post('/', 'Actions/Dashboard/Deployments/CreateDeployment')
-  route.post('/preview', 'Actions/Dashboard/Deployments/PreviewDeployment')
+  route.post('/', 'Actions/Dashboard/Deployments/CreateDeployment').rateLimit(10, 'minute')
+  route.post('/preview', 'Actions/Dashboard/Deployments/PreviewDeployment').rateLimit(15, 'minute')
   route.get('/script', 'Actions/Dashboard/Deployments/GetDeployScript')
-  route.put('/script', 'Actions/Dashboard/Deployments/UpdateDeployScript')
+  route.put('/script', 'Actions/Dashboard/Deployments/UpdateDeployScript').rateLimit(15, 'minute')
   route.get('/terminal', 'Actions/Dashboard/Deployments/GetDeploymentLiveTerminalOutput')
 })
 

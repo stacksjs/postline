@@ -46,19 +46,19 @@
     "dev": "./dev local"
   },
   "dependencies": {
-    "@stacksjs/config": "^0.75.800",
-    "@stacksjs/dns": "^0.75.800",
-    "@stacksjs/logging": "^0.75.800",
-    "@stacksjs/path": "^0.75.800",
-    "@stacksjs/queue": "^0.75.800",
-    "@stacksjs/router": "^0.75.800",
-    "@stacksjs/storage": "^0.75.800",
-    "@stacksjs/utils": "^0.75.800",
-    "@stacksjs/validation": "^0.75.800"
+    "@stacksjs/config": "^0.75.814",
+    "@stacksjs/dns": "^0.75.814",
+    "@stacksjs/logging": "^0.75.814",
+    "@stacksjs/path": "^0.75.814",
+    "@stacksjs/queue": "^0.75.814",
+    "@stacksjs/router": "^0.75.814",
+    "@stacksjs/storage": "^0.75.814",
+    "@stacksjs/utils": "^0.75.814",
+    "@stacksjs/validation": "^0.75.814"
   },
   "devDependencies": {
-    "@stacksjs/cli": "^0.75.800",
+    "@stacksjs/cli": "^0.75.814",
     "better-dx": "^0.2.7",
-    "@stacksjs/env": "^0.75.800"
+    "@stacksjs/env": "^0.75.814"
   }
 }

@@ -15,7 +15,12 @@ identity. It has no runtime dependencies; a database client or a store is
 passed in.
 
 Import from the subpath you need: `@stacksjs/hq/meter`, `@stacksjs/hq/service`,
-`@stacksjs/hq/client`, `@stacksjs/hq/testing`.
+`@stacksjs/hq/connect-return`, `@stacksjs/hq/client`, `@stacksjs/hq/testing`.
+
+Use `@stacksjs/hq/connect-return` (`connectPath`, `connectReturn`, `withConnectReturn`)
+for safe post-login redirects back to `/cli/connect?code=...` rather than copying a
+local `resources/data/connect-return.ts` file (the subpath is zero-dependency and
+safe to import in stx client scripts).
 
 For service-specific setup, environment variables, and endpoints, read:
 - `stacks-bughq`: BugHQ error monitoring (`createBugHqReporter`, `config/monitoring.ts`)
@@ -122,12 +127,16 @@ return new Response(null, {
 
 To start a new service, run `buddy make:hq-service <name>` rather than writing
 these files by hand: it generates `app/Hq/adapter.ts`, `app/Hq/service.ts`,
+thin actions under `app/Actions/Hq/*Action.ts`, a clean 1-route-per-line
 `routes/hq.ts` (rate limited, mounted at the root), the approve page
 `resources/views/cli/connect.stx`, the tables' migration and a
 `hqServiceContract` test that passes as generated. See the hq README.
 
-`createHqService(adapter)` returns handlers a service mounts in its own
-`routes/hq.ts`. They take a Fetch-style request and return a `Response`.
+`createHqService(adapter)` returns handlers a service delegates to from its
+`app/Actions/Hq/*Action.ts` actions. They accept a Fetch `Request` **or** a
+Stacks `EnhancedRequest` directly (reading `request.jsonBody` when the router
+has already parsed the stream, and `request.getParam('code')` / `request.params`),
+so no manual `hqRequest(request)` adapter is needed.
 
 | Route | Answer |
 |---|---|
@@ -199,6 +208,24 @@ never printed. It then sends one test error and one test log and reads each
 back with the read key. `--no-open` and `--no-verify` skip those steps, and a
 service that answers 404 on the connect route is reported as not available yet
 without failing the others.
+
+`.env` is the dev server's file, and a deploy never reads it: `buddy deploy`
+loads `.env.<environment>`, and the BugHQ reporter, the LogHQ transport and the
+CommsHQ mail driver only run in production and staging. So connect with
+`--env production` (or `--env staging`) for an app that deploys:
+
+```bash
+./buddy hq:connect bughq loghq --env production
+```
+
+The keys are then written to `.env` and to `.env.production`, and the success
+line names both files. A file that already encrypts its values gets these
+encrypted under the same key, a plain one stays plain, and one that does not
+exist yet is created encrypted, since `.env.production` is a file an app
+commits. Without the flag, an app that has a `.env.production` is told after
+the connect that the keys are in `.env` only. `development`, `dev` and `local`
+name `.env` itself, as they do for `buddy env:set --env`. `buddy
+support:install` takes the same flag.
 
 `config/services.ts` lists each service's URL, keys and project, as
 `services.bughq`, `services.loghq` and so on. `config/logging.ts` and

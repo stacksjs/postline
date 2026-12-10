@@ -1,28 +1,65 @@
+<script server>
+import { dashboardPageVisibility } from '@stacksjs/defaults/resources/functions/dashboard/page-availability'
+
+const isPageAvailable = dashboardPageVisibility()
+const SPOTLIGHT_PATHS = [
+  '/',
+  '/models',
+  '/deployments',
+  '/queue',
+  '/queries',
+  '/errors',
+  '/inbox',
+  '/commerce/dashboard',
+  '/webhooks',
+  '/security/quarantine',
+  '/health',
+  '/insights',
+  '/operations/audit',
+  '/logs',
+  '/dependencies',
+  '/settings',
+  '/docs/api',
+]
+
+export const availableSpotlightPaths = SPOTLIGHT_PATHS.filter(path => path === '/' || path === '/docs/api' || isPageAvailable(path))
+</script>
+
 <script client>
 import type { SearchResultItem, SearchResults, SearchUnavailable } from '../../../functions/search'
 import { openDashboardSettings } from '@stacksjs/defaults/views/dashboard/composables/settings-window'
-import { fetchGlobalSearch } from '../../../functions/search'
+import { authStore } from '@stacksjs/defaults/views/dashboard/stores/auth'
+import { assignLocation, fetchGlobalSearch, scrollElementIntoView } from '../../../functions/search'
 
 interface SpotlightItem extends SearchResultItem {
   keywords?: string[]
   shortcut?: string
+  roles?: string[]
 }
 
 const QUICK_PAGES: SpotlightItem[] = [
   { id: 'page-dashboard', title: 'Dashboard', subtitle: 'Overview metrics and recent activity', href: '/', icon: 'i-hugeicons-home-01', keywords: ['home', 'overview', 'stats'] },
   { id: 'page-models', title: 'Models', subtitle: 'Browse, filter, and export model records', href: '/models', icon: 'i-hugeicons-database-01', keywords: ['tables', 'records', 'data', 'crud'] },
-  { id: 'page-queue', title: 'Queue', subtitle: 'Monitor background jobs and workers', href: '/queue', icon: 'i-hugeicons-layers-01', keywords: ['jobs', 'workers', 'failed', 'batches'] },
+  { id: 'page-deployments', title: 'Deployments', subtitle: 'Release history, previews, and rollbacks', href: '/deployments', icon: 'i-hugeicons-rocket-01', keywords: ['deploy', 'release', 'cloud', 'rollback'], roles: ['admin', 'dev'] },
+  { id: 'page-queue', title: 'Queue', subtitle: 'Monitor background jobs and workers', href: '/queue', icon: 'i-hugeicons-layers-01', keywords: ['jobs', 'workers', 'failed', 'batches'], roles: ['admin', 'dev'] },
+  { id: 'page-queries', title: 'Queries', subtitle: 'Inspect slow and recent database queries', href: '/queries', icon: 'i-hugeicons-search-list-01', keywords: ['sql', 'database', 'slow', 'performance'], roles: ['admin', 'dev'] },
+  { id: 'page-errors', title: 'Errors', subtitle: 'Application exceptions and stack traces', href: '/errors', icon: 'i-hugeicons-bug-01', keywords: ['exceptions', 'crashes', 'traces', 'monitoring'], roles: ['admin', 'dev'] },
+  { id: 'page-email', title: 'Email', subtitle: 'Inbox, captured mail, and delivery activity', href: '/inbox', icon: 'i-hugeicons-mail-01', keywords: ['mail', 'inbox', 'smtp', 'captured'] },
+  { id: 'page-commerce', title: 'Commerce', subtitle: 'Orders, products, customers, and payments', href: '/commerce/dashboard', icon: 'i-hugeicons-shopping-bag-01', keywords: ['orders', 'products', 'customers', 'payments', 'pos'] },
+  { id: 'page-webhooks', title: 'Webhooks', subtitle: 'Outbound webhook endpoints and delivery logs', href: '/webhooks', icon: 'i-hugeicons-webhook', keywords: ['hooks', 'events', 'endpoints', 'deliveries'], roles: ['admin', 'dev'] },
+  { id: 'page-quarantine', title: 'Quarantine', subtitle: 'Blocked uploads and malware scan findings', href: '/security/quarantine', icon: 'i-hugeicons-shield-02', keywords: ['malware', 'security', 'uploads', 'scan'], roles: ['admin'] },
   { id: 'page-health', title: 'Health', subtitle: 'Runtime probes and service readiness', href: '/health', icon: 'i-hugeicons-health', keywords: ['status', 'uptime', 'probes', 'diagnostics'] },
   { id: 'page-insights', title: 'Insights', subtitle: 'Performance, requests, and cloud metrics', href: '/insights', icon: 'i-hugeicons-pulse-01', keywords: ['analytics', 'performance', 'metrics'] },
-  { id: 'page-audit', title: 'Audit', subtitle: 'Operator events and tamper-evident audit trail', href: '/operations/audit', icon: 'i-hugeicons-shield-01', keywords: ['security', 'compliance', 'history', 'events', 'impersonation'] },
-  { id: 'page-logs', title: 'Logs', subtitle: 'Inspect application and runtime logs', href: '/logs', icon: 'i-hugeicons-file-01', keywords: ['errors', 'stdout', 'trace', 'debug'] },
+  { id: 'page-audit', title: 'Audit', subtitle: 'Operator events and tamper-evident audit trail', href: '/operations/audit', icon: 'i-hugeicons-shield-01', keywords: ['security', 'compliance', 'history', 'events', 'impersonation'], roles: ['admin'] },
+  { id: 'page-logs', title: 'Logs', subtitle: 'Inspect application and runtime logs', href: '/logs', icon: 'i-hugeicons-file-01', keywords: ['errors', 'stdout', 'trace', 'debug'], roles: ['admin', 'dev'] },
+  { id: 'page-dependencies', title: 'Dependencies', subtitle: 'Project packages and version status', href: '/dependencies', icon: 'i-hugeicons-package', keywords: ['packages', 'deps', 'bun', 'versions'] },
   { id: 'page-settings', title: 'Settings', subtitle: 'Application, billing, and team preferences', href: '/settings', icon: 'i-hugeicons-settings-01', keywords: ['config', 'preferences', 'account'] },
   { id: 'page-api-docs', title: 'API Docs', subtitle: 'Interactive Scalar OpenAPI reference', href: '/docs/api', icon: 'i-hugeicons-api', keywords: ['openapi', 'scalar', 'swagger', 'endpoints', 'rest'] },
 ]
 
 const QUICK_ACTIONS: SpotlightItem[] = [
   { id: 'action-browse-models', title: 'Browse & Export Model Data', subtitle: 'Jump to model tables with CSV & NDJSON export', href: '/models', icon: 'i-hugeicons-download-01', keywords: ['export', 'csv', 'ndjson', 'table'] },
-  { id: 'action-audit-trail', title: 'Inspect Application Audit Trail', subtitle: 'Verify model_audits and auth_privileged_audits chains', href: '/operations/audit', icon: 'i-hugeicons-security-check', keywords: ['verify', 'chain', 'audit', 'impersonation'] },
+  { id: 'action-audit-trail', title: 'Inspect Application Audit Trail', subtitle: 'Verify model_audits, auth_privileged_audits and security_events chains', href: '/operations/audit', icon: 'i-hugeicons-security-check', keywords: ['verify', 'chain', 'audit', 'impersonation', 'sign-in', 'sign in', 'login', 'security events'], roles: ['admin'] },
   { id: 'action-health-check', title: 'View System Health Checks', subtitle: 'Check database, cache, disk, and queue readiness', href: '/health', icon: 'i-hugeicons-activity-03', keywords: ['doctor', 'ready', 'live', 'check'] },
   { id: 'action-api-reference', title: 'Open Interactive API Reference', subtitle: 'Explore live OpenAPI endpoints at /docs/api', href: '/docs/api', icon: 'i-hugeicons-book-open-01', keywords: ['openapi', 'scalar', 'docs', 'api'] },
   { id: 'action-settings', title: 'Open Workspace Settings', subtitle: 'Configure application and security settings', href: '/settings', icon: 'i-hugeicons-sliders-horizontal', keywords: ['settings', 'preferences'] },
@@ -37,15 +74,31 @@ const selectedIndex = state(0)
 const error = state('')
 const searchInput = useRef('globalSearchInput')
 let searchRequest: AbortController | null = null
+let debounceTimer: ReturnType<typeof setTimeout> | null = null
+
+const availablePathSet = new Set(Array.isArray(availableSpotlightPaths) ? availableSpotlightPaths : [])
+
+function isSpotlightAllowed(item: SpotlightItem): boolean {
+  if (availablePathSet.size > 0 && !availablePathSet.has(item.href))
+    return false
+  if (!item.roles?.length)
+    return true
+  if (!authStore.loaded() || authStore.unauthenticated())
+    return true
+  const viewerRoles = authStore.roles()
+  return item.roles.some(role => viewerRoles.includes(role))
+}
 
 function matchesSpotlight(item: SpotlightItem, needle: string): boolean {
+  if (!isSpotlightAllowed(item))
+    return false
   if (!needle)
     return true
   const haystack = [item.title, item.subtitle ?? '', item.href, ...(item.keywords ?? [])].join(' ').toLowerCase()
   return haystack.includes(needle)
 }
 
-function resultGroups(): Array<{ type: string, items: SearchResultItem[] }> {
+const resultGroups = derived<Array<{ type: string, items: SearchResultItem[] }>>(() => {
   const needle = query().trim().toLowerCase()
   const groups: Array<{ type: string, items: SearchResultItem[] }> = []
 
@@ -63,14 +116,42 @@ function resultGroups(): Array<{ type: string, items: SearchResultItem[] }> {
   }
 
   return groups
+})
+
+const flatEntries = derived<Array<{ groupType: string, item: SearchResultItem }>>(() =>
+  resultGroups().flatMap(group => group.items.map(item => ({ groupType: group.type, item }))),
+)
+
+const flatResults = derived<SearchResultItem[]>(() => flatEntries().map(entry => entry.item))
+
+const resultIndexMap = derived<Map<string, number>>(() => {
+  const map = new Map<string, number>()
+  flatEntries().forEach((entry, index) => map.set(`${entry.groupType}:${entry.item.id}`, index))
+  return map
+})
+
+function resultIndex(groupType: string, item: SearchResultItem): number {
+  return resultIndexMap().get(`${groupType}:${item.id}`) ?? -1
 }
 
-function flatResults(): SearchResultItem[] {
-  return resultGroups().flatMap(group => group.items)
+function optionId(groupType: string, item: SearchResultItem): string {
+  const safeGroup = groupType.replace(/[^a-zA-Z0-9_-]/g, '-')
+  const safeId = String(item.id).replace(/[^a-zA-Z0-9_-]/g, '-')
+  return `global-search-option-${safeGroup}-${safeId}`
 }
 
-function resultIndex(item: SearchResultItem): number {
-  return flatResults().indexOf(item)
+const activeOptionId = derived<string | null>(() => {
+  const entry = flatEntries()[selectedIndex()]
+  return entry ? optionId(entry.groupType, entry.item) : null
+})
+
+function clearPendingSearch(): void {
+  if (debounceTimer) {
+    clearTimeout(debounceTimer)
+    debounceTimer = null
+  }
+  searchRequest?.abort()
+  searchRequest = null
 }
 
 function open(): void {
@@ -80,12 +161,13 @@ function open(): void {
 }
 
 function close(): void {
+  clearPendingSearch()
   isOpen.set(false)
+  isSearching.set(false)
   query.set('')
   results.set({})
   unavailable.set([])
   error.set('')
-  searchRequest?.abort()
 }
 
 async function runSearch(value: string): Promise<void> {
@@ -105,6 +187,7 @@ async function runSearch(value: string): Promise<void> {
   error.set('')
   try {
     const response = await fetchGlobalSearch(value.trim(), request.signal)
+    if (!isOpen()) return
     results.set(response.results)
     unavailable.set(response.unavailable)
     selectedIndex.set(0)
@@ -123,24 +206,37 @@ async function runSearch(value: string): Promise<void> {
   }
 }
 
-const scheduleSearch = useDebounce((value: string) => {
-  void runSearch(value)
-}, 250)
+function scheduleSearch(value: string): void {
+  selectedIndex.set(0)
+  if (debounceTimer)
+    clearTimeout(debounceTimer)
+  debounceTimer = setTimeout(() => {
+    debounceTimer = null
+    if (isOpen())
+      void runSearch(value)
+  }, 250)
+}
 
 function moveUp(): void {
   const items = flatResults()
   if (items.length === 0) return
   selectedIndex.set(selectedIndex() <= 0 ? items.length - 1 : selectedIndex() - 1)
+  void nextTick(() => scrollElementIntoView(activeOptionId()))
 }
 
 function moveDown(): void {
   const items = flatResults()
   if (items.length === 0) return
   selectedIndex.set(selectedIndex() >= items.length - 1 ? 0 : selectedIndex() + 1)
+  void nextTick(() => scrollElementIntoView(activeOptionId()))
 }
 
 function openResult(item: SearchResultItem): void {
   close()
+  if (item.href === '/docs/api' || item.href.startsWith('/docs/')) {
+    assignLocation(item.href)
+    return
+  }
   if (!openDashboardSettings(item.href))
     navigate(item.href)
 }
@@ -166,16 +262,17 @@ function handleDialogKeydown(event: KeyboardEvent): void {
 }
 
 function handleGlobalKeydown(event: KeyboardEvent): void {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+  if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
     event.preventDefault()
     isOpen() ? close() : open()
   }
 }
 
 useEventListener('keydown', handleGlobalKeydown)
+useEventListener('stacks:open-global-search', open)
 
 onDestroy(() => {
-  searchRequest?.abort()
+  clearPendingSearch()
 })
 </script>
 
@@ -191,18 +288,23 @@ onDestroy(() => {
 >
   <div @keydown="handleDialogKeydown">
     <div class="flex items-center px-4 border-b border-neutral-200 dark:border-neutral-700">
-      <span class="shrink-0 h-5 w-5 text-neutral-400 i-hugeicons-search-02"></span>
+      <span aria-hidden="true" class="shrink-0 h-5 w-5 text-neutral-400 i-hugeicons-search-02"></span>
       <input
         ref="globalSearchInput"
         x-model="query"
         type="search"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls="global-search-listbox"
+        :aria-expanded="String(flatResults().length > 0)"
+        :aria-activedescendant="activeOptionId()"
         autofocus
         placeholder="Jump to page, run action, or search records..."
         aria-label="Spotlight command palette"
         class="px-3 py-4 w-full text-neutral-900 text-sm dark:text-white placeholder:text-neutral-400 bg-transparent border-none focus:outline-none focus:ring-0"
         @input="scheduleSearch($event.target.value)"
       />
-      <span :if="isSearching()" class="shrink-0 h-5 w-5 text-blue-500 animate-spin i-hugeicons-loading-03"></span>
+      <span :if="isSearching()" aria-hidden="true" class="shrink-0 h-5 w-5 text-blue-500 motion-safe:animate-spin i-hugeicons-loading-03"></span>
       <kbd :if="!isSearching()" class="shrink-0 px-1.5 py-0.5 font-medium text-[10px] text-neutral-500 dark:text-neutral-400 bg-neutral-100 dark:bg-neutral-700 border border-neutral-200 rounded dark:border-neutral-600">
         ESC
       </kbd>
@@ -217,36 +319,43 @@ onDestroy(() => {
         {{ unavailable().length }} searchable {{ unavailable().length === 1 ? 'model is' : 'models are' }} unavailable. Run migrations or fix the reported model configuration.
       </div>
 
-      <template :if="resultGroups().length > 0">
-        <div :for="group in resultGroups()" class="contents">
-          <div class="pb-1 pt-3 px-3">
-            <h3 class="px-1 font-semibold text-neutral-500 text-xs tracking-wider uppercase dark:text-neutral-400">
-              {{ group.type }}
-            </h3>
+      <div id="global-search-listbox" role="listbox" aria-label="Search results">
+        <template :if="resultGroups().length > 0">
+          <div :for="group in resultGroups()" :key="group.type" role="group" :aria-label="group.type">
+            <div class="pb-1 pt-3 px-3" role="presentation">
+              <h3 class="px-1 font-semibold text-neutral-500 text-xs tracking-wider uppercase dark:text-neutral-400">
+                {{ group.type }}
+              </h3>
+            </div>
+            <button :for="item in group.items"
+              :key="group.type + ':' + item.id"
+              :id="optionId(group.type, item)"
+              type="button"
+              role="option"
+              tabindex="-1"
+              :aria-selected="String(resultIndex(group.type, item) === selectedIndex())"
+              class="flex gap-3 items-center px-4 py-2.5 w-full text-left transition-colors"
+              :class="resultIndex(group.type, item) === selectedIndex() ? 'bg-blue-50 dark:bg-blue-950/40' : 'hover:bg-neutral-50 dark:hover:bg-neutral-800'"
+              @mouseenter="selectedIndex.set(resultIndex(group.type, item))"
+              @click="openResult(item)"
+            >
+              <span aria-hidden="true" :class="'shrink-0 h-5 w-5 text-neutral-400 ' + item.icon"></span>
+              <span class="flex-1 min-w-0">
+                <span class="block font-medium text-neutral-900 text-sm truncate dark:text-white">
+                  {{ item.title }}
+                </span>
+                <span :if="item.subtitle" class="block text-neutral-500 text-xs truncate dark:text-neutral-400">
+                  {{ item.subtitle }}
+                </span>
+              </span>
+              <span aria-hidden="true" class="shrink-0 h-4 w-4 text-neutral-300 dark:text-neutral-600 i-hugeicons-arrow-right-01"></span>
+            </button>
           </div>
-          <button :for="item in group.items"
-            type="button"
-            class="flex gap-3 items-center px-4 py-2.5 w-full text-left transition-colors"
-            :class="resultIndex(item) === selectedIndex() ? 'bg-blue-50 dark:bg-blue-950/40' : 'hover:bg-neutral-50 dark:hover:bg-neutral-800'"
-            @mouseenter="selectedIndex.set(resultIndex(item))"
-            @click="openResult(item)"
-          >
-            <span :class="'shrink-0 h-5 w-5 text-neutral-400 ' + item.icon"></span>
-            <span class="flex-1 min-w-0">
-              <span class="block font-medium text-neutral-900 text-sm truncate dark:text-white">
-                {{ item.title }}
-              </span>
-              <span :if="item.subtitle" class="block text-neutral-500 text-xs truncate dark:text-neutral-400">
-                {{ item.subtitle }}
-              </span>
-            </span>
-            <span class="shrink-0 h-4 w-4 text-neutral-300 dark:text-neutral-600 i-hugeicons-arrow-right-01"></span>
-          </button>
-        </div>
-      </template>
+        </template>
+      </div>
 
-      <div :if="!error() && query().trim() && !isSearching() && resultGroups().length === 0" class="px-4 py-8 text-center">
-        <span class="mb-2 mx-auto h-8 w-8 text-neutral-300 dark:text-neutral-600 i-hugeicons-search-02"></span>
+      <div :if="!error() && query().trim() && !isSearching() && resultGroups().length === 0" role="status" class="px-4 py-8 text-center">
+        <span aria-hidden="true" class="mb-2 mx-auto h-8 w-8 text-neutral-300 dark:text-neutral-600 i-hugeicons-search-02"></span>
         <p class="text-neutral-500 text-sm dark:text-neutral-400">No pages, actions, or records found for "{{ query() }}"</p>
       </div>
     </div>

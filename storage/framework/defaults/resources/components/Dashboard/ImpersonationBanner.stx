@@ -2,6 +2,7 @@
 <script client>
 import { dashboardApi } from '../../../functions/dashboard-api'
 import { pushToast } from '../../../functions/toasts'
+import { authStore } from '../../../views/dashboard/stores/auth'
 
 interface ImpersonationState {
   active: boolean
@@ -20,8 +21,18 @@ const statusEndpoint = useReactiveProp('statusEndpoint', '/api/auth/impersonatio
 const storedSession = useSessionStorage<ImpersonationState | null>('stacks_impersonation', null)
 const remoteSession = state<ImpersonationState | null>(null)
 const ending = state(false)
+const ended = state(false)
+const emit = defineEmits(['ended'])
+
+effect(() => {
+  void propActive()
+  void propSubject()
+  ended.set(false)
+})
 
 const currentSession = derived<ImpersonationState | null>(() => {
+  if (ended())
+    return null
   if (propActive() || propSubject()) {
     return {
       active: true,
@@ -54,6 +65,12 @@ const reasonText = derived(() => currentSession()?.reason?.trim() || '')
 async function syncStatus(): Promise<void> {
   if (propActive() || propSubject())
     return
+  await authStore.load()
+  if (authStore.unauthenticated()) {
+    remoteSession.set(null)
+    storedSession.set(null)
+    return
+  }
   try {
     const data = await dashboardApi<ImpersonationState>(statusEndpoint())
     if (data && data.active) {
@@ -62,6 +79,7 @@ async function syncStatus(): Promise<void> {
     }
     else {
       remoteSession.set(null)
+      storedSession.set(null)
     }
   }
   catch {
@@ -75,8 +93,11 @@ async function endImpersonation(): Promise<void> {
   ending.set(true)
   try {
     await dashboardApi(stopEndpoint(), { method: 'POST' })
+    ended.set(true)
     remoteSession.set(null)
     storedSession.set(null)
+    emit('ended')
+    await authStore.refresh()
     pushToast('success', 'Impersonation ended', { detail: 'Returned to your operator session.' })
     navigate('/')
   }
@@ -100,7 +121,7 @@ onMount(() => {
   role="status"
   aria-live="polite"
   data-impersonation-banner
-  class="flex sticky top-0 z-30 flex-wrap gap-3 items-center justify-between px-4 py-2.5 sm:px-6 lg:px-8 text-amber-950 dark:text-amber-100 bg-amber-50 dark:bg-amber-950/90 border-amber-300 border-b dark:border-amber-700"
+  class="flex flex-wrap gap-3 items-center justify-between px-4 py-2.5 sm:px-6 lg:px-8 text-amber-950 dark:text-amber-100 bg-amber-50 dark:bg-amber-950/90 border-amber-300 border-b dark:border-amber-700"
 >
   <div class="flex flex-wrap gap-2 items-center min-w-0 text-sm">
     <span aria-hidden="true" class="shrink-0 h-5 w-5 text-amber-600 dark:text-amber-400 i-hugeicons-user-switch"></span>

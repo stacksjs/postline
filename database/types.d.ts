@@ -2357,6 +2357,7 @@ declare module '@stacksjs/database' {
       email_verified_at: string | null
       password_changed_at: string | null
       last_login_at: string | null
+      disabled_at: string | null
       two_factor_secret: string | null
       two_factor_enabled: number | null
       two_factor_last_used_step: number | null

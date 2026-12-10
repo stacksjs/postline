@@ -5,6 +5,7 @@ import { assertTeamSeatAvailable, TeamSeatLimitError } from '@stacksjs/auth/team
 import { db } from '@stacksjs/database/runtime'
 import { isUniqueViolation, logActivity } from '@stacksjs/orm'
 import { response } from '@stacksjs/router'
+import { raw } from 'bun-query-builder'
 import { TeamStateConflictError, teamOperationalError } from '../../Teams/team-response'
 import { deliverTeamInvitation } from './team-invitation-delivery'
 import {
@@ -12,6 +13,7 @@ import {
   generateInvitationToken,
   hashInvitationToken,
   invitationExpiresAt,
+  invitationStatus,
   normalizeInvitationEmail,
   normalizeInvitationRole,
   parsePositiveId,
@@ -65,15 +67,13 @@ export default new Action({
           return response.json({ message: 'Team not found.' }, 404)
 
         const [existingUser, pending] = await Promise.all([
-          trx
-            .selectFrom('users')
-            .where('email', '=', email)
+          (trx.selectFrom('users') as any)
+            .whereRaw(raw`LOWER(email) = ${email}`)
             .select(['id'])
             .executeTakeFirst(),
-          trx
-            .selectFrom('team_invitations')
+          (trx.selectFrom('team_invitations') as any)
             .where('team_id', '=', teamId)
-            .where('email', '=', email)
+            .whereRaw(raw`LOWER(email) = ${email}`)
             .where('status', '=', 'pending')
             .select(['id', 'expires_at', 'token_hash'])
             .executeTakeFirst(),
@@ -89,7 +89,7 @@ export default new Action({
             return response.json({ message: 'This person is already a member of the team.' }, 409)
         }
 
-        if (pending && new Date(String(pending.expires_at).replace(' ', 'T')).getTime() > Date.now()) {
+        if (pending && invitationStatus('pending', pending.expires_at) === 'pending') {
           return response.json({ message: 'A pending invitation already exists. Resend or revoke it from the invitation list.' }, 409)
         }
         // A new invitation takes a seat until it is accepted or revoked, so it
@@ -150,14 +150,6 @@ export default new Action({
     if (created instanceof Response)
       return created
 
-    await logActivity({
-      type: 'team.member_invited',
-      description: `Invited ${email} as ${role}`,
-      subject: { type: 'TeamInvitation', id: created.id },
-      teamId,
-      properties: { email, role },
-    })
-
     try {
       await deliverTeamInvitation({
         id: created.id,
@@ -171,6 +163,16 @@ export default new Action({
     catch (error) {
       return teamOperationalError(error, 'Invitation created, but email delivery failed. You can retry it from the invitation list.', 'TeamInviteAction.delivery', 502)
     }
+
+    await logActivity({
+      type: 'team.member_invited',
+      description: `Invited ${email} as ${role}`,
+      subject: { type: 'TeamInvitation', id: created.id },
+      teamId,
+      properties: { email, role },
+    }).catch((error) => {
+      console.warn('[dashboard/teams] Non-fatal activity log failure after invite:', error)
+    })
 
     return response.json({
       invitation: {

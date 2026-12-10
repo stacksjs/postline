@@ -1,6 +1,7 @@
 @import('../UI/Button', '../UI/Textarea')
 <script client>
 import { kanbanStore } from '@stacksjs/defaults/views/dashboard/stores/kanban'
+import { safeHttpUrl } from '../../../../functions/dashboard-browser-utils'
 import { useTimeoutFn } from '@stacksjs/composables'
 
 const kanban = kanbanStore
@@ -22,7 +23,7 @@ const showLabelPicker = state(false)
 const showAssigneePicker = state(false)
 const assigneeQuery = state('')
 // One search per pause in typing, not one per keystroke.
-const { start: searchAssigneesSoon } = useTimeoutFn(() => { void kanban.loadUsers(assigneeQuery()) }, 250, { immediate: false })
+const { start: searchAssigneesSoon, stop: stopAssigneeSearch } = useTimeoutFn(() => { void kanban.loadUsers(assigneeQuery()) }, 250, { immediate: false })
 const moreAssigneesLabel = derived(() => {
   const shown = kanban.users().length
   const total = kanban.usersTotal()
@@ -35,7 +36,12 @@ const dueDateDraft = state('')
 const pendingDelete = state<{ kind: 'comment' | 'label', id: number } | null>(null)
 const deleting = state(false)
 const labelColors = ['slate', 'red', 'amber', 'emerald', 'blue', 'violet', 'rose']
-const { start: finishCommentEditCancel } = useTimeoutFn(cancelCommentEdit, 50, { immediate: false })
+const { start: finishCommentEditCancel, stop: stopCommentEditCancel } = useTimeoutFn(cancelCommentEdit, 50, { immediate: false })
+
+onDestroy(() => {
+  stopAssigneeSearch()
+  stopCommentEditCancel()
+})
 let activeCardId: number | null = null
 let wasLoading = false
 
@@ -166,12 +172,21 @@ async function toggleAssignee(userId: number): Promise<void> {
   await kanban.syncCardAssignees(card.id, userIds)
 }
 
+const submittingComment = state(false)
+const creatingLabel = state(false)
+
 async function submitComment(): Promise<void> {
   const body = commentDraft().trim()
-  if (!body)
+  if (!body || submittingComment())
     return
-  if (await kanban.addComment(body))
-    commentDraft.set('')
+  submittingComment.set(true)
+  try {
+    if (await kanban.addComment(body))
+      commentDraft.set('')
+  }
+  finally {
+    submittingComment.set(false)
+  }
 }
 
 function startCommentEdit(id: number, body: string): void {
@@ -205,14 +220,20 @@ async function saveCommentEdit(id: number): Promise<void> {
 async function submitNewLabel(): Promise<void> {
   const name = newLabelName().trim()
   const card = openCard()
-  if (!name || !card)
+  if (!name || !card || creatingLabel())
     return
-  const created = await kanban.createLabel({ boardId: card.boardId, name, color: newLabelColor() })
-  if (!created)
-    return
-  await kanban.syncCardLabels(card.id, [...card.labels.map(label => label.id), created.id])
-  newLabelName.set('')
-  showNewLabelComposer.set(false)
+  creatingLabel.set(true)
+  try {
+    const created = await kanban.createLabel({ boardId: card.boardId, name, color: newLabelColor() })
+    if (!created)
+      return
+    await kanban.syncCardLabels(card.id, [...card.labels.map(label => label.id), created.id])
+    newLabelName.set('')
+    showNewLabelComposer.set(false)
+  }
+  finally {
+    creatingLabel.set(false)
+  }
 }
 
 const deleteTitle = derived(() => pendingDelete()?.kind === 'label'
@@ -295,14 +316,14 @@ function formatTimestamp(iso: string | null | undefined): string {
   title="Card details"
   description="Edit card content, ownership, labels, and activity."
   size="xl"
-  :closable="!deleting && editingCommentId === null"
+  :closable="!deleting() && editingCommentId() === null && savingCommentId() === null && !submittingComment() && !creatingLabel()"
   @close="close"
 >
   <div :if="openCard()" class="grid gap-6">
     <Input v-model:value="titleDraft" name="card_title" label="Title" :required="true" :autofocus="true" @blur="commitTitle" @keydown="blurOnEnter" />
 
     <div :if="loadingCard()" role="status" class="flex gap-2 items-center text-sm text-zinc-500">
-      <span class="h-4 w-4 animate-spin i-hugeicons-loading-03"></span>
+      <span aria-hidden="true" class="h-4 w-4 animate-spin i-hugeicons-loading-03"></span>
       Refreshing card details
     </div>
 
@@ -322,12 +343,12 @@ function formatTimestamp(iso: string | null | undefined): string {
           <ul class="grid gap-3 grid-cols-2 sm:grid-cols-3">
             <li :for="attachment in cardAttachments" class="overflow-hidden bg-white dark:bg-zinc-950 border border-zinc-200 rounded dark:border-zinc-800">
               <!-- The URL is signed and expires, so it is opened in a new tab rather than linked anywhere that outlives the modal. -->
-              <a :if="attachment.url" :href="attachment.url" target="_blank" rel="noopener noreferrer" class="block">
-                <img :src="attachment.url" :alt="'Attachment ' + attachment.id" loading="lazy" class="object-cover h-28 w-full bg-zinc-50 dark:bg-zinc-900" />
+              <a :if="safeHttpUrl(attachment.url)" :href="safeHttpUrl(attachment.url)" target="_blank" rel="noopener noreferrer" class="block">
+                <img :src="safeHttpUrl(attachment.url)" :alt="'Attachment ' + attachment.id" loading="lazy" class="object-cover h-28 w-full bg-zinc-50 dark:bg-zinc-900" />
               </a>
               <!-- Listed even without a URL: a screenshot nobody can open is worth chasing, and is not the same as no screenshot. -->
               <div :else class="flex items-center justify-center h-28 bg-zinc-50 dark:bg-zinc-900">
-                <span class="h-5 w-5 text-zinc-400 i-hugeicons-image-not-found-01"></span>
+                <span aria-hidden="true" class="h-5 w-5 text-zinc-400 i-hugeicons-image-not-found-01"></span>
               </div>
               <div class="px-2 py-1.5">
                 <p class="text-[10px] text-zinc-500 dark:text-zinc-400" :text="attachment.mimeType"></p>
@@ -342,7 +363,7 @@ function formatTimestamp(iso: string | null | undefined): string {
           <div class="mb-4">
             <Textarea v-model:value="commentDraft" name="card_comment" ariaLabel="Add a comment" :rows="2" resize="none" placeholder="Add a comment, then press Command+Enter to send" @keydown="sendCommentOnCommandEnter" />
             <div class="flex justify-end mt-2">
-              <Button size="sm" :disabled="!commentDraft().trim()" @click="submitComment()">Comment</Button>
+              <Button size="sm" :loading="submittingComment()" :disabled="submittingComment() || !commentDraft().trim()" @click="submitComment()">Comment</Button>
             </div>
           </div>
 
@@ -395,7 +416,7 @@ function formatTimestamp(iso: string | null | undefined): string {
                 <span :if="cardLabels().some(cardLabel => cardLabel.id === label.id)" class="h-3 w-3 i-hugeicons-tick-02"></span>
               </button>
               <Button variant="ghost" size="xs" iconOnly :ariaLabel="'Delete label ' + label.name" @click="requestDelete('label', label.id)">
-                <span class="block h-3 w-3 text-red-500 i-hugeicons-cancel-01"></span>
+                <span aria-hidden="true" class="block h-3 w-3 text-red-500 i-hugeicons-cancel-01"></span>
               </Button>
             </div>
 

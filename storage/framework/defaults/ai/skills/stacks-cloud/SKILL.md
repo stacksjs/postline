@@ -18,7 +18,7 @@ overrides it. With neither set, the provider is `aws`.
 
 | `cloud.provider` | Infrastructure | Pipeline |
 |---|---|---|
-| `'aws'` (default) | CloudFormation stack: EC2/ALB/VPC or Lambda/API Gateway/CloudFront | Template generated and applied |
+| `'aws'` (default) | Server mode (the default): one EC2 instance. `mode: 'serverless'`: a CloudFormation stack | Server: the tarball pipeline, over SSM. Serverless: template generated and applied |
 | `'hetzner'` | One Hetzner Cloud server, firewall, SSH key, managed services | Tarball over SSH, systemd units, rpx gateway |
 | `'ssh'` | A host you already own; nothing is provisioned | Same tarball pipeline, after an in-place bootstrap |
 
@@ -36,13 +36,14 @@ Most of this page is the AWS target; the Hetzner and SSH sections are marked as 
 ## Deployment Modes (AWS)
 
 ### Server Mode (EC2)
-- EC2 instances with configurable types (t3.micro, t4g.nano, etc.)
-- Application Load Balancer (ALB)
-- VPC with public/private subnets
-- Security groups with firewall rules
-- Auto-scaling capabilities
-- SQLite database on instance
-- Docker support via Dockerfile
+
+The default. One box, as on Hetzner, with no CloudFormation stack and no load balancer
+(stacksjs/stacks#3579):
+
+- One EC2 instance, provisioned through the ts-cloud AWS driver (`infrastructure.compute`)
+- A release tarball per site, systemd units, the declared `managedServices`, the rpx gateway in front
+- Reached over SSM, not SSH, as the role the deploy creates for the box
+- `infrastructure.storage` is not read here: only a serverless stack creates those buckets
 
 ### Serverless Mode (Lambda)
 - Lambda functions for API
@@ -51,6 +52,7 @@ Most of this page is the AWS target; the Hetzner and SSH sections are marked as 
 - S3 buckets (frontend, docs, logs, assets)
 - SQS queues for background jobs
 - DynamoDB (optional)
+- RDS Postgres or MySQL from `infrastructure.databases` (optional; server mode creates none)
 
 ## Deployment Flow (AWS)
 
@@ -67,6 +69,73 @@ buddy deploy                    # deploy to cloud
    - Capabilities: `CAPABILITY_IAM`, `CAPABILITY_NAMED_IAM`
    - Tags: Environment, Project, ManagedBy
    - OnFailure: ROLLBACK
+
+Steps 4 to 6 are `mode: 'serverless'`. A server-mode deploy provisions the instance through the
+driver and ships the release to it instead, and the CloudFormation path refuses a server-mode
+config (`cloudFormationDeployProblem` in `core/actions/src/deploy/mode.ts`).
+
+## What a deploy hardens (AWS)
+
+Always on, with no switch and no compliance profile needed (stacksjs/stacks#3624), except a
+database's Multi-AZ standby, which `hipaa` turns on. The reference is
+`docs/compliance/infrastructure.md`.
+
+- Every instance sets `HttpTokens: required`, so the metadata service answers IMDSv2 only.
+- Every bucket's policy denies requests made without TLS: a serverless stack's buckets, the
+  release staging bucket, the CloudFormation template bucket and failover replicas. A `website`
+  bucket read from the S3 website endpoint (no `dns.domain` and `ssl`) cannot carry it.
+- The stack owns each bucket's policy, so an extra grant goes in `storage.<name>.policy`. A
+  policy written by hand on a stack's bucket stops the deploy with `The bucket policy already
+  exists on bucket ...`.
+- `storage.<name>.encryption: 'kms'` (with `kmsKeyArn` for a key of your own) and `retain: true`
+  are set per bucket. A bucket that receives access logs has to stay on SSE-S3.
+- In a serverless stack, the roles of servers and containers name the app's own buckets, its
+  mail domain and the parameters under `/<slug>/<environment>`. `permissions` widens one
+  (`storage`, `buckets`, `bucketKeyArns`, `emailIdentities`, `emailConfigurationSets`,
+  `parameterPaths`, `statements`), on `infrastructure.compute`, a `servers` entry or a
+  `containers` entry.
+- A server-mode box runs as `<slug>-<environment>-box`, which the deploy creates: the agent
+  policy `AmazonSSMManagedEC2InstanceDefaultPolicy` and read access to its own release prefixes.
+  `permissions` does not apply to it. Do not suggest `AmazonSSMManagedInstanceCore`, which also
+  reads every parameter in the account.
+- An RDS database (stacksjs/stacks#3623) gets a master password generated in Secrets Manager
+  and read through a dynamic reference: never write one into `config/cloud.ts`, where
+  `password` stops the deploy. It sits in private subnets, admits only the stack's compute
+  security groups, keeps 7 to 35 days of backups (`backupRetentionDays`), encrypts storage
+  (`kmsKeyId` for a key ARN of yours, set before the first deploy), and runs Multi-AZ under the
+  `hipaa` profile unless `multiAZ` says otherwise. Every place that builds an
+  `InfrastructureGenerator` passes the config through `withComplianceDefaults()` from
+  `@stacksjs/cloud`, and a test in `core/cloud/tests/compliance.test.ts` holds them to it.
+  With one Postgres or MySQL database, containers get `DB_*` env and the secret.
+
+## What the account needs once (AWS)
+
+Two settings belong to the AWS account and to no stack, so no deploy sets them
+(stacksjs/stacks#3625). `buddy cloud:harden` does, once for each account. The reference is the
+"The account itself" section of `docs/compliance/infrastructure.md`.
+
+- The IAM password policy: at least 14 characters, all four character types, the last 24
+  passwords refused. AWS replaces the whole policy on a write, so the command writes back what the
+  account has with these raised. Nothing gets weaker and no expiry is added.
+- An alarm on use of the root user: the metric filter `root-account-usage` (publishing
+  `LogMetrics/RootAccountUsage`) on the log group of the account's CloudTrail trail, the SNS topic
+  `account-security-alarms`, a subscription for `--email`, and the alarm `root-account-usage`. A
+  filter, alarm or topic that already does the job is used under its own name.
+- It needs a trail that applies to all Regions, is logging, records read and write management
+  events and delivers to a CloudWatch Logs log group in the same account. It does not create one:
+  without one it sets the password policy, says so and exits 1.
+- It shows every change and asks first. `--dry-run` changes nothing, `--yes` skips the question
+  (a shell that cannot answer is refused without it), `--json` prints one document.
+- It acts on the account its AWS credentials belong to and names it before asking. `--env
+  production` loads `.env.production` over the process as a deploy does (`loadDeploymentEnvironment`),
+  so it is the account production deploys to. Without `--env` it uses what the shell already has,
+  or a profile in `~/.aws/credentials`.
+- It never creates, changes or deletes a credential (password, access key, MFA device), and
+  deletes nothing.
+
+The work is `planAccountHardening` and `applyAccountHardening` from `@stacksjs/ts-cloud`; the
+command is `core/buddy/src/commands/cloud-harden.ts`. Tests pass a fake `AccountHardeningApi`
+(`core/buddy/tests/fixtures/cloud-harden-account.ts`), so none reaches AWS.
 
 ## CloudFront origin failover (AWS)
 
@@ -242,6 +311,8 @@ buddy cloud:add --jump-box            # check for the jump box (declare infrastr
 buddy cloud:remove --force            # destroy cloud resources
 buddy cloud:cleanup                   # clean retained resources
 buddy cloud:optimize-cost             # remove optional resources
+buddy cloud:harden --env production --dry-run  # what it would set in the AWS account (password policy, root-use alarm)
+buddy cloud:harden --env production --email <address>  # show those changes, ask, then make them
 buddy domains:purchase <domain>       # purchase domain via Route53
 buddy domains:add <domain>            # add existing domain
 buddy domains:remove <domain>         # remove domain
@@ -293,7 +364,8 @@ Stack naming: `{slugified-app-name}-cloud`
 - AWS credentials MUST be configured (`buddy configure:aws` or env vars)
 - Default region is `us-east-1` (from AWS_DEFAULT_REGION env)
 - APP_KEY must be colon-separated format (validated during deployment)
-- Server mode uses EC2 + ALB; serverless uses Lambda + API Gateway + CloudFront
+- Server mode on AWS is one EC2 instance on the box pipeline, with no stack and no load balancer.
+  Only `mode: 'serverless'` builds a CloudFormation stack
 - Origin failover only retries GET, HEAD and OPTIONS on a cache miss; it does not protect writes,
   and the failover replica outlives `buddy cloud:remove`
 - Jump boxes are optional, used for SSH access to private instances. They are stack resources:

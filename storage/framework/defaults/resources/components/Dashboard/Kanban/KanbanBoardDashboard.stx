@@ -127,10 +127,16 @@
   // Pull the id from the URL through the navigation composable.
   // (stacksjs/stacks#1838 - no vanilla DOM in dashboard pages).
   const id = useNavigation().urlIdParam()
-  if (id !== null)
-    kanban.loadBoard(id)
+  const invalidBoard = state(id === null)
+  onMount(() => {
+    if (id !== null)
+      void kanban.loadBoard(id)
+  })
 
   // ─── Composer handlers ────────────────────────────────────────────
+
+  const creatingCard = state(false)
+  const creatingColumn = state(false)
 
   function openCardComposer(columnId: number) {
     composingCardForColumnId.set(columnId)
@@ -141,13 +147,22 @@
     draftCardTitle.set('')
   }
   async function submitCard(columnId: number) {
+    if (creatingCard())
+      return
     const title = draftCardTitle().trim()
     if (!title) {
       closeCardComposer()
       return
     }
-    await kanban.createCard({ columnId, title })
-    closeCardComposer()
+    creatingCard.set(true)
+    try {
+      const created = await kanban.createCard({ columnId, title })
+      if (created)
+        closeCardComposer()
+    }
+    finally {
+      creatingCard.set(false)
+    }
   }
   function isComposingFor(columnId: number) {
     return composingCardForColumnId() === columnId
@@ -162,6 +177,8 @@
     draftColumnName.set('')
   }
   async function submitColumn() {
+    if (creatingColumn())
+      return
     const name = draftColumnName().trim()
     if (!name) {
       closeColumnComposer()
@@ -169,8 +186,15 @@
     }
     const current = board()
     if (!current) return
-    await kanban.createColumn({ boardId: current.id, name })
-    closeColumnComposer()
+    creatingColumn.set(true)
+    try {
+      const created = await kanban.createColumn({ boardId: current.id, name })
+      if (created)
+        closeColumnComposer()
+    }
+    finally {
+      creatingColumn.set(false)
+    }
   }
 
   // ─── Card detail launcher ─────────────────────────────────────────
@@ -356,12 +380,21 @@
 
   <div :if="canView">
     <StxLink to="/kanban" prefetch class="inline-flex gap-1 items-center mb-4 no-underline text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">
-      <span class="h-3 w-3 i-hugeicons-arrow-left-02"></span>
+      <span aria-hidden="true" class="h-3 w-3 i-hugeicons-arrow-left-02"></span>
       All boards
     </StxLink>
 
+    <!-- Invalid board ID -->
+    <div :if="invalidBoard()" role="alert" class="px-5 py-8 text-center bg-white dark:bg-zinc-950 border border-zinc-200 rounded-lg dark:border-zinc-800">
+      <p class="font-medium text-sm text-zinc-900 dark:text-zinc-100">Invalid board ID</p>
+      <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">This URL does not refer to a valid numeric Kanban board.</p>
+      <div class="mt-4">
+        <Button tag="a" href="/kanban" variant="secondary" size="sm">Back to boards</Button>
+      </div>
+    </div>
+
     <!-- Loading -->
-    <div :if="loading" role="status" class="flex overflow-x-hidden gap-3 pb-4 min-h-[60vh]">
+    <div :if="!invalidBoard() && loading" role="status" class="flex overflow-x-hidden gap-3 pb-4 min-h-[60vh]">
       <span class="sr-only">Loading board</span>
       <div :for="column in [0, 1, 2]" aria-hidden="true" data-dashboard-skeleton class="flex flex-col flex-shrink-0 w-72 bg-white dark:bg-zinc-950 border border-zinc-200 rounded-lg dark:border-zinc-800">
         <div class="px-3 py-2.5 border-b border-zinc-100 dark:border-zinc-900">
@@ -377,9 +410,12 @@
     </div>
 
     <!-- Error -->
-    <div :if="error && !loading" class="px-5 py-4 bg-red-50 dark:bg-red-950/30 border border-red-200 rounded-lg dark:border-red-900/40">
-      <p class="font-medium text-red-700 text-sm dark:text-red-300">Board operation failed</p>
-      <p class="mt-1 text-red-600 text-xs dark:text-red-400" :text="error"></p>
+    <div :if="!invalidBoard() && error && !loading" role="alert" class="flex flex-wrap gap-3 items-center justify-between px-5 py-4 bg-red-50 dark:bg-red-950/30 border border-red-200 rounded-lg dark:border-red-900/40">
+      <div>
+        <p class="font-medium text-red-700 text-sm dark:text-red-300">Board operation failed</p>
+        <p class="mt-1 text-red-600 text-xs dark:text-red-400" :text="error"></p>
+      </div>
+      <Button :if="id !== null" variant="secondary" size="sm" @click="id !== null && kanban.loadBoard(id)">Retry</Button>
     </div>
 
     <!-- Loaded -->
@@ -419,7 +455,7 @@
               <div class="flex gap-1 items-center">
                 <span class="font-mono text-xs text-zinc-500" :text="col.cards.length"></span>
                 <Button variant="ghost" size="xs" iconOnly :ariaLabel="'Delete column ' + col.name" @click="requestDelete('column', col.id, col.cards.length > 0)">
-                  <span class="block h-3 w-3 text-red-500 i-hugeicons-delete-02"></span>
+                  <span aria-hidden="true" class="block h-3 w-3 text-red-500 i-hugeicons-delete-02"></span>
                 </Button>
               </div>
             </div>
@@ -454,7 +490,7 @@
                 <!-- Footer: due date + assignee avatars -->
                 <span :if="card.dueDate || (card.assignees && card.assignees.length > 0)" class="flex gap-2 items-center justify-between mt-1.5 pt-1.5 border-t border-zinc-200/50 dark:border-zinc-800/50">
                   <span :if="card.dueDate" class="flex gap-1 items-center text-[10px] text-zinc-500">
-                    <span class="h-2.5 w-2.5 i-hugeicons-calendar-03"></span>
+                    <span aria-hidden="true" class="h-2.5 w-2.5 i-hugeicons-calendar-03"></span>
                     <span :text="formatDueDate(card.dueDate)"></span>
                   </span>
                   <span :if="!card.dueDate"></span>
@@ -470,7 +506,7 @@
               </button>
               <span class="absolute right-1.5 top-1.5 opacity-0 focus-within:opacity-100 group-hover:opacity-100 transition-opacity">
                 <Button variant="ghost" size="xs" iconOnly :ariaLabel="'Delete ' + card.title" @click="requestDelete('card', card.id)">
-                  <span class="block h-3 w-3 text-red-500 i-hugeicons-cancel-01"></span>
+                  <span aria-hidden="true" class="block h-3 w-3 text-red-500 i-hugeicons-cancel-01"></span>
                 </Button>
               </span>
             </div>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,6 +7,7 @@
   <link rel="icon" href="/images/logos/favicon-dark.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)" />
   <title>Stacks Dashboard</title>
   <link rel="stylesheet" href="/__deps/dashboard-theme.css" />
+  <link rel="stylesheet" href="/__deps/dashboard-icons.css" />
   <script src="/__deps/dashboard-theme.js"></script>
   @appearanceBootstrap({
     storageKey: 'stacks-dashboard-appearance',
@@ -18,8 +19,16 @@
   })
 </head>
 <body data-dashboard-guest class="min-h-screen bg-neutral-100 dark:bg-neutral-950">
+  <a
+    href="#guest-main"
+    class="focus:fixed focus:left-4 focus:top-4 focus:z-[120] focus:px-3 focus:py-2 focus:font-medium focus:text-sm focus:text-white focus:bg-blue-600 focus:rounded-lg focus:shadow-lg sr-only focus:not-sr-only"
+  >
+    Skip to main content
+  </a>
   <main data-stx-content>
-    @yield('content')
+    <div id="guest-main" tabindex="-1">
+      @yield('content')
+    </div>
   </main>
 </body>
 </html>

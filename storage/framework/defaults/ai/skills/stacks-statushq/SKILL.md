@@ -33,16 +33,37 @@ statushq: {
 
 `buddy hq:connect statushq` writes `STATUSHQ_KEY` and `STATUSHQ_READ_KEY` to `.env` and immediately sends your app's route manifest to `POST /api/v1/routes/sync`. Every `buddy deploy` re-syncs routes automatically once the release is live.
 
+That re-sync and the heartbeats below run with the deployed app's environment, which is `.env.production` and never `.env`. Connect with `--env production` so the keys are written there too (encrypted when that file encrypts its values):
+
+```bash
+./buddy hq:connect statushq --env production
+```
+
 ## Cron & Job Heartbeats
 
-Attach StatusHQ heartbeat monitoring to any scheduled task in `app/Scheduler.ts`:
+Each heartbeat monitor has its own token. The variable that holds it is yours to name, so declare it in `config/env.ts`, which is what types `env`. An undeclared name does not compile (`Property 'STATUSHQ_HEARTBEAT_BACKUP' does not exist on type 'StacksEnv'`):
 
 ```ts
-schedule
-  .job('BackupDatabase')
-  .daily()
-  .pingStatusHq(env.STATUSHQ_HEARTBEAT_BACKUP)
+// config/env.ts, inside defineEnv({ ... })
+STATUSHQ_HEARTBEAT_BACKUP: { validation: schema.string(), default: '' },
 ```
+
+Set the token where the scheduler runs, which for a deployed app is `.env.production`. Then attach the heartbeat to a scheduled task in `app/Scheduler.ts`:
+
+```ts
+// app/Scheduler.ts
+import { env } from '@stacksjs/env'
+import { schedule } from '@stacksjs/scheduler'
+
+export default function (): void {
+  schedule
+    .command('./buddy db:backup')
+    .daily()
+    .pingStatusHq(env.STATUSHQ_HEARTBEAT_BACKUP)
+}
+```
+
+`schedule.job('Name')` and `schedule.action('Name')` take `.pingStatusHq()` the same way; they accept only the name of a job or action the app has.
 
 This pings `/ping/{token}/start` before the task runs, `/ping/{token}` on success, and `/ping/{token}/fail` on failure. If the token is unset (e.g. local dev), `.pingStatusHq()` is a safe no-op.
 

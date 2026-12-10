@@ -55,10 +55,16 @@ auth/src/
 ├── authentication.ts     # Auth class - core auth logic
 ├── authenticator.ts      # 2FA and personal access client
 ├── client.ts             # Client re-exports
+├── cookie.ts             # HttpOnly auth cookies (authCookie, clearAuthCookie, authCookieToken, authCookieName)
+├── cookie-auth.ts        # Resolve auth cookie to authenticated user
 ├── middleware.ts          # Auth middleware handler
 ├── rate-limiter.ts        # RateLimiter class (5 attempts, 15min lockout)
 ├── passkey.ts             # WebAuthn/Passkey support
 ├── password/reset.ts      # Password reset flow
+├── password-policy.ts     # passwordPolicy(): length, breach check, history, from config alone
+├── password-checks.ts     # passwordProblem(), breachedPassword(), the password_histories history
+├── api-keys.ts            # createApiKey(), rotateApiKey(), verifyApiKeyValue(), apiKeysInUse()
+├── api-key-policy.ts      # apiKeyMaxLifetimeMs(): the longest a key may live, from config alone
 ├── register.ts            # User registration
 ├── user.ts                # Auth user helpers
 ├── tokens.ts              # Token CRUD, scopes, refresh tokens, OAuth clients
@@ -67,7 +73,10 @@ auth/src/
 ├── authorizable.ts        # User authorization mixin
 ├── rbac.ts                # Full RBAC system
 ├── access-review.ts       # accessReview(): every account, its grants, MFA, last sign-in
-├── last-login.ts          # recordSignIn(): stamps users.last_login_at
+├── mfa-policy.ts          # mfaRequirement(): who must have a second factor, from config alone
+├── mfa.ts                 # Required MFA: mfaEnrollmentPending(), mfaStatuses(), auth:enrolling
+├── last-login.ts          # recordSignIn(): stamps users.last_login_at; signedIn() also announces it
+├── security-events.ts     # announceSecurityEvent(), the security_events recorder
 ├── email-verification.ts  # Email verification flow
 └── session-auth.ts        # Session-based SPA auth
 ```
@@ -99,6 +108,25 @@ Never store or compare the raw secret:
   `APP_KEY` in a spawned fixture's env when it boots from the project), since
   CI has no `.env`. Changing the key locks 2FA accounts out until #3614.
 
+## Auth Cookies (`@stacksjs/auth/cookie`)
+
+Always use the native `@stacksjs/auth/cookie` helpers rather than hand-rolling a local `app/Support/authCookie.ts`:
+
+```typescript
+import { authCookie, authCookieName, authCookieToken, clearAuthCookie } from '@stacksjs/auth/cookie'
+
+// Mirror a bearer token into an HttpOnly, SameSite=Lax, conditionally Secure cookie
+const setCookie = authCookie(token, { maxAge: 60 * 60 * 24 })
+
+// Clear the cookie on logout (matches Path, Domain, SameSite, and Secure)
+const clearCookie = clearAuthCookie()
+
+// Read the token from an incoming Request's Cookie header
+const tokenFromCookie = authCookieToken(request)
+```
+
+`shouldSecureAuthCookie()` decides the `Secure` attribute from the configured `APP_URL` (dropping `Secure` only on loopback HTTP hosts) rather than trusting `APP_ENV=development`. Configure the cookie name via `config.auth.cookie.name` (`auth-token` by default).
+
 ## Session Auth (session-auth.ts)
 
 - `SessionAuth.login(email, password): Promise<{ user, sessionId }>`
@@ -109,12 +137,68 @@ Never store or compare the raw secret:
 
 Internal: database-backed `sessions` rows with expiry, optional IP/User-Agent fingerprint checks, transactional logout and refresh, and timing-safe password comparison with a dummy bcrypt hash. Sessions survive process restarts and are shared by workers through the configured database.
 
+## Automatic logoff (session-policy.ts)
+
+`idleTimeout`, `sessionLifetime` and `rememberMe` in `config/auth.ts` end a session on its own (stacksjs/stacks#3602). Unset, each follows the compliance profile (15 minutes, 12 hours, off) and is off without one; a value the app sets wins, `0` and `true` included. Read them through `idleTimeoutMs()`, `sessionLifetimeMs()` and `rememberMeAllowed()`: `config.auth.idleTimeout` is `undefined` under a profile, so reading it directly skips the profile's value.
+
+- Idle: every validated request touches the access token's `updated_at`. `refreshToken()` is not activity: it refuses a pair whose access token sat unused past the timeout, and revokes it.
+- Lifetime: `oauth_refresh_tokens.session_started_at` carries the sign-in time over each rotation (null on a legacy row, which counts from its next refresh). Access and refresh expiries are capped at the session's end, and so are browser sessions and `databaseSessionLifetimeMs()`. `SessionAuth.refresh` never moves a database session's expiry later under a lifetime: the row has no sign-in time, so its first expiry is its end. A token issued without a refresh token is not a session and is left alone.
+- Remember-me off: `verifyRememberCookie` answers `{ valid: false, reason: 'disabled' }`, and `login(user, { remember: true })` sets no cookie.
+- The reason: `SessionEndedError` is a 401 with `details: { sessionEnded: 'idle' | 'lifetime' }`. `sessionEndOf(token)` names it only for an unrevoked, non-delegated session that automatic logoff ended; the auth middleware, `RefreshTokenAction` and the stx page gate (`?signed_out=`) use it. In the browser, `onSessionExpired` gets `ended` and `message`, and `authGuard` goes to `/login?signed_out=idle|lifetime`.
+- Evidence: `auth/tests/automatic-logoff.test.ts` runs every case with the profile on and off.
+
+## Required MFA (mfa-policy.ts, mfa.ts)
+
+`auth.mfa.required` is `true` or `{ roles: [...] }` (stacksjs/stacks#3601). Unset, it follows the compliance profile (every account) and is off without one; `false` wins over a profile. Read it through `mfaRequirement()`, which throws on any other shape rather than require nothing. An authenticator app (`two_factor_enabled`) or a passkey counts.
+
+- `mfaEnrollmentPending(account)`: must have a factor (`mfaRequiredFor`, roles from `getUserRoles`, so a new role applies on the next request) and has none (`secondFactors`, read from the primary). The route `auth` middleware, `optionalRequestUser()`, the stx page gate (redirects to `MFA_ENROLLMENT_PATH`) and the production dashboard gate (redirects with `?next=`) all ask it; the routes refuse with `MfaEnrollmentRequiredError`, a 403 with `details: { mfaEnrollmentRequired: true, enroll }`.
+- `.middleware('auth:enrolling')` (`MFA_ENROLLING`) is `auth` without that refusal: enrolling TOTP or a passkey, `/me`, the sign-outs, and the impersonation status and stop routes. `mfa-enrollment-client.test.ts` checks the setup page calls only those routes.
+- Sign-in still succeeds, answering `mfa_enrollment_required: true` (`LoginAction`, `RegisterAction`, `MagicLinkConsumeAction`, `SessionHandoffAction`); `afterSignIn(result, next)` in `functions/auth.ts` sends the browser to enrollment. An account whose only factor is a passkey is refused a password, link or provider sign-in (`passkeySignInRequired()`, 403 `requires_passkey: true`).
+- `mfaStatuses(accounts)` reads many accounts in two queries, plus each one's roles under a by-role requirement, for the dashboard's Two-Factor column (`model-second-factor.ts`).
+- Evidence: `auth/tests/mfa-required.test.ts` and its fixtures run every resolver with the requirement on, by role and off.
+
+## Password policy (password-policy.ts, password-checks.ts)
+
+`auth.passwordPolicy` is `{ minLength, breached, history }` (stacksjs/stacks#3604); `auth.password` already names the password field. Unset, each follows the compliance profile (12, `true`, 5) and is 8, `false`, 0 without one. Read it through `passwordPolicy()`, which imports only config and throws on what it cannot read: an unknown key, `minLength` outside 8 to 255, `history` outside 0 to 24, a non-HTTPS `breached.endpoint` off this machine.
+
+- `register()`, `resetPassword()` and `changePassword()` enforce it, so every caller is held to it. Length (code points) and the breach check (`passwordProblem()`) come first; the history (`reusesRecentPassword()`) only after the current password or a live reset link, so it is no oracle. Refusals: `PasswordPolicyError` (422, `details.rule`) from `register()`; `{ reason: 'password-policy', rule }` from a reset, which keeps the link and is not a failed attempt in `PasswordResetAction`; `{ reason: 'invalid-new-password', rule, message }` from a change.
+- `breachedPassword()` sends the 5-character SHA-1 prefix with `Add-Padding: true`, refuses redirects, and returns `null` (fail open, logged) when the service cannot answer within `timeout`.
+- `password_histories` (an auth table) keeps `history - 1` replaced hashes per account: `rememberReplacedPassword()` trims it in the write, and `forgetPasswordHistory()` empties it on GDPR erasure. Without the table it warns and compares the current password only.
+- The sign-up and reset forms get the minimum as `password-min-length` from `RegisterDashboard` and `ResetPasswordDashboard`.
+- Tests never reach the real range service: point `breached.endpoint` at a local fake. Evidence: `auth/tests/password-policy.test.ts` and `password-policy-paths.test.ts`.
+
+## API key lifetime (api-key-policy.ts, api-keys.ts)
+
+`auth.apiKeys.maxLifetime` is the longest a key may live from when it is made, in milliseconds (stacksjs/stacks#3607). Unset, it follows the compliance profile (90 days) and is 0, no maximum, without one; `false` or `0` wins over a profile. Read it through `apiKeyMaxLifetimeMs()`, which throws on anything but a whole number up to 100 years.
+
+- `createApiKey()` gives a key made without an expiry the maximum and throws `ApiKeyLifetimeError` past it, inserting nothing. `updateApiKey()` refuses `expiresAt: null` or past `createdAt + max`; other changes are not checked. `rotateApiKey()` caps the replacement at now + max, which is how a legacy key is brought within it.
+- `verifyApiKeyValue()` does not apply it: keys made earlier keep working. `apiKeysInUse()` counts the live ones (not revoked, not expired; suspended counts) for the `api-key-lifetime` compliance check.
+- Evidence: `auth/tests/api-key-lifetime.test.ts`.
+
 ## Last sign-in and access reviews
 
-- A sign-in that issues a session stamps `users.last_login_at` through `recordSignIn(userId)` (`last-login.ts`), after the credential is issued and inside the sign-in's transaction. `Auth.loginUsingId` does it, so every shipped sign-in action does; `register()`, `Auth.login`, `requestUserTokenWithClient` and `SessionAuth.login` call it themselves. A token refresh does not.
+- A sign-in that issues a session goes through `signedIn(user)` (`last-login.ts`): `recordSignIn(userId)` stamps `users.last_login_at`, after the credential is issued and inside the sign-in's transaction, and `user:logged-in` is announced. `Auth.loginUsingId` does it, so every shipped sign-in action does; `register()`, `Auth.login`, `requestUserTokenWithClient` and `SessionAuth.login` call it themselves. The `web` guard announces from its `onLogin` hook. A token refresh does not.
 - `Auth.loginUsingId(id, { recordSignIn: false })` when someone acts as the user (the debugbar's "Sign in as").
 - The column comes from `ensureUsersAuthColumns`. Without it, `recordSignIn` returns `false` and logs once; sign-in still works.
-- `accessReview()` (`access-review.ts`) lists every account that can sign in: roles, direct permissions (`getUserDirectPermissions`, not role-derived), TOTP and passkey count, last sign-in. `buddy access:review [--json|--csv]` prints it. See `docs/compliance/access-reviews.md`.
+- `accessReview()` (`access-review.ts`) lists every account not soft-deleted: roles, direct permissions (`getUserDirectPermissions`, not role-derived), TOTP and passkey count, last sign-in, `disabled` and `disabledAt`. `buddy access:review [--json|--csv]` prints it; its findings count only accounts that can sign in. See `docs/compliance/access-reviews.md`.
+
+## Disabled accounts
+
+`disabled-accounts.ts` (#3605). Disabled means `users.disabled_at` is set: read it with `isDisabledAccount(row)` on a `SELECT *` row, or `isUserDisabled(id)` (`credential-user.ts`).
+
+- `disableUser(id)` / `enableUser(id)` return `{ changed, disabledAt, revokedApiKeys }`, or null for no such account. One transaction: lock the row (`FOR UPDATE` off SQLite), set `disabled_at` and `updated_at`, announce `user:disabled`, `revokeAccountCredentials(id, { tx })`, then `revokeOwnerApiKeys({ type: 'User', id })`. Enabling gives nothing back. Before `buddy migrate` adds the column both throw `DisabledAtMissingError`.
+- Refused while disabled: `Auth.verifyCredentials` (the right password answers like a wrong one, `user:login-failed` with reason `disabled`), `Auth.loginUsingId` (where magic links, passkeys, second factors and social sign-in end), `SessionAuth.login`, the password grant, `sendMagicLink` and password reset links (nothing sent), `createApiKey` (throws). A credential minted anyway is refused where it is used: tokens through `getTokenOwnerCredentialState`, sessions through `sessionOwnerUsable`, API keys through `ownerDisabled`.
+- Entry points: `buddy user:disable|user:enable <id|email>`, and the User model's `disable` / `enable` dashboard actions (`Dashboard/Users/UserDisableAction`, `UserEnableAction`), which refuse the operator's own account. Docs: `docs/security/authorization.md#offboarding`. Tests: `disabled-accounts.test.ts` (every path, SQLite) and `disabled-accounts-drivers.test.ts` (row lock, rollback and the stored Date on Postgres and MySQL).
+
+## Security events
+
+`security-events.ts` (#3608). `SECURITY_EVENTS` lists the names; payload types are in `core/events/src/index.ts`.
+
+- `announceSecurityEvent(event, payload)` dispatches after the surrounding transaction commits and not at all on rollback (`enqueueAfterCommit`); `user:login-failed` goes out either way (`enqueueAfterTransaction`). Outside a transaction it dispatches now.
+- The recorder is one listener per name, registered once per process: at server boot (`core/server/src/imports.ts`) and by the first announcement. It writes `security_events` through `appendToAuditChain()` when `securityEventsEnabled()`: `auth.securityEvents`, else the compliance profile, else off. It captures the actor (`resolveTrailActorId()`), `clientAddress()`, user agent and `getTraceId()` when the event fires. A missing table warns once. `securityEventsSettled()` waits for the writes.
+- Where each is announced: sign-ins in `signedIn()` and the `web` guard's `onLogin`; refusals in `Auth.verifyCredentials` (both guards, and the password re-checks that use it), `SessionAuth.login`, and the second-factor checks through `RateLimiter.validateAttempt(key, refused)`, whose callback runs only for a lockout; sign-outs in `apiLogout`, the `web` guard's `onLogout` and `LogoutAllAction` (`everywhere: true`); resets in `resetPassword`; RBAC changes in `rbac.ts`, only when what is held changes; API keys in `api-keys.ts`; disabling and enabling in `disabled-accounts.ts`. Personal tokens are announced in `CreateTokenAction` and `RevokeTokenAction`, not in `createToken()`, which every sign-in also calls. Password, email, second-factor and passkey changes are dispatched by their default actions.
+- Not announced: a failed passkey assertion, `changePassword()`'s and `confirmPassword()`'s own checks, a token refresh, deleting a role.
+- Tests: `auth/tests/security-events.test.ts` runs `fixtures/security-events.ts` (the recorder) and `fixtures/security-event-paths.ts` (each path once, then every row chained). Removing any announcement fails the second.
 
 ## Durable database browser sessions
 
@@ -141,7 +225,7 @@ Configure `auth.session.lifetime` in milliseconds (default 24 hours), independen
 of `auth.tokenExpiry`. For example, a database browser session lasting 30 days does not
 extend a one-hour API bearer. The lifetime applies to every database-backed
 session, the browser-session exchange and `sessionLogin` alike, through
-`databaseSessionLifetimeMs()`; a value under one second throws (stacksjs/stacks#3597). The auth migrator creates `auth_browser_sessions`; apply the normal
+`databaseSessionLifetimeMs()`, capped at `sessionLifetimeMs()`; a value under one second throws (stacksjs/stacks#3597). The auth migrator creates `auth_browser_sessions`; apply the normal
 `buddy migrate --auth` path before adopting this transport, not local table DDL.
 
 The HttpOnly, SameSite cookie is `session_id`; Secure follows the canonical app
@@ -225,23 +309,20 @@ Retain application-specific onboarding and event hooks.
 ### config/hashing.ts
 ```typescript
 {
-  driver: 'bcrypt',         // 'bcrypt' | 'argon2'
+  driver: 'bcrypt',         // or 'argon2' | 'argon2id' | 'argon2i' | 'argon2d'
+  rehashOnLogin: true,
   bcrypt: { rounds: 12 },
-  argon2: { memory: 65536, time: 3 }
+  argon2: { memory: 65536, time: 2 }
 }
 ```
 
 ### config/security.ts
 ```typescript
 {
-  firewall: {
-    enabled: true,
-    countryCodes: [],
-    ipAddresses: { allowlist: [], blocklist: [] },
-    rateLimitPerMinute: 500,
-    useIpReputationLists: true,
-    useKnownBadInputsRuleSet: true
-  }
+  // Multiplies every route limit and the login lockout. Keep 1 in production.
+  rateLimit: { scale: 1 },
+  // Generated model routes: 'deny' gives a model with no owner no write routes.
+  api: { rowScoping: 'deny' },
 }
 ```
 
@@ -258,12 +339,17 @@ forms.
 ## Application Gates (app/Gates.ts)
 
 ```typescript
+import type { GateUser } from '@stacksjs/auth'
 import { defineGates } from '@stacksjs/auth'
+import { hasAnyRole } from '@stacksjs/auth/rbac'
+
+const isAdmin = async (user: GateUser | null) =>
+  user !== null && await hasAnyRole({ id: Number(user.id) }, ['admin', 'superadmin', 'super-admin', 'owner'])
 
 export default defineGates({
   gates: {
-    'access-admin': user => user?.email?.endsWith('@stacksjs.com') ?? false,
-    'edit-settings': user => !!user,
+    'access-admin': isAdmin,
+    'edit-settings': isAdmin,
     'view-dashboard': user => !!user,
   },
   policies: {
@@ -271,6 +357,10 @@ export default defineGates({
   },
 })
 ```
+
+Decide by role, never by email address: anyone can register an address at any
+domain, unverified by default. The scaffolded `app/Gates.ts` does this
+(stacksjs/stacks#3607, evidence `tests/unit/sample-gates.test.ts`).
 
 Registered at boot by `initializeAuthorization()`, from
 `injectGlobalAutoImports()` - the one place every entry point comes through, so
@@ -293,8 +383,8 @@ is the declarative form and the one the ability-name completions come from.
 - `POST /auth/token` → CreateTokenAction
 - `GET /auth/tokens` → ListTokensAction (auth middleware)
 - `DELETE /auth/tokens/{id}` → RevokeTokenAction (auth middleware)
-- `GET /me` → GetMeAction (auth middleware)
-- `POST /logout` → LogoutAction (auth middleware)
+- `GET /me` → GetMeAction (`auth:enrolling`)
+- `POST /logout` → LogoutAction (`auth:enrolling`)
 - Social bundle: `GET /auth/{provider}` → SocialRedirectAction (issues the
   browser-bound OAuth state), `GET|POST /auth/{provider}/callback` →
   SocialCallbackAction (redeems it, redirects with `#stx_handoff=<code>`),

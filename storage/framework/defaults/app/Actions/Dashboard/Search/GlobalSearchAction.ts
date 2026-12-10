@@ -4,6 +4,7 @@ import { getDatabaseDialect, sqlHelpers } from '@stacksjs/database/runtime'
 import { overridesReady } from '@stacksjs/config'
 import { hiddenModelColumns } from '../../../../resources/functions/dashboard/model-columns'
 import { dashboardModelSources, resolveDashboardModel } from '../../../../resources/functions/dashboard/model-access'
+import { containsPattern } from '../Content/content-list'
 import { dashboardOperationalError, dashboardOperationalIssue } from '../dashboard-response'
 
 interface SearchableModel {
@@ -165,12 +166,13 @@ export async function searchModelRows(Model: any, fields: string[], primaryKey: 
   if (fields.length === 0) return []
   const dialect = sqlHelpers(getDatabaseDialect())
   const quote = (column: string) => dialect.isMysql ? `\`${column}\`` : `"${column}"`
+  const pattern = containsPattern(term)
   const rows = await Model.query()
     .select(...new Set([primaryKey, ...fields]))
     .whereGroup((group: any) => {
       for (const [index, column] of fields.entries()) {
-        const match = `LOWER(CAST(${quote(column)} AS ${dialect.isMysql ? 'CHAR' : 'TEXT'})) LIKE LOWER(?)`
-        group = index === 0 ? group.whereRaw(match, `%${term}%`) : group.orWhereRaw(match, `%${term}%`)
+        const match = `LOWER(CAST(${quote(column)} AS ${dialect.isMysql ? 'CHAR' : 'TEXT'})) LIKE ? ESCAPE '!'`
+        group = index === 0 ? group.whereRaw(match, pattern) : group.orWhereRaw(match, pattern)
       }
       return group
     })
@@ -187,33 +189,49 @@ export default new Action({
   apiResponse: true,
   async handle(request: RequestInstance) {
     const q = String(request.get('q') || '').trim().slice(0, MAX_QUERY_LENGTH)
-    if (!q) return { results: {} }
+    if (q.length < 2)
+      return { results: {}, unavailable: [] }
 
     try {
       const models = await catalog()
       if (models.length === 0) return { results: {}, unavailable: [] }
       const results: Record<string, SearchResult[]> = {}
       const unavailable: SearchUnavailable[] = []
+      const deadline = Date.now() + 5_000
+      const BATCH_SIZE = 4
 
-      for (const model of models) {
-        if (Object.keys(results).length >= MAX_GROUPS) break
-        try {
-          const rows = await searchModelRows(model.model, model.fields, model.primaryKey, q, RESULTS_PER_MODEL)
-          if (rows.length === 0) continue
+      for (let i = 0; i < models.length; i += BATCH_SIZE) {
+        if (Object.keys(results).length >= MAX_GROUPS || Date.now() > deadline)
+          break
+        const batch = models.slice(i, i + BATCH_SIZE)
+        const settled = await Promise.all(batch.map(async (model) => {
+          try {
+            const rows = await searchModelRows(model.model, model.fields, model.primaryKey, q, RESULTS_PER_MODEL)
+            return { model, rows, error: null as unknown }
+          }
+          catch (error) {
+            return { model, rows: [] as Record<string, unknown>[], error }
+          }
+        }))
+
+        for (const { model, rows, error } of settled) {
+          if (error) {
+            unavailable.push({ model: model.name, reason: 'Could not search model. Check its migrated schema and declared useSearch fields.' })
+            dashboardOperationalIssue(error, 'Could not search model.', `GlobalSearchAction.${model.name}`)
+            continue
+          }
+          if (rows.length === 0 || Object.keys(results).length >= MAX_GROUPS)
+            continue
           results[model.name] = rows.map((row) => {
             const title = resultTitle(model, row)
             return {
-              id: row[model.primaryKey] as string | number,
+              id: `${model.slug}-${String(row[model.primaryKey] ?? '')}`,
               title,
               subtitle: resultSubtitle(model, row, title),
               href: `/models/${model.slug}?q=${encodeURIComponent(q)}`,
               icon: model.icon,
             }
           })
-        }
-        catch (error) {
-          unavailable.push({ model: model.name, reason: 'Could not search model. Check its migrated schema and declared useSearch fields.' })
-          dashboardOperationalIssue(error, 'Could not search model.', `GlobalSearchAction.${model.name}`)
         }
       }
 

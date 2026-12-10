@@ -65,6 +65,23 @@ export default {
 
 `buddy hq:connect bughq` writes `BUGHQ_KEY`, `BUGHQ_READ_KEY`, and `BUGHQ_PROJECT_ID` to `.env`, sends a synthetic test error, and reads it back via the read key.
 
+The reporter only runs in production and staging, and a deploy reads `.env.production`, never `.env`. Connect with `--env production` so the keys are written there too (encrypted when that file encrypts its values):
+
+```bash
+./buddy hq:connect bughq --env production
+```
+
+## What reaches BugHQ
+
+Everything goes through `report()` from `@stacksjs/logging`, which writes the error log line and hands the error to every registered reporter:
+
+- a request that fails with a 5xx or an uncaught throw (a request's 4xx is logged at debug and not reported);
+- a queued job that fails for good, on every queue driver, with `job`, `jobId`, `queue`, `connection`, `attempts`, `maxAttempts` and the dispatching request's `trace_id`. Attempts that will be retried are not reported;
+- a scheduled task that fails, with `task` and `expression`, whether or not it has `withErrorHandler()`;
+- your own `report(error, { label, context })` calls.
+
+Each event carries the ambient log context (`trace_id`, `shareContext()`, `withLogContext()`) under the caller's context, so an issue joins to its logs. When log scrubbing is on, the context is scrubbed the same way a log line is before it leaves the process.
+
 ## Environment Variables
 
 | Variable | Purpose | Scope |

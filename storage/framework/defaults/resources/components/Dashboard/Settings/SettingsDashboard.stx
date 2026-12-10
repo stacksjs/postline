@@ -16,7 +16,9 @@ import { projectConfigEditor, rememberProjectConfigFile, requestedProjectConfigF
 const configSection = projectConfigSection({{ configSectionId }})
 const { files, current, drafts, sourceDraft, selected, mode, setMode, loading, saving, message, error, isDirty, setDocument, selectFile, save, initialize } = projectConfigEditor({{ configSectionId }})
 
-const pending = state<'reload' | EditorMode | null>(null)
+type PendingDiscard = 'reload' | EditorMode | { kind: 'file', name: string }
+
+const pending = state<PendingDiscard | null>(null)
 const confirming = state(false)
 const visibleMode = state<EditorMode>('fields')
 const fieldQuery = state('')
@@ -66,13 +68,21 @@ const displayRows = derived(() => {
   })
 })
 
-function openFile(name: string, reload = false): Promise<void> {
+function applyOpenFile(name: string, reload = false): Promise<void> {
   if (name !== selected()) {
     fieldQuery.set('')
     fieldLimit.set(40)
     rememberProjectConfigFile(name)
   }
   return selectFile(name, { reload })
+}
+
+function openFile(name: string, reload = false): Promise<void> | void {
+  if (!reload && name !== selected() && isDirty()) {
+    void requestDiscard({ kind: 'file', name })
+    return
+  }
+  return applyOpenFile(name, reload)
 }
 
 function requestMode(next: EditorMode): void {
@@ -87,7 +97,7 @@ function requestMode(next: EditorMode): void {
   }
 }
 
-async function requestDiscard(destination: 'reload' | EditorMode): Promise<void> {
+async function requestDiscard(destination: PendingDiscard): Promise<void> {
   if (confirming() || pending())
     return
   const file = selected()
@@ -108,12 +118,20 @@ async function requestDiscard(destination: 'reload' | EditorMode): Promise<void>
 
 function discardAndContinue(destination = pending()): void {
   pending.set(null)
+  if (!destination)
+    return
   if (destination === 'reload') {
-    void openFile(selected(), true)
+    void applyOpenFile(selected(), true)
+    return
+  }
+  // The only object a destination can be is a file, and testing its kind as
+  // well leaves the type below unable to rule the object out.
+  if (typeof destination === 'object') {
+    void applyOpenFile(destination.name, true)
     return
   }
   const loaded = current()
-  if (destination && loaded) {
+  if (loaded) {
     setDocument(loaded)
     setMode(destination)
     error.set('')
@@ -133,7 +151,7 @@ useEventListener('stx:load', loadSection)
 useEventListener('keydown', (event: KeyboardEvent) => {
   if (!event.defaultPrevented && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 's') {
     event.preventDefault()
-    if (!confirming() && !pending())
+    if (!confirming() && !pending() && !saving() && isDirty() && (!dnsFile() || mode() === 'source'))
       void save()
   }
 })
@@ -153,10 +171,12 @@ useEventListener('keydown', (event: KeyboardEvent) => {
   </div>
 
   <div :if="loading()"><SkeletonDetail label="Loading configuration" :fields="6" :columns="1" /></div>
-  <div :if="error()" class="text-red-700 text-sm dark:text-red-400" role="alert">
+  <div :if="error()" class="flex flex-wrap gap-3 items-center justify-between my-1 px-4 py-3 text-red-700 text-sm dark:text-red-300 bg-red-50 dark:bg-red-950/30 border border-red-200 rounded-lg dark:border-red-900/50" role="alert">
     <p :text="error()"></p>
-    <Button :if="!current() && !loading()" variant="secondary" size="sm" @click="selected() ? openFile(selected(), true) : loadSection()">Retry</Button>
-    <Button :if="current() && isDirty()" variant="secondary" size="sm" @click="requestDiscard('reload')">Reopen file</Button>
+    <div class="flex flex-wrap gap-2 items-center">
+      <Button :if="!current() && !loading()" variant="secondary" size="sm" @click="selected() ? openFile(selected(), true) : loadSection()">Retry</Button>
+      <Button :if="current() && isDirty()" variant="secondary" size="sm" @click="requestDiscard('reload')">Reopen file</Button>
+    </div>
   </div>
   <p :if="!loading() && !error() && files().length === 0" class="dashboard-config-intro">This project has no configuration files in this section.</p>
   <p :if="message()" class="text-green-700 text-sm dark:text-green-400" role="status" :text="message()"></p>
@@ -172,6 +192,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
           <div class="flex flex-wrap gap-2 items-center">
             <SegmentedControl v-model:value="visibleMode" :options="editorModes()" label="Configuration editor" variant="mac"
               :disabled="saving() || confirming()" @change="requestMode($event)" />
+            <Button :if="isDirty() && (!dnsFile() || mode() === 'source')" type="button" variant="secondary" size="sm" :disabled="saving() || confirming()" @click="requestDiscard('reload')">Revert</Button>
             <Button :if="!dnsFile() || mode() === 'source'" type="submit" size="sm" :loading="saving()" :disabled="saving() || !isDirty()">Save changes</Button>
           </div>
         </div>
@@ -195,7 +216,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
             <h3 :if="field.sectionHeading" class="dashboard-config-subheading" :text="field.sectionHeading"></h3>
             @if(field.type === 'boolean')
             <SettingsRow :label="field.label" :description="field.description">
-              <Switch v-model:checked="drafts[field.key]" variant="mac" :disabled="saving()" />
+              <Switch v-model:checked="drafts[field.key]" :label="field.accessibleLabel" variant="mac" :disabled="saving()" />
             </SettingsRow>
             @else
             <div class="dashboard-config-field" :data-config-type="field.type">

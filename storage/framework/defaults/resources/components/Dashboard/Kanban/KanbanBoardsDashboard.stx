@@ -1,4 +1,4 @@
-@import('../UI/Button')
+@import('../UI/Button', '../UI/ErrorBanner')
 <script client>
   // Lists every non-archived board with a card-count badge. Clicking a
   // board navigates to its complete drag-and-drop view.
@@ -44,19 +44,19 @@
     draftDescription.set('')
     draftColor.set('violet')
     submitError.set('')
+    kanban.createError.set(null)
   }
-  function closeCreate() {
+  function closeCreate(force = false) {
+    if (submitting() && !force)
+      return
     isCreating.set(false)
     submitError.set('')
+    kanban.createError.set(null)
   }
 
-  function handleKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && isCreating())
-      closeCreate()
-  }
-
-  useEventListener('keydown', handleKeydown)
   async function submitCreate() {
+    if (submitting())
+      return
     const name = draftName().trim()
     if (!name) {
       submitError.set('Name is required.')
@@ -64,16 +64,23 @@
     }
     submitting.set(true)
     submitError.set('')
-    const result = await kanban.createBoard({
-      name,
-      description: draftDescription().trim() || undefined,
-      color: draftColor(),
-    })
-    submitting.set(false)
-    if (result)
-      closeCreate()
-    else
-      submitError.set(kanban.error() || 'Failed to create board.')
+    try {
+      const result = await kanban.createBoard({
+        name,
+        description: draftDescription().trim() || undefined,
+        color: draftColor(),
+      })
+      if (result)
+        closeCreate(true)
+      else
+        submitError.set(kanban.createError() || 'Failed to create board.')
+    }
+    catch (e) {
+      submitError.set(e instanceof Error ? e.message : 'Failed to create board.')
+    }
+    finally {
+      submitting.set(false)
+    }
   }
 
   const boardDeleteDescription = derived(() => {
@@ -90,6 +97,8 @@
   const boardDeleteError = derived(() => kanban.deleteError() || '')
 
   function closeBoardDelete(): void {
+    if (deletingBoard())
+      return
     pendingBoardDelete.set(null)
     kanban.deleteError.set(null)
   }
@@ -148,7 +157,9 @@
     return n + ' cards'
   }
 
-  kanban.loadBoards()
+  onMount(() => {
+    void kanban.loadBoards()
+  })
 </script>
 
 <template>
@@ -185,15 +196,14 @@
     </div>
 
     <!-- Error -->
-    <div :if="error && !loading" class="px-5 py-4 bg-red-50 dark:bg-red-950/30 border border-red-200 rounded-lg dark:border-red-900/40">
-      <p class="font-medium text-red-700 text-sm dark:text-red-300">Couldn't load boards</p>
-      <p class="mt-1 text-red-600 text-xs dark:text-red-400" :text="error"></p>
-      <p class="mt-2 text-xs text-zinc-500">Most common: migrations haven't run yet. Try <code>./buddy migrate</code>.</p>
+    <div :if="error && !loading" class="space-y-2">
+      <ErrorBanner :message="error() || ''" :loading="loading()" @retry="kanban.loadBoards()" />
+      <p class="text-xs text-zinc-500 dark:text-zinc-400">Most common: migrations haven't run yet. Try <code>./buddy migrate</code>.</p>
     </div>
 
     <!-- Empty state - DB reachable but no boards yet -->
     <div :if="!loading && !error && !hasBoards" class="px-6 py-12 text-center border border-dashed border-zinc-300 rounded-lg dark:border-zinc-700">
-      <span class="block mb-3 mx-auto h-10 w-10 text-zinc-400 i-hugeicons-layout-3-column"></span>
+      <span aria-hidden="true" class="block mb-3 mx-auto h-10 w-10 text-zinc-400 i-hugeicons-layout-3-column"></span>
       <p class="font-medium text-sm text-zinc-700 dark:text-zinc-300">No boards yet</p>
       <p class="mt-1 text-xs text-zinc-500">Click "New board" to create one.</p>
     </div>
@@ -222,7 +232,7 @@
         </StxLink>
         <span class="absolute right-3 top-4 opacity-0 focus-within:opacity-100 group-hover:opacity-100 transition-opacity">
           <Button variant="ghost" size="sm" iconOnly :ariaLabel="'Delete ' + board.name" @click="pendingBoardDelete.set(board)">
-            <span class="block h-4 w-4 text-red-500 i-hugeicons-delete-02"></span>
+            <span aria-hidden="true" class="block h-4 w-4 text-red-500 i-hugeicons-delete-02"></span>
           </Button>
         </span>
       </article>
@@ -233,6 +243,7 @@
     :isOpen="isCreating()"
     title="New board"
     size="md"
+    :closable="!submitting()"
     @close="closeCreate()"
   >
     <form @submit.prevent="submitCreate">

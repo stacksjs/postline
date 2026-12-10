@@ -8,6 +8,7 @@
  */
 import { GDPR_SUBJECT_MODEL } from '@stacksjs/orm'
 import { resolveDashboardModel } from '../../../../resources/functions/dashboard/model-access'
+import { SENSITIVE_MODEL_COLUMNS } from '../../../../resources/functions/dashboard/model-columns'
 import { dashboardOperationalIssue } from '../dashboard-response'
 import { modelApiConfiguration } from './model-api'
 import { type ModelFieldDisplay, modelFieldOverrides } from './model-fields'
@@ -19,13 +20,8 @@ export const PROTECTED_COLUMNS: ReadonlySet<string> = new Set([
   'uuid',
   'created_at',
   'updated_at',
-  'password',
-  'remember_token',
-  'api_token',
-  'access_token',
-  'refresh_token',
-  'secret',
-  'two_factor_secret',
+  'deleted_at',
+  ...SENSITIVE_MODEL_COLUMNS,
 ])
 
 export function slugToPascal(str: string): string {
@@ -161,6 +157,11 @@ const humanize = humanizeIdentifier
 function defaultColumnLabel(column: string): string {
   if (column === 'updated_at')
     return 'Last Updated'
+  // The auth trait's flag is the authenticator app alone: a passkey is a
+  // second factor too, and an account's page says which it has under
+  // Two-Factor (stacksjs/stacks#3601).
+  if (column === 'two_factor_enabled')
+    return 'Authenticator App'
   const label = humanize(column)
   return /_(?:at|on)$/.test(column) ? label.replace(/\s+(?:At|On)$/, '') : label
 }
@@ -474,6 +475,9 @@ export function modelCreateFields(Model: any): ModelCreateField[] {
   for (const relation of belongsToRelations(Model)) {
     if (isProtectedField(relation.field))
       continue
+    const declaredAttribute = attributes[relation.field] ?? attributes[relation.column]
+    if (declaredAttribute && (!declaredAttribute.fillable || declaredAttribute.hidden))
+      continue
     const help = overrides[relation.column]?.help
     const asRelation = {
       type: 'relation' as const,
@@ -549,8 +553,15 @@ function normalizeModelValue(type: ModelCreateField['type'], value: unknown, rul
     const number = Number(value)
     return Number.isFinite(number) ? number : value
   }
-  if (type === 'boolean')
-    return value === true || value === 1 || value === '1' || value === 'true' || value === 'on'
+  if (type === 'boolean') {
+    if (value === '' || value === null || value === undefined)
+      return null
+    if (value === true || value === 1 || value === '1' || value === 'true' || value === 'on')
+      return true
+    if (value === false || value === 0 || value === '0' || value === 'false' || value === 'off')
+      return false
+    return value
+  }
   if (type === 'datetime' && typeof value === 'string' && value.trim()) {
     // The form sends the instant with its offset, so the visitor's zone is
     // already accounted for. Stored the way the framework writes every other
@@ -566,6 +577,23 @@ function normalizeModelValue(type: ModelCreateField['type'], value: unknown, rul
     return JSON.stringify(value)
   }
   return value
+}
+
+export function isSafeUploadUrl(value: unknown): boolean {
+  if (typeof value !== 'string')
+    return false
+  const trimmed = value.trim()
+  if (!trimmed || /[\u0000-\u001F\u007F]/.test(trimmed))
+    return false
+  if (trimmed.startsWith('/'))
+    return !trimmed.startsWith('//') && !trimmed.includes('\\')
+  try {
+    const parsed = new URL(trimmed)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  }
+  catch {
+    return false
+  }
 }
 
 function normalizeValidationValue(rule: any, value: unknown): unknown {
@@ -621,9 +649,29 @@ export function prepareModelFields(
       continue
     }
     if ((value === '' || value === null || value === undefined) && !field.required) {
-      if (partial)
+      const definition = attributes[field.name]
+      if (partial) {
+        data[field.name] = value === '' && definition?.nullable === false ? '' : null
+      }
+      else if (rawValue === null && definition?.default !== undefined && definition?.nullable !== false) {
         data[field.name] = null
+      }
       continue
+    }
+
+    if (field.type === 'boolean' && typeof value !== 'boolean') {
+      errors[field.name] = [`${field.label} must be true or false.`]
+      continue
+    }
+
+    if (field.type === 'json' && typeof value === 'string') {
+      try {
+        JSON.parse(value)
+      }
+      catch {
+        errors[field.name] = [`${field.label} must be valid JSON.`]
+        continue
+      }
     }
 
     // An id is a whole number above zero, whatever else the field's own rule
@@ -634,6 +682,11 @@ export function prepareModelFields(
       : typeof value === 'number' && Number.isSafeInteger(value) && value > 0
     if (field.type === 'relation' && !validLink) {
       errors[field.name] = [`${field.label} must be chosen from the list.`]
+      continue
+    }
+
+    if (field.type === 'upload' && !isSafeUploadUrl(value)) {
+      errors[field.name] = [`${field.label} must be an http(s) URL or a relative upload path.`]
       continue
     }
 
@@ -744,6 +797,9 @@ export function rowKeyShape(raw: unknown): RowKey | null {
 }
 
 export function parseRowId(raw: unknown): number | null {
-  const id = Number.parseInt(String(raw ?? ''), 10)
-  return Number.isFinite(id) && id > 0 ? id : null
+  const text = String(raw ?? '').trim()
+  if (!/^[1-9]\d*$/.test(text))
+    return null
+  const id = Number(text)
+  return Number.isSafeInteger(id) && id > 0 ? id : null
 }

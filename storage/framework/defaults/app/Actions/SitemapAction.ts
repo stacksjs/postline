@@ -3,7 +3,8 @@ import { resolveDefaultsResources } from '@stacksjs/actions/dev/defaults-resourc
 import { config, feature, overridesReady, resolveViewPatterns } from '@stacksjs/config'
 import { db } from '@stacksjs/database/runtime'
 import { mountedDefaultRouteBundles, response } from '@stacksjs/router'
-import { existsSync, readdirSync, statSync } from 'node:fs'
+import { existsSync } from 'node:fs'
+import { lstat, readdir } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 
 /**
@@ -103,31 +104,46 @@ function fileToUrl(viewsRoot: string, file: string): string | null {
   return `/${rel}`
 }
 
-function walkViews(root: string): string[] {
-  if (!existsSync(root))
-    return []
+const MAX_VIEW_WALK_DEPTH = 16
+const STATIC_ENTRIES_CACHE_TTL_MS = 60_000
+let staticEntriesCache: { key: string, expiresAt: number, entries: SitemapEntry[] } | null = null
+
+async function walkViews(root: string, maxDepth = MAX_VIEW_WALK_DEPTH): Promise<string[]> {
   const out: string[] = []
-  function visit(dir: string) {
+  async function visit(dir: string, depth: number): Promise<void> {
+    if (depth > maxDepth)
+      return
     let entries: string[]
-    try { entries = readdirSync(dir) }
-    catch { return }
+    try {
+      entries = await readdir(dir)
+    }
+    catch {
+      return
+    }
     for (const name of entries) {
       const full = join(dir, name)
       let s
-      try { s = statSync(full) }
-      catch { continue }
+      try {
+        s = await lstat(full)
+      }
+      catch {
+        continue
+      }
+      // Never follow symlinks when enumerating public routes (prevents cycles and escapes).
+      if (s.isSymbolicLink())
+        continue
       // Skip layouts / components / partials — they're not addressable URLs.
       if (s.isDirectory()) {
         if (name === 'layouts' || name === 'components' || name === 'partials' || name === 'emails' || name === 'dashboard')
           continue
-        visit(full)
+        await visit(full, depth + 1)
       }
-      else if (/\.(?:stx|md|html)$/i.test(name)) {
+      else if (s.isFile() && /\.(?:stx|md|html)$/i.test(name)) {
         out.push(full)
       }
     }
   }
-  visit(root)
+  await visit(root, 0)
   return out
 }
 
@@ -135,10 +151,12 @@ async function discoverProducts(): Promise<SitemapEntry[]> {
   // Best effort: pull from a `products` table if it exists (storefront
   // model is the framework default). Apps without commerce schema get
   // an empty list and the sitemap silently omits this section.
+  const dialect = (process.env.DB_CONNECTION || config.database?.default || 'sqlite').toLowerCase()
+  const availableValue = dialect === 'postgres' || dialect === 'postgresql' ? true : 1
   try {
     const rows: Array<{ slug: string, updated_at?: string }> = await (db as any)
       .selectFrom('products')
-      .where('is_available', '=', 1)
+      .where('is_available', '=', availableValue)
       .select(['slug', 'updated_at'])
       .limit(50_000)
       .execute()
@@ -159,7 +177,10 @@ async function discoverProducts(): Promise<SitemapEntry[]> {
         }
       })
   }
-  catch {
+  catch (error) {
+    const msg = error instanceof Error ? error.message : String(error)
+    if (!/no such table|does not exist|doesn't exist|unknown table/i.test(msg))
+      console.warn('[SitemapAction] discoverProducts query failed:', msg)
     return []
   }
 }
@@ -190,12 +211,17 @@ async function servedViewRoots(): Promise<{ roots: string[], isExcluded: (file: 
 }
 
 async function staticEntries(): Promise<SitemapEntry[]> {
+  const { roots, isExcluded: isWithheld } = await servedViewRoots()
+  const cacheKey = roots.join('\0')
+  const now = Date.now()
+  if (staticEntriesCache && staticEntriesCache.key === cacheKey && staticEntriesCache.expiresAt > now)
+    return staticEntriesCache.entries
+
   const seen = new Set<string>()
   const entries: SitemapEntry[] = []
-  const { roots, isExcluded: isWithheld } = await servedViewRoots()
 
   for (const root of roots) {
-    for (const file of walkViews(root)) {
+    for (const file of await walkViews(root)) {
       if (isWithheld(file))
         continue
       const urlPath = fileToUrl(root, file)
@@ -223,6 +249,7 @@ async function staticEntries(): Promise<SitemapEntry[]> {
       })
     }
   }
+  staticEntriesCache = { key: cacheKey, expiresAt: Date.now() + STATIC_ENTRIES_CACHE_TTL_MS, entries }
   return entries
 }
 
