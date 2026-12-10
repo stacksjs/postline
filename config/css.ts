@@ -591,8 +591,8 @@ const PROSE: string = `
 `
 
 /**
- * The long-form editor's chrome, in the app's tokens. Powered by ts-wysiwyg
- * in static toolbar mode above the writing surface.
+ * The long-form editor's chrome, in the app's tokens. Powered by
+ * ts-medium-editor/wysiwyg in static toolbar mode above the writing surface.
  */
 const RICHTEXT: string = `
 .wysiwyg-root { position: relative; display: flex; flex-direction: column; }
