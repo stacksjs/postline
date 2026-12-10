@@ -3,6 +3,7 @@ import { Action } from '@stacksjs/actions/runtime'
 import { renderSafeMarkdown } from '@stacksjs/cms/markdown'
 import { response } from '@stacksjs/router'
 import { workspaceBlogErrors } from '../../Support/Localization/workspace'
+import { expandBlogFontSizes } from '../../Support/Social/blog-markdown'
 
 export default new Action({
   name: 'Postline Blog Preview',
@@ -15,7 +16,7 @@ export default new Action({
       || bodies.length > 32 || bodies.reduce((total, body) => total + body.length, 0) > 64_000)
       return response.json({ ok: false, error: workspaceBlogErrors.previewTooLong }, { status: 422 })
 
-    const html = bodies.map(body => renderSafeMarkdown(body, { headingIds: false }))
+    const html = bodies.map(body => expandBlogFontSizes(renderSafeMarkdown(body, { headingIds: false })))
     return response.json({ ok: true, data: { html } }, { headers: { 'Cache-Control': 'private, no-store' } })
   },
 })

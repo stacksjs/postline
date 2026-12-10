@@ -2,6 +2,7 @@ import { formatPostDate, loadPost, loadPosts } from '@stacksjs/cms/blog'
 import { renderSafeMarkdown } from '@stacksjs/cms/markdown'
 import { db } from '@stacksjs/database'
 import { blogDirectory } from './blog-files'
+import { expandBlogFontSizes } from './blog-markdown'
 
 interface PublicPost {
   title: string
@@ -38,11 +39,11 @@ export async function publicBlogPost(slug: string): Promise<PublicPost & { html:
     if (row.status !== 'published' || row.access !== 'free') return null
     return {
       ...publicPost(row.slug, row.title, row.published_at || row.created_at, row.excerpt ?? ''),
-      html: renderSafeMarkdown(row.published_body ?? row.body),
+      html: expandBlogFontSizes(renderSafeMarkdown(row.published_body ?? row.body)),
     }
   }
   const markdown = loadPost(slug, { dir: blogDirectory() })
   return markdown
-    ? { ...publicPost(slug, markdown.title, markdown.date, markdown.description), html: renderSafeMarkdown(markdown.body) }
+    ? { ...publicPost(slug, markdown.title, markdown.date, markdown.description), html: expandBlogFontSizes(renderSafeMarkdown(markdown.body)) }
     : null
 }

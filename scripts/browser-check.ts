@@ -1735,6 +1735,19 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
   await waitUntil('Clicking B on mixed bold+plain selection bolds the whole selection and lights up B', () => evaluate<boolean>(cdp, `
     document.querySelector('[data-richtext-toolbar] [data-action="bold"]')?.getAttribute('aria-pressed') === 'true'
       && ${blogText}.value.endsWith('**bold plain**')`), 5_000)
+  await evaluate(cdp, `(() => {
+    const plus = document.querySelector('[data-richtext-toolbar] [data-fontsize-step="1"]')
+    plus?.click()
+    plus?.click()
+  })()`)
+  await waitUntil('Increasing font size on highlighted text updates the size control, computed size, and Markdown', () => evaluate<boolean>(cdp, `(() => {
+    const sel = document.querySelector('[data-richtext-toolbar] [data-fontsize-select]')
+    const span = ${rich}.children[1]?.querySelector('span.text-2xl')
+    return sel?.value === '24'
+      && Boolean(span)
+      && parseFloat(getComputedStyle(span).fontSize) === 24
+      && ${blogText}.value.includes('{size:24}**bold plain**{/size}')
+  })()`), 5_000)
   await evaluate(cdp, `${rich}.replaceChildren(); ${rich}.dispatchEvent(new Event('input', { bubbles: true })); ${format}.focus()`)
   await waitUntil('The Blog editor is empty again', () => evaluate<boolean>(cdp, `${blogText}.value === '' && document.activeElement === ${format}`), 5_000)
   await pressKey(cdp, 'Enter', 13)

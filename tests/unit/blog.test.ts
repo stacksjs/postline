@@ -274,4 +274,18 @@ describe('the blog', () => {
     expect(titled[0]?.posts[0]?.title).toBe('Release notes')
     expect(titled[0]?.posts[0]?.html).toBe('<p><strong>dasdsadada</strong></p>')
   })
+
+  test('renders Blog font-size spans in articles while leaving code literals and fallback titles clean', async () => {
+    expect(plainMarkdownTitle('{size:24}**Big announcement**{/size}')).toBe('Big announcement')
+    const { slug, id } = await publish('{size:24}**Large lead**{/size}\n\n{size:14}Fine print{/size} and `{size:24}literal{/size}`', 'Sized post')
+    try {
+      const html = (await publicBlogPost(slug))!.html
+      expect(html).toContain('<span class="text-2xl"><strong>Large lead</strong></span>')
+      expect(html).toContain('<span class="text-sm">Fine print</span>')
+      expect(html).toContain('<code>{size:24}literal{/size}</code>')
+    }
+    finally {
+      await blog.remove(id)
+    }
+  })
 })
