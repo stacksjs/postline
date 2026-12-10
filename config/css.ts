@@ -542,8 +542,8 @@ a.ws-c-conn:hover { background: var(--raised); }
 .ws-c-body { min-height: 9rem; font-size: 1.25rem; line-height: 1.625; resize: none; }
 .ws-c-post { gap: 0.5rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
 .ws-c-post:last-child { padding-bottom: 0; border-bottom: 0; }
-[data-provider-toggle][data-selected="true"], .ws-c-seg[aria-pressed="true"], .medium-editor-toolbar .medium-editor-action.medium-editor-button-active { color: var(--on-accent); background: var(--accent); }
-[data-provider-toggle][data-selected="true"]:not([disabled]):hover, .workspace-toolbar-secondary[aria-pressed="true"]:hover, .ws-c-seg[aria-pressed="true"]:hover, .medium-editor-toolbar .medium-editor-action.medium-editor-button-active:hover { color: var(--on-accent); background: var(--accent-hover); }
+[data-provider-toggle][data-selected="true"], .ws-c-seg[aria-pressed="true"], .wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active { color: var(--on-accent); background: var(--accent); }
+[data-provider-toggle][data-selected="true"]:not([disabled]):hover, .workspace-toolbar-secondary[aria-pressed="true"]:hover, .ws-c-seg[aria-pressed="true"]:hover, .wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active:hover { color: var(--on-accent); background: var(--accent-hover); }
 .ws-c-foot { display: flex; flex-direction: column; gap: 0.75rem; align-items: stretch; justify-content: space-between; padding: 0.75rem; border-top: 1px solid var(--line); }
 @media (min-width: 640px) { .ws-c-foot { flex-direction: row; align-items: center; } }
 .ws-c-pub { min-height: 2.25rem; border-radius: 10px 0 0 10px !important; box-shadow: none !important; }
@@ -558,7 +558,7 @@ a.ws-c-conn:hover { background: var(--raised); }
  * `prose` utility: its reset leaves headings at body size, lists without
  * markers, links looking like text and paragraphs with no space between them.
  *
- * The long-form editor's surface (`.medium-editor-element`) shares the rules,
+ * The long-form editor's surface (`.wysiwyg-surface`) shares the rules,
  * so a heading in the composer is the heading a reader gets.
  *
  * A link is underlined because `--accent` is the text colour, so colour alone
@@ -567,53 +567,50 @@ a.ws-c-conn:hover { background: var(--raised); }
  * the engine drops whatever follows one.
  */
 const PROSE: string = `
-.prose > :first-child, .medium-editor-element > :first-child { margin-top: 0; }
-.prose > :last-child, .medium-editor-element > :last-child { margin-bottom: 0; }
-.prose p, .medium-editor-element p { margin: 0 0 0.85em; }
-.prose h1, .prose h2, .prose h3, .prose h4, .medium-editor-element h1, .medium-editor-element h2, .medium-editor-element h3, .medium-editor-element h4 { margin: 1.4em 0 0.45em; font-family: var(--font-display); font-weight: 600; line-height: 1.2; color: var(--ink); }
-.prose h1, .medium-editor-element h1 { font-size: 1.6em; }
-.prose h2, .medium-editor-element h2 { font-size: 1.35em; }
-.prose h3, .medium-editor-element h3 { font-size: 1.15em; }
-.prose h4, .medium-editor-element h4 { font-size: 1em; }
-.prose blockquote, .medium-editor-element blockquote { margin: 1.2em 0; padding-left: 0.9em; border-left: 3px solid var(--line-strong); color: var(--muted); }
-.prose ul, .prose ol, .medium-editor-element ul, .medium-editor-element ol { margin: 0 0 0.85em; padding-left: 1.4em; }
-.prose ul, .medium-editor-element ul { list-style: disc; }
-.prose ol, .medium-editor-element ol { list-style: decimal; }
-.prose li, .medium-editor-element li { margin: 0 0 0.3em; }
-.prose li > ul, .prose li > ol, .medium-editor-element li > ul, .medium-editor-element li > ol { margin: 0.3em 0 0; }
-.prose a, .medium-editor-element a { color: inherit; text-decoration: underline; text-underline-offset: 0.18em; }
-.prose strong, .medium-editor-element strong { font-weight: 600; }
-.prose code, .medium-editor-element code { padding: 0.1em 0.3em; font-family: var(--font-mono); font-size: 0.9em; background: var(--panel-2); border-radius: 0.25rem; }
-.prose pre, .medium-editor-element pre { margin: 0 0 0.85em; padding: 0.75em 1em; overflow-x: auto; font-family: var(--font-mono); font-size: 0.9em; background: var(--panel-2); border-radius: 0.5rem; }
-.prose pre code, .medium-editor-element pre code { padding: 0; font-size: inherit; background: none; }
-.prose hr, .medium-editor-element hr { margin: 1.6em 0; border: 0; border-top: 1px solid var(--line); }
-.prose img, .medium-editor-element img { max-width: 100%; height: auto; border-radius: 0.5rem; }
+.prose > :first-child, .wysiwyg-surface > :first-child { margin-top: 0; }
+.prose > :last-child, .wysiwyg-surface > :last-child { margin-bottom: 0; }
+.prose p, .wysiwyg-surface p { margin: 0 0 0.85em; }
+.prose h1, .prose h2, .prose h3, .prose h4, .wysiwyg-surface h1, .wysiwyg-surface h2, .wysiwyg-surface h3, .wysiwyg-surface h4 { margin: 1.4em 0 0.45em; font-family: var(--font-display); font-weight: 600; line-height: 1.2; color: var(--ink); }
+.prose h1, .wysiwyg-surface h1 { font-size: 1.6em; }
+.prose h2, .wysiwyg-surface h2 { font-size: 1.35em; }
+.prose h3, .wysiwyg-surface h3 { font-size: 1.15em; }
+.prose h4, .wysiwyg-surface h4 { font-size: 1em; }
+.prose blockquote, .wysiwyg-surface blockquote { margin: 1.2em 0; padding-left: 0.9em; border-left: 3px solid var(--line-strong); color: var(--muted); }
+.prose ul, .prose ol, .wysiwyg-surface ul, .wysiwyg-surface ol { margin: 0 0 0.85em; padding-left: 1.4em; }
+.prose ul, .wysiwyg-surface ul { list-style: disc; }
+.prose ol, .wysiwyg-surface ol { list-style: decimal; }
+.prose li, .wysiwyg-surface li { margin: 0 0 0.3em; }
+.prose li > ul, .prose li > ol, .wysiwyg-surface li > ul, .wysiwyg-surface li > ol { margin: 0.3em 0 0; }
+.prose a, .wysiwyg-surface a { color: inherit; text-decoration: underline; text-underline-offset: 0.18em; }
+.prose strong, .wysiwyg-surface strong { font-weight: 600; }
+.prose code, .wysiwyg-surface code { padding: 0.1em 0.3em; font-family: var(--font-mono); font-size: 0.9em; background: var(--panel-2); border-radius: 0.25rem; }
+.prose pre, .wysiwyg-surface pre { margin: 0 0 0.85em; padding: 0.75em 1em; overflow-x: auto; font-family: var(--font-mono); font-size: 0.9em; background: var(--panel-2); border-radius: 0.5rem; }
+.prose pre code, .wysiwyg-surface pre code { padding: 0; font-size: inherit; background: none; }
+.prose hr, .wysiwyg-surface hr { margin: 1.6em 0; border: 0; border-top: 1px solid var(--line); }
+.prose img, .wysiwyg-surface img { max-width: 100%; height: auto; border-radius: 0.5rem; }
 `
 
 /**
- * The long-form editor's chrome, in the app's tokens. ts-medium-editor ships a
- * stylesheet that is not loaded: it restyles the writing surface itself.
- *
- * The toolbar is static, in its own bar above the writing. The editor sets the
- * toolbar's display, visibility and position inline, so these rules do not.
- * The placeholder is drawn as `::after` on the empty surface; without a rule
- * for it, the prompt never shows.
+ * The long-form editor's chrome, in the app's tokens. Powered by ts-wysiwyg
+ * in static toolbar mode above the writing surface.
  */
 const RICHTEXT: string = `
-[data-richtext-toolbar] { margin-bottom: 0.625rem; }
-.medium-editor-toolbar { display: flex !important; flex-wrap: wrap; align-items: center; gap: 0.25rem; padding: 0.25rem; background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.625rem; }
-.medium-editor-toolbar .medium-editor-action { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; min-height: 2rem; padding: 0 0.5rem; font-size: 0.8125rem; line-height: 1; color: var(--muted); background: transparent; border: 0; border-radius: 0.4375rem; cursor: pointer; transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease; }
-.medium-editor-toolbar .medium-editor-action:hover { color: var(--ink); background: var(--panel-3); }
-.medium-editor-toolbar .medium-editor-action:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.medium-editor-toolbar-form { flex: 1; align-items: center; gap: 0.375rem; min-height: 2rem; }
-.medium-editor-toolbar-form .medium-editor-toolbar-input { flex: 1; min-width: 0; padding: 0.25rem 0.5rem; font-size: 0.8125rem; color: var(--ink); background: var(--panel); border: 1px solid var(--field-line); border-radius: 0.4375rem; outline: none; }
-.medium-editor-toolbar-form .medium-editor-toolbar-input:focus { border-color: var(--focus); }
-.medium-editor-toolbar-form a { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; min-height: 1.75rem; color: var(--muted); text-decoration: none; border-radius: 0.4375rem; }
-.medium-editor-toolbar-form a:hover { color: var(--ink); background: var(--panel-3); }
-.medium-editor-anchor-preview { max-width: 20rem; font-size: 0.75rem; }
-.medium-editor-anchor-preview a { display: block; padding: 0.3125rem 0.5rem; overflow: hidden; color: var(--panel); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; background: var(--ink); border-radius: 0.375rem; }
-.medium-editor-placeholder { position: relative; }
-.medium-editor-placeholder::after { position: absolute; top: 0; left: 0; content: attr(data-placeholder); color: var(--muted); white-space: pre; pointer-events: none; }
+.wysiwyg-root { position: relative; display: flex; flex-direction: column; }
+.wysiwyg-toolbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-bottom: 0.625rem; padding: 0.25rem; background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.625rem; user-select: none; }
+.wysiwyg-toolbar .wysiwyg-toolbar-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; min-height: 2rem; padding: 0 0.5rem; font-size: 0.8125rem; line-height: 1; color: var(--muted); background: transparent; border: 0; border-radius: 0.4375rem; cursor: pointer; transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease; }
+.wysiwyg-toolbar .wysiwyg-toolbar-btn:hover { color: var(--ink); background: var(--panel-3); }
+.wysiwyg-toolbar .wysiwyg-toolbar-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.wysiwyg-toolbar .wysiwyg-toolbar-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.wysiwyg-fontsize-group { display: inline-flex; align-items: center; gap: 0.125rem; padding: 0 0.25rem; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+.wysiwyg-fontsize-select { height: 1.75rem; padding: 0 0.375rem; font-family: var(--font-mono); font-size: 0.75rem; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 0.375rem; outline: none; cursor: pointer; }
+.wysiwyg-popover { position: absolute; top: calc(100% + 0.375rem); left: 0; z-index: 30; display: flex; align-items: center; gap: 0.375rem; padding: 0.375rem 0.5rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.5rem; }
+.wysiwyg-popover[hidden] { display: none; }
+.wysiwyg-popover-input { min-width: 14rem; padding: 0.25rem 0.5rem; font-size: 0.8125rem; color: var(--ink); background: var(--panel); border: 1px solid var(--field-line); border-radius: 0.4375rem; outline: none; }
+.wysiwyg-popover-input:focus { border-color: var(--focus); }
+.wysiwyg-popover-btn { min-height: 1.75rem; padding: 0 0.5rem; font-size: 0.75rem; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.375rem; cursor: pointer; }
+.wysiwyg-popover-btn--primary { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.wysiwyg-surface { position: relative; }
+.wysiwyg-surface.is-empty::before { position: absolute; top: 0; left: 0; content: attr(data-placeholder); color: var(--muted); white-space: pre; pointer-events: none; }
 `
 
 /**

@@ -52,20 +52,20 @@ describe('Markdown blocks in a published post and its preview', () => {
   })
 
   test('the long-form editor shares them, so a heading in the composer is the one a reader gets', () => {
-    expect(rule('.medium-editor-element h2')).toMatch(/font-size:\s*1\.35em/)
-    expect(rule('.medium-editor-element ul')).toMatch(/list-style:\s*disc/)
+    expect(rule('.wysiwyg-surface h2')).toMatch(/font-size:\s*1\.35em/)
+    expect(rule('.wysiwyg-surface ul')).toMatch(/list-style:\s*disc/)
   })
 
   test('the empty editor draws its prompt', () => {
-    expect(rule('.medium-editor-placeholder::after')).toMatch(/content:\s*attr\(data-placeholder\)/)
+    expect(rule('.wysiwyg-surface.is-empty::before')).toMatch(/content:\s*attr\(data-placeholder\)/)
   })
 
   test('active toolbar buttons outrank the base transparent button rule and keep spacing between adjacent pills', () => {
-    expect(rule('.medium-editor-toolbar')).toMatch(/gap:\s*0\.25rem/)
-    expect(rule('.medium-editor-toolbar .medium-editor-action')).toMatch(/background:\s*transparent/)
-    expect(rule('.medium-editor-toolbar .medium-editor-action.medium-editor-button-active')).toMatch(/background:\s*var\(--accent\)/)
-    expect(rule('.medium-editor-toolbar .medium-editor-action.medium-editor-button-active')).toMatch(/color:\s*var\(--on-accent\)/)
-    expect(rule('.medium-editor-toolbar .medium-editor-action.medium-editor-button-active:hover')).toMatch(/background:\s*var\(--accent-hover\)/)
+    expect(rule('.wysiwyg-toolbar')).toMatch(/gap:\s*0\.25rem/)
+    expect(rule('.wysiwyg-toolbar .wysiwyg-toolbar-btn')).toMatch(/background:\s*transparent/)
+    expect(rule('.wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active')).toMatch(/background:\s*var\(--accent\)/)
+    expect(rule('.wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active')).toMatch(/color:\s*var\(--on-accent\)/)
+    expect(rule('.wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active:hover')).toMatch(/background:\s*var\(--accent-hover\)/)
   })
 
   test('colours come from tokens, so dark mode follows', () => {

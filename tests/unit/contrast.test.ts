@@ -72,8 +72,8 @@ for (const theme of ['APP_LIGHT', 'APP_DARK']) {
         '[data-provider-toggle]:not([disabled]):not([data-selected="true"]):hover',
         '[data-provider-toggle][data-selected="true"]:not([disabled]):hover',
         '.ws-c-seg[aria-pressed="true"]:hover',
-        '.medium-editor-toolbar .medium-editor-action.medium-editor-button-active',
-        '.medium-editor-toolbar .medium-editor-action.medium-editor-button-active:hover',
+        '.wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active',
+        '.wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active:hover',
       ]
       for (const selector of hovered) {
         const declarations = rule(selector)
