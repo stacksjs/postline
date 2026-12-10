@@ -49,7 +49,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
         <div class="grid gap-1 p-4">
           <div class="flex flex-wrap gap-2 mb-3" role="group" aria-label="{{ composerText.channels }}">
             <span class="text-muted bg-panel-2 border-line ws-c-conn" x-show="providersPending()">{{ composerText.loadingAccounts }}</span>
-            <WorkspaceDeferredContent name="composer-channel-state" :active="channelStateActive()">
+            <WorkspaceDeferredContent name="composer-channel-state" contents="true" :active="channelStateActive()">
               <a class="flex hidden items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 hover:bg-raised border border-line rounded-xl transition-colors" :class="{ 'hidden': !providersEmpty() }" href="/settings?pane=channels" data-stx-link data-no-router>{{ composerText.connectAccount }}</a>
               <button type="button" class="workspace-toolbar-secondary ws-btn-xs" x-cloak x-show="providersFailed()" @click="retryProviders">
                 <span class="size-3.5 text-danger i-hugeicons-refresh" aria-hidden="true"></span>

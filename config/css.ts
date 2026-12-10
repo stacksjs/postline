@@ -606,11 +606,11 @@ const PROSE: string = `
  */
 const RICHTEXT: string = `
 [data-richtext-toolbar] { margin-bottom: 0.625rem; }
-.medium-editor-toolbar { padding: 0.1875rem; line-height: 0; background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.625rem; }
-.medium-editor-toolbar .medium-editor-action { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; min-height: 2rem; padding: 0 0.5rem; font-size: 0.8125rem; line-height: 1; color: var(--muted); vertical-align: middle; background: transparent; border: 0; border-radius: 0.4375rem; cursor: pointer; transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease; }
+.medium-editor-toolbar { display: flex !important; flex-wrap: wrap; align-items: center; gap: 0.25rem; padding: 0.25rem; background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.625rem; }
+.medium-editor-toolbar .medium-editor-action { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; min-height: 2rem; padding: 0 0.5rem; font-size: 0.8125rem; line-height: 1; color: var(--muted); background: transparent; border: 0; border-radius: 0.4375rem; cursor: pointer; transition: background-color var(--duration-fast) ease, color var(--duration-fast) ease; }
 .medium-editor-toolbar .medium-editor-action:hover { color: var(--ink); background: var(--panel-3); }
 .medium-editor-toolbar .medium-editor-action:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.medium-editor-toolbar-form { align-items: center; gap: 0.375rem; min-height: 2rem; }
+.medium-editor-toolbar-form { flex: 1; align-items: center; gap: 0.375rem; min-height: 2rem; }
 .medium-editor-toolbar-form .medium-editor-toolbar-input { flex: 1; min-width: 0; padding: 0.25rem 0.5rem; font-size: 0.8125rem; color: var(--ink); background: var(--panel); border: 1px solid var(--field-line); border-radius: 0.4375rem; outline: none; }
 .medium-editor-toolbar-form .medium-editor-toolbar-input:focus { border-color: var(--focus); }
 .medium-editor-toolbar-form a { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; min-height: 1.75rem; color: var(--muted); text-decoration: none; border-radius: 0.4375rem; }

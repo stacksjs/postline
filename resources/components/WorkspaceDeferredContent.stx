@@ -1,8 +1,9 @@
 <script server cache>
 export const fragmentKey = $props.name
 export const flexColumn = $bool($props.flexColumn, false)
+export const contents = $bool($props.contents, false)
 export const revealAfterLoad = $bool($props.revealAfterLoad, false)
-export const contentClasses = [flexColumn ? 'flex flex-1 flex-col' : '', revealAfterLoad ? 'aria-busy:*:hidden' : ''].filter(Boolean).join(' ')
+export const contentClasses = [flexColumn ? 'flex flex-1 flex-col' : '', contents ? 'contents' : '', revealAfterLoad ? 'aria-busy:*:hidden' : ''].filter(Boolean).join(' ')
 </script>
 
 <div @if(contentClasses)class="{{ contentClasses }}"@endif data-stx-defer-fragment="{{ fragmentKey }}" @if(flexColumn)data-stx-layout-root="true"@endif @if(revealAfterLoad)data-defer-reveal="true"@endif><slot /></div>

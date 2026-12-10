@@ -60,7 +60,8 @@ describe('Markdown blocks in a published post and its preview', () => {
     expect(rule('.medium-editor-placeholder::after')).toMatch(/content:\s*attr\(data-placeholder\)/)
   })
 
-  test('active toolbar buttons outrank the base transparent button rule so B and I visibly light up', () => {
+  test('active toolbar buttons outrank the base transparent button rule and keep spacing between adjacent pills', () => {
+    expect(rule('.medium-editor-toolbar')).toMatch(/gap:\s*0\.25rem/)
     expect(rule('.medium-editor-toolbar .medium-editor-action')).toMatch(/background:\s*transparent/)
     expect(rule('.medium-editor-toolbar .medium-editor-action.medium-editor-button-active')).toMatch(/background:\s*var\(--accent\)/)
     expect(rule('.medium-editor-toolbar .medium-editor-action.medium-editor-button-active')).toMatch(/color:\s*var\(--on-accent\)/)
