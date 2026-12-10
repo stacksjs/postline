@@ -23,6 +23,7 @@ const workflow = Bun.YAML.parse(readFileSync(join(root, '.github/workflows/relea
     desktop: { steps: WorkflowStep[] }
     'desktop-windows': { 'runs-on': string, steps: WorkflowStep[] }
     'desktop-linux': { 'runs-on': string, steps: WorkflowStep[] }
+    'testflight': { 'needs': string[], 'runs-on': string, 'steps': Array<WorkflowStep & { if?: string, env?: Record<string, string> }> }
     feed: { needs: string, steps: WorkflowStep[] }
     publish: { needs: string[], steps: WorkflowStep[] }
   }
@@ -345,6 +346,22 @@ describe('the release gate (#234)', () => {
     expect(workflow.jobs['desktop-linux']['runs-on']).toBe('ubuntu-24.04')
     expect(workflow.jobs['desktop-linux'].steps.find(step => step.name === 'Build and verify the slim Linux bundle')?.run).toContain('bun scripts/build-desktop-linux.ts')
     expect(workflow.jobs['desktop-linux'].steps.find(step => step.name === 'Preserve the verified Linux release artifact')?.with?.name).toBe('postline-desktop-linux-${{ steps.version.outputs.tag }}')
+
+    // The Mac App Store build rides along on every tag without holding anything back.
+    const testflight = workflow.jobs.testflight
+    expect(testflight.needs).toEqual(['ci'])
+    expect(testflight['runs-on']).toBe('macos-15')
+    expect(publication.needs).not.toContain('testflight')
+    expect(workflow.jobs.feed.needs).not.toContain('testflight')
+    const store = (name: string) => testflight.steps.find(step => step.name === name)
+    expect(store('Check the Mac App Store secrets')?.run).toContain('APPLE_MAS_INSTALLER_CERTIFICATE')
+    expect(store('Build the Mac App Store app')?.env?.DESKTOP_DISTRIBUTION).toBe('app-store')
+    expect(store('Build the Mac App Store app')?.run).toContain('bun scripts/build-desktop-release.ts')
+    const upload = store('Sign, upload, and hand the build to TestFlight')
+    expect(upload?.if).toBe("steps.secrets.outputs.ready == 'true'")
+    expect(upload?.run).toContain('./buddy desktop:apple publish')
+    expect(upload?.run).toContain('--app storage/framework/desktop/webview/darwin-arm64/Postline.app')
+    expect(upload?.run).toContain('--build-number next')
 
     const resolve = steps.findIndex(step => step.name === 'Resolve the release being published')
     const download = steps.findIndex(step => step.name === 'Download the verified release artifacts')

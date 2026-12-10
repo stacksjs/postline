@@ -8,6 +8,9 @@
 # the signed desktop update feed, publishes Postline to the Pantry binary
 # registry (github.com/stacksjs/postline), and publishes the GitHub release
 # with all optimized platform bundles and signed artifacts via the Pantry action.
+# Alongside, the `testflight` job uploads the Mac App Store build of the same
+# tag to App Store Connect and hands it to the TestFlight testers named in
+# config/desktop.ts (`webview.appStore`).
 #
 # You can also dispatch this workflow manually with `tag=vX.Y.Z` for an
 # approved tag whose commit already passed GitHub Actions CI.
@@ -441,6 +444,167 @@ jobs:
           name: postline-desktop-linux-${{ steps.version.outputs.tag }}
           path: ${{ steps.linux.outputs.path }}
           if-no-files-found: error
+          retention-days: 14
+
+  # The Mac App Store build of the same tag, to TestFlight. Nothing else waits
+  # on it: a Store upload that fails (App Review's processing, a profile that
+  # expired) never holds back the DMG, the feed or the GitHub release, and the
+  # job can be rerun on its own. It is the app from config/desktop.ts built with
+  # DESKTOP_DISTRIBUTION=app-store (no updater: the Store updates it), then
+  # sandboxed, signed for distribution, uploaded as the next build number, and
+  # handed to `appStore.testflightGroups`, with `appStore.testers` invited.
+  testflight:
+    name: Upload the Mac App Store build to TestFlight
+    needs: [ci]
+    if: ${{ !failure() && !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') && inputs.desktop_run_id == '' }}
+    runs-on: macos-15
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve tag and version
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          RELEASE_REF: ${{ github.ref }}
+          RELEASE_SHA: ${{ github.sha }}
+          LC_ALL: C
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            if [[ "$RELEASE_REF" != refs/tags/v* || "$RELEASE_SHA" != "$(git rev-parse HEAD)" ]]; then
+              echo '::error::Tag push release must run on the exact tag commit.' >&2
+              exit 1
+            fi
+            TAG="${RELEASE_REF#refs/tags/}"
+          else
+            if [[ "$RELEASE_REF" != refs/heads/main || "$RELEASE_SHA" != "$(git rev-parse HEAD)" ]]; then
+              echo '::error::Dispatch the release workflow on the checked main commit.' >&2
+              exit 1
+            fi
+            TAG="$INPUT_TAG"
+          fi
+          # The App Store takes a marketing version of numbers only.
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::notice::$TAG is a pre-release; only vX.Y.Z tags go to TestFlight."
+            printf 'store=false\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf 'store=true\ntag=%s\nversion=%s\n' "$TAG" "${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      # The Mac App Distribution and Mac Installer Distribution certificates are
+      # not the Developer ID one the DMG is signed with. Until they are set the
+      # job says so and stops, rather than failing every release.
+      - name: Check the Mac App Store secrets
+        id: secrets
+        if: steps.version.outputs.store == 'true'
+        env:
+          APPLE_MAS_APPLICATION_CERTIFICATE: ${{ secrets.APPLE_MAS_APPLICATION_CERTIFICATE }}
+          APPLE_MAS_INSTALLER_CERTIFICATE: ${{ secrets.APPLE_MAS_INSTALLER_CERTIFICATE }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in APPLE_MAS_APPLICATION_CERTIFICATE APPLE_MAS_INSTALLER_CERTIFICATE APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_PRIVATE_KEY; do
+            [[ -n "${!name:-}" ]] || missing+=("$name")
+          done
+          if (( ${#missing[@]} )); then
+            echo "::warning::Skipped TestFlight: set the GitHub Actions secrets ${missing[*]}."
+            printf 'ready=false\n' >> "$GITHUB_OUTPUT"
+          else
+            printf 'ready=true\n' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Pantry, Bun, and Mac App Store signing
+        id: signing
+        if: steps.secrets.outputs.ready == 'true'
+        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        with:
+          version: 0.11.231
+          install: 'false'
+          # Runner git, for the reason the desktop job gives.
+          packages: bun.sh@${{ env.BUN_VERSION }}
+          apple-signing: 'true'
+          apple-signing-application-certificate: ${{ secrets.APPLE_MAS_APPLICATION_CERTIFICATE }}
+          apple-signing-installer-certificate: ${{ secrets.APPLE_MAS_INSTALLER_CERTIFICATE }}
+          apple-signing-certificate-password: ${{ secrets.APPLE_MAS_CERTIFICATE_PASSWORD || secrets.APPLE_CERTIFICATE_PASSWORD }}
+
+      - name: Restore Bun package cache
+        if: steps.secrets.outputs.ready == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: postline-bun-cache-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            postline-bun-cache-${{ runner.os }}-
+
+      - name: Prepare the approved tag
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force origin main
+          tag_commit="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
+          if [[ "$EVENT_NAME" == push && "$tag_commit" != "$RELEASE_SHA" ]]; then
+            echo '::error::The release tag must still match the commit that triggered this run.' >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$tag_commit" origin/main; then
+            echo '::error::The approved tag must point to a commit on main.' >&2
+            exit 1
+          fi
+          git checkout --quiet --detach "$tag_commit"
+
+      - name: Build the Mac App Store app
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          DESKTOP_DISTRIBUTION: app-store
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile
+          bun scripts/build-desktop-release.ts
+
+      - name: Sign, upload, and hand the build to TestFlight
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          APP_ENV: production
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+          APPLE_APP_SIGNING_IDENTITY: ${{ steps.signing.outputs.apple-signing-identity }}
+          APPLE_INSTALLER_SIGNING_IDENTITY: ${{ steps.signing.outputs.apple-signing-installer-identity }}
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          previous="$(git describe --tags --abbrev=0 --match 'v*' "$TAG^" 2>/dev/null || true)"
+          notes="$(git log --no-merges --format='- %s' -20 ${previous:+"$previous..$TAG"})"
+          ./buddy desktop:apple publish \
+            --app storage/framework/desktop/webview/darwin-arm64/Postline.app \
+            --build-number next \
+            --whats-new "$(printf 'Postline %s\n\n%s' "$VERSION" "$notes" | head -c 3900)"
+
+      - name: Preserve the App Store package and provenance
+        if: ${{ always() && steps.secrets.outputs.ready == 'true' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: postline-app-store-${{ steps.version.outputs.tag }}
+          path: |
+            storage/framework/desktop-dist/apple/*.pkg
+            storage/framework/desktop-dist/apple/checksums.sha256
+            storage/framework/desktop-dist/apple/apple-provenance.json
+          if-no-files-found: ignore
           retention-days: 14
 
   # Publishes the retained signed update index and notarized bytes to the live

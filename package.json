@@ -58,6 +58,8 @@
     "release:patch": "./buddy release --bump patch",
     "release:minor": "./buddy release --bump minor",
     "release:major": "./buddy release --bump major",
+    "release:testflight": "DESKTOP_DISTRIBUTION=app-store bun scripts/build-desktop-release.ts && APP_ENV=production ./buddy desktop:apple publish --app storage/framework/desktop/webview/darwin-arm64/Postline.app --build-number next",
+    "release:testflight:validate": "DESKTOP_DISTRIBUTION=app-store bun scripts/build-desktop-release.ts && APP_ENV=production ./buddy desktop:apple publish --app storage/framework/desktop/webview/darwin-arm64/Postline.app --build-number next --validate-only",
     "changelog": "./buddy changelog",
     "generate": "./buddy generate",
     "typecheck:app": "bun x --bun tsc --noEmit -p tsconfig.json --pretty false",

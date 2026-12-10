@@ -18,6 +18,15 @@ export const RELEASE_UPDATE_PUBLIC_KEY = 'ed25519-public:MCowBQYDK2VwAyEA1IU_iC3
  *
  * The agent's own code is `app/Desktop/Agent.ts`. `buddy dev:desktop` runs it
  * from source; `buddy build:desktop` compiles it.
+ *
+ * It ships two ways from this one config, both on every `v*` tag (release.yml):
+ *
+ *   - Directly, signed with Developer ID and notarized: the DMG, the signed
+ *     update feed (`updates`) and Pantry.
+ *   - Through the Mac App Store (`appStore`): `bun run release:testflight`
+ *     builds the same app with `DESKTOP_DISTRIBUTION=app-store`, which leaves
+ *     the updater out (the Store updates it), and `buddy desktop:apple publish`
+ *     sandboxes, signs and uploads it, then hands the build to TestFlight.
  */
 export default {
   webview: {
@@ -69,6 +78,15 @@ export default {
       feedUrl: urlTo('/api/updates'),
       publicKeys: { main: RELEASE_UPDATE_PUBLIC_KEY },
       disk: process.env.POSTLINE_UPDATES_BUCKET ? 's3' : 'local',
+    },
+    appStore: {
+      // The Apple Developer team, not a secret: it is in every signed bundle.
+      teamId: '3JJRNQW6B7',
+      // The App Store Connect record's. The direct build keeps `appId`, so the
+      // installed copies keep updating from the feed.
+      bundleId: 'com.stacksjs.postline',
+      testflightGroups: ['Internal Testers'],
+      testers: ['chris@stacksjs.com', 'chrisbreuer93@gmail.com'],
     },
     macos: {
       minimumSystemVersion: '13.0',
