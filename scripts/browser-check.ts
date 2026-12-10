@@ -1689,6 +1689,21 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
   await Bun.sleep(200)
   if (await evaluate<boolean>(cdp, `Boolean(${rich}.querySelector('u'))`))
     fail('composer', 'Blog editor', 'Cmd+U added an underline, which Markdown cannot keep')
+  await evaluate(cdp, `${rich}.replaceChildren(); ${rich}.dispatchEvent(new Event('input', { bubbles: true }))`)
+  await clickToolbar('bold')
+  await waitUntil('Bold toggles on in an empty Blog editor', () => evaluate<boolean>(cdp, `
+    document.querySelector('[data-richtext-toolbar] [data-action="bold"]')?.getAttribute('aria-pressed') === 'true'`), 5_000)
+  await cdp.send('Input.insertText', { text: 'bold ' })
+  await clickToolbar('bold')
+  await waitUntil('Bold toggles off at a trailing blank space', () => evaluate<boolean>(cdp, `
+    document.querySelector('[data-richtext-toolbar] [data-action="bold"]')?.getAttribute('aria-pressed') === 'false'`), 5_000)
+  await clickToolbar('italic')
+  await waitUntil('Italic toggles on at a trailing blank space', () => evaluate<boolean>(cdp, `
+    document.querySelector('[data-richtext-toolbar] [data-action="italic"]')?.getAttribute('aria-pressed') === 'true'`), 5_000)
+  await cdp.send('Input.insertText', { text: 'italic' })
+  await waitUntil('Mid-line inline toggles produce valid Markdown emphasis', () => evaluate<boolean>(cdp, `
+    ${blogText}.value === '**bold** _italic_'`), 5_000)
+  await clickToolbar('italic')
   await evaluate(cdp, `${rich}.innerHTML = ''; ${rich}.dispatchEvent(new Event('input', { bubbles: true })); ${format}.focus()`)
   await waitUntil('The Blog editor is empty again', () => evaluate<boolean>(cdp, `${blogText}.value === '' && document.activeElement === ${format}`), 5_000)
   await pressKey(cdp, 'Enter', 13)
