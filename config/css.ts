@@ -398,9 +398,7 @@ ${collapsedWorkspaceShell}[data-shell-native="true"] [data-workspace-toolbar] {
 }
 
 [data-command-dialog] { width: min(36rem, calc(100% - 2rem)); overflow: hidden; border-radius: 14px; }
-[data-postline-mobile-menu]::backdrop,
-[data-channel-confirmation]::backdrop,
-[data-command-dialog]::backdrop { background: rgb(15 23 42 / 48%); }
+:is([data-postline-mobile-menu], [data-channel-confirmation], [data-command-dialog])::backdrop { background: rgb(15 23 42 / 48%); }
 
 /* A focus ring every control shows, at 3:1 against the panels (#142). The
    writing surfaces with no border of their own opt in with data-focus-outline. */
@@ -435,17 +433,14 @@ const APP_UI: string = `
 }
 
 /* Section eyebrows and meta rows across the workspace. */
-[data-postline-page] .kicker,
-[data-postline-page] .folio,
-[data-postline-page] .byline { font-family: var(--font-label); }
+[data-postline-page] :is(.kicker, .folio, .byline) { font-family: var(--font-label); }
 
 [data-postline-page] :is(a, button, summary) {
-  transition-duration: 150ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-duration: var(--duration);
+  transition-timing-function: var(--ease-out);
 }
 
-[data-postline-page] :is(button, summary):active,
-[data-postline-page] a:active { transform: translateY(1px); }
+[data-postline-page] :is(a, button, summary):active { transform: translateY(1px); }
 
 [data-postline-page] :is(input, textarea, select) { border-radius: 10px; }
 

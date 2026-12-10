@@ -499,7 +499,7 @@ export function setupRichText(root: HTMLElement): void {
     // Mount Google-Docs-style font-size stepper + dropdown (`[ − ] [ 18 ▾ ] [ + ]`)
     const toolbarEl = bar.querySelector<HTMLElement>('.medium-editor-toolbar')
     const fontsizeGroup = doc.createElement('div')
-    fontsizeGroup.className = 'inline-flex gap-0.5 items-center px-1 border-line border-x'
+    fontsizeGroup.className = 'inline-flex gap-0.5 items-center px-1 border-l border-line'
     fontsizeGroup.setAttribute('data-fontsize-group', '')
 
     const decreaseBtn = doc.createElement('button')

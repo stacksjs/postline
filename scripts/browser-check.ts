@@ -1694,18 +1694,26 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
   await clickToolbar('bold')
   await waitUntil('Bold toggles on and lights up visibly in an empty Blog editor', () => evaluate<boolean>(cdp, `(() => {
     const btn = document.querySelector('[data-richtext-toolbar] [data-action="bold"]')
-    return btn?.getAttribute('aria-pressed') === 'true' && getComputedStyle(btn).backgroundColor !== 'rgba(0, 0, 0, 0)'
+    const idle = document.querySelector('[data-richtext-toolbar] [data-action="h2"]')
+    const bg = btn ? getComputedStyle(btn).backgroundColor : ''
+    return btn?.getAttribute('aria-pressed') === 'true'
+      && bg !== 'rgba(0, 0, 0, 0)'
+      && bg !== (idle ? getComputedStyle(idle).backgroundColor : '')
   })()`), 5_000)
   await cdp.send('Input.insertText', { text: 'bold ' })
   await clickToolbar('bold')
   await waitUntil('Bold toggles off at a trailing blank space', () => evaluate<boolean>(cdp, `(() => {
     const btn = document.querySelector('[data-richtext-toolbar] [data-action="bold"]')
-    return btn?.getAttribute('aria-pressed') === 'false' && getComputedStyle(btn).backgroundColor === 'rgba(0, 0, 0, 0)'
+    return btn?.getAttribute('aria-pressed') === 'false' && !btn.classList.contains('medium-editor-button-active')
   })()`), 5_000)
   await clickToolbar('italic')
   await waitUntil('Italic toggles on and lights up visibly at a trailing blank space', () => evaluate<boolean>(cdp, `(() => {
     const btn = document.querySelector('[data-richtext-toolbar] [data-action="italic"]')
-    return btn?.getAttribute('aria-pressed') === 'true' && getComputedStyle(btn).backgroundColor !== 'rgba(0, 0, 0, 0)'
+    const bold = document.querySelector('[data-richtext-toolbar] [data-action="bold"]')
+    const bg = btn ? getComputedStyle(btn).backgroundColor : ''
+    return btn?.getAttribute('aria-pressed') === 'true'
+      && bg !== 'rgba(0, 0, 0, 0)'
+      && bg !== (bold ? getComputedStyle(bold).backgroundColor : '')
   })()`), 5_000)
   await cdp.send('Input.insertText', { text: 'italic' })
   await waitUntil('Mid-line inline toggles produce valid Markdown emphasis', () => evaluate<boolean>(cdp, `
