@@ -1,3 +1,4 @@
+import type { ViewSecurityOptions } from '@stacksjs/server'
 import type { ServerConfig } from '@stacksjs/types'
 import { marketingRedirects } from '../app/Support/Marketing/site'
 import { CHANNELS_PATH } from '../app/Support/settings-paths'
@@ -25,6 +26,9 @@ export default {
   // policy that still lets OAuth popups report back, and a permissions policy.
   // STX precompiles bindings so nonce-authorized scripts run without eval.
   security: {
-    csp: { directives: { 'media-src': ["'self'", 'blob:'] } },
+    csp: {
+      stampHtmlNonces: true,
+      directives: { 'media-src': ["'self'", 'blob:'] },
+    },
   },
-} satisfies ServerConfig
+} satisfies Omit<ServerConfig, 'security'> & { security: ViewSecurityOptions }

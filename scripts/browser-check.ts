@@ -1673,6 +1673,7 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
     getSelection().addRange(range)
   })()`)
   const blogText = "document.querySelector('[data-richtext-host]').closest('[data-composer-post]').querySelector('[data-bluesky-text]')"
+  // security-ignore: code/inner-html Static two-paragraph fixture evaluated inside the browser test harness.
   await evaluate(cdp, `${rich}.innerHTML = '<p>Heading line</p><p>List line</p>'; ${rich}.dispatchEvent(new Event('input', { bubbles: true }))`)
   await selectBlock(0)
   await clickToolbar('h2')
@@ -1704,7 +1705,7 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
   await waitUntil('Mid-line inline toggles produce valid Markdown emphasis', () => evaluate<boolean>(cdp, `
     ${blogText}.value === '**bold** _italic_'`), 5_000)
   await clickToolbar('italic')
-  await evaluate(cdp, `${rich}.innerHTML = ''; ${rich}.dispatchEvent(new Event('input', { bubbles: true })); ${format}.focus()`)
+  await evaluate(cdp, `${rich}.replaceChildren(); ${rich}.dispatchEvent(new Event('input', { bubbles: true })); ${format}.focus()`)
   await waitUntil('The Blog editor is empty again', () => evaluate<boolean>(cdp, `${blogText}.value === '' && document.activeElement === ${format}`), 5_000)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Keyboard selection of Thread opens two editors', () => evaluate<boolean>(cdp, `
