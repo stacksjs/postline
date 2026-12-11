@@ -584,16 +584,11 @@ const PROSE: string = `
  * ts-wysiwyg in static toolbar mode above the writing surface.
  */
 const RICHTEXT: string = `
-.wysiwyg-toolbar, .wysiwyg-popover { display: flex; align-items: center; border: 1px solid var(--line); }
-.wysiwyg-toolbar { position: relative; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.625rem; padding: 0.25rem; background: var(--panel-2); border-radius: 0.625rem; user-select: none; }
+.wysiwyg-popover[hidden] { display: none; }
+.wysiwyg-toolbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-bottom: 0.625rem; padding: 0.25rem; background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.625rem; user-select: none; }
 .wysiwyg-toolbar .wysiwyg-toolbar-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; min-height: 2rem; padding: 0 0.5rem; color: var(--muted); background: transparent; border: 0; border-radius: 0.4375rem; cursor: pointer; }
 .wysiwyg-toolbar .wysiwyg-toolbar-btn:hover { color: var(--ink); background: var(--panel-3); }
-.wysiwyg-toolbar .wysiwyg-toolbar-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.wysiwyg-fontsize-group { display: inline-flex; align-items: center; gap: 0.125rem; padding: 0 0.25rem; border-inline: 1px solid var(--line); }
-.wysiwyg-fontsize-select, .wysiwyg-popover-input, .wysiwyg-popover-btn { height: 1.75rem; padding: 0 0.375rem; font-size: 0.75rem; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 0.375rem; }
-.wysiwyg-popover { position: absolute; top: calc(100% + 0.375rem); left: 0; z-index: 30; gap: 0.375rem; padding: 0.375rem; background: var(--panel); border-radius: 0.5rem; }
-.wysiwyg-popover[hidden] { display: none; }
-.wysiwyg-surface { position: relative; font-size: 1.125rem; }
+.wysiwyg-popover :is(input, button) { height: 1.75rem; padding: 0 0.375rem; font-size: 0.75rem; border: 1px solid var(--line); border-radius: 0.375rem; }
 .wysiwyg-surface.is-empty::before { position: absolute; top: 0; left: 0; content: attr(data-placeholder); color: var(--muted); white-space: pre; pointer-events: none; }
 ${[12, 14, 16, 20, 24, 30, 36].map(size => `[data-font-size="${size}"] { font-size: ${size}px; }`).join('\n')}
 `

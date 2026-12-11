@@ -71,6 +71,11 @@ function decorateToolbar(root: HTMLElement, toolbarEl: HTMLElement | null): void
     btn.innerHTML = `<span class="block size-4 ${blogToolbarIcons[iconKey]}" data-icon="${iconKey}" aria-hidden="true"></span>`
   }
 
+  const sizeGroup = toolbarEl.querySelector<HTMLElement>('[data-fontsize-group]')
+  sizeGroup?.classList.add('inline-flex', 'items-center', 'gap-0.5', 'px-1')
+  const popover = toolbarEl.querySelector<HTMLElement>('.wysiwyg-popover')
+  popover?.classList.add('flex', 'items-center', 'gap-1.5', 'p-1.5', 'bg-panel', 'border', 'border-line', 'rounded-lg', 'absolute', 'left-0', 'top-full', 'mt-1.5', 'z-30')
+
   const decBtn = toolbarEl.querySelector<HTMLButtonElement>('[data-fontsize-step="-1"]')
   if (decBtn) {
     decBtn.setAttribute('aria-label', copy.decreaseFontSize)
@@ -83,6 +88,7 @@ function decorateToolbar(root: HTMLElement, toolbarEl: HTMLElement | null): void
   }
   const sizeSelect = toolbarEl.querySelector<HTMLSelectElement>('[data-fontsize-select]')
   if (sizeSelect) {
+    sizeSelect.classList.add('h-7', 'px-1.5', 'font-mono', 'text-xs', 'text-ink', 'bg-panel', 'border', 'border-line', 'rounded-md', 'cursor-pointer')
     sizeSelect.setAttribute('aria-label', copy.fontSize)
     sizeSelect.title = copy.fontSize
   }
@@ -125,7 +131,7 @@ export function setupRichText(root: HTMLElement): void {
       extensions: [swallowUnderlineExtension],
     })
 
-    mounted.editor.surface.classList.add('min-h-36', 'leading-relaxed', 'outline-none')
+    mounted.editor.surface.classList.add('relative', 'min-h-36', 'text-lg', 'leading-relaxed', 'outline-none')
     mounted.editor.surface.setAttribute('data-focus-outline', '')
     decorateToolbar(root, mounted.editor.toolbarElement)
 
