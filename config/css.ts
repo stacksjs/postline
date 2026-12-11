@@ -175,7 +175,6 @@ const FACES: string = `
   --font-display: var(--font-sans);
   --font-body: var(--font-sans);
   --font-label: var(--font-mono);
-  --font-typewriter: var(--font-mono);
 `
 
 // `.brand-mark` is the Postline mark drawn in CSS: a post on a line, making a
@@ -191,11 +190,10 @@ const FACES: string = `
 // `:root` outranks the reset's `html` selector. The note is here and not
 // beside the rule because the engine also drops whatever follows a comment.
 const TOKENS: string = `
-:root { ${FACES} font-family: var(--font-sans); }
+:root { ${FACES} ${APP_LIGHT} --duration-fast: 120ms; --duration: 150ms; --duration-slow: 180ms; --ease-out: cubic-bezier(0.22, 1, 0.36, 1); font-family: var(--font-sans); }
 .brand-mark { position: relative; display: inline-block; flex-shrink: 0; background: var(--ink); border-radius: 23.4%; }
 .brand-mark::before { content: ''; position: absolute; left: 27.3%; top: 23.4%; width: 10.9%; height: 53.2%; border-radius: 999px; background: var(--bg); }
 .brand-mark::after { content: ''; position: absolute; left: 40.2%; top: 23.4%; width: 32.8%; height: 32.8%; border-radius: 50%; background: var(--brand); }
-:root { ${APP_LIGHT} }
 html.dark:not(.marketing) { ${APP_DARK} }
 html.dark:not(.marketing) body { color: var(--ink); }
 `
@@ -211,12 +209,6 @@ html.dark:not(.marketing) body { color: var(--ink); }
  * because utilities are unlayered and these preflights are not.
  */
 const MOTION: string = `
-:root {
-  --duration-fast: 120ms;
-  --duration: 150ms;
-  --duration-slow: 180ms;
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-}
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--duration-slow); animation-timing-function: var(--ease-out); }
 @media (prefers-reduced-motion: no-preference) {
   #stx-toast-container [data-stx-toast] { animation-duration: var(--duration-slow) !important; }
@@ -259,9 +251,7 @@ const APP_SHELL: string = `
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   background: var(--bg);
-  transition-property: --postline-sidebar-width;
-  transition-duration: var(--duration-slow);
-  transition-timing-function: var(--ease-out);
+  transition: --postline-sidebar-width var(--duration-slow) var(--ease-out);
 }
 
 ${collapsedWorkspaceShell} { --postline-sidebar-width: 0px; }
@@ -300,7 +290,7 @@ html[data-craft-web-material="window"] body:has([data-postline-shell]) {
   font-weight: 600;
   box-shadow: inset 0 1px rgb(255 255 255 / 12%);
 }
-[data-postline-sidebar] :is(.workspace-sidebar-link, [data-sidebar-brand]):focus-visible {
+[data-postline-sidebar] .workspace-sidebar-link:focus-visible, [data-postline-sidebar] [data-sidebar-brand]:focus-visible {
   outline-color: var(--postline-rail-ink);
   outline-offset: -2px;
 }
@@ -310,7 +300,7 @@ html[data-craft-web-material="window"] body:has([data-postline-shell]) {
 }
 [data-postline-sidebar] .workspace-unread-badge, .workspace-sidebar-key { background: var(--postline-rail-hover); }
 .workspace-sidebar-key { opacity: 0; color: var(--postline-rail-muted); }
-.workspace-sidebar-link:is(:hover, :focus-visible) .workspace-sidebar-key { opacity: 1; }
+.workspace-sidebar-link:hover .workspace-sidebar-key, .workspace-sidebar-link:focus-visible .workspace-sidebar-key { opacity: 1; }
 html[data-craft-window-active="false"] .workspace-sidebar-tile { filter: saturate(.45); }
 
 @media (min-width: 1024px) {
@@ -335,7 +325,8 @@ html[data-craft-window-active="false"] .workspace-sidebar-tile { filter: saturat
   }
 
   [data-postline-workspace] {
-    margin: var(--postline-frame-inset) var(--postline-frame-inset) var(--postline-frame-inset) 0;
+    margin: var(--postline-frame-inset);
+    margin-left: 0;
     overflow: hidden;
     border-radius: 14px;
     box-shadow: 0 0 0 1px var(--workspace-shadow), 0 6px 30px rgb(0 0 0 / 22%);
@@ -398,7 +389,7 @@ ${collapsedWorkspaceShell}[data-shell-native="true"] [data-workspace-toolbar] {
 }
 
 [data-command-dialog] { width: min(36rem, calc(100% - 2rem)); overflow: hidden; border-radius: 14px; }
-:is([data-postline-mobile-menu], [data-channel-confirmation], [data-command-dialog])::backdrop { background: rgb(15 23 42 / 48%); }
+[data-postline-mobile-menu]::backdrop, [data-channel-confirmation]::backdrop, [data-command-dialog]::backdrop { background: rgb(15 23 42 / 48%); }
 
 /* A focus ring every control shows, at 3:1 against the panels (#142). The
    writing surfaces with no border of their own opt in with data-focus-outline. */
@@ -408,7 +399,7 @@ ${collapsedWorkspaceShell}[data-shell-native="true"] [data-workspace-toolbar] {
   outline-offset: 2px;
 }
 
-[data-postline-app] :is(input, textarea)::placeholder { color: var(--muted); }
+[data-postline-app] input::placeholder, [data-postline-app] textarea::placeholder { color: var(--muted); }
 
 `
 
@@ -432,17 +423,14 @@ const APP_UI: string = `
   line-height: 1.15;
 }
 
-/* Section eyebrows and meta rows across the workspace. */
-[data-postline-page] :is(.kicker, .folio, .byline) { font-family: var(--font-label); }
-
-[data-postline-page] :is(a, button, summary) {
+[data-postline-page] a, [data-postline-page] button, [data-postline-page] summary {
   transition-duration: var(--duration);
   transition-timing-function: var(--ease-out);
 }
 
-[data-postline-page] :is(a, button, summary):active { transform: translateY(1px); }
+[data-postline-page] a:active, [data-postline-page] button:active, [data-postline-page] summary:active { transform: translateY(1px); }
 
-[data-postline-page] :is(input, textarea, select) { border-radius: 10px; }
+[data-postline-page] input, [data-postline-page] textarea, [data-postline-page] select { border-radius: 10px; }
 
 .ws-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 .ws-panel, .ws-seg-btn[aria-pressed="true"] { box-shadow: 0 1px 2px rgb(24 24 27 / 0.035), 0 8px 24px rgb(24 24 27 / 0.025); }
@@ -537,12 +525,13 @@ ${Array.from({ length: 20 }, (_, index) => {
 }).join('\n')}
 .ws-c-conn { display: inline-flex; gap: 0.375rem; align-items: center; padding: 0 0.625rem; min-height: 1.75rem; font-weight: 600; font-size: 0.75rem; border: 1px solid; border-radius: 10px; }
 a.ws-c-conn:hover { background: var(--raised); }
-.ws-c-title, .ws-c-body { width: 100%; color: var(--ink); background: transparent; border: 0; outline: none; border-radius: 6px; }
+.ws-c-title, .ws-c-body, .wysiwyg-surface { width: 100%; color: var(--ink); background: transparent; border: 0; outline: none; border-radius: 6px; }
 .ws-c-title { margin-bottom: 0.5rem; font-weight: 600; font-size: 1.5rem; line-height: 1.375; }
-.ws-c-body { min-height: 9rem; font-size: 1.25rem; line-height: 1.625; resize: none; }
+.ws-c-body, .wysiwyg-surface { min-height: 9rem; line-height: 1.625; }
+.ws-c-body { font-size: 1.25rem; resize: none; }
 .ws-c-post { gap: 0.5rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
 .ws-c-post:last-child { padding-bottom: 0; border-bottom: 0; }
-[data-provider-toggle][data-selected="true"], .ws-c-seg[aria-pressed="true"], .wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active { color: var(--on-accent); background: var(--accent); }
+[data-provider-toggle][data-selected="true"], .ws-c-seg[aria-pressed="true"], .wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active, .wysiwyg-popover-btn--primary { color: var(--on-accent); background: var(--accent); }
 [data-provider-toggle][data-selected="true"]:not([disabled]):hover, .workspace-toolbar-secondary[aria-pressed="true"]:hover, .ws-c-seg[aria-pressed="true"]:hover, .wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active:hover { color: var(--on-accent); background: var(--accent-hover); }
 .ws-c-foot { display: flex; flex-direction: column; gap: 0.75rem; align-items: stretch; justify-content: space-between; padding: 0.75rem; border-top: 1px solid var(--line); }
 @media (min-width: 640px) { .ws-c-foot { flex-direction: row; align-items: center; } }
@@ -567,27 +556,27 @@ a.ws-c-conn:hover { background: var(--raised); }
  * the engine drops whatever follows one.
  */
 const PROSE: string = `
-.prose > :first-child, .wysiwyg-surface > :first-child { margin-top: 0; }
-.prose > :last-child, .wysiwyg-surface > :last-child { margin-bottom: 0; }
+:is(.prose, .wysiwyg-surface) > :first-child { margin-top: 0; }
+:is(.prose, .wysiwyg-surface) > :last-child { margin-bottom: 0; }
 .prose p, .wysiwyg-surface p { margin: 0 0 0.85em; }
 .prose h1, .prose h2, .prose h3, .prose h4, .wysiwyg-surface h1, .wysiwyg-surface h2, .wysiwyg-surface h3, .wysiwyg-surface h4 { margin: 1.4em 0 0.45em; font-family: var(--font-display); font-weight: 600; line-height: 1.2; color: var(--ink); }
-.prose h1, .wysiwyg-surface h1 { font-size: 1.6em; }
+:is(.prose, .wysiwyg-surface) h1 { font-size: 1.6em; }
 .prose h2, .wysiwyg-surface h2 { font-size: 1.35em; }
 .prose h3, .wysiwyg-surface h3 { font-size: 1.15em; }
-.prose h4, .wysiwyg-surface h4 { font-size: 1em; }
+:is(.prose, .wysiwyg-surface) h4 { font-size: 1em; }
 .prose blockquote, .wysiwyg-surface blockquote { margin: 1.2em 0; padding-left: 0.9em; border-left: 3px solid var(--line-strong); color: var(--muted); }
 .prose ul, .prose ol, .wysiwyg-surface ul, .wysiwyg-surface ol { margin: 0 0 0.85em; padding-left: 1.4em; }
 .prose ul, .wysiwyg-surface ul { list-style: disc; }
 .prose ol, .wysiwyg-surface ol { list-style: decimal; }
-.prose li, .wysiwyg-surface li { margin: 0 0 0.3em; }
-.prose li > ul, .prose li > ol, .wysiwyg-surface li > ul, .wysiwyg-surface li > ol { margin: 0.3em 0 0; }
+:is(.prose, .wysiwyg-surface) li { margin: 0 0 0.3em; }
+:is(.prose, .wysiwyg-surface) li > :is(ul, ol) { margin: 0.3em 0 0; }
 .prose a, .wysiwyg-surface a { color: inherit; text-decoration: underline; text-underline-offset: 0.18em; }
-.prose strong, .wysiwyg-surface strong { font-weight: 600; }
+:is(.prose, .wysiwyg-surface) strong { font-weight: 600; }
 .prose code, .wysiwyg-surface code { padding: 0.1em 0.3em; font-family: var(--font-mono); font-size: 0.9em; background: var(--panel-2); border-radius: 0.25rem; }
-.prose pre, .wysiwyg-surface pre { margin: 0 0 0.85em; padding: 0.75em 1em; overflow-x: auto; font-family: var(--font-mono); font-size: 0.9em; background: var(--panel-2); border-radius: 0.5rem; }
-.prose pre code, .wysiwyg-surface pre code { padding: 0; font-size: inherit; background: none; }
+:is(.prose, .wysiwyg-surface) pre { margin: 0 0 0.85em; padding: 0.75em 1em; overflow-x: auto; font-family: var(--font-mono); font-size: 0.9em; background: var(--panel-2); border-radius: 0.5rem; }
+:is(.prose, .wysiwyg-surface) pre code { padding: 0; font-size: inherit; background: none; }
 .prose hr, .wysiwyg-surface hr { margin: 1.6em 0; border: 0; border-top: 1px solid var(--line); }
-.prose img, .wysiwyg-surface img { max-width: 100%; height: auto; border-radius: 0.5rem; }
+:is(.prose, .wysiwyg-surface) img { max-width: 100%; height: auto; border-radius: 0.5rem; }
 `
 
 /**
@@ -595,21 +584,18 @@ const PROSE: string = `
  * ts-wysiwyg in static toolbar mode above the writing surface.
  */
 const RICHTEXT: string = `
-.wysiwyg-root { position: relative; display: flex; flex-direction: column; }
-.wysiwyg-toolbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-bottom: 0.625rem; padding: 0.25rem; background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.625rem; user-select: none; }
-.wysiwyg-toolbar .wysiwyg-toolbar-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; min-height: 2rem; padding: 0 0.5rem; font-size: 0.8125rem; line-height: 1; color: var(--muted); background: transparent; border: 0; border-radius: 0.4375rem; cursor: pointer; }
+.wysiwyg-toolbar, .wysiwyg-popover { display: flex; align-items: center; border: 1px solid var(--line); }
+.wysiwyg-toolbar { position: relative; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 0.625rem; padding: 0.25rem; background: var(--panel-2); border-radius: 0.625rem; user-select: none; }
+.wysiwyg-toolbar .wysiwyg-toolbar-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; min-height: 2rem; padding: 0 0.5rem; color: var(--muted); background: transparent; border: 0; border-radius: 0.4375rem; cursor: pointer; }
 .wysiwyg-toolbar .wysiwyg-toolbar-btn:hover { color: var(--ink); background: var(--panel-3); }
 .wysiwyg-toolbar .wysiwyg-toolbar-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .wysiwyg-fontsize-group { display: inline-flex; align-items: center; gap: 0.125rem; padding: 0 0.25rem; border-inline: 1px solid var(--line); }
-.wysiwyg-fontsize-select, .wysiwyg-popover-input { font-size: 0.8125rem; color: var(--ink); background: var(--panel); border: 1px solid var(--field-line); border-radius: 0.375rem; outline: none; }
-.wysiwyg-fontsize-select { height: 1.75rem; padding: 0 0.375rem; font-family: var(--font-mono); font-size: 0.75rem; cursor: pointer; }
-.wysiwyg-popover { position: absolute; top: calc(100% + 0.375rem); left: 0; z-index: 30; display: flex; align-items: center; gap: 0.375rem; padding: 0.375rem 0.5rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.5rem; }
+.wysiwyg-fontsize-select, .wysiwyg-popover-input, .wysiwyg-popover-btn { height: 1.75rem; padding: 0 0.375rem; font-size: 0.75rem; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 0.375rem; }
+.wysiwyg-popover { position: absolute; top: calc(100% + 0.375rem); left: 0; z-index: 30; gap: 0.375rem; padding: 0.375rem; background: var(--panel); border-radius: 0.5rem; }
 .wysiwyg-popover[hidden] { display: none; }
-.wysiwyg-popover-input { min-width: 14rem; padding: 0.25rem 0.5rem; }
-.wysiwyg-popover-btn { min-height: 1.75rem; padding: 0 0.5rem; font-size: 0.75rem; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.375rem; cursor: pointer; }
-.wysiwyg-popover-btn--primary { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
-.wysiwyg-surface { position: relative; }
+.wysiwyg-surface { position: relative; font-size: 1.125rem; }
 .wysiwyg-surface.is-empty::before { position: absolute; top: 0; left: 0; content: attr(data-placeholder); color: var(--muted); white-space: pre; pointer-events: none; }
+${[12, 14, 16, 20, 24, 30, 36].map(size => `[data-font-size="${size}"] { font-size: ${size}px; }`).join('\n')}
 `
 
 /**

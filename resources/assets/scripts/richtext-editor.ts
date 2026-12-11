@@ -112,8 +112,9 @@ export function setupRichText(root: HTMLElement): void {
       textarea: field,
       mode: 'toolbar',
       format: 'markdown',
+      inlineStyles: false,
       storageKey: false,
-      modelEvent: 'postline:composer-text',
+      modelEvent: false,
       ariaLabel: field.getAttribute('aria-label') || host.dataset.editorLabel || copy.label,
       toolbarAriaLabel: host.dataset.toolbarLabel || copy.toolbar,
       placeholder: host.dataset.editorPlaceholder || copy.placeholder,
@@ -124,18 +125,26 @@ export function setupRichText(root: HTMLElement): void {
       extensions: [swallowUnderlineExtension],
     })
 
-    mounted.editor.surface.classList.add('min-h-36', 'w-full', 'leading-relaxed', 'text-[18px]', 'text-ink', 'outline-none')
+    mounted.editor.surface.classList.add('min-h-36', 'leading-relaxed', 'outline-none')
     mounted.editor.surface.setAttribute('data-focus-outline', '')
     decorateToolbar(root, mounted.editor.toolbarElement)
+
+    function updateFromModel(event: Event): void {
+      const value: unknown = (event as CustomEvent).detail
+      if (typeof value !== 'string') return
+      mounted.editor.setValue(value, 'markdown')
+    }
 
     function focus(event: Event): void {
       event.preventDefault()
       mounted.editor.focus()
     }
 
+    field.addEventListener('postline:composer-text', updateFromModel)
     field.addEventListener('postline:composer-focus', focus)
 
     unmount = () => {
+      field.removeEventListener('postline:composer-text', updateFromModel)
       field.removeEventListener('postline:composer-focus', focus)
       mounted.teardown()
       host.replaceChildren()
