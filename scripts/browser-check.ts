@@ -1642,7 +1642,7 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
     ${rich}?.matches('[role=textbox][aria-multiline=true][aria-label="Post body 1"]')`), 5_000)
   await checkAccessibleControls(cdp, 'composer (Blog)')
   await waitUntil('The Blog editor shows its formatting toolbar before anything is selected', () => evaluate<boolean>(cdp, `(() => {
-    const bar = document.querySelector('[data-richtext-toolbar] .medium-editor-toolbar')
+    const bar = document.querySelector('[data-richtext-toolbar].wysiwyg-toolbar')
     const buttons = [...(bar?.querySelectorAll('[data-action]') ?? [])]
     const drawn = icon => {
       const style = icon && getComputedStyle(icon)
@@ -1680,7 +1680,7 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
   await waitUntil('The Heading button turns the line into a heading', () => evaluate<boolean>(cdp, `
     ${rich}.firstElementChild?.tagName === 'H2' && ${blogText}.value.startsWith('## Heading line')`), 5_000)
   await selectBlock(1)
-  await clickToolbar('unorderedlist')
+  await clickToolbar('bulletList')
   await waitUntil('The list button makes a list that is not inside a paragraph', () => evaluate<boolean>(cdp, `
     Boolean(${rich}.querySelector(':scope > ul > li')) && !${rich}.querySelector('p > ul, p > ol')
       && ${blogText}.value.includes('- List line')`), 5_000)
@@ -1704,7 +1704,7 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
   await clickToolbar('bold')
   await waitUntil('Bold toggles off at a trailing blank space', () => evaluate<boolean>(cdp, `(() => {
     const btn = document.querySelector('[data-richtext-toolbar] [data-action="bold"]')
-    return btn?.getAttribute('aria-pressed') === 'false' && !btn.classList.contains('medium-editor-button-active')
+    return btn?.getAttribute('aria-pressed') === 'false' && !btn.classList.contains('is-active')
   })()`), 5_000)
   await clickToolbar('italic')
   await waitUntil('Italic toggles on and lights up visibly at a trailing blank space', () => evaluate<boolean>(cdp, `(() => {
@@ -1750,7 +1750,7 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
   })()`)
   await waitUntil('Increasing font size on highlighted text updates the size control, computed size, and Markdown', () => evaluate<boolean>(cdp, `(() => {
     const sel = document.querySelector('[data-richtext-toolbar] [data-fontsize-select]')
-    const span = ${rich}.children[1]?.querySelector('span.text-2xl')
+    const span = ${rich}.children[1]?.querySelector('span[data-font-size="24"]')
     return sel?.value === '24'
       && Boolean(span)
       && parseFloat(getComputedStyle(span).fontSize) === 24
@@ -5587,8 +5587,8 @@ async function checkFirstRun(cdp: Cdp): Promise<void> {
   try {
     await waitUntil('The Blog editor is ready', () => evaluate<boolean>(cdp, `Boolean(${richEditor}?.getClientRects().length)`), 10_000)
     await waitUntil('The empty Blog editor shows its prompt', () => evaluate<boolean>(cdp, `(() => {
-      const prompt = getComputedStyle(${richEditor}, '::after')
-      return ${richEditor}.classList.contains('medium-editor-placeholder')
+      const prompt = getComputedStyle(${richEditor}, '::before')
+      return ${richEditor}.classList.contains('is-empty')
         && Boolean(${richEditor}.dataset.placeholder) && !['none', 'normal'].includes(prompt.content)
         && prompt.color !== getComputedStyle(${richEditor}).color
     })()`), 5_000)

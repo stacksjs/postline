@@ -56,6 +56,7 @@ const swallowUnderlineExtension: WysiwygExtension = {
 
 function decorateToolbar(root: HTMLElement, toolbarEl: HTMLElement | null): void {
   if (!toolbarEl) return
+  toolbarEl.setAttribute('data-richtext-toolbar', '')
   const locale = root.lang === 'es' ? 'es' : 'en'
   const labels = toolbarLabels[locale]
   const copy = editorCopy[locale]
