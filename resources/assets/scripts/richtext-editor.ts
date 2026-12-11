@@ -1,6 +1,6 @@
 /** Mount the lazy long-form editor against the composer's controlled textarea. */
-import type { WysiwygExtension } from 'ts-medium-editor/wysiwyg'
-import { mountWysiwyg } from 'ts-medium-editor/stx'
+import type { WysiwygExtension } from 'ts-wysiwyg/wysiwyg'
+import { mountWysiwyg } from 'ts-wysiwyg/stx'
 import { BLOG_FONT_SIZES, DEFAULT_BLOG_FONT_SIZE } from '../../../app/Support/Social/blog-markdown'
 import en from '../../../locales/blog-editor/en.json'
 import es from '../../../locales/blog-editor/es.json'
