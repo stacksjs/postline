@@ -1976,9 +1976,9 @@ async function checkComposerNetworkOptions(cdp: Cdp): Promise<void> {
     const read = window.fetch.bind(window)
     window.fetch = async (input, options) => {
       const fragment = new Headers(options?.headers).get('X-STX-Deferred-Fragment')
-      if (fragment === 'composer-network-options')
+      if (${production} && fragment === 'composer-network-options')
         await new Promise(resolve => { window.releaseComposerOptions = resolve })
-      if (fragment === 'composer-preview')
+      if (${production} && fragment === 'composer-preview')
         await new Promise(resolve => { window.releaseComposerPreview = resolve })
       return read(input, options)
     }
@@ -4935,7 +4935,7 @@ async function checkAnalytics(cdp: Cdp): Promise<void> {
     window.xMetricsRefreshes = 0
     window.fetch = (input, options) => {
       const fragment = new Headers(options?.headers).get('X-STX-Deferred-Fragment')
-      if (fragment === 'analytics-results' && window.analyticsReads === 5)
+      if (${production} && fragment === 'analytics-results' && window.analyticsReads === 5)
         return new Promise(resolve => { window.finishAnalyticsResults = () => resolve(actualFetch(input, options)) })
       const url = new URL(input instanceof Request ? input.url : input, location.href)
       if (url.pathname === '/api/postline/metrics/sync') {

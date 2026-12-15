@@ -1178,6 +1178,14 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       postAction.set(draft.action)
       scheduledIso.set(draft.scheduledIso)
       replaceSegments(draft.posts.map(post => post.text), draft.mode === 'thread' ? draft.activeIndex : 0)
+      if (draft.mode !== 'thread' && draft.posts[0]?.text) {
+        const leadText = draft.posts[0].text
+        const plain = plainTextFromBlogMarkdown(leadText)
+        richLeadSnapshot = plain !== leadText ? { rich: leadText, plain } : null
+      }
+      else {
+        richLeadSnapshot = null
+      }
       variants.set(Object.fromEntries(draft.variants.map(entry => [entry.provider, { text: entry.text, shared: entry.shared }])))
     }
 
@@ -1650,9 +1658,9 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
         if (!wasRichEditorActive && richLeadSnapshot && lead.text === richLeadSnapshot.plain) {
           setLeadSegmentText(richLeadSnapshot.rich)
         }
-        else {
+        else if (wasRichEditorActive) {
           const plain = plainTextFromBlogMarkdown(lead.text)
-          if (plain !== lead.text) richLeadSnapshot = { rich: lead.text, plain }
+          richLeadSnapshot = plain !== lead.text ? { rich: lead.text, plain } : null
         }
       }
       else if ((wasRichEditorActive && richLeadSnapshot) || lead.text.includes('{size:')) {

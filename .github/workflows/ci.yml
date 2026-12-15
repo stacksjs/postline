@@ -113,6 +113,8 @@ jobs:
             storage/framework/cache/craft
             storage/framework/cache/mac-scanner
           key: postline-desktop-runtimes-darwin-arm64-${{ hashFiles('scripts/home-app-bundle.ts', 'scripts/bundle-mac-scanner.ts', 'bun.lock') }}
+          restore-keys: |
+            postline-desktop-runtimes-darwin-arm64-
       - name: Build and verify the Mac app bundle
         run: |
           set -euo pipefail
@@ -146,6 +148,8 @@ jobs:
             storage/framework/cache/home-app
             storage/framework/cache/craft
           key: postline-desktop-runtimes-cross-${{ hashFiles('scripts/home-app-bundle.ts', 'bun.lock') }}
+          restore-keys: |
+            postline-desktop-runtimes-cross-
       - name: Build and verify slim Linux x64 bundle
         run: |
           set -euo pipefail
