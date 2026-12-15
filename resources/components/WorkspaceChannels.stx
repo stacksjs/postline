@@ -297,7 +297,7 @@ onMount(() => {
             </summary>
             <div class="grid gap-3 pb-4 px-4">
               <ol class="grid gap-1 m-0 pl-5 text-body text-xs" :lang="app.guideLanguage">
-                <li x-for="step in app.steps" :text="step"></li>
+                <li x-for="step in app.steps" :key="step" :text="step"></li>
               </ol>
               <a class="w-fit text-info text-xs underline" :href="app.guideUrl" :aria-label="words.t('networkGuide', { network: app.label })" target="_blank" rel="noopener noreferrer" x-show="app.guideUrl">{{ channelsText.fullGuide }}</a>
               <p class="m-0 text-body text-xs" x-show="app.readUsage" :text="app.readUsage" data-x-read-usage></p>

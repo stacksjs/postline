@@ -257,7 +257,7 @@ export const settingsAppearanceOptions = [
         <SettingsGroup title="{{ settingsText.passkeys }}" footer="{{ settingsText.passkeysHelp }}">
           <SettingsRow label="{{ settingsText.yourPasskeys }}" layout="stacked" setting="passkeys" keywords="{{ settingsText.passkeyKeywords }}">
             <ul class="grid gap-1.5 m-0 p-0 list-none" data-passkey-list>
-              <li class="flex gap-2 items-center justify-between px-2.5 py-1.5 bg-panel-2 border border-line rounded-lg" x-for="key in passkeyRows()" data-passkey-row>
+              <li class="flex gap-2 items-center justify-between px-2.5 py-1.5 bg-panel-2 border border-line rounded-lg" x-for="key in passkeyRows()" :key="key.id" data-passkey-row>
                 <span class="grid min-w-0">
                   <span class="text-ink text-ui truncate" :text="key.name"></span>
                   <span class="text-muted text-xs" :text="key.detail"></span>
@@ -295,7 +295,7 @@ export const settingsAppearanceOptions = [
           <div class="gap-2 px-4 py-3" :class="recoveryCodes().length ? 'grid' : 'hidden'" data-recovery-codes>
             <p class="m-0 text-body text-ui">{{ settingsText.storeCodes }}</p>
             <ul class="grid gap-1 m-0 p-0 font-mono list-none text-ink text-ui">
-              <li x-for="item in recoveryCodes()" :text="item"></li>
+              <li x-for="item in recoveryCodes()" :key="item" :text="item"></li>
             </ul>
             <div class="flex gap-2">
               <Button appearance="mac" @click="copyRecoveryCodes">{{ settingsText.copyCodes }}</Button>

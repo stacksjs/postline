@@ -24,7 +24,7 @@
  */
 
 import { handleDynamicOAuthRegistration, oauthAuthorizationServerMetadataPath, openidConfigurationMetadataPath, resolveOAuthProviderConfig } from '@stacksjs/auth'
-import { config } from '@stacksjs/config'
+import { config, feature as isFeatureEnabled } from '@stacksjs/config'
 import { route } from '@stacksjs/router'
 import { readJsonBody, RequestBodyError } from '@stacksjs/router/body'
 
@@ -54,6 +54,14 @@ route.post('/login', 'Actions/Auth/LoginAction').rateLimit(5, 'minute')
 // inside the action, hourly limits per address and per email on top of this
 // burst limit.
 route.post('/register', 'Actions/Auth/RegisterAction').middleware('honeypot').rateLimit(3, 'minute')
+// The setup link carries its own one-time operator credential. Both calls
+// keep browser CSRF protection, and only completion consumes the link.
+// Only mounted when the dashboard feature is enabled.
+if (isFeatureEnabled('dashboard')) {
+  route.post('/api/dashboard/setup/validate', 'Actions/Auth/ValidateDashboardSetupAction').rateLimit(10, 'minute')
+  route.post('/api/dashboard/setup', 'Actions/Auth/CompleteDashboardSetupAction').rateLimit(5, 'minute')
+}
+
 // Email verification (stacksjs/stacks#3577). The link `sendVerificationEmail()`
 // mails is `config.auth.emailVerification.url`, `/verify-email/{id}/{token}`
 // by default, and nothing served it: every verification link was a 404. The
@@ -157,6 +165,7 @@ route.group({ middleware: 'auth' }, () => {
   // portability, stacksjs/stacks#365). Reads every table the user touches,
   // so it is held to a few an hour; each one is recorded in gdpr_requests.
   route.get('/me/data-export', 'Actions/Auth/DataExportAction').rateLimit(3, 'hour')
+  route.delete('/api/me', 'Actions/Auth/DeleteAccountAction').rateLimit(5, 'minute')
 
   // Account settings: the signed-in person's own name, password, email
   // address, sessions and connected provider accounts. A scoped token is

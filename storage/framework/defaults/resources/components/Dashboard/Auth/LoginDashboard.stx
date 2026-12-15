@@ -1,11 +1,18 @@
-@import('./Login')
+@import('./AuthCard', './Login')
 <script server>
-import { config } from '@stacksjs/config'
+import { dashboardNeedsFirstAccount } from '@stacksjs/auth/dashboard-setup'
+import { config, feature } from '@stacksjs/config'
 import { resolveAuthI18n } from '../../../../functions/auth-i18n-server'
 // The branding the page passed, rendered into the first paint (see Login).
 const text = (value: unknown, fallback: string): string => typeof value === 'string' && value !== '' ? value : fallback
 export const ssrIcon = text($props.icon, 'i-hugeicons-cube')
 export const ssrEyebrow = text($props.eyebrow, '')
+export const ssrDefaultRedirect = text($props.defaultRedirect, '/')
+// The dedicated dashboard can run without a dashboard config in the host app.
+const dashboard = $props.dashboard === true || $props.dashboard === 'true' || feature('dashboard')
+const registrationDisabled = $props.registrationDisabled ?? (dashboard ? config.dashboard?.selfRegistration !== true : false)
+export const ssrRegistrationDisabled = registrationDisabled === true || registrationDisabled === 'true'
+export const ssrNeedsFirstAccount = await dashboardNeedsFirstAccount(dashboard).catch(() => false)
 // The passkey button is in the first paint when the page passed `passkeys="true"`
 // or when the app turned `config.auth.passkeys.enabled` on (and the caller did
 // not explicitly disable it via `passkeys="false"`).
@@ -24,6 +31,7 @@ import { authMessage } from '../../../../functions/auth-i18n'
 // Branding passes through to the card: an Iconify class for the mark and a short line above the title (stacksjs/stacks#3086).
 const icon = useReactiveProp<string>('icon', ssrIcon)
 const eyebrow = useReactiveProp<string>('eyebrow', ssrEyebrow)
+const defaultRedirect = useReactiveProp<string>('defaultRedirect', ssrDefaultRedirect)
 // `passkeys="true"` from the page that mounts this, or defaulted from `config.auth.passkeys.enabled`.
 // The button shows only where the browser can also use one.
 const passkeys = useReactiveProp<string>('passkeys', typeof ssrPasskeys === 'boolean' && ssrPasskeys ? 'true' : '')
@@ -52,7 +60,7 @@ function signedOutNotice(reason: unknown): string {
 
 function safeRedirect(): string {
   // The stx page gate sends visitors here with `?next=`; links written by hand use `?redirect=`.
-  return safeAuthRedirect(route.query.redirect ?? route.query.next)
+  return safeAuthRedirect(route.query.redirect ?? route.query.next ?? defaultRedirect())
 }
 
 async function handleLogin(credentials: AuthUser): Promise<void> {
@@ -167,7 +175,7 @@ async function redeemSocialSignIn(): Promise<void> {
   if (typeof refused === 'string' && refused)
     error.set(socialErrorMessage(refused))
 
-  const hash = typeof window !== 'undefined' ? window.location.hash : ''
+  const hash = route.hash
   if (!hash.includes('stx_handoff='))
     return
 
@@ -209,6 +217,11 @@ function restartLogin(): void {
 </script>
 
 <template>
+  @if(ssrNeedsFirstAccount)
+  <AuthCard title="Set up your dashboard" icon="i-hugeicons-cube">
+    <p class="text-sm">This dashboard has no accounts yet. Run <code>buddy dashboard:setup</code> on the server to create the first one.</p>
+  </AuthCard>
+  @else
   <!-- Shown, not conditional: the form is what every visit starts on, so it
        is in the page the server sends. A conditional wrapped it in a
        template the browser does not render, and the page painted empty until
@@ -220,7 +233,8 @@ function restartLogin(): void {
       :icon="icon()"
       eyebrow="{{ ssrEyebrow }}"
       :eyebrow="eyebrow()"
-    locale="{{ ssrLocale }}"
+      locale="{{ ssrLocale }}"
+      registration-disabled="{{ ssrRegistrationDisabled }}"
       @submit="handleLogin"
       @passkey="handlePasskey"
       show-passkey="{{ ssrPasskeys ? 'true' : '' }}"
@@ -243,4 +257,5 @@ function restartLogin(): void {
     :isLoading="isLoading()"
     :error="error()"
   />
+  @endif
 </template>

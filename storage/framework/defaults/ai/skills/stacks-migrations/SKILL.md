@@ -1,6 +1,6 @@
 ---
 name: stacks-migrations
-description: Use for database migrations - generating from models, running, fresh/seed, status gates, and 263 built-in migration files. Covers database/migrations/.
+description: Use for database migrations - generating from models, running, fresh/seed, status gates, and 265 built-in migration files. Covers database/migrations/.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript, SQLite >= 3.47.2
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -25,7 +25,9 @@ buddy migrate --diff                # show SQL without running
 buddy migrate --auth                # include auth tables
 buddy migrate:fresh                 # drop ALL tables and re-migrate
 buddy migrate:fresh --seed          # drop, migrate, then seed
-buddy make:migration <name>         # create new migration file
+buddy make:migration <name>         # create new migration file (honors database.migrationsFormat)
+buddy make:migration <name> --ts    # create a Laravel-style TypeScript Schema migration (no up()/down() wrapper)
+buddy make:migration <name> --sql   # create a raw SQL migration file
 buddy seed                          # seed database
 buddy generate:migrations           # generate migrations from model diffs
 buddy generate:migrations --dialect postgres  # into another dialect's corpus, no Postgres needed
@@ -66,13 +68,46 @@ from the committed migrations.
 
 ## Creating a Schema Migration
 
+Stacks supports two ways to author schema changes:
+
+1. **Model-driven SQL migrations** (default): define or update a model under `app/Models/`, then run `buddy generate:migrations`.
+2. **Laravel-style TypeScript Schema migrations** (`--ts` / `--schema`, or set `migrationsFormat: 'ts'` in `config/database.ts` / `DB_MIGRATIONS_FORMAT=ts`): author dialect-agnostic `.ts` migrations using `Schema` (`Schema.create`, `Schema.table`, `Schema.dropIfExists`, `Schema.rename`, `Schema.hasTable`, `Schema.hasColumn`, `Blueprint`). Neither `up()` nor `down()` boilerplate is needed.
+
 ```bash
+# Option 1: Model-driven SQL
 buddy generate:migrations
+
+# Option 2: Laravel-style TypeScript Schema migration (no up() or down() needed)
+buddy make:migration create_invoices_table --ts
+buddy make:migration add_status_to_invoices_table --ts
 ```
 
-Define or update the model first, then let the generator write the SQL in
-`database/migrations/`. Do not hand-write a model's schema changes or edit a
-generated migration to compensate for a missing model declaration.
+Example TypeScript migration (`database/migrations/1789486699000-create-invoices-table.ts`):
+
+```ts
+import { Schema } from '@stacksjs/database'
+
+export default async () => {
+  await Schema.create('invoices', (table) => {
+    table.id()
+    table.foreignId('user_id').constrained().cascadeOnDelete()
+    table.string('number').unique()
+    table.integer('amount_cents')
+    table.string('currency', 3).default('USD')
+    table.enum('status', ['draft', 'open', 'paid', 'void']).default('draft')
+    table.json('metadata').nullable()
+    table.timestamp('paid_at').nullable()
+    table.timestamps()
+    table.softDeletes()
+
+    table.index(['user_id', 'status'])
+  })
+}
+```
+
+Top-level `await Schema.create(...)` (zero wrapper at all) and `export default defineMigration(async () => { ... }, { transaction: false })` are also supported. `.ts` migrations live in `database/migrations/` beside `.sql` migrations, run in exact filename order during `buddy migrate`, compile to dialect-specific DDL for SQLite, PostgreSQL, and MySQL, record in the `migrations` ledger with the same batch semantics, and work with `buddy migrate:status`, `buddy generate:db-types`, `DB.pretend()`, destructive-command guards, and `buddy schema:dump --prune`.
+
+For model-driven tables, define or update the model first, then let the generator write the SQL in `database/migrations/` rather than hand-writing raw SQL to compensate for a missing model declaration.
 
 ## Migration Generation from Models
 
@@ -283,7 +318,7 @@ after `migrate` in a deploy (#3594).
 - Do not commit a second snapshot under `.qb/`; that indicates a missing `snapshotDir` configuration
 - If a generated SQLite migration rebuilds tables, test it against a copy of the current database and run `PRAGMA integrity_check` plus `PRAGMA foreign_key_check`
 - `--seed` flag after `migrate:fresh` seeds the database with factory data
-- 263 migration files exist by default for all framework models
+- 265 migration files exist by default for all framework models
 - SQLite >= 3.47.2 is required (system requirement)
 - For the database API (queries, connections), see the `stacks-database` skill
 

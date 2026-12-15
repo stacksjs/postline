@@ -32,39 +32,96 @@ function normalizedOrigin(url: URL): string {
   return `${url.protocol}//${normalizeHost(url.host)}`
 }
 
-function trustedConfiguredOrigins(): ReadonlySet<string> {
+function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '')
+  return host === 'localhost'
+    || host.endsWith('.localhost')
+    || host === '127.0.0.1'
+    || host === '0.0.0.0'
+    || host === '::1'
+}
+
+function isProductionEnv(): boolean {
+  const env = (process.env.APP_ENV ?? '').trim().toLowerCase()
+  return env === 'production' || env === 'prod' || env === 'staging'
+}
+
+function parseConfiguredOrigin(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (!trimmed)
+    return null
+  const candidate = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `${isLoopbackHost(trimmed.split('/')[0]!.split(':')[0]!) ? 'http' : 'https'}://${trimmed}`
+  try {
+    const parsed = new URL(candidate)
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:')
+      return normalizedOrigin(parsed)
+  }
+  catch {
+    // Ignore malformed env URLs
+  }
+  return null
+}
+
+function trustedConfiguredOrigins(): { origins: Set<string>, httpsHosts: Set<string> } {
   const origins = new Set<string>()
-  for (const raw of [process.env.APP_URL, process.env.FRONTEND_APP_URL]) {
+  const httpsHosts = new Set<string>()
+  for (const raw of [process.env.APP_URL, process.env.FRONTEND_APP_URL, process.env.APP_DOMAIN]) {
     if (!raw)
       continue
+    const origin = parseConfiguredOrigin(raw)
+    if (!origin)
+      continue
+    origins.add(origin)
     try {
-      const parsed = new URL(raw.trim())
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:')
-        origins.add(normalizedOrigin(parsed))
+      const parsed = new URL(origin)
+      if (parsed.protocol === 'https:')
+        httpsHosts.add(normalizeHost(parsed.host))
+      if (!isLoopbackHost(parsed.hostname)) {
+        const alt = new URL(parsed.toString())
+        alt.hostname = parsed.hostname.startsWith('www.') ? parsed.hostname.slice(4) : `www.${parsed.hostname}`
+        const altOrigin = normalizedOrigin(alt)
+        origins.add(altOrigin)
+        if (alt.protocol === 'https:')
+          httpsHosts.add(normalizeHost(alt.host))
+      }
     }
     catch {
-      // Ignore malformed env URLs
+      // Already parsed by parseConfiguredOrigin
     }
   }
-  return origins
+  return { origins, httpsHosts }
 }
 
 function requestAllowedOrigins(request: Request): ReadonlySet<string> {
-  const allowed = new Set<string>(trustedConfiguredOrigins())
+  const { origins: configured, httpsHosts } = trustedConfiguredOrigins()
+  const allowed = new Set<string>(configured)
+  // Behind a TLS-terminating proxy in production, request.url and Host can be
+  // loopback HTTP or untrusted; trust only explicitly configured origins.
+  if (isProductionEnv() && configured.size > 0)
+    return allowed
+
   let requestProtocol: 'http:' | 'https:' = 'https:'
   try {
     const url = new URL(request.url)
     if (url.protocol === 'http:' || url.protocol === 'https:') {
       requestProtocol = url.protocol
-      allowed.add(normalizedOrigin(url))
+      const host = normalizeHost(url.host)
+      // Never downgrade an explicitly configured HTTPS host to HTTP.
+      if (!(url.protocol === 'http:' && httpsHosts.has(host)))
+        allowed.add(normalizedOrigin(url))
     }
   }
   catch {
     // Request URL may be relative in unit harnesses
   }
   const hostHeader = request.headers.get('host')
-  if (hostHeader)
-    allowed.add(`${requestProtocol}//${normalizeHost(hostHeader)}`)
+  if (hostHeader) {
+    const normalizedHost = normalizeHost(hostHeader)
+    if (!(requestProtocol === 'http:' && httpsHosts.has(normalizedHost)))
+      allowed.add(`${requestProtocol}//${normalizedHost}`)
+  }
   return allowed
 }
 

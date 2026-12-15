@@ -1652,6 +1652,7 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
     return bar?.getClientRects().length > 0 && bar.getAttribute('aria-label') === 'Formatting'
       && buttons.map(button => button.getAttribute('aria-label')).join() === 'Bold,Italic,Link,Heading,Subheading,Quote,Bulleted list,Numbered list'
       && buttons.every(button => drawn(button.querySelector('[data-icon]')))
+      && bar.querySelector('.wysiwyg-popover')?.getClientRects().length === 0
       && parseFloat(getComputedStyle(document.querySelector('[data-composer-posts]')).maxHeight) > 288
   })()`), 5_000)
   // Real mouse clicks: the toolbar keeps the editor's selection through them, a synthetic click() does not.
@@ -1793,10 +1794,14 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
     })
     ${editors}[1].focus()
   })()`)
+  await evaluate(cdp, "document.querySelector('[data-preview-toggle]').click()")
   await waitUntil('Blog previews both thread segments as individual posts and formats Markdown', () => evaluate<boolean>(cdp, `
-    document.querySelectorAll('[data-network-preview=blog] [data-preview-segment]').length === 2
+    Boolean(document.getElementById('c-prev')?.getClientRects().length)
+      && !document.querySelector('[data-composer-image-drop]')?.getClientRects().length
+      && document.querySelectorAll('[data-network-preview=blog] [data-preview-segment]').length === 2
       && document.querySelector('[data-network-preview=blog] [data-preview-copy] strong')?.textContent === 'emphasized'
       && document.querySelector('[data-network-preview=blog] [data-preview-segment]:nth-of-type(2)')?.textContent.includes('Post 2')`), 5_000)
+  await evaluate(cdp, "document.querySelector('[data-preview-close]').click()")
   await evaluate(cdp, "document.querySelector('[data-stx-segmented-control] button[aria-label=Single]').focus()")
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Single format shows the opening without dropping the second segment', () => evaluate<boolean>(cdp, `
@@ -1995,9 +2000,9 @@ async function checkComposerNetworkOptions(cdp: Cdp): Promise<void> {
       if (!await evaluate<boolean>(cdp, `document.activeElement === ${editor}`))
         fail('composer', 'preview', 'the restored draft did not accept focus while its preview was loading')
       await evaluate(cdp, 'window.releaseComposerOptions(); window.releaseComposerPreview()')
-      await waitUntil('The deferred preview shows the restored draft and leaves focus in the editor', () => evaluate<boolean>(cdp, `
-        Boolean(${blueskyPreview}?.getClientRects().length)
-          && ${blueskyPreview}.querySelector('[data-preview-copy]')?.textContent === ${JSON.stringify(text)}
+      await waitUntil('The deferred preview prepares the restored draft behind the closed preview view and leaves focus in the editor', () => evaluate<boolean>(cdp, `
+        !document.getElementById('c-prev')?.getClientRects().length
+          && ${blueskyPreview}?.querySelector('[data-preview-copy]')?.textContent === ${JSON.stringify(text)}
           && document.activeElement === ${editor}
       `), 5_000)
     }

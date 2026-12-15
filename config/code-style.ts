@@ -6,6 +6,7 @@ const config: PickierOptions = {
     indent: 2,
     quotes: 'single',
     semi: false,
+    maxAttributesPerLine: 3,
   },
 
   rules: {
@@ -71,6 +72,13 @@ const config: PickierOptions = {
     // user-typed sub-commands through to bun. Block it project-wide rather
     // than scattering per-file disables.
     'shell/no-eval': 'off',
+    // @stacksjs/components links <SettingsSidebarItem id="x" /> to <SettingsPane id="x">
+    // via matching `id` component props (emitting data-settings-item / data-settings-pane,
+    // not duplicate DOM ids); keep at warn until pickier skips PascalCase component props.
+    'stx/no-duplicate-id': 'warn',
+    // STX reactivity & component attribute wrapping (aligned across all STX apps)
+    'stx/max-attributes-per-line': 'warn',
+    'stx/no-inline-dom-access': ['warn', { browserGlobs: ['resources/functions/**/*.ts'] }],
   },
 
   ignores: [

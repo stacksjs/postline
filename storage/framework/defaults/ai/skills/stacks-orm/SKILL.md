@@ -1,6 +1,6 @@
 ---
 name: stacks-orm
-description: Use for querying/writing models, transactions, relationships, inferred ModelRow types, and model traits across 117 built-in models. Covers @stacksjs/orm.
+description: Use for querying/writing models, transactions, relationships, inferred ModelRow types, and model traits across 119 built-in models. Covers @stacksjs/orm.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -10,7 +10,7 @@ allowed-tools: Read Edit Write Bash Grep Glob
 
 `defineModel` produces an immediately usable query surface over
 `bun-query-builder`. Model-driven migrations change the schema; there are no
-per-model ORM classes to generate. The framework declares 117 models on disk,
+per-model ORM classes to generate. The framework declares 119 models on disk,
 but optional feature gates determine which built-ins load in a running app.
 
 ## Definitions and typed rows
@@ -35,6 +35,15 @@ load lazily; server boot waits for model initialization. A feature-disabled
 model is not made usable merely by an ambient declaration.
 
 ## Model calls answer in place
+
+For a `belongsToMany` relation, `build.sourceReleases()` exposes `attach`,
+`detach`, `sync`, `syncWithoutDetaching`, and `toggle`. `attach` skips existing
+pairs. `sync` replaces membership and `syncWithoutDetaching` keeps other
+links. Both accept an ID list or a record keyed by related ID with declared
+`pivot.columns` values. `detach()` removes all links for that parent. When a
+relation was eager-loaded, use `build.pivot('sourceReleases')` to write while
+preserving the ordinary collection accessor. Pivot changes are transactional
+and invalidate the loaded collection on the instance.
 
 A model call returns its value where it is written, on SQLite, MySQL and
 Postgres:

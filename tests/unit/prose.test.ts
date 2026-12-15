@@ -54,10 +54,14 @@ describe('Markdown blocks in a published post and its preview', () => {
   test('the long-form editor shares them, so a heading in the composer is the one a reader gets', () => {
     expect(rule('.wysiwyg-surface h2')).toMatch(/font-size:\s*1\.35em/)
     expect(rule('.wysiwyg-surface ul')).toMatch(/list-style:\s*disc/)
+    expect(rule('.ws-c-title')).toMatch(/padding:\s*0\.375rem 0\.75rem/)
+    expect(rule('.ws-c-body')).toMatch(/padding:\s*0\.5rem 0\.75rem/)
+    expect(rule('.wysiwyg-surface')).toMatch(/padding:\s*0\.5rem 0\.75rem/)
   })
 
-  test('the empty editor draws its prompt', () => {
+  test('the empty editor draws its prompt and hides closed popovers against unlayered flex utilities', () => {
     expect(rule('.wysiwyg-surface.is-empty::before')).toMatch(/content:\s*attr\(data-placeholder\)/)
+    expect(rule('.wysiwyg-root [hidden]')).toMatch(/display:\s*none\s*!important/)
   })
 
   test('active toolbar buttons outrank the base transparent button rule and keep spacing between adjacent pills', () => {
@@ -66,6 +70,16 @@ describe('Markdown blocks in a published post and its preview', () => {
     expect(rule('.wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active')).toMatch(/background:\s*var\(--accent\)/)
     expect(rule('.wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active')).toMatch(/color:\s*var\(--on-accent\)/)
     expect(rule('.wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active:hover')).toMatch(/background:\s*var\(--accent-hover\)/)
+  })
+
+  test('every Blog font-size class renders at its exact pixel size inside .prose', () => {
+    expect(rule('.prose .text-xs')).toMatch(/font-size:\s*12px/)
+    expect(rule('.prose .text-sm')).toMatch(/font-size:\s*14px/)
+    expect(rule('.prose .text-base')).toMatch(/font-size:\s*16px/)
+    expect(rule('.prose .text-xl')).toMatch(/font-size:\s*20px/)
+    expect(rule('.prose .text-2xl')).toMatch(/font-size:\s*24px/)
+    expect(rule('.prose .text-3xl')).toMatch(/font-size:\s*30px/)
+    expect(rule('.prose .text-4xl')).toMatch(/font-size:\s*36px/)
   })
 
   test('colours come from tokens, so dark mode follows', () => {

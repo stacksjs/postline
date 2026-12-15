@@ -17,10 +17,11 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
 @section('content')
   @meta('description', composerText.description)
   <section class="grid gap-5" data-postline-page="composer" data-testid="composer-page" lang="{{ composerLocale }}">
-    <WorkspacePageHeader titleKey="workspace.pages.composer.title" descriptionKey="workspace.pages.composer.description">
-    </WorkspacePageHeader>
-    <div class="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-      <section class="grid content-start self-start min-w-0 ws-panel" aria-label="{{ composerText.composer }}" :class="dragDepth() > 0 ? 'ring-2 ring-accent' : ''" @input="markEdited" @change="markEdited" @dragenter="enterImageDrop" @dragleave="leaveImageDrop" @dragover="overImageDrop" @drop="dropImages" @paste="pasteImages" data-composer-image-drop>
+    <div x-show="!previewOpen()">
+      <WorkspacePageHeader titleKey="workspace.pages.composer.title" descriptionKey="workspace.pages.composer.description">
+      </WorkspacePageHeader>
+    </div>
+    <section x-show="!previewOpen()" class="grid content-start self-start min-w-0 ws-panel" aria-label="{{ composerText.composer }}" :class="dragDepth() > 0 ? 'ring-2 ring-accent' : ''" @input="markEdited" @change="markEdited" @dragenter="enterImageDrop" @dragleave="leaveImageDrop" @dragover="overImageDrop" @drop="dropImages" @paste="pasteImages" data-composer-image-drop>
         <WorkspaceDeferredContent name="composer-banners" :active="showBanners()">
           <div :if="setupActive" class="flex flex-wrap gap-2 items-center justify-between px-3 py-2 text-info text-xs bg-info-soft border-b border-line" data-setup-composer>
             <span class="font-semibold" x-show="setupTargetUnavailable()" x-cloak>{{ composerText.channelUnavailable }}</span>
@@ -44,7 +45,10 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
             <button type="button" class="ws-seg-btn" aria-label="{{ composerMessages.single }}" :aria-pressed="isThread() ? 'false' : 'true'" :disabled="editingQueued()" @click="chooseFormat('single')">{{ composerMessages.single }}</button>
             <button type="button" class="ws-seg-btn" aria-label="{{ composerMessages.thread }}" :aria-pressed="isThread() ? 'true' : 'false'" :disabled="editingQueued()" @click="chooseFormat('thread')">{{ composerMessages.thread }}</button>
           </div>
-          <button type="button" class="workspace-toolbar-secondary ws-btn-xs ws-c-seg" :aria-pressed="previewOpen()" aria-controls="c-prev" data-preview-toggle @click="togglePreview">{{ composerText.livePreview }}</button>
+          <button type="button" class="workspace-toolbar-secondary ws-btn-xs" aria-controls="c-prev" :aria-expanded="previewOpen() ? 'true' : 'false'" data-preview-toggle @click="openPreview">
+            <span class="size-3.5 i-hugeicons-book-open-02" aria-hidden="true"></span>
+            <span>{{ composerText.livePreview }}</span>
+          </button>
         </header>
 
         <div class="grid gap-1 p-4">
@@ -98,7 +102,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
             </WorkspaceDeferredContent>
           </div>
           <input class="hidden ws-c-title" :class="{ 'hidden': !showTitle(), 'block': showTitle() }" data-focus-outline type="text" maxlength="200" placeholder="{{ composerText.postTitle }}" aria-label="{{ composerText.blogTitle }}" x-model="postTitle" data-compose-title>
-          <div class="grid overflow-y-auto content-start gap-4 pr-1" :class="showTitle() ? 'max-h-[55vh]' : 'max-h-72'" data-composer-posts>
+          <div class="grid overflow-y-auto content-start gap-4 pr-1" :class="showTitle() || isThread() ? 'max-h-[55vh]' : 'max-h-72'" data-composer-posts>
             <article class="ws-c-post" x-for="row in postRows()" :key="row.id" :class="isThread() || row.number === 1 ? 'grid' : 'hidden'" data-composer-post :data-active="row.id === activeSegmentId()">
               <header class="flex gap-3 items-center justify-between" x-show="isThread()">
                 <button type="button" class="workspace-toolbar-secondary ws-btn-xs ws-c-seg" data-select-post :aria-pressed="row.id === activeSegmentId()" @click="activateSegment(row.id)">
@@ -109,7 +113,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
                   <span class="size-4 i-hugeicons-cancel-01" aria-hidden="true"></span>
                 </button>
               </header>
-              <textarea class="ws-c-body" :data-segment-id="row.id" data-focus-outline data-bluesky-text :aria-label="numberedPost(copy.postBody, row.number)" :placeholder="row.number === 1 ? copy.writePrompt : ''" :readonly="submitting()" :value="row.text" @input="editSegment(row.id, { value: $event.target.value })" @focus="activateSegment(row.id)"></textarea>
+              <textarea class="ws-c-body" :data-segment-id="row.id" data-focus-outline data-bluesky-text :aria-label="numberedPost(copy.postBody, row.number)" :placeholder="copy.writePrompt" :readonly="submitting()" :value="row.text" @input="editSegment(row.id, { value: $event.target.value })" @focus="activateSegment(row.id)"></textarea>
               <div :if="row.number === 1" class="hidden" data-richtext-host></div>
             </article>
           </div>
@@ -142,7 +146,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
             </div>
           </WorkspaceDeferredContent>
           <ul class="grid gap-1 m-0 p-0 list-none text-danger text-xs" role="status" data-image-warnings>
-            <li x-for="warning in imageWarnings()" :text="warning"></li>
+            <li x-for="warning in imageWarnings()" :key="warning" :text="warning"></li>
           </ul>
         </div>
 
@@ -161,7 +165,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
               <label class="inline-flex gap-1.5 items-center text-muted text-xs" x-show="showLanguage()">
                 <span>{{ composerText.postLanguage }}</span>
                 <select class="px-2 h-8 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" x-model="postLanguage" data-post-language>
-                  <option x-for="option in languageOptions()" :value="option.value" :selected="option.value === postLanguage()" :text="option.label"></option>
+                  <option x-for="option in languageOptions()" :key="option.value" :value="option.value" :selected="option.value === postLanguage()" :text="option.label"></option>
                 </select>
               </label>
               <label class="inline-flex gap-1.5 items-center text-muted text-xs" x-show="showMastodonOptions()">
@@ -270,45 +274,100 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
         <WorkspaceDeferredContent name="composer-saved-text" :active="savedTextOpen()">
           <ComposerPresetLibrary :open="savedTextOpen()" :disabled="submitting()" @insert="insertSavedText" @close="savedTextOpen.set(false)" />
         </WorkspaceDeferredContent>
-      </section>
+    </section>
 
-      <aside id="c-prev" class="grid content-start self-start min-w-0 ws-panel" aria-labelledby="composer-preview-title">
-        <header class="flex gap-3 items-center justify-between p-3 min-h-14 border-b border-line">
-          <h2 id="composer-preview-title" class="m-0 font-semibold text-ink text-ui">{{ composerText.livePreview }}</h2>
-        </header>
-        <p :if="providersLoaded() && !hasNetworks()" class="m-0 p-4 text-muted text-ui">{{ composerText.selectPreviewChannel }}</p>
-        <div class="contents" x-cloak x-show="hasNetworks()">
-          <WorkspaceDeferredContent name="composer-preview" revealAfterLoad :active="hasNetworks()">
-            <div class="grid gap-3 p-3">
-              <section x-for="card in previewCards()" :key="card.provider" :data-network-preview="card.provider" class="grid overflow-hidden min-w-0 bg-bg border border-line rounded-xl">
-                <header class="flex gap-2 items-center px-3 py-2.5 bg-panel-2 border-b border-line">
-                  <span class="shrink-0 size-4 text-ink" :class="card.icon" aria-hidden="true"></span>
-                  <h3 class="m-0 font-semibold text-ink text-ui" :text="card.name"></h3>
-                  <span :if="card.handle" class="min-w-0 text-muted text-xs truncate" :text="card.handle"></span>
-                  <span :if="card.single" class="inline-flex gap-1.5 items-center ml-auto tabular-nums text-xs" :class="card.single.overflow ? 'text-danger' : 'text-muted'">
-                    <span class="shrink-0 size-3.5" :data-preview-count-ring="card.single.progress" aria-hidden="true"></span>
-                    <span class="sr-only">{{ composerText.characters }}</span>
-                    <span :text="card.single.count" data-preview-count></span>
-                  </span>
-                </header>
-                <article x-for="(post, index) in card.posts" :key="post.id" class="grid content-start gap-2.5 p-3.5 min-w-0 border-b border-line last:border-b-0" :class="card.single ? 'min-h-24' : ''" data-preview-segment>
-                  <div :if="!card.single" class="flex gap-2 items-center justify-between text-xs" :class="post.overflow ? 'text-danger' : 'text-muted'">
-                    <span :text="card.chained && index > 0 ? numberedPost(copy.replyNumber, index) : numberedPost(copy.postNumber, index + 1)"></span>
-                    <span class="inline-flex gap-1.5 items-center ml-auto tabular-nums">
-                      <span class="shrink-0 size-3.5" :data-preview-count-ring="post.progress" aria-hidden="true"></span>
-                      <span class="sr-only">{{ composerText.characters }}</span>
-                      <span :text="post.count" data-preview-count></span>
-                    </span>
+    <section id="c-prev" class="grid content-start min-w-0 ws-panel" x-cloak x-show="previewOpen()" aria-labelledby="composer-preview-title" data-composer-preview-page>
+      <h2 id="composer-preview-title" class="sr-only">{{ composerText.livePreview }}</h2>
+      <WorkspaceDeferredContent name="composer-preview" revealAfterLoad :active="providersLoaded() || hasNetworks() || previewOpen()">
+        <div>
+          <header class="flex sticky top-0 z-10 flex-wrap gap-3 items-center justify-between px-4 py-3 bg-panel border-b border-line">
+            <div class="flex flex-wrap gap-2.5 items-center">
+              <button type="button" class="workspace-toolbar-secondary ws-btn-xs" data-preview-back @click="closePreview">
+                <span class="size-3.5 i-hugeicons-arrow-left-01" aria-hidden="true"></span>
+                <span :text="copy.backToEditor"></span>
+              </button>
+              <div :if="previewCards().length > 1" class="flex flex-wrap gap-1 ws-seg" role="group" aria-label="{{ composerText.channels }}">
+                <button x-for="tab in previewCards()" :key="tab.provider" type="button" class="inline-flex gap-1.5 items-center ws-seg-btn" :aria-pressed="activePreviewProvider() === tab.provider ? 'true' : 'false'" :data-preview-tab="tab.provider" @click="selectedPreviewProvider.set(tab.provider)">
+                  <span class="shrink-0 size-3.5" :class="tab.icon" aria-hidden="true"></span>
+                  <span :text="tab.name"></span>
+                  <span :if="tab.hasOverflow" class="text-danger" aria-hidden="true">•</span>
+                </button>
+              </div>
+              <div :if="previewCards().length <= 1" class="flex gap-1.5 items-center px-1 text-muted text-xs">
+                <span :if="previewCards()[0]" class="shrink-0 size-3.5" :class="previewCards()[0].icon" aria-hidden="true"></span>
+                <span class="font-semibold text-ink" :text="previewCards()[0]?.name || '{{ composerText.livePreview }}'">{{ composerText.livePreview }}</span>
+              </div>
+            </div>
+            <div class="flex gap-2 items-center ml-auto">
+              <button type="button" class="workspace-toolbar-secondary ws-btn-xs" :disabled="openingBrowserPreview()" data-preview-open-browser @click="openPreviewInBrowser">
+                <span class="size-3.5 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span>
+                <span>{{ composerText.openPreviewInBrowser }}</span>
+              </button>
+              <button type="button" class="p-0 size-8 text-fg bg-surface-sunken hover:bg-surface-sunken-hover ws-btn-xs" aria-label="{{ composerText.closePreview }}" aria-describedby="postline-tooltip" data-tooltip data-preview-close @click="closePreview">
+                <span class="size-4 i-hugeicons-cancel-01" aria-hidden="true"></span>
+              </button>
+            </div>
+          </header>
+
+          <div class="px-6 py-8">
+            <section x-for="card in previewCards()" :key="card.provider" :data-network-preview="card.provider" x-show="activePreviewProvider() === card.provider">
+              <div :if="card.layout === 'editorial'" class="grid gap-5 py-2">
+                <h3 :if="card.posts[0]?.title" class="m-0 break-words font-semibold text-4xl text-ink" :text="card.posts[0].title"></h3>
+                <div class="flex gap-3 items-center">
+                  <img :if="card.avatar" class="object-cover shrink-0 size-10 rounded-full" :src="card.avatar" alt="" referrerpolicy="no-referrer">
+                  <span :if="!card.avatar" class="grid place-items-center shrink-0 size-10 font-semibold text-sm" :class="card.avatarTone" :text="card.avatarInitial" aria-hidden="true"></span>
+                  <div class="grid gap-0.5 min-w-0">
+                    <span class="font-medium text-ink text-sm truncate" :text="card.displayName"></span>
+                    <span class="text-muted text-xs" :text="readTimeLabel(card.readMinutes)"></span>
                   </div>
-                  <p :if="post.spoiler" class="m-0 px-2 py-1 text-muted text-ui bg-panel-2 rounded-md" :text="post.spoiler"></p>
-                  <h4 :if="post.title" class="m-0 break-words font-semibold text-base text-ink" :text="post.title"></h4>
-                  <div :if="post.html" class="max-w-none break-words text-ui prose" x-html="post.html" data-preview-copy></div>
-                  <p :if="!post.html" class="m-0 leading-normal text-ui whitespace-pre-wrap [overflow-wrap:anywhere]" :class="post.text ? 'text-ink' : 'text-muted'" :text="post.text ? post.text + (post.overflow ? '…' : '') : copy.previewEmpty" data-preview-copy></p>
-                  <p :if="post.overflow" class="m-0 text-danger text-xs" :text="previewOverflow(post.overflow)" data-preview-overflow></p>
-                  <div :if="post.images.length" class="grid overflow-hidden gap-1 rounded-lg" :class="post.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'" data-preview-images>
+                </div>
+                <div class="flex gap-4 items-center justify-between py-2.5 text-muted text-xs border-b border-line border-t">
+                  <span class="inline-flex gap-4 items-center">
+                    <span class="size-4 i-hugeicons-favourite" aria-hidden="true"></span>
+                    <span class="size-4 i-hugeicons-comment-02" aria-hidden="true"></span>
+                  </span>
+                  <span class="inline-flex gap-3 items-center">
+                    <span :if="card.single && card.hasLimit" :class="card.single.overflow ? 'font-mono text-danger' : 'sr-only'" :text="card.single.count" data-preview-count></span>
+                    <span class="size-4 i-hugeicons-share-08" aria-hidden="true"></span>
+                    <span class="size-4 i-hugeicons-more-horizontal" aria-hidden="true"></span>
+                  </span>
+                </div>
+                <article x-for="(post, index) in card.posts" :key="post.id" class="grid gap-4 min-w-0" data-preview-segment>
+                  <div :if="index > 0" class="py-2 font-mono text-center text-muted text-sm" aria-hidden="true">· · ·</div>
+                  <div :if="!card.single" class="sr-only">
+                    <span :text="numberedPost(copy.postNumber, index + 1)"></span>
+                    <span :text="post.count" data-preview-count></span>
+                  </div>
+                  <div :if="post.images.length" class="grid overflow-hidden gap-1.5 rounded-xl" :class="post.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'" data-preview-images>
                     <img x-for="image in post.images" :key="image.id" class="block aspect-[4/3] object-cover w-full bg-panel-2" :src="image.src" :alt="image.alt" referrerpolicy="no-referrer">
                   </div>
-                  <div :if="post.card" class="overflow-hidden bg-panel-2 border border-line rounded-lg" data-link-preview>
+                  <div :if="post.html" class="max-w-none break-words prose" x-html="post.html" data-preview-copy></div>
+                  <p :if="!post.html" class="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]" data-preview-editorial-empty :class="post.text ? 'text-ink' : 'text-muted'" :text="post.text ? post.text + (post.overflow ? '…' : '') : copy.previewEmpty" data-preview-copy></p>
+                  <p :if="post.overflow" class="m-0 text-danger text-xs" :text="previewOverflow(post.overflow)" data-preview-overflow></p>
+                </article>
+              </div>
+
+              <div :if="card.layout === 'mastodon'" class="grid overflow-hidden max-w-lg w-full bg-bg border border-line rounded-2xl">
+                <article x-for="post in card.posts" :key="post.id" class="grid gap-3 p-4 min-w-0 border-b border-line last:border-b-0" data-preview-segment>
+                  <div class="flex gap-3 items-center min-w-0">
+                    <img :if="card.avatar" class="object-cover shrink-0 size-10 rounded-xl" :src="card.avatar" alt="" referrerpolicy="no-referrer">
+                    <span :if="!card.avatar" class="grid place-items-center shrink-0 size-10 font-semibold text-sm" :class="card.avatarTone" :text="card.avatarInitial" aria-hidden="true"></span>
+                    <div class="grid min-w-0">
+                      <span class="font-semibold text-ink text-sm truncate" :text="card.displayName"></span>
+                      <span class="text-muted text-xs truncate" :text="card.handle"></span>
+                    </div>
+                    <span class="inline-flex gap-1.5 items-center ml-auto text-muted text-xs">
+                      <span :text="copy.justNow"></span>
+                      <span class="size-4 i-simple-icons-mastodon" aria-hidden="true"></span>
+                    </span>
+                  </div>
+                  <p :if="post.spoiler" class="m-0 px-3 py-1.5 font-medium text-ink text-xs bg-panel-2 border border-line rounded-lg" :text="'CW: ' + post.spoiler"></p>
+                  <p class="m-0 leading-relaxed text-base whitespace-pre-wrap [overflow-wrap:anywhere]" :class="post.text ? 'text-ink' : 'text-muted'" :text="post.text ? post.text + (post.overflow ? '…' : '') : copy.previewEmpty" data-preview-copy></p>
+                  <p :if="post.overflow" class="m-0 text-danger text-xs" :text="previewOverflow(post.overflow)" data-preview-overflow></p>
+                  <div :if="post.images.length" class="grid overflow-hidden gap-1 border border-line rounded-xl" :class="post.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'" data-preview-images>
+                    <img x-for="image in post.images" :key="image.id" class="block aspect-[4/3] object-cover w-full bg-panel-2" :src="image.src" :alt="image.alt" referrerpolicy="no-referrer">
+                  </div>
+                  <div :if="post.card" class="overflow-hidden bg-panel-2 border border-line rounded-xl" data-link-preview>
                     <img :if="post.card.image" class="block aspect-[2/1] object-cover w-full bg-panel-3 border-b border-line" :src="post.card.image" alt="" referrerpolicy="no-referrer">
                     <div class="grid gap-1 p-2.5">
                       <span class="font-semibold text-muted text-xs truncate uppercase" :text="post.card.domain"></span>
@@ -316,19 +375,159 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
                       <span :if="post.card.description" class="break-words line-clamp-2 text-muted text-ui" :text="post.card.description"></span>
                     </div>
                   </div>
+                  <div class="flex gap-4 items-center justify-between pt-2.5 text-muted text-xs border-line border-t">
+                    <span class="size-4 i-hugeicons-comment-02" aria-hidden="true"></span>
+                    <span class="size-4 i-hugeicons-repeat" aria-hidden="true"></span>
+                    <span class="size-4 i-hugeicons-favourite" aria-hidden="true"></span>
+                    <span class="size-4 i-hugeicons-share-08" aria-hidden="true"></span>
+                    <span class="size-4 i-hugeicons-more-horizontal" aria-hidden="true"></span>
+                    <span :if="card.hasLimit" class="inline-flex gap-1.5 items-center tabular-nums" :class="post.overflow ? 'text-danger' : 'text-muted'">
+                      <span class="shrink-0 size-3.5" :data-preview-count-ring="post.progress" aria-hidden="true"></span>
+                      <span :text="post.count" data-preview-count></span>
+                    </span>
+                  </div>
                 </article>
-              </section>
-            </div>
-          </WorkspaceDeferredContent>
+              </div>
+
+              <div :if="card.layout === 'linkedin'" class="grid overflow-hidden max-w-lg w-full bg-bg border border-line rounded-xl">
+                <article x-for="post in card.posts" :key="post.id" class="grid min-w-0 border-b border-line last:border-b-0" data-preview-segment>
+                  <div class="flex gap-3 items-start pb-2 pt-4 px-4">
+                    <img :if="card.avatar" class="object-cover shrink-0 size-10 rounded-full" :src="card.avatar" alt="" referrerpolicy="no-referrer">
+                    <span :if="!card.avatar" class="grid place-items-center shrink-0 size-10 font-semibold text-sm" :class="card.avatarTone" :text="card.avatarInitial" aria-hidden="true"></span>
+                    <div class="grid min-w-0">
+                      <span class="font-semibold text-ink text-sm truncate" :text="card.displayName"></span>
+                      <span class="text-muted text-xs truncate" :text="card.handle"></span>
+                      <span class="inline-flex gap-1 items-center text-muted text-xs">
+                        <span :text="copy.justNow"></span>
+                        <span>·</span>
+                        <span class="size-3.5 i-hugeicons-radar-02" aria-hidden="true"></span>
+                      </span>
+                    </div>
+                    <span class="shrink-0 ml-auto size-4 text-info i-simple-icons-linkedin" aria-hidden="true"></span>
+                  </div>
+                  <div class="grid gap-2 pb-3 px-4">
+                    <p class="m-0 leading-relaxed text-sm whitespace-pre-wrap [overflow-wrap:anywhere]" :class="post.text ? 'text-ink' : 'text-muted'" :text="post.text ? post.text + (post.overflow ? '…' : '') : copy.previewEmpty" data-preview-copy></p>
+                    <p :if="post.overflow" class="m-0 text-danger text-xs" :text="previewOverflow(post.overflow)" data-preview-overflow></p>
+                  </div>
+                  <div :if="post.images.length" class="grid gap-0.5 border-line border-t" :class="post.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'" data-preview-images>
+                    <img x-for="image in post.images" :key="image.id" class="block aspect-[4/3] object-cover w-full bg-panel-2" :src="image.src" :alt="image.alt" referrerpolicy="no-referrer">
+                  </div>
+                  <div :if="post.card" class="overflow-hidden bg-panel-2 border-line border-t" data-link-preview>
+                    <img :if="post.card.image" class="block aspect-[2/1] object-cover w-full bg-panel-3 border-b border-line" :src="post.card.image" alt="" referrerpolicy="no-referrer">
+                    <div class="grid gap-1 p-3">
+                      <span class="break-words font-semibold text-ink text-sm" :text="post.card.title"></span>
+                      <span class="font-semibold text-muted text-xs truncate uppercase" :text="post.card.domain"></span>
+                      <span :if="post.card.description" class="break-words line-clamp-2 text-muted text-xs" :text="post.card.description"></span>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap gap-3 items-center justify-between px-4 py-2.5 font-semibold text-muted text-xs border-line border-t">
+                    <span class="inline-flex gap-1 items-center"><span class="size-4 i-hugeicons-favourite" aria-hidden="true"></span><span :text="copy.likeAction"></span></span>
+                    <span class="inline-flex gap-1 items-center"><span class="size-4 i-hugeicons-comment-02" aria-hidden="true"></span><span :text="copy.commentAction"></span></span>
+                    <span class="inline-flex gap-1 items-center"><span class="size-4 i-hugeicons-repeat" aria-hidden="true"></span><span :text="copy.repostAction"></span></span>
+                    <span class="inline-flex gap-1 items-center"><span class="size-4 i-hugeicons-sent" aria-hidden="true"></span><span :text="copy.sendAction"></span></span>
+                    <span :if="card.hasLimit" class="inline-flex gap-1.5 items-center tabular-nums" :class="post.overflow ? 'text-danger' : 'text-muted'">
+                      <span class="shrink-0 size-3.5" :data-preview-count-ring="post.progress" aria-hidden="true"></span>
+                      <span :text="post.count" data-preview-count></span>
+                    </span>
+                  </div>
+                </article>
+              </div>
+
+              <div :if="card.layout === 'instagram'" class="grid overflow-hidden max-w-md w-full bg-bg border border-line rounded-2xl">
+                <article x-for="post in card.posts" :key="post.id" class="grid min-w-0 border-b border-line last:border-b-0" data-preview-segment>
+                  <div class="flex gap-2.5 items-center px-3.5 py-2.5 border-b border-line">
+                    <img :if="card.avatar" class="object-cover shrink-0 size-8 rounded-full" :src="card.avatar" alt="" referrerpolicy="no-referrer">
+                    <span :if="!card.avatar" class="grid place-items-center shrink-0 size-8 font-semibold text-xs" :class="card.avatarTone" :text="card.avatarInitial" aria-hidden="true"></span>
+                    <span class="font-semibold text-ink text-xs truncate" :text="card.username"></span>
+                    <span class="shrink-0 ml-auto size-4 text-ink i-simple-icons-instagram" aria-hidden="true"></span>
+                  </div>
+                  <div :if="post.images.length" class="grid gap-0.5 border-b border-line" :class="post.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'" data-preview-images>
+                    <img x-for="image in post.images" :key="image.id" class="block aspect-[4/3] object-cover w-full bg-panel-2" :src="image.src" :alt="image.alt" referrerpolicy="no-referrer">
+                  </div>
+                  <div :if="!post.images.length" class="grid aspect-[4/3] content-center gap-2 place-items-center p-6 text-center text-muted text-xs bg-panel-2 border-b border-line">
+                    <span class="size-7 i-hugeicons-image-01" aria-hidden="true"></span>
+                    <span :text="copy.instagramMediaPlaceholder"></span>
+                  </div>
+                  <div class="flex gap-3.5 items-center pb-2 pt-3 px-3.5 text-ink">
+                    <span class="size-5 i-hugeicons-favourite" aria-hidden="true"></span>
+                    <span class="size-5 i-hugeicons-comment-02" aria-hidden="true"></span>
+                    <span class="size-5 i-hugeicons-sent" aria-hidden="true"></span>
+                    <span :if="card.hasLimit" class="inline-flex gap-1.5 items-center ml-auto tabular-nums text-xs" :class="post.overflow ? 'text-danger' : 'text-muted'">
+                      <span class="shrink-0 size-3.5" :data-preview-count-ring="post.progress" aria-hidden="true"></span>
+                      <span :text="post.count" data-preview-count></span>
+                    </span>
+                  </div>
+                  <div class="grid gap-1.5 pb-3.5 px-3.5 leading-normal text-sm">
+                    <div>
+                      <strong :if="post.text" class="mr-1 font-semibold text-ink" :text="card.username"></strong>
+                      <span class="whitespace-pre-wrap [overflow-wrap:anywhere]" :class="post.text ? 'text-ink' : 'text-muted'" :text="post.text ? post.text + (post.overflow ? '…' : '') : copy.previewEmpty" data-preview-copy></span>
+                    </div>
+                    <p :if="post.overflow" class="m-0 text-danger text-xs" :text="previewOverflow(post.overflow)" data-preview-overflow></p>
+                  </div>
+                </article>
+              </div>
+
+              <div :if="card.layout === 'twitter' || card.layout === 'bluesky' || card.layout === 'threads'" class="grid overflow-hidden max-w-lg w-full bg-bg border border-line rounded-2xl">
+                <article x-for="(post, index) in card.posts" :key="post.id" class="flex gap-3 p-4 min-w-0 border-b border-line last:border-b-0" data-preview-segment>
+                  <div class="flex flex-col gap-1.5 items-center shrink-0">
+                    <img :if="card.avatar" class="object-cover shrink-0 size-10 rounded-full" :src="card.avatar" alt="" referrerpolicy="no-referrer">
+                    <span :if="!card.avatar" class="grid place-items-center shrink-0 size-10 font-semibold text-sm" :class="card.avatarTone" :text="card.avatarInitial" aria-hidden="true"></span>
+                    <span :if="index < card.posts.length - 1 || card.layout === 'threads'" data-preview-thread-line aria-hidden="true"></span>
+                  </div>
+                  <div class="grid content-start flex-1 gap-2 min-w-0">
+                    <div class="flex gap-1.5 items-center min-w-0 text-sm">
+                      <span class="font-semibold text-ink truncate" :text="card.layout === 'threads' ? card.username : card.displayName"></span>
+                      <span :if="card.layout === 'twitter'" class="shrink-0 size-4 text-info i-hugeicons-checkmark-circle-02" aria-hidden="true"></span>
+                      <span :if="card.layout !== 'threads'" class="text-muted truncate" :text="card.handle"></span>
+                      <span class="shrink-0 text-muted text-xs" :text="'· ' + copy.justNow"></span>
+                      <span class="shrink-0 ml-auto size-4 text-muted" :class="card.icon" aria-hidden="true"></span>
+                    </div>
+                    <p class="m-0 leading-normal text-base whitespace-pre-wrap [overflow-wrap:anywhere]" :class="post.text ? 'text-ink' : 'text-muted'" :text="post.text ? post.text + (post.overflow ? '…' : '') : copy.previewEmpty" data-preview-copy></p>
+                    <p :if="post.overflow" class="m-0 text-danger text-xs" :text="previewOverflow(post.overflow)" data-preview-overflow></p>
+                    <div :if="post.images.length" class="grid overflow-hidden gap-1 border border-line rounded-xl" :class="post.images.length === 1 ? 'grid-cols-1' : 'grid-cols-2'" data-preview-images>
+                      <img x-for="image in post.images" :key="image.id" class="block aspect-[4/3] object-cover w-full bg-panel-2" :src="image.src" :alt="image.alt" referrerpolicy="no-referrer">
+                    </div>
+                    <div :if="post.card" class="overflow-hidden bg-panel-2 border border-line rounded-xl" data-link-preview>
+                      <img :if="post.card.image" class="block aspect-[2/1] object-cover w-full bg-panel-3 border-b border-line" :src="post.card.image" alt="" referrerpolicy="no-referrer">
+                      <div class="grid gap-1 p-2.5">
+                        <span class="font-semibold text-muted text-xs truncate uppercase" :text="post.card.domain"></span>
+                        <span class="break-words font-semibold text-ink text-sm" :text="post.card.title"></span>
+                        <span :if="post.card.description" class="break-words line-clamp-2 text-muted text-ui" :text="post.card.description"></span>
+                      </div>
+                    </div>
+                    <div class="flex gap-4 items-center justify-between pt-1.5 text-muted text-xs">
+                      <span :if="card.layout === 'threads'" class="inline-flex gap-3.5 items-center">
+                        <span class="size-4 i-hugeicons-favourite" aria-hidden="true"></span>
+                        <span class="size-4 i-hugeicons-comment-02" aria-hidden="true"></span>
+                        <span class="size-4 i-hugeicons-repeat" aria-hidden="true"></span>
+                        <span class="size-4 i-hugeicons-sent" aria-hidden="true"></span>
+                      </span>
+                      <span :if="card.layout !== 'threads'" class="size-4 i-hugeicons-comment-02" aria-hidden="true"></span>
+                      <span :if="card.layout !== 'threads'" class="size-4 i-hugeicons-repeat" aria-hidden="true"></span>
+                      <span :if="card.layout !== 'threads'" class="size-4 i-hugeicons-favourite" aria-hidden="true"></span>
+                      <span :if="card.layout === 'twitter'" class="size-4 i-hugeicons-chart-line-data-01" aria-hidden="true"></span>
+                      <span :if="card.layout === 'twitter'" class="size-4 i-hugeicons-share-08" aria-hidden="true"></span>
+                      <span :if="card.layout === 'bluesky'" class="size-4 i-hugeicons-more-horizontal" aria-hidden="true"></span>
+                      <span :if="card.hasLimit" class="inline-flex gap-1.5 items-center tabular-nums" :class="post.overflow ? 'text-danger' : 'text-muted'">
+                        <span class="shrink-0 size-3.5" :data-preview-count-ring="post.progress" aria-hidden="true"></span>
+                        <span :text="post.count" data-preview-count></span>
+                      </span>
+                    </div>
+                  </div>
+                </article>
+              </div>
+            </section>
+          </div>
         </div>
-      </aside>
-    </div>
+      </WorkspaceDeferredContent>
+    </section>
   </section>
 
   <script client>
     import { showNotification } from '../functions/notification'
     import { CHANNELS_PATH } from '../../app/Support/settings-paths'
     import type { QueueEditView } from '../../app/Services/Social/QueueService'
+    import { plainTextFromBlogMarkdown } from '../../app/Support/Social/blog-markdown'
     import { countText } from '../../app/Support/Social/count-text'
     import { systemTimeZone } from '../../app/Support/time'
     import type { ComposerNetworkFields } from '../assets/scripts/composer-network-options'
@@ -371,8 +570,43 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const editingDraft = state(false)
     const defaultFormat = useLocalStorage<ComposerFormat>(COMPOSER_DEFAULT_FORMAT_KEY, 'single')
     const autosave = useLocalStorage(COMPOSER_AUTOSAVE_KEY, true)
-    const previewOpen = useLocalStorage('postline:composer-preview-open:v1', true)
-    const togglePreview = () => previewOpen.set(!previewOpen())
+    const previewOpen = state(false)
+    const selectedPreviewProvider = state('')
+    const openingBrowserPreview = state(false)
+    const workspaceName = state('')
+    const readTimeLabel = (minutes: number) => `${composerMessage(copy.minRead, { minutes })} · ${copy.justNow}`
+    function openPreview() {
+      previewOpen.set(true)
+    }
+    function closePreview() {
+      if (!previewOpen()) return
+      previewOpen.set(false)
+      void nextTick(() => composerRoot()?.querySelector<HTMLButtonElement>('[data-preview-toggle]')?.focus())
+    }
+    async function openPreviewInBrowser() {
+      if (openingBrowserPreview()) return
+      openingBrowserPreview.set(true)
+      try {
+        const { openComposerPreviewInBrowser } = await loadComposerModule('previews')
+        await openComposerPreviewInBrowser({
+          host: settingsDesktop(),
+          title: composedTitle() || '',
+          locale,
+          authorName: workspaceName(),
+          networks: selectedNetworks(),
+          segments: previewSegments(),
+          variants: variantsPayload(),
+          spoiler: mastodonSpoiler(),
+          fallbackError: copy.previewLinkFailed,
+        })
+      }
+      catch (error) {
+        setStatus(error instanceof Error ? error.message : copy.previewLinkFailed, 'error')
+      }
+      finally {
+        openingBrowserPreview.set(false)
+      }
+    }
     const composerFormat = state<ComposerFormat>(!editParam && !setupActive && defaultFormat() === 'thread' ? 'thread' : 'single')
     const editingQueued = () => Boolean(editParam)
     const canPublish = derived(() => selectedConnected().length > 0 && (!editParam || editingId() !== null))
@@ -437,8 +671,16 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     }
 
     useEventListener('keydown', (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.repeat || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
-      if (event.target instanceof Element && event.target.closest('[role=dialog], [role=alertdialog]')) return
+      if (event.defaultPrevented || event.isComposing || event.repeat) return
+      if (event.target instanceof Element && event.target.closest('dialog, [role=dialog], [role=alertdialog]')) return
+      if (previewOpen()) {
+        if (event.key === 'Escape' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+          event.preventDefault()
+          closePreview()
+        }
+        return
+      }
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
       if (event.key === 'Enter') {
         event.preventDefault()
         runPostAction()
@@ -488,9 +730,21 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     })
     const linkCardShown = derived(() => selectedNetworkIds().includes('bluesky') && Boolean(segments()[0]?.preview))
 
+    let richLeadSnapshot: { rich: string, plain: string } | null = null
+    let wasRichEditorActive = false
+
     function editSegment(id: number, { value }: { value: string }) {
       if (submitting()) return
       activeSegmentId.set(id)
+      if (id === segments()[0]?.id) {
+        if (showTitle()) {
+          const plain = plainTextFromBlogMarkdown(value)
+          richLeadSnapshot = plain !== value ? { rich: value, plain } : null
+        }
+        else if (richLeadSnapshot && value !== richLeadSnapshot.plain) {
+          richLeadSnapshot = null
+        }
+      }
       const link = firstComposerLink(value)
       segments.update(posts => posts.map(post => post.id === id
         ? { ...post, text: value, preview: post.preview?.source === link ? post.preview : null }
@@ -1013,6 +1267,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const zoneReady = fetchWorkspace()
       .then((workspace) => {
         if (workspace?.timezone) scheduleZone.set(workspace.timezone)
+        if (workspace?.workspaceName) workspaceName.set(workspace.workspaceName)
       })
       .catch(() => {})
 
@@ -1126,10 +1381,16 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const previewCards = derived(() => previewModule()?.composerPreviewCards({
       networks: selectedNetworks(), segments: previewSegments(), variants: variantsPayload(), images: previewImages(),
       hasVideo: Boolean(attachedVideo()), title: composedTitle() || '', spoiler: mastodonSpoiler(), blogHtml: blogPreviewHtml(),
+      authorName: workspaceName(), articleLabel: copy.articlePreview,
     }) ?? [])
+    const activePreviewProvider = derived(() => {
+      const cards = previewCards()
+      const chosen = selectedPreviewProvider()
+      return cards.some(card => card.provider === chosen) ? chosen : (cards[0]?.provider ?? 'blog')
+    })
 
     effect(() => {
-      if (!selectedNetworks().length || previewModule()) return
+      if ((!selectedNetworks().length && !previewOpen()) || previewModule()) return
       void loadComposerModule('previews').then(module => previewModule.set(module))
         .catch(error => console.error('Could not load Composer previews', error))
     })
@@ -1163,7 +1424,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       blogPreviewRequest?.abort()
       if (!previewOpen()) return
       const override = variantsPayload().blog
-      const entries = selectedNetworkIds().includes('blog')
+      const entries = selectedNetworkIds().includes('blog') || !selectedNetworkIds().length
         ? previewSegments().map(post => ({ id: post.id, text: override || post.text }))
         : []
       renderBlogPreview(entries)
@@ -1175,6 +1436,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     })
 
     function clearSubmittedPost(sent: ComposerSegment[]) {
+      richLeadSnapshot = null
       const texts = new Map(sent.map(post => [post.id, post.text]))
       segments.update(posts => posts.map(post => texts.get(post.id) === post.text
         ? { ...post, text: '', preview: null }
@@ -1358,6 +1620,50 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
         variantsOpen.set(false)
         newVariant.set('')
       }
+    })
+
+    function setLeadSegmentText(nextText: string) {
+      const lead = segments()[0]
+      if (!lead || lead.text === nextText) return
+      segments.update(([first, ...rest]) => [{ ...first!, text: nextText }, ...rest])
+      const field = composerPosts()?.querySelector<HTMLTextAreaElement>(`textarea[data-segment-id="${lead.id}"]`)
+      if (field && field.value !== nextText) {
+        field.value = nextText
+        field.dispatchEvent(new CustomEvent('postline:composer-text', { detail: nextText }))
+      }
+      queueDraftSave()
+    }
+
+    effect(() => {
+      const format = composerFormat()
+      const loaded = providersLoaded()
+      const richActive = showTitle()
+      const lead = segments()[0]
+      if (!lead) {
+        wasRichEditorActive = richActive
+        return
+      }
+      // Wait for provider status in Single mode so we don't strip a Blog draft before Blog connects.
+      if (format === 'single' && !loaded && !richActive) return
+
+      if (richActive) {
+        if (!wasRichEditorActive && richLeadSnapshot && lead.text === richLeadSnapshot.plain) {
+          setLeadSegmentText(richLeadSnapshot.rich)
+        }
+        else {
+          const plain = plainTextFromBlogMarkdown(lead.text)
+          if (plain !== lead.text) richLeadSnapshot = { rich: lead.text, plain }
+        }
+      }
+      else if ((wasRichEditorActive && richLeadSnapshot) || lead.text.includes('{size:')) {
+        const current = lead.text
+        const plain = plainTextFromBlogMarkdown(current)
+        if (plain !== current) {
+          richLeadSnapshot = { rich: current, plain }
+          setLeadSegmentText(plain)
+        }
+      }
+      wasRichEditorActive = richActive
     })
 
     onMount(() => { void start() })

@@ -101,7 +101,15 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
     await waitFor('show the Blog channel', `Boolean(document.querySelector('${blog}')?.getClientRects().length)`)
     if (!await evaluate(`document.querySelector('${blog}').getAttribute('aria-pressed') === 'true'`))
       await activate(blog)
-    await waitFor('show the deferred Blog preview', `Boolean(document.querySelector('[data-network-preview="blog"] [data-preview-copy]')?.getClientRects().length)`)
+    await waitFor('keep the Composer preview closed until requested', `!document.getElementById('c-prev')?.getClientRects().length`)
+    await activate('[data-preview-toggle]')
+    await waitFor('show the full-page Blog preview in place of the editor', `Boolean(document.getElementById('c-prev')?.getClientRects().length &&
+      !document.querySelector('[data-composer-image-drop]')?.getClientRects().length &&
+      document.querySelector('[data-network-preview="blog"] [data-preview-copy]')?.getClientRects().length &&
+      document.querySelector('[data-preview-open-browser]')?.getClientRects().length)`)
+    await activate('[data-preview-close]')
+    await waitFor('close the Composer preview and restore the editor', `!document.getElementById('c-prev')?.getClientRects().length &&
+      Boolean(document.querySelector('[data-composer-image-drop]')?.getClientRects().length)`)
 
     const stylesheetTiming = `JSON.stringify(performance.getEntriesByType('resource')
       .filter(entry => new URL(entry.name).origin === location.origin && entry.name.endsWith('.css'))

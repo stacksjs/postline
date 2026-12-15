@@ -1,3 +1,79 @@
+/* Shared timing for the dashboard shell, overlays, and page changes. */
+:root {
+  --dashboard-motion-fast: 160ms;
+  --dashboard-motion-normal: 220ms;
+  --dashboard-motion-slow: 300ms;
+  --dashboard-motion-page-slide: 350ms;
+  --dashboard-motion-pulse: 1.6s;
+  --dashboard-motion-skeleton-delay: 250ms;
+  --dashboard-motion-ease-out: ease-out;
+  --dashboard-motion-enter-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --dashboard-motion-ease-in: ease-in;
+}
+
+:root:where([data-dashboard-motion="snappy"]) {
+  --dashboard-motion-fast: 90ms;
+  --dashboard-motion-normal: 125ms;
+  --dashboard-motion-slow: 170ms;
+  --dashboard-motion-page-slide: 190ms;
+  --dashboard-motion-ease-out: cubic-bezier(.2, .8, .2, 1);
+  --dashboard-motion-enter-ease: var(--dashboard-motion-ease-out);
+  --dashboard-motion-ease-in: var(--dashboard-motion-ease-out);
+}
+
+:root:where([data-dashboard-motion="off"]) {
+  --dashboard-motion-fast: 0s;
+  --dashboard-motion-normal: 0s;
+  --dashboard-motion-slow: 0s;
+  --dashboard-motion-page-slide: 0s;
+  --dashboard-motion-pulse: 0s;
+}
+
+/* The system preference wins without changing the saved dashboard setting. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dashboard-motion-fast: 0s;
+    --dashboard-motion-normal: 0s;
+    --dashboard-motion-slow: 0s;
+    --dashboard-motion-page-slide: 0s;
+    --dashboard-motion-pulse: 0s;
+  }
+}
+
+/* Match the sidebar's width transition to the adjacent content offset. The
+ * dashboard selector wins over the shared component's width utility. */
+html [data-dashboard-web-sidebar] [data-stx-sidebar] {
+  transition: width var(--dashboard-motion-slow) var(--dashboard-motion-ease-out);
+}
+
+html::view-transition-group(stx-content),
+html::view-transition-old(stx-content),
+html::view-transition-new(stx-content) {
+  animation-duration: var(--dashboard-motion-normal);
+  animation-timing-function: var(--dashboard-motion-enter-ease);
+}
+
+html[data-dashboard-motion][data-nav-direction] :is([data-stx-screen-enter], [data-stx-screen-leave], [data-stx-screen-dim]) {
+  animation-duration: var(--dashboard-motion-page-slide);
+  animation-timing-function: var(--dashboard-motion-enter-ease);
+}
+
+/* STX also falls back to an inline opacity transition where the View
+ * Transitions API is unavailable. Keep its visual timing consistent. */
+html .stx-navigating [data-stx-content][style*="transition: opacity"] {
+  transition-duration: var(--dashboard-motion-fast) !important;
+  transition-timing-function: var(--dashboard-motion-ease-out) !important;
+}
+
+html #stx-router-progress {
+  transition: transform var(--dashboard-motion-fast) var(--dashboard-motion-ease-out),
+    opacity var(--dashboard-motion-normal) var(--dashboard-motion-ease-out);
+}
+
+html[data-dashboard-motion="off"] :is(.dashboard-modal-leave-active, .dashboard-drawer-leave-active) {
+  display: none;
+}
+
 html[data-color-mode] {
   color-scheme: light;
 }
@@ -7,7 +83,12 @@ html[data-color-mode].dark {
 }
 
 html[data-dashboard-layout] {
-  --dashboard-overlay-surface: light-dark(#fff, #171717);
+  /* Keep the theme's opaque palette when an immersive view gives its content
+     and sidebar transparent surfaces. */
+  --dashboard-overlay-surface: var(--dashboard-surface);
+  --dashboard-overlay-text: var(--dashboard-text);
+  --dashboard-overlay-muted: var(--dashboard-muted);
+  --dashboard-overlay-border: var(--dashboard-border);
   --dashboard-overview-gradient:
     radial-gradient(ellipse at 85% 0%, color-mix(in srgb, var(--dashboard-hero-start) 90%, white), transparent 65%),
     linear-gradient(155deg, var(--dashboard-hero-start), var(--dashboard-hero-end));
@@ -31,8 +112,13 @@ html[data-dashboard-layout] [data-dashboard-table] {
 }
 
 html[data-dashboard-layout] [data-dashboard-overlay] {
+  --dashboard-surface: var(--dashboard-overlay-surface);
+  --dashboard-text: var(--dashboard-overlay-text);
+  --dashboard-muted: var(--dashboard-overlay-muted);
+  --dashboard-border: var(--dashboard-overlay-border);
   background: var(--dashboard-overlay-surface, var(--dashboard-surface));
   border-color: var(--dashboard-border);
+  color: var(--dashboard-text);
 }
 
 html[data-dashboard-layout] [data-dashboard-card="outline"] {
@@ -60,7 +146,16 @@ html[data-dashboard-layout] [data-dashboard-table] :is(thead, th, td) {
 }
 
 html[data-dashboard-layout] [data-dashboard-card] > footer,
-html[data-dashboard-layout] [data-dashboard-table] thead {
+html[data-dashboard-layout] [data-dashboard-table] :is(thead, th[data-dashboard-sticky-cell]) {
+  background: var(--dashboard-surface-muted);
+}
+
+html[data-dashboard-layout] [data-dashboard-table] td[data-dashboard-sticky-cell] {
+  background: var(--dashboard-surface);
+}
+
+html[data-dashboard-layout] [data-dashboard-table] tbody tr:hover,
+html[data-dashboard-layout] [data-dashboard-table] tbody tr:hover td[data-dashboard-sticky-cell] {
   background: var(--dashboard-surface-muted);
 }
 
@@ -289,6 +384,29 @@ html[data-dashboard-navigation="tiles"] [data-sidebar-selection][data-window-key
   color: var(--dashboard-muted);
 }
 
+html[data-dashboard-sidebar-override="macos"] [data-sidebar-item] {
+  width: 100%;
+  margin-inline: 0;
+  border-radius: 0;
+}
+
+html[data-dashboard-sidebar-override="macos"] [data-sidebar-selection][data-window-key="true"] [data-sidebar-item][data-active="true"] {
+  background-color: var(--dashboard-accent-fill);
+  color: var(--dashboard-accent-text);
+}
+
+html[data-dashboard-sidebar-override="arc"] [data-sidebar-item] {
+  width: calc(100% - 12px);
+  margin-inline: 6px;
+  border-radius: 6px;
+}
+
+html[data-dashboard-sidebar-override="arc"] [data-sidebar-selection][data-window-key] [data-sidebar-item][data-active="true"] {
+  background-color: var(--dashboard-surface);
+  color: var(--dashboard-text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .16);
+}
+
 html[data-dashboard-theme="system-cleaner"] [data-section-id="library"] { --dashboard-tile: #2863bb; }
 html[data-dashboard-theme="system-cleaner"] [data-section-id="app"] { --dashboard-tile: #b64a27; }
 html[data-dashboard-theme="system-cleaner"] [data-section-id="data"] { --dashboard-tile: #126a83; }
@@ -329,6 +447,46 @@ html[data-dashboard-overview="immersive"]:has([data-dashboard-overview-page], [d
   border-color: var(--dashboard-border);
 }
 
+/* Untinted chrome keeps the themed layout but draws its own neutral surfaces.
+   On immersive pages the gradient then belongs to the routed content. */
+html[data-dashboard-layout][data-dashboard-tint="false"] {
+  --dashboard-chrome-window: light-dark(#f2f2f4, #1c1c1e);
+  --dashboard-chrome-surface: light-dark(#fff, #1e1e20);
+}
+
+html[data-dashboard-layout][data-dashboard-tint="false"] :is([data-stx-sidebar], [data-dashboard-top-bar], [data-dashboard-mobile-bar]) {
+  --dashboard-window: var(--dashboard-chrome-window);
+  --dashboard-surface: var(--dashboard-chrome-surface);
+  --dashboard-surface-muted: light-dark(#f3f3f5, #2b2b2e);
+  --dashboard-border: light-dark(#dadade, #3b3b42);
+  --dashboard-text: light-dark(#202024, #f1f1f3);
+  --dashboard-muted: light-dark(#56565f, #b2b2bb);
+  --dashboard-accent: light-dark(#0863ce, #6db4ff);
+  --dashboard-accent-fill: light-dark(#0863ce, #216cdf);
+  --dashboard-accent-text: #fff;
+  color: var(--dashboard-text);
+}
+
+html[data-dashboard-layout][data-dashboard-tint="false"] :is([data-dashboard-top-bar], [data-dashboard-mobile-bar]) {
+  background-color: var(--dashboard-surface);
+  border-color: var(--dashboard-border);
+}
+
+html[data-dashboard-layout][data-dashboard-tint="false"][data-dashboard-overview="immersive"]:has([data-dashboard-overview-page], [data-dashboard-section-page]) body {
+  background: var(--dashboard-chrome-window);
+}
+
+html[data-dashboard-layout][data-dashboard-tint="false"][data-dashboard-overview="immersive"] [data-dashboard-content]:has([data-dashboard-overview-page], [data-dashboard-section-page]) {
+  background: var(--dashboard-overview-gradient);
+}
+
+@media (min-width: 1024px) {
+  html[data-dashboard-layout="inset"][data-dashboard-tint="false"]:has([data-dashboard-content]:not([data-dashboard-settings-content])),
+  html[data-dashboard-layout="inset"][data-dashboard-tint="false"]:has([data-dashboard-content]:not([data-dashboard-settings-content])) body {
+    background-color: var(--dashboard-chrome-window);
+  }
+}
+
 html[data-dashboard-layout] :is(a, button, input, select, textarea, [tabindex]:not([tabindex="-1"]), [data-dashboard-button], [data-dashboard-field]):focus-visible {
   outline: 2px solid var(--dashboard-accent, light-dark(#0863ce, #9bc7ff));
   outline-offset: 2px;
@@ -342,6 +500,26 @@ html[data-dashboard-overview="immersive"] [data-dashboard-hero] {
 html[data-dashboard-overview="immersive"] [data-dashboard-hero] {
   background: transparent;
   padding-inline: 0;
+}
+
+html[data-dashboard-layout] [data-dashboard-mobile-bar] > :is(button, span),
+html[data-dashboard-layout] :is([data-dashboard-top-bar], [data-dashboard-mobile-bar]) :is(
+  [data-dashboard-top-nav] a,
+  [data-dashboard-color-mode-switch],
+  [data-dashboard-button="ghost"],
+  [data-dashboard-account-menu] [data-dashboard-button="ghost"] > span
+) {
+  color: var(--dashboard-text);
+}
+
+html[data-dashboard-layout] [data-dashboard-mobile-bar] > button:hover,
+html[data-dashboard-layout] :is([data-dashboard-top-bar], [data-dashboard-mobile-bar]) :is(
+  [data-dashboard-top-nav] a,
+  [data-dashboard-color-mode-switch],
+  [data-dashboard-button="ghost"]
+):hover,
+html[data-dashboard-layout] :is([data-dashboard-top-bar], [data-dashboard-mobile-bar]) [data-dashboard-top-nav] a[aria-current="page"] {
+  background-color: var(--dashboard-surface-muted);
 }
 
 html[data-dashboard-overview="immersive"]:has([data-dashboard-overview-page], [data-dashboard-section-page]) [data-dashboard-mobile-bar] > :is(button, span) {
@@ -399,13 +577,13 @@ html[data-dashboard-overview="immersive"] [data-dashboard-overview-page] [data-d
   color: var(--dashboard-muted);
 }
 
-html[data-dashboard-overview="immersive"]:has([data-dashboard-overview-page], [data-dashboard-section-page]) [data-dashboard-top-bar] [data-dashboard-button="secondary"] {
+html[data-dashboard-overview="immersive"]:where(:not([data-dashboard-tint="false"])):has([data-dashboard-overview-page], [data-dashboard-section-page]) [data-dashboard-top-bar] [data-dashboard-button="secondary"] {
   color: #f6f1ff;
   background-color: rgba(255, 255, 255, 0.12);
   border-color: rgba(255, 255, 255, 0.24);
 }
 
-html[data-dashboard-overview="immersive"]:has([data-dashboard-overview-page], [data-dashboard-section-page]) [data-dashboard-top-bar] [data-dashboard-button="secondary"] :is(span, kbd) {
+html[data-dashboard-overview="immersive"]:where(:not([data-dashboard-tint="false"])):has([data-dashboard-overview-page], [data-dashboard-section-page]) [data-dashboard-top-bar] [data-dashboard-button="secondary"] :is(span, kbd) {
   color: #f6f1ff;
   background-color: transparent;
   border-color: rgba(255, 255, 255, 0.28);
@@ -469,6 +647,52 @@ html[data-dashboard-theme="original"] :is(a, button, input, select, textarea, su
 
 html[data-dashboard-theme="original"] [data-dashboard-field][aria-invalid="true"]:focus-visible {
   outline-color: light-dark(#a9263a, #ff9ca9);
+}
+
+/* The spotlight command palette owns its focus indicator on the search header
+   bar so the raw input never draws a clipped outline across the search icon
+   and ESC badge. Inner surfaces follow the active theme's overlay tokens. */
+html[data-dashboard-layout] [data-dashboard-global-search] [data-dashboard-global-search-header] input[data-dashboard-global-search-input]:focus-visible,
+html[data-dashboard-theme="original"] [data-dashboard-global-search] [data-dashboard-global-search-header] input[data-dashboard-global-search-input]:focus-visible {
+  outline: none;
+}
+
+html[data-dashboard-layout] [data-dashboard-global-search-header],
+html[data-dashboard-layout] [data-dashboard-global-search-footer] {
+  border-color: var(--dashboard-border);
+}
+
+html[data-dashboard-layout] [data-dashboard-global-search-header]:focus-within {
+  border-bottom-color: var(--dashboard-accent);
+  box-shadow: inset 0 -1px 0 var(--dashboard-accent);
+}
+
+html[data-dashboard-theme="original"] [data-dashboard-global-search-header]:focus-within {
+  border-bottom-color: var(--dashboard-original-focus);
+  box-shadow: inset 0 -1px 0 var(--dashboard-original-focus);
+}
+
+html[data-dashboard-layout] [data-dashboard-global-search-input] {
+  color: var(--dashboard-text);
+}
+
+html[data-dashboard-layout] [data-dashboard-global-search-input]::placeholder {
+  color: var(--dashboard-muted);
+  opacity: 1;
+}
+
+html[data-dashboard-layout] [data-dashboard-global-search] kbd {
+  background: var(--dashboard-surface-muted);
+  border-color: var(--dashboard-border);
+  color: var(--dashboard-muted);
+}
+
+html[data-dashboard-layout] [data-dashboard-global-search-option]:hover {
+  background: var(--dashboard-surface-muted);
+}
+
+html[data-dashboard-layout] [data-dashboard-global-search-option][aria-selected="true"] {
+  background: color-mix(in srgb, var(--dashboard-accent) 12%, transparent);
 }
 
 [data-dashboard-section-sidebar],
@@ -737,7 +961,8 @@ html[data-dashboard-theme="system-cleaner"]:has([data-dashboard-section-page][da
   font-size: .86rem;
   font-weight: 650;
   text-decoration: none;
-  transition: transform 160ms cubic-bezier(.2, .75, .2, 1), filter 160ms cubic-bezier(.2, .75, .2, 1);
+  transition: transform var(--dashboard-motion-fast) var(--dashboard-motion-ease-out),
+    filter var(--dashboard-motion-fast) var(--dashboard-motion-ease-out);
 }
 
 [data-dashboard-section-primary] > span { width: 1rem; height: 1rem; }
@@ -757,7 +982,7 @@ html[data-dashboard-theme="system-cleaner"]:has([data-dashboard-section-page][da
   border-radius: .7rem;
   color: inherit;
   text-decoration: none;
-  transition: background-color 160ms cubic-bezier(.2, .75, .2, 1);
+  transition: background-color var(--dashboard-motion-fast) var(--dashboard-motion-ease-out);
 }
 
 .dashboard-section-row:hover { background-color: var(--section-control); }
@@ -1478,7 +1703,7 @@ html .dashboard-settings [data-dashboard-button="secondary"]:hover {
  * both modes without a colour of their own.
  */
 [data-dashboard-skeleton] {
-  animation: dashboard-skeleton-in 200ms ease-out 250ms both;
+  animation: dashboard-skeleton-in var(--dashboard-motion-normal) var(--dashboard-motion-ease-out) var(--dashboard-motion-skeleton-delay) both;
 }
 
 [data-dashboard-bone] {
@@ -1496,8 +1721,8 @@ html .dashboard-settings [data-dashboard-button="secondary"]:hover {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-dashboard-bone] {
-    animation: dashboard-bone-pulse 1.6s ease-in-out infinite;
+  :root:not([data-dashboard-motion="off"]) [data-dashboard-bone] {
+    animation: dashboard-bone-pulse var(--dashboard-motion-pulse) ease-in-out infinite;
   }
 }
 
@@ -1508,22 +1733,30 @@ html .dashboard-settings [data-dashboard-button="secondary"]:hover {
   }
 }
 
-/* Asked for less motion, disable skeleton fades, smooth scroll, and shell transitions. */
+/* Also suppress embedded controls' own motion when the dashboard is still. */
+html[data-dashboard-motion="off"],
+html[data-dashboard-motion="off"] .smooth-scroll {
+  scroll-behavior: auto !important;
+}
+html[data-dashboard-motion="off"] [data-dashboard-skeleton] {
+  animation: none;
+}
+html[data-dashboard-motion="off"] :is([data-dashboard-card], [data-dashboard-navigation-card], [data-dashboard-button]) {
+  transition-duration: var(--dashboard-motion-fast) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html,
   .smooth-scroll {
     scroll-behavior: auto !important;
   }
   [data-dashboard-skeleton] {
-    animation-duration: 1ms;
+    animation: none;
   }
-  [data-stx-content],
-  [data-stx-sidebar],
   [data-dashboard-card],
   [data-dashboard-navigation-card],
-  [data-dashboard-button],
-  .dashboard-modal-layer {
-    transition: none !important;
+  [data-dashboard-button] {
+    transition-duration: var(--dashboard-motion-fast) !important;
   }
   [data-dashboard-button]:active,
   [data-dashboard-card]:active {

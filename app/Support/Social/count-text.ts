@@ -20,6 +20,8 @@
  *   than the alternatives, so a post that passes here cannot be too long.
  */
 
+import { stripBlogFontSizeMarkers } from './blog-markdown'
+
 const URL_LENGTH = 23
 
 // A link as the networks find one: a scheme, or a bare domain with a common
@@ -92,7 +94,8 @@ function countForMastodon(text: string): number {
 
 /** The length `provider` would measure `text` at. */
 export function countText(provider: string, text: string): number {
-  const value = String(text ?? '')
+  const raw = String(text ?? '')
+  const value = provider === 'blog' ? stripBlogFontSizeMarkers(raw) : raw
   switch (provider) {
     case 'twitter':
       return countForX(value)

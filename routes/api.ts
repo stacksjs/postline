@@ -161,6 +161,8 @@ route.group({ prefix: '/postline' }, () => {
   route.get('/composer/presets', 'Actions/Postline/ComposerPresetListAction').middleware('auth')
   route.post('/composer/presets', 'Actions/Postline/ComposerPresetSaveAction').middleware('auth').rateLimit(30, 'minute')
   route.post('/composer/presets/delete', 'Actions/Postline/ComposerPresetDeleteAction').middleware('auth').rateLimit(30, 'minute')
+  route.post('/composer/preview-link', 'Actions/Postline/ComposerPreviewLinkAction').middleware('auth').rateLimit(60, 'minute')
+  route.get('/composer/preview', 'Actions/Postline/ComposerPreviewPageAction').middleware('auth').rateLimit(120, 'minute')
   route.get('/unread', 'Actions/Postline/UnreadCountsAction').middleware('auth')
   route.get('/analytics', 'Actions/Postline/AnalyticsAction').middleware('auth')
   route.get('/analytics/links', 'Actions/Postline/TrackedLinkListAction').middleware('auth')

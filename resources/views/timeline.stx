@@ -53,7 +53,7 @@ export const errorStateText = workspaceErrorStateText
 
             <div class="flex flex-wrap gap-1.5 items-center" x-show="topics().length > 0">
               <button type="button" class="px-2 py-0.5 font-medium text-xs border rounded-full transition-colors" :aria-pressed="!activeTopic() ? 'true' : 'false'" :class="!activeTopic() ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="selectTopic('')">{{ timelineText.allTopics }}</button>
-              <button type="button" class="px-2 py-0.5 font-medium text-xs border rounded-full transition-colors" x-for="topic in topics()" :aria-pressed="activeTopic() === topic.name ? 'true' : 'false'" :class="activeTopic() === topic.name ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="selectTopic(topic.name)" :text="topic.name"></button>
+              <button type="button" class="px-2 py-0.5 font-medium text-xs border rounded-full transition-colors" x-for="topic in topics()" :key="topic.name" :aria-pressed="activeTopic() === topic.name ? 'true' : 'false'" :class="activeTopic() === topic.name ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="selectTopic(topic.name)" :text="topic.name"></button>
             </div>
           </div>
 
@@ -70,7 +70,7 @@ export const errorStateText = workspaceErrorStateText
             </WorkspaceDeferredContent>
 
             <WorkspaceDeferredContent name="timeline-posts" revealAfterLoad :active="items().length > 0">
-              <article class="grid px-4 py-3.5 hover:bg-hover border-b border-line last:border-b-0 transition-colors" x-for="item in items()" :data-timeline-kind="item.kind">
+              <article class="grid px-4 py-3.5 hover:bg-hover border-b border-line last:border-b-0 transition-colors" x-for="item in items()" :key="item.uuid" :data-timeline-kind="item.kind">
                 <div class="grid gap-3 grid-cols-[2.75rem_minmax(0,1fr)] items-start" x-if="item.kind === 'bluesky'">
                   <a class="grid overflow-hidden place-items-center h-11 w-11 font-semibold text-info text-ui bg-info-soft border border-line rounded-full" :href="profileUrl(item.handle)" target="_blank" rel="noopener noreferrer" data-timeline-avatar :aria-label="item.name">
                     <Avatar :src="item.avatar" :name="item.name" :handle="item.handle" />
@@ -90,7 +90,7 @@ export const errorStateText = workspaceErrorStateText
                         <span class="h-4 w-4 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span>
                       </a>
                     </div>
-                    <p class="m-0 break-words text-base text-body whitespace-pre-wrap" data-timeline-copy><template x-for="part in item.body"><a class="break-all text-info underline-offset-2 hover:underline" x-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer" :text="part.text"></a><span x-else :text="part.text"></span></template></p>
+                    <p class="m-0 break-words text-base text-body whitespace-pre-wrap" data-timeline-copy><template x-for="(part, partIndex) in item.body" :key="partIndex"><a class="break-all text-info underline-offset-2 hover:underline" x-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer" :text="part.text"></a><span x-else :text="part.text"></span></template></p>
                     <div class="flex flex-wrap gap-x-4 gap-y-1 items-center">
                       <a class="inline-flex gap-1.5 items-center px-1.5 py-1 font-semibold text-muted text-xs hover:text-info hover:bg-info-soft rounded-lg transition-colors" :href="item.url" target="_blank" rel="noopener noreferrer">
                         <span class="h-4 w-4 i-hugeicons-comment-02" aria-hidden="true"></span><span>{{ item.replies }}</span><span class="sr-only"> {{ timelineText.replies }}</span>
@@ -137,7 +137,7 @@ export const errorStateText = workspaceErrorStateText
                       <button type="button" class="break-words font-semibold text-base text-ink text-left hover:underline" :aria-expanded="expandedEntry() === item.uuid ? 'true' : 'false'" :class="item.read ? 'opacity-75' : ''" @click="toggleReader(item)">{{ item.title }}</button>
                       <p class="m-0 break-words text-body text-sm">{{ item.summary }}</p>
                       <div class="flex flex-wrap gap-1.5 pt-1" x-show="item.tags.length > 0">
-                        <button type="button" class="px-2 py-0.5 text-muted text-xs hover:text-ink bg-panel-2 border border-line rounded-full" x-for="tag in item.tags" @click="selectTopic(tag)">{{ tag }}</button>
+                        <button type="button" class="px-2 py-0.5 text-muted text-xs hover:text-ink bg-panel-2 border border-line rounded-full" x-for="tag in item.tags" :key="tag" @click="selectTopic(tag)">{{ tag }}</button>
                       </div>
                     </div>
                     <img class="object-cover shrink-0 h-20 w-full sm:w-28 border border-line rounded-xl" x-show="item.imageUrl" :src="item.imageUrl" alt="" loading="lazy" />
@@ -208,7 +208,7 @@ export const errorStateText = workspaceErrorStateText
           </form>
 
           <div class="grid divide-line divide-y" x-show="blogs().length > 0">
-            <div class="grid gap-1.5 px-3.5 py-2.5" x-for="blog in blogs()" :data-followed-blog="blog.uuid">
+            <div class="grid gap-1.5 px-3.5 py-2.5" x-for="blog in blogs()" :key="blog.uuid" :data-followed-blog="blog.uuid">
               <div class="flex gap-2 items-center justify-between min-w-0">
                 <button type="button" class="font-semibold text-left text-xs truncate hover:underline" :aria-pressed="activeBlogUuid() === blog.uuid ? 'true' : 'false'" :class="activeBlogUuid() === blog.uuid ? 'text-info' : 'text-ink'" @click="filterByBlog(blog.uuid)">{{ blog.name }}</button>
                 <span class="shrink-0 px-1.5 py-0.5 font-semibold text-info text-xs bg-info-soft rounded-full" x-show="blog.unreadCount > 0">{{ blog.unreadCount }}</span>
@@ -227,7 +227,7 @@ export const errorStateText = workspaceErrorStateText
           <div class="grid gap-2 p-3.5 bg-panel-2/40 border-line border-t" x-show="suggestions().length > 0">
             <strong class="font-semibold text-muted text-xs tracking-wider uppercase">{{ timelineText.starterBlogs }}</strong>
             <div class="grid gap-2">
-              <div class="flex gap-2 items-center justify-between p-2.5 bg-panel border border-line rounded-xl" x-for="rec in suggestions()">
+              <div class="flex gap-2 items-center justify-between p-2.5 bg-panel border border-line rounded-xl" x-for="rec in suggestions()" :key="rec.url">
                 <div class="grid gap-0.5 min-w-0">
                   <strong class="font-semibold text-ink text-xs truncate">{{ rec.name }}</strong>
                   <span class="line-clamp-2 text-muted text-xs">{{ rec.description }}</span>
@@ -247,7 +247,7 @@ export const errorStateText = workspaceErrorStateText
             <div class="grid gap-1.5">
               <span class="font-semibold text-muted text-xs">{{ timelineText.preferredTopics }}</span>
               <div class="flex flex-wrap gap-1.5" x-show="preferredTopics().length > 0">
-                <button type="button" class="inline-flex gap-1 items-center px-2 py-0.5 font-medium text-info text-xs bg-info-soft border border-info-line rounded-full" x-for="topic in preferredTopics()" :aria-label="words.t('removeTopic', { topic })" @click="removePreferredTopic(topic)">
+                <button type="button" class="inline-flex gap-1 items-center px-2 py-0.5 font-medium text-info text-xs bg-info-soft border border-info-line rounded-full" x-for="topic in preferredTopics()" :key="topic" :aria-label="words.t('removeTopic', { topic })" @click="removePreferredTopic(topic)">
                   <span>{{ topic }}</span><span aria-hidden="true">×</span>
                 </button>
               </div>
@@ -260,7 +260,7 @@ export const errorStateText = workspaceErrorStateText
             <div class="grid gap-1.5">
               <span class="font-semibold text-muted text-xs">{{ timelineText.mutedTopics }}</span>
               <div class="flex flex-wrap gap-1.5" x-show="mutedTopics().length > 0">
-                <button type="button" class="inline-flex gap-1 items-center px-2 py-0.5 font-medium text-muted text-xs bg-panel-2 border border-line rounded-full" x-for="topic in mutedTopics()" :aria-label="words.t('removeTopic', { topic })" @click="removeMutedTopic(topic)">
+                <button type="button" class="inline-flex gap-1 items-center px-2 py-0.5 font-medium text-muted text-xs bg-panel-2 border border-line rounded-full" x-for="topic in mutedTopics()" :key="topic" :aria-label="words.t('removeTopic', { topic })" @click="removeMutedTopic(topic)">
                   <span>{{ topic }}</span><span aria-hidden="true">×</span>
                 </button>
               </div>

@@ -26,7 +26,7 @@ export const errorStateText = workspaceErrorStateText
         <div class="flex flex-wrap gap-2 items-center" x-show="campaignsList().length || campaign()">
           <label class="sr-only" for="campaign-picker">{{ campaignText.campaignPicker }}</label>
           <select id="campaign-picker" class="px-3 h-9 min-w-44 text-ink text-ui bg-panel border border-field-line outline-none rounded-xl focus:ring-2 focus:ring-focus" x-show="campaignsList().length" @change="selectCampaign($event)">
-            <option x-for="option in campaignsList()" :value="option.id" :selected="option.id === campaign()?.id">{{ option.name }}</option>
+            <option x-for="option in campaignsList()" :key="option.id" :value="option.id" :selected="option.id === campaign()?.id">{{ option.name }}</option>
           </select>
           <SegmentedControl label="{{ campaignText.view }}" size="sm" :show="campaign()" v-model:value="view" :options="[{ value: 'calendar', label: copy.calendar }, { value: 'list', label: copy.list }]" />
           <span x-show="campaign()">
@@ -100,6 +100,7 @@ export const errorStateText = workspaceErrorStateText
                   data-campaign-post
                   class="grid overflow-hidden gap-1.5 p-2 text-left bg-panel focus-visible:bg-hover hover:bg-hover border border-l-[3px] border-l-info border-line data-[pillar=education]:border-l-success data-[pillar=follow-up]:border-l-muted data-[pillar=launch]:border-l-danger data-[pillar=proof]:border-l-warning data-[pillar=teaser]:border-l-note rounded-xl shadow-sm transition-colors cursor-grab data-[queued=true]:cursor-pointer active:cursor-grabbing"
                   x-for="item in cell.posts"
+                  :key="item.id"
                   :data-pillar="item.pillar"
                   :data-queued="!!item.postId"
                   :draggable="item.postId ? 'false' : 'true'"
@@ -115,7 +116,7 @@ export const errorStateText = workspaceErrorStateText
                   <strong class="text-ink text-xs truncate">{{ item.title }}</strong>
                   <span class="line-clamp-2 text-body text-xs">{{ item.body }}</span>
                   <span class="flex flex-wrap gap-1 items-center justify-between">
-                    <span class="flex pl-0.5"><span class="grid place-items-center -ml-0.5 size-5 font-medium text-body text-xs bg-panel-3 border border-panel rounded-full" x-for="provider in item.providers.slice(0, 3)" :title="providerLabel(provider)">{{ providerInitial(provider) }}</span></span>
+                    <span class="flex pl-0.5"><span class="grid place-items-center -ml-0.5 size-5 font-medium text-body text-xs bg-panel-3 border border-panel rounded-full" x-for="provider in item.providers.slice(0, 3)" :key="provider" :title="providerLabel(provider)">{{ providerInitial(provider) }}</span></span>
                     <Badge size="sm" className="capitalize" :variant="postStatusVariant(item.status)">{{ campaignStatus(item.status) }}</Badge>
                   </span>
                 </button>
@@ -126,7 +127,7 @@ export const errorStateText = workspaceErrorStateText
 
         <div x-show="view() === 'list'">
           <EmptyState :show="posts().length === 0" variant="bare" title="{{ campaignText.noPosts }}" description="{{ campaignText.noPostsDescription }}" />
-          <button type="button" class="grid gap-3 grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center sm:grid-cols-[5rem_minmax(0,1fr)_auto_auto] xl:grid-cols-[5rem_minmax(0,1fr)_auto_minmax(0,7rem)_auto] px-3.5 py-3 w-full text-left focus-visible:bg-hover hover:bg-hover border-b border-line last:border-b-0 transition-colors cursor-pointer" data-campaign-post data-campaign-list-row x-for="item in posts()" @click="openPostForm(item)" :aria-label="campaignPostLabel(item)">
+          <button type="button" class="grid gap-3 grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center sm:grid-cols-[5rem_minmax(0,1fr)_auto_auto] xl:grid-cols-[5rem_minmax(0,1fr)_auto_minmax(0,7rem)_auto] px-3.5 py-3 w-full text-left focus-visible:bg-hover hover:bg-hover border-b border-line last:border-b-0 transition-colors cursor-pointer" data-campaign-post data-campaign-list-row x-for="item in posts()" :key="item.id" @click="openPostForm(item)" :aria-label="campaignPostLabel(item)">
             <span class="grid gap-0.5 min-w-0">
               <strong class="text-ink text-ui truncate">{{ shortDate(item.scheduledAt) }}</strong>
               <span class="text-muted text-xs">{{ timeLabel(item.scheduledAt) }}</span>
@@ -171,7 +172,7 @@ export const errorStateText = workspaceErrorStateText
               <span class="grid place-items-center shrink-0 size-6 text-info bg-info-soft rounded-lg" aria-hidden="true"><span class="size-3.5 i-hugeicons-ai-beautify"></span></span>
               <p class="m-0 px-2 py-1.5 text-body text-xs bg-panel border border-line rounded-xl" :text="assistantIntro()"></p>
             </article>
-            <article class="flex data-[role=user]:flex-row-reverse gap-2 items-start group" x-for="message in assistantMessages()" :data-role="message.role">
+            <article class="flex data-[role=user]:flex-row-reverse gap-2 items-start group" x-for="(message, index) in assistantMessages()" :key="index" :data-role="message.role">
               <span class="grid place-items-center shrink-0 size-6 group-data-[role=user]:text-body text-info bg-info-soft group-data-[role=user]:bg-panel-3 rounded-lg" aria-hidden="true">
                 <span class="size-3.5" :class="message.role === 'assistant' ? 'i-hugeicons-ai-beautify' : 'i-hugeicons-user-circle'"></span>
               </span>

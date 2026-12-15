@@ -217,7 +217,7 @@ onDestroy(() => {
             <dl class="grid overflow-y-auto gap-2 m-0 max-h-[min(55dvh,24rem)] text-ui" x-cloak x-show="sheet()">
               <div class="flex gap-3 items-center justify-between"><dt>{{ commandText.open }}</dt><dd class="m-0"><kbd>⌘ K</kbd> / <kbd>Ctrl K</kbd></dd></div>
               <div class="flex gap-3 items-center justify-between"><dt>{{ commandText.showKeyboardShortcuts }}</dt><dd class="m-0"><kbd>?</kbd></dd></div>
-              <div class="flex gap-3 items-center justify-between" x-for="command in shortcuts()"><dt :text="command.label"></dt><dd class="m-0"><kbd :text="command.shortcut"></kbd></dd></div>
+              <div class="flex gap-3 items-center justify-between" x-for="command in shortcuts()" :key="command.shortcut"><dt :text="command.label"></dt><dd class="m-0"><kbd :text="command.shortcut"></kbd></dd></div>
               <div class="flex gap-3 items-center justify-between"><dt>{{ commandText.closeDialog }}</dt><dd class="m-0"><kbd>Esc</kbd></dd></div>
             </dl>
           </div>

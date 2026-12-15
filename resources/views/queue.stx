@@ -135,7 +135,7 @@ export const errorStateText = workspaceErrorStateText
         <div x-show="hasListResults()">
           <WorkspaceDeferredContent name="queue-list-results" revealAfterLoad :active="listVisible() && hasListResults()">
             <div class="grid gap-2.5">
-              <article class="grid gap-2.5 p-3.5 bg-panel border border-line rounded-2xl group" x-for="row in visible()" :data-command-context="row.body">
+              <article class="grid gap-2.5 p-3.5 bg-panel border border-line rounded-2xl group" x-for="row in visible()" :key="row.id" :data-command-context="row.body">
                 <header class="flex gap-3 items-start justify-between">
                   <div class="grid gap-1.5 min-w-0">
                     <div class="flex gap-2 items-center">
@@ -145,7 +145,7 @@ export const errorStateText = workspaceErrorStateText
                     {{-- One chip per network: sent, failed (the reason on hover and
                         below), or still to go. --}}
                     <div class="flex flex-wrap gap-1.5 items-center">
-                      <span class="inline-flex gap-1 items-center px-2 py-0.5 text-xs border rounded-full" x-for="target in row.targets" data-target-chip :data-state="target.state" :title="target.title">
+                      <span class="inline-flex gap-1 items-center px-2 py-0.5 text-xs border rounded-full" x-for="(target, targetIndex) in row.targets" :key="targetIndex" data-target-chip :data-state="target.state" :title="target.title">
                         <span class="h-1.5 w-1.5 rounded-full" data-target-dot aria-hidden="true"></span>
                         <span :text="target.display"></span>
                       </span>
@@ -246,7 +246,7 @@ export const errorStateText = workspaceErrorStateText
                 </a>
               </header>
               <div class="grid gap-1" x-show="day.chips.length">
-                <a class="grid gap-1 p-2.5 min-w-0 text-body text-ui bg-panel-2 hover:bg-raised rounded-xl" x-for="chip in day.chips" :href="chip.href" data-stx-link>
+                <a class="grid gap-1 p-2.5 min-w-0 text-body text-ui bg-panel-2 hover:bg-raised rounded-xl" x-for="(chip, chipIndex) in day.chips" :key="chipIndex" :href="chip.href" data-stx-link>
                   <span class="flex gap-2 items-center font-semibold text-xs">
                     <span class="h-1.5 w-1.5 rounded-full" data-cal-dot :data-status="chip.status" aria-hidden="true"></span>
                     <span :text="chip.time"></span>

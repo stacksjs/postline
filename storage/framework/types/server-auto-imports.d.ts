@@ -144,6 +144,8 @@ declare global {
   const Comment: typeof import('@stacksjs/defaults/app/Models/Comment.ts')['default']
   const CommunicationSuppression: typeof import('@stacksjs/defaults/app/Models/CommunicationSuppression.ts')['default']
   const ConsentEvent: typeof import('@stacksjs/defaults/app/Models/ConsentEvent.ts')['default']
+  const DashboardPreference: typeof import('@stacksjs/defaults/app/Models/DashboardPreference.ts')['default']
+  const DashboardSetupToken: typeof import('@stacksjs/defaults/app/Models/DashboardSetupToken.ts')['default']
   const Deployment: typeof import('@stacksjs/defaults/app/Models/Deployment.ts')['default']
   const EmailIdempotency: typeof import('@stacksjs/defaults/app/Models/EmailIdempotency.ts')['default']
   const EmailList: typeof import('@stacksjs/defaults/app/Models/EmailList.ts')['default']

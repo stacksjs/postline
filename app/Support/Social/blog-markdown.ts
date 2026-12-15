@@ -31,6 +31,23 @@ export function stripBlogFontSizeMarkers(text: string): string {
 }
 
 /**
+ * Convert Blog WYSIWYG Markdown (including `{size:N}...{/size}` spans and
+ * inline/heading formatting) into clean readable plain text when switching
+ * from the rich Blog editor to a plain-text composer surface.
+ */
+export function plainTextFromBlogMarkdown(markdown: string): string {
+  if (!markdown) return ''
+  return stripBlogFontSizeMarkers(markdown)
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^>\s?/gm, '')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, label: string, url: string) => (label === url ? url : `${label} (${url})`))
+    .replace(/\*\*([\s\S]+?)\*\*/g, '$1')
+    .replace(/__([\s\S]+?)__/g, '$1')
+    .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '$1')
+    .replace(/(?<!_)_([^_\n]+)_(?!_)/g, '$1')
+}
+
+/**
  * Expand inline `{size:N}...{/size}` spans in rendered Markdown HTML into
  * `<span class="text-*">...</span>` outside `<code>` and `<pre>` blocks.
  */

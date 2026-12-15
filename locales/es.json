@@ -2390,6 +2390,8 @@
         "queuePost": "Añadir a la cola",
         "saveDraft": "Guardar borrador",
         "livePreview": "Vista previa",
+        "openPreviewInBrowser": "Abrir en el navegador",
+        "closePreview": "Cerrar vista previa",
         "selectPreviewChannel": "Elige un canal para ver cómo quedará tu publicación.",
         "characters": "Caracteres"
       },
@@ -2451,7 +2453,17 @@
         "saveDraft": "Guardar borrador",
         "updateFailed": "No se pudo actualizar",
         "queue": "Cola",
-        "publishFailed": "No se pudo publicar"
+        "publishFailed": "No se pudo publicar",
+        "previewLinkFailed": "No se pudo abrir el enlace temporal de vista previa.",
+        "justNow": "Ahora mismo",
+        "minRead": "{minutes} min de lectura",
+        "articlePreview": "Artículo",
+        "likeAction": "Recomendar",
+        "commentAction": "Comentar",
+        "repostAction": "Compartir",
+        "sendAction": "Enviar",
+        "instagramMediaPlaceholder": "La foto o el vídeo aparecerá aquí",
+        "backToEditor": "Volver al editor"
       }
     }
   }

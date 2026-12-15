@@ -72,12 +72,12 @@ export const errorStateText = workspaceErrorStateText
             </div>
             <select class="px-3 h-8 text-ink text-xs bg-panel-2 border border-field-line rounded-lg" aria-label="{{ inboxText.network }}" @change="setProviderFilter($event.target.value)">
               <option value="">{{ inboxText.allNetworks }}</option>
-              <option x-for="provider in providerOptions" :value="provider" :text="providerLabel(provider)"></option>
+              <option x-for="provider in providerOptions" :key="provider" :value="provider" :text="providerLabel(provider)"></option>
             </select>
             {{-- Each connected account has its own inbox (#136); shown once there is more than one. --}}
             <select class="px-3 h-8 text-ink text-xs bg-panel-2 border border-field-line rounded-lg" :class="accountOptions().length > 1 ? '' : 'hidden'" aria-label="{{ inboxText.account }}" @change="setAccountFilter($event.target.value)">
               <option value="">{{ inboxText.allAccounts }}</option>
-              <option x-for="account in accountOptions()" :value="account.id" :text="account.label"></option>
+              <option x-for="account in accountOptions()" :key="account.id" :value="account.id" :text="account.label"></option>
             </select>
           </header>
 
@@ -119,7 +119,7 @@ export const errorStateText = workspaceErrorStateText
             <h2 class="m-0 font-semibold text-ink text-sm">{{ inboxText.notAvailable }}</h2>
             <p class="m-0 mt-1 text-muted text-xs">{{ inboxText.unavailableDescription }}</p>
             <ul class="grid gap-2 m-0 mt-3 p-0 list-none">
-              <li class="grid gap-0.5" x-for="entry in unavailable()">
+              <li class="grid gap-0.5" x-for="entry in unavailable()" :key="entry.provider">
                 <strong class="text-ink text-xs" :text="providerLabel(entry.provider)"></strong>
                 <span class="leading-4 text-muted text-xs" :text="entry.reason"></span>
               </li>
@@ -161,7 +161,7 @@ export const errorStateText = workspaceErrorStateText
                 <Button variant="secondary" size="sm" :show="activeProvider() !== 'twitter'" :loading="syncing()" :label="syncing() ? copy.syncing : copy.sync" @click="runSync">{{ inboxText.sync }}</Button>
               </EmptyState>
               <Button variant="ghost" size="xs" className="justify-self-center" :show="olderOffset() !== null" :loading="loadingOlder()" :label="loadingOlder() ? copy.loading : copy.olderMessages" @click="loadOlderMessages">{{ inboxText.olderMessages }}</Button>
-              <article class="flex" x-for="message in messages()" :class="message.direction === 'outgoing' ? 'justify-end' : 'justify-start'">
+              <article class="flex" x-for="message in messages()" :key="message.id" :class="message.direction === 'outgoing' ? 'justify-end' : 'justify-start'">
                 <div class="grid gap-1 max-w-[80%]">
                   <div class="px-3.5 py-2.5 rounded-2xl" :class="message.direction === 'outgoing' ? 'bg-accent text-on-accent' : 'bg-panel-2 text-body border border-line'">
                     <p class="m-0 leading-5 text-ui whitespace-pre-line" :text="message.body"></p>

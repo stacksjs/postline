@@ -2,6 +2,7 @@ import type { ComposerPreviewImage } from '../../functions/composer-preview'
 import type { ComposerTarget } from '../../functions/composer-targets'
 import type { ComposerLinkPreview, ComposerSegment } from '../../functions/composer-thread'
 import type { QueueEditView } from '../../../app/Services/Social/QueueService'
+import { stripBlogFontSizeMarkers } from '../../../app/Support/Social/blog-markdown'
 import { countText, textWithinLimit } from '../../../app/Support/Social/count-text'
 import { providerIcon, providerLabel } from '../../functions/networks'
 import { formatHandle } from '../../functions/social-client'
@@ -30,6 +31,41 @@ async function fetchLinkPreview(url: string): Promise<Record<string, unknown>> {
   return data
 }
 
+export type PreviewLayoutKind = 'editorial' | 'twitter' | 'mastodon' | 'bluesky' | 'linkedin' | 'instagram' | 'threads'
+
+function previewLayoutFor(provider: string): PreviewLayoutKind {
+  switch (provider) {
+    case 'blog': return 'editorial'
+    case 'twitter':
+    case 'mastodon':
+    case 'bluesky':
+    case 'linkedin':
+    case 'instagram':
+    case 'threads':
+      return provider
+    default:
+      return 'bluesky'
+  }
+}
+
+function avatarToneFor(layout: PreviewLayoutKind): string {
+  switch (layout) {
+    case 'twitter': return 'bg-net-x text-on-solid rounded-full'
+    case 'mastodon': return 'bg-net-mastodon text-on-solid rounded-xl'
+    case 'instagram': return 'bg-net-instagram text-on-solid rounded-full'
+    case 'bluesky':
+    case 'linkedin': return 'bg-net-bluesky text-on-solid rounded-full'
+    default: return 'bg-accent text-on-accent rounded-full'
+  }
+}
+
+function estimateReadMinutes(texts: readonly string[]): number {
+  const combined = stripBlogFontSizeMarkers(texts.join(' ')).trim()
+  if (!combined) return 1
+  const words = combined.split(/\s+/).filter(Boolean).length
+  return Math.max(1, Math.ceil(words / 200))
+}
+
 export function composerPreviewCards(input: {
   networks: readonly ComposerTarget[]
   segments: readonly ComposerSegment[]
@@ -39,29 +75,61 @@ export function composerPreviewCards(input: {
   title: string
   spoiler: string
   blogHtml: ReadonlyMap<string, string>
+  authorName?: string
+  articleLabel?: string
 }) {
-  return input.networks.map((target) => {
+  const fallbackEditorial = input.networks.length === 0
+  const targets: readonly ComposerTarget[] = fallbackEditorial
+    ? [{
+        key: 'blog',
+        provider: 'blog',
+        connected: true,
+        canPublish: true,
+        handle: null,
+        characterLimit: 0,
+        authStatus: 'connected',
+        account: null,
+        multi: false,
+      }]
+    : input.networks
+  const workspaceAuthor = input.authorName?.trim() || 'Postline'
+
+  return targets.map((target) => {
     const { provider, characterLimit: limit } = target
+    const layout = previewLayoutFor(provider)
     const chained = ['bluesky', 'mastodon', 'threads', 'twitter'].includes(provider)
     const blog = provider === 'blog'
+    const rawHandle = String(target.account?.handle ?? target.handle ?? '').trim()
+    const cleanUser = rawHandle.replace(/^@/, '').split('@')[0] || workspaceAuthor.toLowerCase().replace(/\s+/g, '')
+    const displayName = blog
+      ? workspaceAuthor
+      : (target.account?.displayName || target.displayName || '').trim()
+        || (provider === 'linkedin' ? (rawHandle || workspaceAuthor) : cleanUser)
+    const formattedHandle = blog
+      ? ''
+      : provider === 'linkedin'
+        ? (rawHandle && rawHandle !== displayName ? rawHandle : workspaceAuthor)
+        : (formatHandle(provider, rawHandle) || `@${cleanUser}`)
+
     const posts = input.segments.map((segment, index) => {
-      const text = (input.variants[provider] || segment.text).trim()
+      const rawText = (input.variants[provider] || segment.text).trim()
+      const text = blog ? rawText : stripBlogFontSizeMarkers(rawText)
       const count = countText(provider, text)
       const overflow = limit > 0 ? Math.max(0, count - limit) : 0
       const shown = overflow > 0 ? textWithinLimit(provider, text, limit) : text
       const title = blog && index === 0 ? input.title.trim() : ''
       const images = index === 0 ? input.images : []
-      const card = index === 0 && images.length === 0 && !input.hasVideo && (provider === 'bluesky' || provider === 'linkedin')
+      const card = index === 0 && images.length === 0 && !input.hasVideo && (provider === 'bluesky' || provider === 'linkedin' || provider === 'twitter' || provider === 'mastodon')
         ? segment.preview
         : null
       return {
         id: segment.id,
         count: limit > 0 ? `${count} / ${limit}` : String(count),
-        progress: limit > 0 ? Math.min(100, 5 * Math.ceil(20 * count / limit)) : 0,
+        progress: limit > 0 ? Math.min(100, 10 * Math.ceil(10 * count / limit)) : 0,
         overflow,
         text: shown,
         title,
-        html: blog && text ? input.blogHtml.get(text) ?? input.blogHtml.get(`segment:${segment.id}`) ?? '' : '',
+        html: blog && rawText ? input.blogHtml.get(rawText) ?? input.blogHtml.get(`segment:${segment.id}`) ?? '' : '',
         spoiler: provider === 'mastodon' ? input.spoiler.trim() : '',
         card,
         images,
@@ -69,9 +137,20 @@ export function composerPreviewCards(input: {
     })
     return {
       provider,
-      name: providerLabel(provider),
+      layout,
+      blog,
+      fallbackEditorial,
+      hasLimit: limit > 0,
+      hasOverflow: posts.some(post => post.overflow > 0),
+      name: fallbackEditorial && input.articleLabel ? input.articleLabel : providerLabel(provider),
       icon: providerIcon(provider),
-      handle: blog ? '' : formatHandle(provider, target.handle),
+      displayName,
+      username: cleanUser,
+      handle: formattedHandle,
+      avatar: target.account?.avatar || null,
+      avatarInitial: (displayName.charAt(0) || 'P').toUpperCase(),
+      avatarTone: avatarToneFor(layout),
+      readMinutes: blog ? estimateReadMinutes(input.segments.map(seg => input.variants.blog || seg.text)) : 1,
       chained,
       single: posts.length === 1 ? posts[0]! : null,
       posts,
@@ -113,4 +192,71 @@ export function queuedPostLinkPreview(item: Pick<QueueEditView, 'external' | 'te
 export async function resolveLinkPreview(source: string): Promise<ComposerLinkPreview | null> {
   const data = await fetchLinkPreview(source).catch(() => undefined)
   return composerLinkPreview(source, data)
+}
+
+interface PreviewExternalShell {
+  shell?: { openExternal?: (url: string) => Promise<void> }
+}
+
+export async function openComposerPreviewInBrowser(input: {
+  host: unknown
+  title: string
+  locale: string
+  authorName?: string
+  networks: readonly ComposerTarget[]
+  segments: readonly ComposerSegment[]
+  variants: Readonly<Record<string, string>>
+  spoiler: string
+  fallbackError: string
+}): Promise<string> {
+  const shell = (input.host as PreviewExternalShell | null)?.shell
+  const hasNativeShell = typeof shell?.openExternal === 'function'
+  const pendingTab = hasNativeShell ? null : window.open('about:blank', '_blank')
+  if (pendingTab) pendingTab.opener = null
+
+  try {
+    const author = input.authorName?.trim() || 'Postline'
+    const cards = input.networks.length
+      ? input.networks.map((target) => {
+          const rawHandle = String(target.account?.handle ?? target.handle ?? '').trim()
+          const displayName = (target.account?.displayName || target.displayName || '').trim()
+          return {
+            provider: target.provider,
+            displayName: target.provider === 'blog' ? author : displayName,
+            handle: target.provider === 'blog' ? '' : formatHandle(target.provider, rawHandle),
+            characterLimit: target.characterLimit,
+            spoiler: target.provider === 'mastodon' ? input.spoiler : '',
+            segments: input.segments.map(seg => input.variants[target.provider] || seg.text),
+          }
+        })
+      : [{
+          provider: 'blog',
+          displayName: author,
+          handle: '',
+          characterLimit: 0,
+          spoiler: '',
+          segments: input.segments.map(seg => input.variants.blog || seg.text),
+        }]
+    const { data } = await requestJson(
+      '/api/postline/composer/preview-link',
+      { method: 'POST', body: JSON.stringify({ title: input.title, locale: input.locale, authorName: author, cards }) },
+      input.fallbackError,
+    ) as { data: { url: string, expiresInSeconds: number } }
+    const targetUrl = new URL(data.url, window.location.origin)
+    if (targetUrl.origin !== window.location.origin)
+      throw new Error(input.fallbackError)
+
+    if (hasNativeShell)
+      await shell!.openExternal!(targetUrl.href)
+    else if (pendingTab)
+      pendingTab.location.replace(targetUrl.href)
+    else
+      window.location.assign(targetUrl.href)
+
+    return targetUrl.href
+  }
+  catch (error) {
+    pendingTab?.close()
+    throw error
+  }
 }

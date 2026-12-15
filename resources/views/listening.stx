@@ -121,7 +121,7 @@ export const errorStateText = workspaceErrorStateText
                 <div class="flex gap-2 items-center">
                   <select class="px-3 h-8 text-ink text-xs bg-panel-2 border border-field-line rounded-lg" aria-label="{{ listeningText.watch }}" @change="selectMentionFilter(Number($event.target.value))">
                     <option value="0" :selected="filterMonitorId() === 0">{{ listeningText.allWatches }}</option>
-                    <option x-for="monitor in monitors()" :value="monitor.id" :selected="monitor.id === filterMonitorId()" :text="monitor.name"></option>
+                    <option x-for="monitor in monitors()" :key="monitor.id" :value="monitor.id" :selected="monitor.id === filterMonitorId()" :text="monitor.name"></option>
                   </select>
                   <Button variant="secondary" size="xs" :disabled="selectedUnreadCount() === 0" @click="markAllRead">{{ listeningText.markAllRead }}</Button>
                 </div>
@@ -150,7 +150,7 @@ export const errorStateText = workspaceErrorStateText
                       <span class="h-2 w-2 bg-info-solid rounded-full" x-show="mention.status === 'unread'" aria-label="{{ listeningText.unread }}"></span>
                     </div>
                     <p class="m-0 mt-2 leading-5 text-body text-ui whitespace-pre-line" :text="mention.body"></p>
-                    <div class="flex flex-wrap gap-1.5 mt-3"><span class="px-2 py-0.5 font-semibold text-note text-xs bg-note-soft border border-note-line rounded-full" x-for="keyword in mention.matchedKeywords" :text="keyword"></span></div>
+                    <div class="flex flex-wrap gap-1.5 mt-3"><span class="px-2 py-0.5 font-semibold text-note text-xs bg-note-soft border border-note-line rounded-full" x-for="keyword in mention.matchedKeywords" :key="keyword" :text="keyword"></span></div>
                   </div>
                   <a class="grid place-items-center shrink-0 h-8 w-8 text-muted hover:text-ink hover:bg-raised border border-line rounded-lg" :href="mention.url" target="_blank" rel="noopener noreferrer" aria-label="{{ listeningText.openMention }}" @click="markRead(mention.id)"><span class="h-4 w-4 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span></a>
                 </div>

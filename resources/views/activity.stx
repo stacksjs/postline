@@ -38,7 +38,7 @@ export const errorStateText = workspaceErrorStateText
           <Button variant="secondary" size="xs" :loading="marking()" @click="markAllRead()">{{ activityText.markRead }}</Button>
         </div>
         <div>
-          <article class="grid gap-0.5 px-4 py-3 border-b border-line last:border-b-0" x-for="alert in attention()" :data-command-context="alert.title" data-activity-alert>
+          <article class="grid gap-0.5 px-4 py-3 border-b border-line last:border-b-0" x-for="alert in attention()" :key="alert.id" :data-command-context="alert.title" data-activity-alert>
             <div class="flex gap-2 items-center justify-between">
               <span class="font-medium text-ink text-ui" :text="alert.title"></span>
               <span class="shrink-0 text-muted text-xs" :text="alert.when"></span>
@@ -94,7 +94,7 @@ export const errorStateText = workspaceErrorStateText
         </div>
         <p class="m-0 p-4 text-muted text-ui" data-activity-no-jobs x-cloak x-show="showNoJobs()">{{ activityText.noJobs }}</p>
         <WorkspaceDeferredContent name="activity-job-rows" :active="jobs().length > 0">
-          <div class="grid gap-0.5 px-4 py-2.5 border-b border-line last:border-b-0" x-for="job in jobRows()" data-activity-job>
+          <div class="grid gap-0.5 px-4 py-2.5 border-b border-line last:border-b-0" x-for="(job, jobIndex) in jobRows()" :key="jobIndex" data-activity-job>
             <div class="flex gap-2 items-center justify-between">
               <span class="font-medium text-ink text-ui" :text="job.label"></span>
               <span class="px-2 py-0.5 font-semibold text-xs rounded-full" :class="job.failed ? 'text-danger bg-danger-soft' : 'text-success bg-success-soft'" :text="job.status"></span>

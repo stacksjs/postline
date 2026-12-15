@@ -164,7 +164,7 @@ onMount(() => { void load() })
         <p class="m-0 text-danger text-ui" role="alert" :show="loadError()" :text="loadError()"></p>
         <p class="m-0 text-body text-ui" role="status" :show="syncFeedback()" :text="syncFeedback()"></p>
         <ul class="m-0 pl-4 space-y-1 text-danger text-ui" :show="syncErrors().length" role="alert">
-          <li x-for="error in syncErrors()" :text="`${providerLabel(error.provider)} · ${error.handle}: ${error.message}`"></li>
+          <li x-for="(error, errorIndex) in syncErrors()" :key="errorIndex" :text="`${providerLabel(error.provider)} · ${error.handle}: ${error.message}`"></li>
         </ul>
       </div>
       <div class="px-4 py-3 text-body text-ui" :show="replyFeedback()">

@@ -1,6 +1,6 @@
 ---
 name: stacks-models
-description: Use for defining/extending models - defineModel, extendModel, attributes, relationships, traits, ownership, and the 117 built-in framework models. Covers app/Models/.
+description: Use for defining/extending models - defineModel, extendModel, attributes, relationships, traits, ownership, and the 119 built-in framework models. Covers app/Models/.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript, SQLite >= 3.47.2
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -103,6 +103,7 @@ of forcing a cast. See `orm/tests/inference-attributes.test-d.ts`.
 | `factory` | `(faker, attributes) => value`, used by seeders and tests. `attributes` holds what this record's earlier-declared factories produced, so one value can depend on another: `(faker, { discountType }) => ...` |
 | `validation` | `{ rule, message? }` - declared rules are enforced on direct ORM writes and generated CRUD |
 | `encrypted` | Encrypt persisted values and decrypt model reads; raw queries still see stored ciphertext |
+| `sensitive` | Encrypt text, hide default API output, classify as personal, redact logs and exclude from search. Audits model reads under HIPAA |
 
 `encrypted` applies to the model's own writes and reads only. A write through the
 query builder (`db.insertInto(table).values(row)`) is not encrypted on its own: wrap
@@ -110,6 +111,17 @@ the row with `encryptRow(table, row)`, and decrypt query-builder reads with
 `decryptRow(table, row)` / `decryptRows(table, rows)`, all from `@stacksjs/orm`.
 They take column or attribute names, are idempotent, and throw for a table no loaded
 model defines; `encryptedColumns(table)` lists a table's encrypted columns.
+
+Use `sensitive: true` for regulated text. The preset stores encrypted text
+and registers the attribute name for log redaction. It marks the field
+`personal`, preserving explicit GDPR options such as `export: false`.
+Generated and dashboard model reads are audited under `hipaa`, and
+`buddy compliance:check` lists the effective controls per field. A generated
+index or show response includes a sensitive field only when an authenticated
+caller selects it with `?fields=` and the model names it in
+`traits.useApi.sensitiveFields`. The route's authorization still applies.
+For custom actions, `makeVisible()` is an explicit server-side selection
+after authorization.
 
 ### Traits
 
@@ -412,7 +424,7 @@ need generating.
 - `buddy make:factory [name]` - standalone factory
 - `buddy seed` - seed every model carrying a `useSeeder` trait
 
-The framework directory `storage/framework/defaults/app/Models/` holds 117, and that catalog is grouped in `references/seeding-and-builtin-catalog.md`.
+The framework directory `storage/framework/defaults/app/Models/` holds 119, and that catalog is grouped in `references/seeding-and-builtin-catalog.md`.
 
 ## Disclosed References
 

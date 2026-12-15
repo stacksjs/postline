@@ -1,6 +1,8 @@
 <script server>
 import { dashboardPageVisibility } from '@stacksjs/defaults/resources/functions/dashboard/page-availability'
+import { buildWebSidebarSections } from '@stacksjs/defaults/resources/functions/dashboard/sidebar'
 
+export const applicationSections = buildWebSidebarSections().filter(section => section.id.startsWith('app-nav-'))
 const isPageAvailable = dashboardPageVisibility()
 const SPOTLIGHT_PATHS = [
   '/',
@@ -20,16 +22,21 @@ const SPOTLIGHT_PATHS = [
   '/dependencies',
   '/settings',
   '/docs/api',
+  '/onboarding',
 ]
 
-export const availableSpotlightPaths = SPOTLIGHT_PATHS.filter(path => path === '/' || path === '/docs/api' || isPageAvailable(path))
+export const availableSpotlightPaths = SPOTLIGHT_PATHS.filter(path => path === '/' || path === '/docs/api' || path === '/onboarding' || isPageAvailable(path))
+
+defineClientPayload({ availableSpotlightPaths, applicationSections })
 </script>
 
 <script client>
 import type { SearchResultItem, SearchResults, SearchUnavailable } from '../../../functions/search'
 import { openDashboardSettings } from '@stacksjs/defaults/views/dashboard/composables/settings-window'
 import { authStore } from '@stacksjs/defaults/views/dashboard/stores/auth'
-import { assignLocation, fetchGlobalSearch, scrollElementIntoView } from '../../../functions/search'
+import { DASHBOARD_ONBOARDING_PATH } from '../../../views/dashboard/composables/dashboard-onboarding'
+import { matchesDashboardShortcut } from '../../../functions/dashboard-shortcuts'
+import { applicationSearchPages, assignLocation, fetchGlobalSearch, scrollElementIntoView } from '../../../functions/search'
 
 interface SpotlightItem extends SearchResultItem {
   keywords?: string[]
@@ -58,6 +65,7 @@ const QUICK_PAGES: SpotlightItem[] = [
 ]
 
 const QUICK_ACTIONS: SpotlightItem[] = [
+  { id: 'action-onboarding', title: 'Show onboarding', href: DASHBOARD_ONBOARDING_PATH, icon: 'i-hugeicons-compass-01', keywords: ['welcome', 'setup', 'tour'] },
   { id: 'action-browse-models', title: 'Browse & Export Model Data', subtitle: 'Jump to model tables with CSV & NDJSON export', href: '/models', icon: 'i-hugeicons-download-01', keywords: ['export', 'csv', 'ndjson', 'table'] },
   { id: 'action-audit-trail', title: 'Inspect Application Audit Trail', subtitle: 'Verify model_audits, auth_privileged_audits and security_events chains', href: '/operations/audit', icon: 'i-hugeicons-security-check', keywords: ['verify', 'chain', 'audit', 'impersonation', 'sign-in', 'sign in', 'login', 'security events'], roles: ['admin'] },
   { id: 'action-health-check', title: 'View System Health Checks', subtitle: 'Check database, cache, disk, and queue readiness', href: '/health', icon: 'i-hugeicons-activity-03', keywords: ['doctor', 'ready', 'live', 'check'] },
@@ -74,7 +82,6 @@ const selectedIndex = state(0)
 const error = state('')
 const searchInput = useRef('globalSearchInput')
 let searchRequest: AbortController | null = null
-let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
 const availablePathSet = new Set(Array.isArray(availableSpotlightPaths) ? availableSpotlightPaths : [])
 
@@ -84,7 +91,7 @@ function isSpotlightAllowed(item: SpotlightItem): boolean {
   if (!item.roles?.length)
     return true
   if (!authStore.loaded() || authStore.unauthenticated())
-    return true
+    return authStore.isAdmin()
   const viewerRoles = authStore.roles()
   return item.roles.some(role => viewerRoles.includes(role))
 }
@@ -92,6 +99,10 @@ function isSpotlightAllowed(item: SpotlightItem): boolean {
 function matchesSpotlight(item: SpotlightItem, needle: string): boolean {
   if (!isSpotlightAllowed(item))
     return false
+  return matchesQuery(item, needle)
+}
+
+function matchesQuery(item: SpotlightItem, needle: string): boolean {
   if (!needle)
     return true
   const haystack = [item.title, item.subtitle ?? '', item.href, ...(item.keywords ?? [])].join(' ').toLowerCase()
@@ -102,13 +113,19 @@ const resultGroups = derived<Array<{ type: string, items: SearchResultItem[] }>>
   const needle = query().trim().toLowerCase()
   const groups: Array<{ type: string, items: SearchResultItem[] }> = []
 
-  const matchedPages = QUICK_PAGES.filter(item => matchesSpotlight(item, needle))
+  const appPages = authStore.loaded() && !authStore.unauthenticated()
+    ? applicationSearchPages(applicationSections, authStore.roles()).filter(item => matchesQuery(item, needle))
+    : []
+  const matchedPages = [...appPages, ...QUICK_PAGES.filter(item => matchesSpotlight(item, needle))]
   if (matchedPages.length > 0)
     groups.push({ type: 'Jump to Page', items: matchedPages })
 
   const matchedActions = QUICK_ACTIONS.filter(item => matchesSpotlight(item, needle))
   if (matchedActions.length > 0)
     groups.push({ type: 'Quick Actions', items: matchedActions })
+
+  if (!authStore.isAdmin())
+    return groups
 
   for (const [type, items] of Object.entries(results())) {
     if (items.length > 0)
@@ -146,10 +163,7 @@ const activeOptionId = derived<string | null>(() => {
 })
 
 function clearPendingSearch(): void {
-  if (debounceTimer) {
-    clearTimeout(debounceTimer)
-    debounceTimer = null
-  }
+  searchSoon.cancel()
   searchRequest?.abort()
   searchRequest = null
 }
@@ -171,9 +185,9 @@ function close(): void {
 }
 
 async function runSearch(value: string): Promise<void> {
-  searchRequest?.abort()
   selectedIndex.set(0)
-  if (!value.trim()) {
+  // The record endpoint is admin-only. Delegated operators search navigation.
+  if (!value.trim() || !authStore.isAdmin()) {
     results.set({})
     unavailable.set([])
     isSearching.set(false)
@@ -187,13 +201,13 @@ async function runSearch(value: string): Promise<void> {
   error.set('')
   try {
     const response = await fetchGlobalSearch(value.trim(), request.signal)
-    if (!isOpen()) return
+    if (searchRequest !== request || !isOpen()) return
     results.set(response.results)
     unavailable.set(response.unavailable)
     selectedIndex.set(0)
   }
   catch (reason) {
-    if (reason instanceof DOMException && reason.name === 'AbortError') return
+    if (searchRequest !== request || (reason instanceof DOMException && reason.name === 'AbortError')) return
     results.set({})
     unavailable.set([])
     error.set(reason instanceof Error ? reason.message : 'Search is temporarily unavailable.')
@@ -206,15 +220,15 @@ async function runSearch(value: string): Promise<void> {
   }
 }
 
+const searchSoon = useDebounce((value: string) => {
+  if (isOpen())
+    void runSearch(value)
+}, 250)
+
 function scheduleSearch(value: string): void {
   selectedIndex.set(0)
-  if (debounceTimer)
-    clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(() => {
-    debounceTimer = null
-    if (isOpen())
-      void runSearch(value)
-  }, 250)
+  clearPendingSearch()
+  searchSoon(value)
 }
 
 function moveUp(): void {
@@ -233,7 +247,7 @@ function moveDown(): void {
 
 function openResult(item: SearchResultItem): void {
   close()
-  if (item.href === '/docs/api' || item.href.startsWith('/docs/')) {
+  if (item.href === DASHBOARD_ONBOARDING_PATH || item.href === '/docs/api' || item.href.startsWith('/docs/')) {
     assignLocation(item.href)
     return
   }
@@ -262,7 +276,7 @@ function handleDialogKeydown(event: KeyboardEvent): void {
 }
 
 function handleGlobalKeydown(event: KeyboardEvent): void {
-  if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
+  if (!event.defaultPrevented && matchesDashboardShortcut(event, 'search')) {
     event.preventDefault()
     isOpen() ? close() : open()
   }
@@ -286,11 +300,12 @@ onDestroy(() => {
   :showCloseButton="false"
   @close="close()"
 >
-  <div @keydown="handleDialogKeydown">
-    <div class="flex items-center px-4 border-b border-neutral-200 dark:border-neutral-700">
-      <span aria-hidden="true" class="shrink-0 h-5 w-5 text-neutral-400 i-hugeicons-search-02"></span>
+  <div data-dashboard-global-search @keydown="handleDialogKeydown">
+    <div data-dashboard-global-search-header class="flex items-center px-4 border-b border-neutral-200 dark:border-neutral-700">
+      <span aria-hidden="true" data-dashboard-muted class="shrink-0 h-5 w-5 text-neutral-400 i-hugeicons-search-02"></span>
       <input
         ref="globalSearchInput"
+        data-dashboard-global-search-input
         x-model="query"
         type="search"
         role="combobox"
@@ -323,13 +338,14 @@ onDestroy(() => {
         <template :if="resultGroups().length > 0">
           <div :for="group in resultGroups()" :key="group.type" role="group" :aria-label="group.type">
             <div class="pb-1 pt-3 px-3" role="presentation">
-              <h3 class="px-1 font-semibold text-neutral-500 text-xs tracking-wider uppercase dark:text-neutral-400">
+              <h3 data-dashboard-muted class="px-1 font-semibold text-neutral-500 text-xs tracking-wider uppercase dark:text-neutral-400">
                 {{ group.type }}
               </h3>
             </div>
             <button :for="item in group.items"
               :key="group.type + ':' + item.id"
               :id="optionId(group.type, item)"
+              data-dashboard-global-search-option
               type="button"
               role="option"
               tabindex="-1"
@@ -339,16 +355,16 @@ onDestroy(() => {
               @mouseenter="selectedIndex.set(resultIndex(group.type, item))"
               @click="openResult(item)"
             >
-              <span aria-hidden="true" :class="'shrink-0 h-5 w-5 text-neutral-400 ' + item.icon"></span>
+              <span aria-hidden="true" data-dashboard-muted :class="'shrink-0 h-5 w-5 text-neutral-400 ' + item.icon"></span>
               <span class="flex-1 min-w-0">
-                <span class="block font-medium text-neutral-900 text-sm truncate dark:text-white">
+                <span data-dashboard-ink class="block font-medium text-neutral-900 text-sm truncate dark:text-white">
                   {{ item.title }}
                 </span>
-                <span :if="item.subtitle" class="block text-neutral-500 text-xs truncate dark:text-neutral-400">
+                <span :if="item.subtitle" data-dashboard-muted class="block text-neutral-500 text-xs truncate dark:text-neutral-400">
                   {{ item.subtitle }}
                 </span>
               </span>
-              <span aria-hidden="true" class="shrink-0 h-4 w-4 text-neutral-300 dark:text-neutral-600 i-hugeicons-arrow-right-01"></span>
+              <span aria-hidden="true" data-dashboard-muted class="shrink-0 h-4 w-4 text-neutral-300 dark:text-neutral-600 i-hugeicons-arrow-right-01"></span>
             </button>
           </div>
         </template>
@@ -360,7 +376,7 @@ onDestroy(() => {
       </div>
     </div>
 
-    <div class="flex gap-4 items-center px-4 py-2.5 text-neutral-500 text-xs dark:text-neutral-400 border-neutral-200 border-t dark:border-neutral-700">
+    <div data-dashboard-global-search-footer data-dashboard-muted class="flex gap-4 items-center px-4 py-2.5 text-neutral-500 text-xs dark:text-neutral-400 border-neutral-200 border-t dark:border-neutral-700">
       <span class="flex gap-1 items-center">
         <kbd class="px-1 py-0.5 text-[10px] bg-neutral-100 dark:bg-neutral-700 border border-neutral-200 rounded dark:border-neutral-600">↑↓</kbd>
         Navigate

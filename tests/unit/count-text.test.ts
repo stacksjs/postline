@@ -40,6 +40,11 @@ describe('counting a post the way its network does', () => {
     expect(exceedsLimit('blog', 'x'.repeat(50_000), 0)).toBe(false)
   })
 
+  test('Blog counts exclude inline font-size markers', () => {
+    expect(countText('blog', '{size:30}dsadasdsadada{/size}')).toBe(13)
+    expect(countText('blog', '{size:24}Hello{/size} {size:14}world{/size}')).toBe(11)
+  })
+
   test('a preview preserves whole graphemes, weighted links and Mastodon mentions', () => {
     expect(textWithinLimit('bluesky', 'a' + family + 'b', 2)).toBe('a' + family)
     expect(textWithinLimit('linkedin', 'a' + family + 'b', family.length)).toBe('a')

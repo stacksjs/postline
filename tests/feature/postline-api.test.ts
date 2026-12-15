@@ -183,6 +183,42 @@ describe('postline api — reads', () => {
     })
   })
 
+  test('temporary Composer preview links mint an expiring standalone page behind authentication', async () => {
+    const payload = {
+      title: 'Launch <script>alert(1)</script>',
+      locale: 'en',
+      cards: [
+        { provider: 'blog', characterLimit: 10000, segments: ['{size:30}**Big** headline{/size} <script>alert(2)</script>'] },
+        { provider: 'bluesky', handle: '@postline.bsky.social', characterLimit: 300, segments: ['{size:30}Hello Bluesky{/size}'] },
+      ],
+    }
+    ;(await featureTest().post('/api/postline/composer/preview-link', payload)).assertStatus(401)
+    ;(await featureTest().get('/api/postline/composer/preview?token=missing')).assertStatus(401)
+
+    const client = featureTest().actingAs(await actingUser())
+    ;(await client.post('/api/postline/composer/preview-link', { cards: [] })).assertStatus(422)
+
+    const created = await client.post('/api/postline/composer/preview-link', payload)
+    created.assertStatus(200)
+    const minted = await created.json<{ ok: boolean, data: { url: string, expiresInSeconds: number } }>()
+    expect(minted.ok).toBe(true)
+    expect(minted.data.expiresInSeconds).toBe(900)
+    expect(minted.data.url).toMatch(/^\/api\/postline\/composer\/preview\?token=[0-9a-f]{64}$/)
+
+    const page = await client.get(minted.data.url)
+    page.assertStatus(200)
+    expect(page.headers.get('cache-control')).toBe('private, no-store')
+    expect(page.headers.get('content-security-policy')).toContain("default-src 'none'")
+    const html = await page.text()
+    expect(html).toContain('Launch &lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(html).not.toContain('<script>alert')
+    expect(html).toContain('<span class="text-3xl"><strong>Big</strong> headline</span>')
+    expect(html).toContain('Hello Bluesky')
+    expect(html).not.toContain('{size:30}')
+
+    ;(await client.get(`/api/postline/composer/preview?token=${'0'.repeat(64)}`)).assertStatus(404)
+  })
+
   test('setup looks up the specified post even after it is published', async () => {
     const client = featureTest().actingAs(await actingUser())
     const path = '/api/postline/setup/post-status?id='

@@ -101,7 +101,7 @@ export const errorStateText = workspaceErrorStateText
       </div>
       <p class="m-0 text-xs" x-show="importMessage()" :class="importTone() === 'error' ? 'text-danger' : 'text-body'" :text="importMessage()" role="status" aria-live="polite"></p>
       <ul class="grid gap-1 m-0 pl-5 list-disc text-muted text-xs" x-show="importSkipped().length">
-        <li x-for="item in importSkipped()" :text="words.t('skippedRow', { row: item.row, reason: item.reason })"></li>
+        <li x-for="item in importSkipped()" :key="item.row" :text="words.t('skippedRow', { row: item.row, reason: item.reason })"></li>
       </ul>
     </section>
   </section>

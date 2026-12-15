@@ -22,6 +22,7 @@ user asks: say "an auditor" or "a compliance platform".
 ```bash
 buddy compliance:check                    # against config/compliance.ts's profile
 buddy compliance:check --profile hipaa    # against a standard not adopted yet
+buddy compliance:check --cloud            # also synthesize and audit the AWS CloudFormation stack
 NODE_ENV=production buddy compliance:check --json
 ```
 
@@ -106,6 +107,7 @@ manifest and restore-test receipt in the backups directory (`backupDir`),
 | `api-key-lifetime` | `apiKeyMaxLifetimeMs()` from `@stacksjs/auth/api-key-policy`: `auth.apiKeys.maxLifetime`, else the profile's 90 days; fails when none, longer, or unreadable (`apiKeyMaxLifetimeInvalid`); then `apiKeysInUse()` in the app's database fails a key in use with no expiry or outliving it, `manual` when uncountable | CC6.1, CC6.2 | 164.312(a)(1) |
 | `access-review` | always `manual`: a person reviews `buddy access:review` each quarter | CC6.2, CC6.3 | 164.308(a)(4)(ii)(C) |
 | `audit-trail` | `useAudit`/`useActivityLog` on loaded `useAuth` models | CC6.2, CC7.2 | 164.312(b) |
+| `sensitive-fields` | each enabled model's sensitive attributes, their encryption, default output, GDPR classification, read auditing, search exclusion and log redaction | CC6.1 | 164.312(a)(2)(iv), 164.312(b) |
 | `backups` | `DB_BACKUP_DESTINATION` or `database.backups.destination` | A1.2 | 164.308(a)(7)(ii)(A) |
 | `backup-encryption` | `DB_BACKUP_KEY` or `database.backups.key` parses; only its id is shown | CC6.1, CC6.7 | 164.312(a)(2)(iv), (e)(2)(ii) |
 | `backup-recent` | newest `<dump>.json` manifest under 26 hours old; `manual` when there is none | A1.2 | 164.308(a)(7)(ii)(A) |
@@ -113,6 +115,8 @@ manifest and restore-test receipt in the backups directory (`backupDir`),
 | `log-redaction` | `readScrubSettings()` from `@stacksjs/logging/scrub` on `logging.scrub`: fails for `enabled: false` or an entry the logger skips (`ignored`); the pass names the keys added | CC6.1 | 164.308(a)(5)(ii)(D), 164.312(a)(1) |
 | `log-retention` | log retention vs `COMPLIANCE_PROFILES[profile].auditRetentionDays` | CC7.2 | 164.312(b), 164.316(b)(2)(i) |
 | `audit-retention` | audit prune retention (env, `logging.auditRetentionDays`, the app's profile) vs the same minimum; 0 passes | CC7.2 | 164.312(b), 164.316(b)(2)(i) |
+| `cloud-cloudtrail` | (`--cloud` only) synthesized CloudFormation template has multi-region, log-validated, KMS-encrypted CloudTrail delivering to KMS-encrypted retained CloudWatch Logs (`>= 365`d SOC 2, `>= 2192`d HIPAA), retained/versioned/KMS/TLS-only trail S3 bucket with server access logging, and retained/TLS-only SSE-S3 (`AES256`) access-logs bucket | CC7.2 | 164.312(b), 164.316(b)(2)(i) |
+| `cloud-cis-alarms` | (`--cloud` only) all 14 CIS AWS Foundations metric filters and alarms (CloudWatch.1 to CloudWatch.14) watch the trail's log group and notify a KMS-encrypted alert topic | CC7.2, CC7.3 | 164.308(a)(1)(ii)(D), 164.312(b) |
 
 `DB_SSL` is read from the raw env as `'true'` or `'1'`, the way
 bun-query-builder reads it. The `@stacksjs/env` proxy coerces it to a boolean.
@@ -158,6 +162,12 @@ The profile's `securityEvents` resolves in `@stacksjs/auth`
 password, second-factor, role, permission, token and API key changes the auth
 paths announce are recorded in `security_events`, a hash chain (#3608). It has
 no check. See `stacks-auth`.
+
+The profile's `identityAudit` resolves through `identityAuditEnabled()` in
+`@stacksjs/config/compliance` against `auth.identityAudit`. Default identity
+models and the authorization services use it for transactionally recording
+`model_audits`, with IP address, user agent and request id (#3609). The
+`audit-trail` check reads the same policy on a loaded model's `useAudit` trait.
 
 The profile's `mfaRequired` resolves in `@stacksjs/auth/mfa-policy`
 (`mfaRequirement()`) against `auth.mfa.required`, which the `mfa` check and
@@ -208,7 +218,7 @@ the behaviour changes.
 | `docs/compliance/soc2.md` | What a SOC 2 audit asks, each criterion a Stacks app answers, what stays with the organization, and the open gaps |
 | `docs/compliance/hipaa.md` | The Security Rule section by section, required against addressable, the AWS Business Associate Addendum (accepted in AWS Artifact), HIPAA-eligible services, where PHI can leak |
 | `docs/compliance/controls.md` | The control matrix: control, criteria, feature, setting, evidence. A new control gets a row |
-| `docs/compliance/profile.md`, `evidence.md`, `access-reviews.md` | The profile's twenty settings and where the app is deployed, the evidence bundle, the access review |
+| `docs/compliance/profile.md`, `evidence.md`, `access-reviews.md` | The profile's settings and where the app is deployed, the evidence bundle, the access review |
 | `docs/compliance/audit-logging.md`, `backups.md`, `infrastructure.md`, `secure-development.md` | The hash-chained audit tables and `buddy audit-log:*`, encrypted dumps with the offsite copy and restore test, what is set in the AWS account (see `stacks-cloud`), CI checks and GitHub settings |
 | `docs/security.md`, `docs/security/*.md` | Authentication, authorization and encryption as an operator reads them (see `stacks-auth`, `stacks-security`) |
 
@@ -224,23 +234,23 @@ policies, training, vendor agreements or the risk analysis. Say so rather than
 implying a passing report means an app is compliant: no software is SOC 2
 certified or HIPAA certified, and the reports are about the organization.
 
-A profile sets twenty things only: three retentions, four backup switches,
+A profile sets: three retentions, four backup switches,
 `throwOnDecryptFailure`, automatic logoff (an idle timeout, a session
-lifetime, remember-me off), recording security events, a second factor on
+lifetime, remember-me off), recording security events, transactional identity auditing, a second factor on
 every account, a password policy, a 90-day API key lifetime, TLS to a
 database on another host, a report-only
 page CSP, a strict CSP on JSON responses, security headers that
 `STACKS_SECURITY_HEADERS_DISABLE` cannot turn off where the app is deployed,
-and, under `hipaa` only, a Multi-AZ standby for each RDS database a deploy
-creates (`multiAzDatabases`, applied by `withComplianceDefaults()` from
-`@stacksjs/cloud`).
-Its database TLS does not check the server's certificate, and no built-in
-model turns on `useAudit`, so a new app fails `audit-trail` until someone sets
-it.
+and, in the AWS stack via `withComplianceDefaults()` from `@stacksjs/cloud`,
+CloudTrail to CloudWatch Logs with all 14 CIS alarms (`cloudTrail`,
+`cloudTrailLogRetentionDays`: 365d under `soc2`, 2192d under `hipaa`) and,
+under `hipaa` only, a Multi-AZ standby for each RDS database (`multiAzDatabases`).
+Its database TLS does not check the server's certificate.
 
 `buddy deploy` sets IMDSv2, buckets that refuse plain HTTP, roles scoped to
-the app's own resources, and RDS databases that are private, encrypted, kept
-7 days and given a password generated in Secrets Manager. `buddy cloud:harden`
-sets the account's IAM password policy and an alarm on use of the root user,
-once for each account, showing every change first. Neither has a check, and
-only the databases' Multi-AZ standby needs a profile.
+the app's own resources, RDS databases that are private, encrypted, kept
+7 days and given a password generated in Secrets Manager, and (under a profile
+or explicit `infrastructure.security.cloudtrail`) CloudTrail to CloudWatch Logs
+with the 14 CIS alarms (`buddy compliance:check --cloud` audits the synthesized
+template). `buddy cloud:harden` sets the account's IAM password policy and an
+alarm on use of the root user, once for each account, showing every change first.

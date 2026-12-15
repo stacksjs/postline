@@ -12,6 +12,7 @@ import { workspaceArchive } from '../../app/Services/WorkspaceArchiveService'
 import { workspaceBlogErrors, workspaceLocale } from '../../app/Support/Localization/workspace'
 import { readBlogAttachments } from '../../app/Support/Social/blog-attachments'
 import { blogArticle, plainMarkdownTitle } from '../../app/Support/Social/blog-article'
+import { plainTextFromBlogMarkdown } from '../../app/Support/Social/blog-markdown'
 import { composerPreviewCards } from '../../resources/assets/scripts/composer-previews'
 import { referencedMediaFiles } from '../../app/Support/Social/stored-content'
 import { buildMediaUrl, MEDIA_DIR } from '../../app/Support/Social/uploads'
@@ -273,10 +274,66 @@ describe('the blog', () => {
     })
     expect(titled[0]?.posts[0]?.title).toBe('Release notes')
     expect(titled[0]?.posts[0]?.html).toBe('<p><strong>dasdsadada</strong></p>')
+
+    const blueskyTarget = { ...target, key: 'bluesky:1', provider: 'bluesky' as const, characterLimit: 300 }
+    const sizedHtml = new Map([['{size:30}dsadasdsadada{/size}', '<p><span class="text-3xl">dsadasdsadada</span></p>']])
+    const crossposted = composerPreviewCards({
+      networks: [target, blueskyTarget],
+      segments: [{ id: 1, text: '{size:30}dsadasdsadada{/size}', preview: null }],
+      variants: {},
+      images: [],
+      title: 'Sized lead',
+      spoiler: '',
+      blogHtml: sizedHtml,
+    })
+    expect(crossposted[0]?.posts[0]?.count).toBe('13 / 10000')
+    expect(crossposted[0]?.posts[0]?.html).toBe('<p><span class="text-3xl">dsadasdsadada</span></p>')
+    expect(crossposted[1]?.posts[0]?.text).toBe('dsadasdsadada')
+    expect(crossposted[1]?.posts[0]?.count).toBe('13 / 300')
+
+    const fallback = composerPreviewCards({
+      networks: [],
+      segments: [{ id: 1, text: '**Editorial** story body', preview: null }],
+      variants: {},
+      images: [],
+      title: 'Medium style story',
+      spoiler: '',
+      blogHtml: new Map([['**Editorial** story body', '<p><strong>Editorial</strong> story body</p>']]),
+      authorName: 'Workspace owner',
+      articleLabel: 'Article',
+    })
+    expect(fallback).toHaveLength(1)
+    expect(fallback[0]?.layout).toBe('editorial')
+    expect(fallback[0]?.fallbackEditorial).toBe(true)
+    expect(fallback[0]?.hasLimit).toBe(false)
+    expect(fallback[0]?.name).toBe('Article')
+    expect(fallback[0]?.displayName).toBe('Workspace owner')
+    expect(fallback[0]?.readMinutes).toBe(1)
+
+    const mastodonTarget = { ...target, key: 'mastodon:1', provider: 'mastodon' as const, handle: '@glenn@mastodon.social', characterLimit: 500 }
+    const xTarget = { ...target, key: 'twitter:2', provider: 'twitter' as const, handle: 'glenn', displayName: 'Glenn', characterLimit: 280 }
+    const social = composerPreviewCards({
+      networks: [mastodonTarget, xTarget],
+      segments: [{ id: 1, text: 'Shipping live previews', preview: null }],
+      variants: {},
+      images: [],
+      title: '',
+      spoiler: 'Preview note',
+      blogHtml: new Map(),
+    })
+    expect(social[0]?.layout).toBe('mastodon')
+    expect(social[0]?.avatarTone).toContain('rounded-xl')
+    expect(social[0]?.handle).toBe('@glenn@mastodon.social')
+    expect(social[0]?.posts[0]?.spoiler).toBe('Preview note')
+    expect(social[1]?.layout).toBe('twitter')
+    expect(social[1]?.displayName).toBe('Glenn')
+    expect(social[1]?.handle).toBe('@glenn')
   })
 
   test('renders Blog font-size spans in articles while leaving code literals and fallback titles clean', async () => {
     expect(plainMarkdownTitle('{size:24}**Big announcement**{/size}')).toBe('Big announcement')
+    expect(plainTextFromBlogMarkdown('{size:30}**sdsdasdasdadads**{/size}')).toBe('sdsdasdasdadads')
+    expect(plainTextFromBlogMarkdown('## Heading\n\n*Note* on [Postline](https://postline.sh)')).toBe('Heading\n\nNote on Postline (https://postline.sh)')
     const { slug, id } = await publish('{size:24}**Large lead**{/size}\n\n{size:14}Fine print{/size} and `{size:24}literal{/size}`', 'Sized post')
     try {
       const html = (await publicBlogPost(slug))!.html

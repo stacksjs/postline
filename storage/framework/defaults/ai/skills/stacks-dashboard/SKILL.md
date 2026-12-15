@@ -1,6 +1,6 @@
 ---
 name: stacks-dashboard
-description: Use for the Stacks admin dashboard - route views, model CRUD, analytics/commerce/CMS/jobs panels, and 468 built-in dashboard components. Covers storage/framework/defaults/.
+description: Use for the Stacks admin dashboard - route views, model CRUD, analytics/commerce/CMS/jobs panels, and 477 built-in dashboard components. Covers storage/framework/defaults/.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -8,7 +8,7 @@ allowed-tools: Read Edit Write Bash Grep Glob
 
 # Stacks Dashboard
 
-The Stacks admin dashboard provides a full-featured admin panel with 140+ route views, 468 components, and a multi-section layout.
+The Stacks admin dashboard provides a full-featured admin panel with 140+ route views, 477 components, and a multi-section layout.
 
 ## Key Paths
 - Dashboard components: `storage/framework/defaults/resources/components/Dashboard/`
@@ -103,6 +103,26 @@ inject message HTML into the dashboard document.
 - `/functions` - function registry and scaffold
 - `/releases` - release management
 - `/packages`, `/dependencies` - package and dependency inspection
+
+### Onboarding and saved appearance
+
+`/onboarding` is the tour for first-time viewers. Open it again with **Show
+onboarding** in Settings or Spotlight. The steps live in the dashboard's
+`dashboard-onboarding.ts` composable and render through `DashboardOnboarding.stx`.
+Use a stable step ID and the existing heading, navigation, and completion flow
+when adding a page. Operators use `buddy dashboard:setup` to create or promote the
+first administrator of a deployment.
+
+Settings → Appearance uses the same independent light and dark theme choices
+as onboarding. `DashboardThemeManager.stx` manages imports, exports, and editing.
+Keep the theme-format table in sync with `parseDashboardTheme()` and the editor
+labels. Appearance, themes, and onboarding use `/api/dashboard/preferences` and
+the first-paint preference cache. A deployed dashboard saves these groups by
+account. A local dashboard saves them by project.
+
+User guides cover [onboarding](https://stacksjs.com/docs/dashboard/onboarding),
+[themes](https://stacksjs.com/docs/dashboard/themes), and
+[preferences](https://stacksjs.com/docs/dashboard/preferences).
 
 ### Settings
 - `/settings` - Command-Comma opens General in the Craft Settings window. Project settings have dedicated panes under `/settings/config/:section` for database, security, networking, and other concerns. The sidebar shows sections with files and searches for individual configs. Unknown project files appear in Custom Configuration. Field forms organize related literal values and use adjacent source comments as help. TypeScript mode edits bindings, named exports, and structure. The dev dashboard loads one selected file at a time and refuses to overwrite newer disk edits.
@@ -225,6 +245,17 @@ servers build their registry from `app/Middleware.ts`:
 definePageMeta({ middleware: ['auth', 'role:admin'] })
 ```
 
+### First administrator on a deployed dashboard
+
+After `buddy migrate`, run `buddy dashboard:setup --url https://admin.example.com`
+on the server. It writes the one-time link to the terminal, keeps only the
+token hash in the database, and expires the link in one hour. Use
+`buddy dashboard:setup --email operator@example.com` to grant the configured
+administrator role to an existing account. Both operations refuse once an
+administrator exists. The production page gate permits `/setup` while signed
+out. The API validates and consumes the token, issues the browser session,
+and leaves required MFA enrollment in force.
+
 ## Dashboard Development
 
 ```bash
@@ -305,16 +336,42 @@ storage key and defaults aligned with `composables/useAppearance.ts`. Never
 replace it with raw `window`, `document`, or `localStorage` code in the layout.
 
 Color mode has two controls over one preference. Settings → Appearance offers
-Light, Dark and System. `Dashboard/DashboardColorModeSwitch.stx` sits in the
+Auto, Light and Dark preview cards. `Dashboard/DashboardColorModeSwitch.stx` sits in the
 desktop top bar and the phone header on every dashboard, project mode or not,
 and flips between light and dark in one press with `appearance.toggleColorMode()`.
-From System it goes to the opposite of what the device shows. Read what is on
-screen from `appearance.isDark()`, not from `colorMode()`, which can be `system`.
+From Auto it goes to the opposite of what the device shows. Read the rendered
+appearance from `appearance.isDark()`. The stored value for Auto is `system`.
 
-Dashboard themes are selected in Settings → Appearance. The Original
+Settings → Appearance also controls animation. Natural is the default, Snappy
+shortens transitions, and Off applies zero-duration timing. The browser's Reduce
+Motion setting takes precedence. Dashboard views and overlays use the
+`--dashboard-motion-*` duration and easing properties from `styles/dashboard-theme.css`.
+
+The App icon picker saves a choice for the current viewer. It updates the browser
+favicon immediately and forwards to Craft's dock/tray icon hooks when running in
+a native window. A local Craft dashboard reads the same saved choice the
+next time its window opens. Your app’s icon uses
+`resources/assets/images/app-icon.png` when present and the default Stacks icon
+otherwise. The Glacier and Midnight variants ship with the framework.
+
+Desktop app settings under Settings → Appearance also persist `desktopPresence`
+(`dock`, `menubar`, or `both`, defaulting to `dock`) and `openAtLogin` (`false`
+by default) per viewer. On macOS, `menubar` launches Craft with `--system-tray`
+and `--hide-dock-icon` and toggles Dock visibility via `window.craft.app`;
+`both` launches with `--system-tray`; `openAtLogin` calls
+`window.craft.autoLaunch`. Windows and Linux ignore macOS Dock-only options and
+login-item calls gracefully.
+
+Light theme and Dark theme are independent. The active side controls the
+dashboard's layout, navigation, overview and corner radius. The Original
 retains both existing sidebar styles. System Cleaner and imported version 1
-JSON themes apply validated light and dark palettes to the shared shell and
-components. Keep theme definitions in `views/dashboard/composables/dashboard-themes.ts`
+JSON themes apply validated palettes to the shared shell and components.
+The picker shows bundled themes before account themes and searches their names
+and descriptions. To add a bundled theme, edit `dashboard-theme-library.ts`
+beside `dashboard-themes.ts`. The contrast test checks both palettes for
+normal text, muted text, accent labels, and overview headings.
+Tint with theme is on by default. Turning it off keeps the sidebar and window
+frame neutral while the content keeps its theme. Keep theme definitions in `views/dashboard/composables/dashboard-themes.ts`
 and reusable styling in `styles/dashboard-theme.css`. Extend shared components
 with semantic styling hooks or dashboard theme CSS variables so every theme
 can use the same STX navigation, controls and page markup. Use fallbacks that

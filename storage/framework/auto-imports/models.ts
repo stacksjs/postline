@@ -51,6 +51,8 @@ export { default as CardComment } from '@stacksjs/defaults/app/Models/CardCommen
 export { default as Comment } from '@stacksjs/defaults/app/Models/Comment.ts'
 export { default as CommunicationSuppression } from '@stacksjs/defaults/app/Models/CommunicationSuppression.ts'
 export { default as ConsentEvent } from '@stacksjs/defaults/app/Models/ConsentEvent.ts'
+export { default as DashboardPreference } from '@stacksjs/defaults/app/Models/DashboardPreference.ts'
+export { default as DashboardSetupToken } from '@stacksjs/defaults/app/Models/DashboardSetupToken.ts'
 export { default as Deployment } from '@stacksjs/defaults/app/Models/Deployment.ts'
 export { default as EmailIdempotency } from '@stacksjs/defaults/app/Models/EmailIdempotency.ts'
 export { default as EmailList } from '@stacksjs/defaults/app/Models/EmailList.ts'

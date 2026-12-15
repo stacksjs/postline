@@ -266,6 +266,10 @@ import { eraseSubject, exportSubjectData, pruneRetainedData } from '@stacksjs/or
   request through; blocking refuses it with the rule's status. `dataDir` (default: the last rule
   file's directory, a CRS checkout's `rules/`) is where `.data` files resolve, and `allowedMethods`
   defaults to CRS's GET HEAD POST OPTIONS plus PUT, PATCH and DELETE, which CRS alone would refuse.
+  `maxHeaderCount`, `maxHeaderBytes`, and `maxRequestTargetBytes` set the in-process engine's
+  request limits. `refusal(info, request)` can return a custom response with the supplied status.
+  Its reasons are `rule` (with a rule ID when available), `body_too_large`, and `unavailable`.
+  Buddy reports these in-process settings when deploying to a proxy that cannot use them.
   At most `maxBodyBytes` of a body is read; blocking refuses a larger one with 413. In blocking mode a WAF that cannot
   start answers 503 instead of letting everything through; in detection mode it logs and passes. A
   request built in-process has no socket and is not inspected. With zig-utils/zig-waf#84 a two-rule set
@@ -286,8 +290,11 @@ PBKDF2-SHA-256 at 600,000 iterations (version 1). `decrypt()` retains legacy
 formats for upgrades, and after the current key it tries each previous one:
 `APP_PREVIOUS_KEYS` (comma-separated), then `config.app.previousKeys`
 (`getPreviousAppKeys()`). `needsReencryption(value)` says which values to
-encrypt again under the current key. Encrypted model attributes do not use
-previous keys (stacksjs/stacks#3614). Encryption/hashing/encoding are distinct APIs; use the exported
+encrypt again under the current key. Encrypted ORM attributes also try the
+previous keys. `buddy key:rotate` atomically updates the env file, and
+`buddy key:reencrypt` rewrites declared encrypted attributes, sealed TOTP
+secrets, and outgoing webhook secrets. It reports values it could not rewrite.
+Encryption/hashing/encoding are distinct APIs; use the exported
 webhook helpers from `core/security/src/webhook.ts` for signed callback
 validation rather than inventing a string comparison. To SEND signed webhooks,
 `signWebhook(secret | secrets[], body, { timestamp? })` returns the

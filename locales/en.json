@@ -2390,6 +2390,8 @@
         "queuePost": "Add to queue",
         "saveDraft": "Save draft",
         "livePreview": "Live preview",
+        "openPreviewInBrowser": "Open in browser",
+        "closePreview": "Close preview",
         "selectPreviewChannel": "Select a publishing channel to preview your post.",
         "characters": "Characters"
       },
@@ -2451,7 +2453,17 @@
         "saveDraft": "Save draft",
         "updateFailed": "Update failed",
         "queue": "Queue",
-        "publishFailed": "Publish failed"
+        "publishFailed": "Publish failed",
+        "previewLinkFailed": "Could not open the temporary preview link.",
+        "justNow": "Just now",
+        "minRead": "{minutes} min read",
+        "articlePreview": "Article",
+        "likeAction": "Like",
+        "commentAction": "Comment",
+        "repostAction": "Repost",
+        "sendAction": "Send",
+        "instagramMediaPlaceholder": "Photo or video will appear here",
+        "backToEditor": "Back to editor"
       }
     }
   }

@@ -461,7 +461,7 @@ async function cancelPurge() {
     </div>
 
     <div class="grid gap-2" :show="purgeRows().length" data-purge-results>
-      <div class="grid gap-1.5 p-3 text-ui border border-line rounded-xl" x-for="row in purgeRows()">
+      <div class="grid gap-1.5 p-3 text-ui border border-line rounded-xl" x-for="(row, rowIndex) in purgeRows()" :key="rowIndex">
         <div class="flex flex-wrap gap-2 items-center justify-between">
           <strong :text="row.heading"></strong>
           <Badge size="sm" variant="default" :show="row.transport === 'browser'">{{ channelsText.browserBadge }}</Badge>

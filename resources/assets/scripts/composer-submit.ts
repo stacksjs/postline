@@ -9,6 +9,7 @@ import type { ComposerVariants } from '../../functions/composer-variants'
 import { previewImageUrl } from '../../functions/composer-preview'
 import { composerKeyForSpec } from '../../functions/composer-targets'
 import type { POST_OPTION_FIELDS } from '../../../app/Support/Social/post-options'
+import { stripBlogFontSizeMarkers } from '../../../app/Support/Social/blog-markdown'
 import en from '../../../locales/composer-submit/en.json'
 import es from '../../../locales/composer-submit/es.json'
 import { readNetworkOptions, restoreNetworkOptions } from './composer-network-options'
@@ -96,11 +97,26 @@ export function composeSubmission(input: {
   const { preview } = lead
   const video = input.attachments[0]?.video ? input.attachments[0] : undefined
   const url = input.imageUrl.trim()
-  const thread = input.posts.length > 1 ? input.posts.map(post => post.text.trim()) : undefined
+  const includesBlog = input.networks.includes('blog')
+  const cleanSegment = (value: string) => includesBlog ? value.trim() : stripBlogFontSizeMarkers(value.trim())
+  const leadText = cleanSegment(lead.text)
+  const thread = input.posts.length > 1 ? input.posts.map(post => cleanSegment(post.text)) : undefined
+  const variants = thread
+    ? undefined
+    : (() => {
+        const next = { ...input.variants }
+        if (includesBlog && leadText.includes('{size:')) {
+          const stripped = stripBlogFontSizeMarkers(leadText)
+          for (const network of input.networks) {
+            if (network !== 'blog' && !next[network]) next[network] = stripped
+          }
+        }
+        return next
+      })()
   const mastodon = input.networks.includes('mastodon')
   const bluesky = input.networks.includes('bluesky')
   return {
-    text: lead.text.trim(),
+    text: leadText,
     providers: input.providers,
     title: input.title,
     thread,
@@ -116,7 +132,7 @@ export function composeSubmission(input: {
       instagram_first_comment: input.networks.includes('instagram') ? input.instagramFirstComment.trim() : '',
       ...(mastodon || bluesky ? readNetworkOptions(input.networkFields, { mastodon, bluesky }) : {}),
     },
-    variants: thread ? undefined : input.variants,
+    variants,
   }
 }
 
