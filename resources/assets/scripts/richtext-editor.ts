@@ -54,44 +54,23 @@ const swallowUnderlineExtension: WysiwygExtension = {
   },
 }
 
-function decorateToolbar(root: HTMLElement, toolbarEl: HTMLElement | null): void {
+function decorateToolbar(toolbarEl: HTMLElement | null): void {
   if (!toolbarEl) return
   toolbarEl.setAttribute('data-richtext-toolbar', '')
-  const locale = root.lang === 'es' ? 'es' : 'en'
-  const labels = toolbarLabels[locale]
-  const copy = editorCopy[locale]
 
   for (const [action, iconKey] of Object.entries(ACTION_TO_ICON_KEY)) {
     const btn = toolbarEl.querySelector<HTMLButtonElement>(`button[data-action="${action}"]`)
     if (!btn) continue
-    const label = labels[iconKey]
-    btn.setAttribute('aria-label', label)
-    btn.title = label
     // security-ignore: code/inner-html Static icon class from blogToolbarIcons map.
     btn.innerHTML = `<span class="block size-4 ${blogToolbarIcons[iconKey]}" data-icon="${iconKey}" aria-hidden="true"></span>`
   }
 
-  const sizeGroup = toolbarEl.querySelector<HTMLElement>('[data-fontsize-group]')
-  sizeGroup?.classList.add('inline-flex', 'items-center', 'gap-0.5', 'px-1')
-  const popover = toolbarEl.querySelector<HTMLElement>('.wysiwyg-popover')
-  popover?.classList.add('flex', 'items-center', 'gap-1.5', 'p-1.5', 'bg-panel', 'border', 'border-line', 'rounded-lg', 'absolute', 'left-0', 'top-full', 'mt-1.5', 'z-30')
-
-  const decBtn = toolbarEl.querySelector<HTMLButtonElement>('[data-fontsize-step="-1"]')
-  if (decBtn) {
-    decBtn.setAttribute('aria-label', copy.decreaseFontSize)
-    decBtn.title = copy.decreaseFontSize
-  }
-  const incBtn = toolbarEl.querySelector<HTMLButtonElement>('[data-fontsize-step="1"]')
-  if (incBtn) {
-    incBtn.setAttribute('aria-label', copy.increaseFontSize)
-    incBtn.title = copy.increaseFontSize
-  }
-  const sizeSelect = toolbarEl.querySelector<HTMLSelectElement>('[data-fontsize-select]')
-  if (sizeSelect) {
-    sizeSelect.classList.add('h-7', 'px-1.5', 'font-mono', 'text-xs', 'text-ink', 'bg-panel', 'border', 'border-line', 'rounded-md', 'cursor-pointer')
-    sizeSelect.setAttribute('aria-label', copy.fontSize)
-    sizeSelect.title = copy.fontSize
-  }
+  toolbarEl.querySelector<HTMLElement>('[data-fontsize-group]')
+    ?.classList.add('inline-flex', 'items-center', 'gap-0.5', 'px-1')
+  toolbarEl.querySelector<HTMLElement>('.wysiwyg-popover')
+    ?.classList.add('flex', 'items-center', 'gap-1.5', 'p-1.5', 'bg-panel', 'border', 'border-line', 'rounded-lg', 'absolute', 'left-0', 'top-full', 'mt-1.5', 'z-30')
+  toolbarEl.querySelector<HTMLSelectElement>('[data-fontsize-select]')
+    ?.classList.add('h-7', 'px-1.5', 'font-mono', 'text-xs', 'text-ink', 'bg-panel', 'border', 'border-line', 'rounded-md', 'cursor-pointer')
 }
 
 const boundComposers = new WeakSet<HTMLElement>()
@@ -107,7 +86,9 @@ export function setupRichText(root: HTMLElement): void {
   let unmount = () => {}
 
   function mount(field: HTMLTextAreaElement, host: HTMLElement): void {
-    const copy = editorCopy[root.lang === 'es' ? 'es' : 'en']
+    const locale = root.lang === 'es' ? 'es' : 'en'
+    const copy = editorCopy[locale]
+    const labels = toolbarLabels[locale]
     host.replaceChildren()
     host.classList.remove('hidden')
     field.classList.add('hidden')
@@ -128,12 +109,30 @@ export function setupRichText(root: HTMLElement): void {
       defaultFontSize: DEFAULT_BLOG_FONT_SIZE,
       markdownFontSizes: true,
       toolbar: ['bold', 'italic', 'fontSize', 'link', 'h2', 'h3', 'blockquote', 'bulletList', 'orderedList'],
+      labels: {
+        toolbar: host.dataset.toolbarLabel || copy.toolbar,
+        buttons: {
+          bold: labels.bold,
+          italic: labels.italic,
+          link: labels.anchor,
+          h2: labels.h2,
+          h3: labels.h3,
+          blockquote: labels.quote,
+          bulletList: labels.unorderedlist,
+          orderedList: labels.orderedlist,
+        },
+        fontSize: {
+          label: copy.fontSize,
+          decrease: copy.decreaseFontSize,
+          increase: copy.increaseFontSize,
+        },
+      },
       extensions: [swallowUnderlineExtension],
     })
 
     mounted.editor.surface.classList.add('relative', 'min-h-36', 'text-lg', 'leading-relaxed', 'outline-none')
     mounted.editor.surface.setAttribute('data-focus-outline', '')
-    decorateToolbar(root, mounted.editor.toolbarElement)
+    decorateToolbar(mounted.editor.toolbarElement)
 
     function updateFromModel(event: Event): void {
       const value: unknown = (event as CustomEvent).detail
