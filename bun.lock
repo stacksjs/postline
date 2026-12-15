@@ -19,7 +19,7 @@
         "better-dx": "^0.2.47",
         "craft-native": "0.0.594",
         "entities": "^6.0.1",
-        "pickier": "^0.2.5",
+        "pickier": "^0.2.7",
         "typescript": "^7.0.2",
       },
     },
@@ -36,7 +36,7 @@
     },
   },
   "overrides": {
-    "pickier": "^0.2.5",
+    "pickier": "^0.2.7",
   },
   "packages": {
     "@babel/helper-string-parser": ["@babel/helper-string-parser@8.1.5", "", {}, "sha512-Bum324sUteUXxK0d5sAEyeuXxevfBamn+SmZL6PCD9dn7qq7kjItMBIPl4Eh2lrg/Geuzncz/VSb4gAh5EmDVA=="],
@@ -471,7 +471,7 @@
 
     "oauth4webapi": ["oauth4webapi@3.8.9", "", {}, "sha512-gyn4jpaxyYFm1epl3mwqc1sFShLjT9eq/63JW+Nvk286Lz6FC72pVv/SyhJHxo+sQiHEcjIHs4TtFKX/+Md07A=="],
 
-    "pickier": ["pickier@0.2.5", "", { "dependencies": { "@stacksjs/clapp": "^0.2.17", "@stacksjs/clarity": "^0.3.24" }, "optionalDependencies": { "@stacksjs/ts-spell-check": "^0.1.1" }, "bin": { "pickier": "./dist/bin/cli.js" } }, "sha512-CALFIb51bdci0RSpxCRvJ1aGLOFApSX1koD1KduLG3FFFEWETG1Xoyaw3IBEFGm3T2o5+FcGng1m9Qfyti2R9A=="],
+    "pickier": ["pickier@0.2.7", "", { "dependencies": { "@stacksjs/clapp": "^0.2.17", "@stacksjs/clarity": "^0.3.24" }, "optionalDependencies": { "@stacksjs/ts-spell-check": "^0.1.1" }, "bin": { "pickier": "./dist/bin/cli.js" } }, "sha512-yoibaIObdW0ProTKwyjLxpU/eSlE/BEQTkN/uAtW+7WxTPaIpU9FH1XVQOLv5zvoHrzq6YSzB1UM2WbVpg0X3g=="],
 
     "require-from-string": ["require-from-string@2.0.2", "", {}, "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw=="],
 

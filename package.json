@@ -88,7 +88,7 @@
     "better-dx": "^0.2.47",
     "craft-native": "0.0.594",
     "entities": "^6.0.1",
-    "pickier": "^0.2.5",
+    "pickier": "^0.2.7",
     "typescript": "^7.0.2"
   },
   "workspaces": [
@@ -105,6 +105,6 @@
     "commit-msg": "bun x gitlint --edit .git/COMMIT_EDITMSG"
   },
   "overrides": {
-    "pickier": "^0.2.5"
+    "pickier": "^0.2.7"
   }
 }
