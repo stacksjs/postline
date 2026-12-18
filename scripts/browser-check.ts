@@ -802,6 +802,12 @@ async function checkDesktopUpdateControls(cdp: Cdp): Promise<void> {
     for (const request of report.failed) fail('settings', 'desktop controls', request)
     const about = "document.querySelector('[data-settings-item=about]')"
     await waitUntil('The About pane', () => evaluate<boolean>(cdp, `Boolean(${about}?.getClientRects().length)`), 5_000)
+    await waitUntil('Settings offers Back to Postline even inside the native desktop runtime', () => evaluate<boolean>(cdp, `(() => {
+      const back = document.querySelector('a[data-settings-return]')
+      return Boolean(back?.getClientRects().length)
+        && back.innerText.trim() === 'Back to Postline'
+        && Boolean(back.getAttribute('href')?.startsWith('/'))
+    })()`), 5_000)
     if (!await evaluate<boolean>(cdp, 'window.postlineUpdateTestActions.length === 0'))
       throw new Error('Settings checked for updates before opening About.')
     await evaluate(cdp, `${about}.focus()`)
@@ -1652,6 +1658,8 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
     return bar?.getClientRects().length > 0 && bar.getAttribute('aria-label') === 'Formatting'
       && buttons.map(button => button.getAttribute('aria-label')).join() === 'Bold,Italic,Link,Heading,Subheading,Quote,Bulleted list,Numbered list'
       && buttons.every(button => drawn(button.querySelector('[data-icon]')))
+      && Boolean(bar.querySelector('[data-fontfamily-select]')?.getClientRects().length)
+      && Boolean(bar.querySelector('[data-fontsize-select]')?.getClientRects().length)
       && bar.querySelector('.wysiwyg-popover')?.getClientRects().length === 0
       && parseFloat(getComputedStyle(document.querySelector('[data-composer-posts]')).maxHeight) > 288
   })()`), 5_000)
@@ -1757,7 +1765,143 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
       && parseFloat(getComputedStyle(span).fontSize) === 24
       && ${blogText}.value.includes('{size:24}**bold plain**{/size}')
   })()`), 5_000)
-  await evaluate(cdp, `${rich}.replaceChildren(); ${rich}.dispatchEvent(new Event('input', { bubbles: true })); ${format}.focus()`)
+  await evaluate(cdp, `(() => {
+    const family = document.querySelector('[data-richtext-toolbar] [data-fontfamily-select]')
+    if (!family) return
+    family.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    family.value = 'serif'
+    family.dispatchEvent(new Event('change', { bubbles: true }))
+  })()`)
+  await waitUntil('Choosing a font family updates the picker, computed font, and Markdown while preserving font size', () => evaluate<boolean>(cdp, `(() => {
+    const family = document.querySelector('[data-richtext-toolbar] [data-fontfamily-select]')
+    const span = ${rich}.children[1]?.querySelector('span[data-font-family="serif"]')
+    return family?.value === 'serif'
+      && Boolean(span)
+      && /charter|cambria|georgia|serif/i.test(getComputedStyle(span).fontFamily)
+      && ${blogText}.value.includes('{font:serif}')
+      && ${blogText}.value.includes('{size:24}')
+  })()`), 5_000)
+  const composeTitle = "document.querySelector('[data-compose-title]')"
+  await evaluate(cdp, `(() => {
+    ${composeTitle}.value = ''
+    ${composeTitle}.dispatchEvent(new Event('input', { bubbles: true }))
+    ${rich}.replaceChildren()
+    ${rich}.dispatchEvent(new Event('input', { bubbles: true }))
+    ${rich}.focus()
+    const dt = new DataTransfer()
+    dt.setData('text/html', '<article><h1>Editorial Launch Headline</h1><p style="margin:0">Lead paragraph with <strong>bold</strong>, <em>italic</em>, and <a href="https://stacksjs.com">Stacks</a>.</p><h2>Why it matters</h2><ul style="padding-left:20px"><li style="font-size:16px"><p>Google Docs bullet one</p></li><li><p>Google Docs bullet two</p></li></ul><blockquote><p>Quoted insight</p></blockquote></article>')
+    dt.setData('text/plain', 'Editorial Launch Headline\\n\\nLead paragraph with bold, italic, and Stacks.\\n\\nWhy it matters\\n\\n• Google Docs bullet one\\n• Google Docs bullet two\\n\\nQuoted insight')
+    ${rich}.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }))
+  })()`)
+  await waitUntil('Cmd+V formatted article paste extracts leading H1 to Post title and produces clean CSP-safe blocks', () => evaluate<boolean>(cdp, `(() => {
+    const toggle = document.querySelector('[data-richtext-toolbar] [data-paste-format-toggle]')
+    return ${composeTitle}.value === 'Editorial Launch Headline'
+      && ${rich}.children[0]?.tagName === 'P'
+      && Boolean(${rich}.querySelector(':scope > p > strong'))
+      && Boolean(${rich}.querySelector(':scope > p > em'))
+      && ${rich}.querySelector(':scope > p > a')?.getAttribute('href') === 'https://stacksjs.com'
+      && ${rich}.querySelector(':scope > h2')?.textContent === 'Why it matters'
+      && ${rich}.querySelectorAll(':scope > ul > li').length === 2
+      && !${rich}.querySelector('p p, li p, [style]')
+      && Boolean(${rich}.querySelector(':scope > blockquote > p'))
+      && ${blogText}.value.includes('## Why it matters')
+      && toggle && !toggle.hidden && toggle.textContent === 'Paste plain'
+  })()`), 5_000)
+  await evaluate(cdp, `document.querySelector('[data-richtext-toolbar] [data-paste-format-toggle]')?.click()`)
+  await waitUntil('Clicking Paste plain switches the pasted article to unformatted plain text and clears extracted title', () => evaluate<boolean>(cdp, `(() => {
+    const toggle = document.querySelector('[data-richtext-toolbar] [data-paste-format-toggle]')
+    return ${composeTitle}.value === ''
+      && !${rich}.querySelector('h1, h2, strong, em, ul, blockquote, a')
+      && ${blogText}.value.includes('Editorial Launch Headline')
+      && toggle && !toggle.hidden && toggle.textContent === 'Keep formatting'
+  })()`), 5_000)
+  await evaluate(cdp, `document.querySelector('[data-richtext-toolbar] [data-paste-format-toggle]')?.click()`)
+  await waitUntil('Clicking Keep formatting restores the formatted article and extracted title', () => evaluate<boolean>(cdp, `
+    ${composeTitle}.value === 'Editorial Launch Headline'
+      && ${rich}.querySelector(':scope > h2')?.textContent === 'Why it matters'
+      && document.querySelector('[data-richtext-toolbar] [data-paste-format-toggle]')?.textContent === 'Paste plain'
+  `), 5_000)
+  await evaluate(cdp, `(() => {
+    ${composeTitle}.value = ''
+    ${composeTitle}.dispatchEvent(new Event('input', { bubbles: true }))
+    ${rich}.replaceChildren()
+    ${rich}.dispatchEvent(new Event('input', { bubbles: true }))
+    ${rich}.focus()
+    const dt = new DataTransfer()
+    dt.setData('text/html', '<div style="font-family: Menlo, monospace"><div>## Markdown Section</div><div></div><div>Body with **strong copy**.</div></div>')
+    dt.setData('text/plain', '## Markdown Section\\n\\nBody with **strong copy**.\\n\\n- First item\\n- Second item')
+    ${rich}.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }))
+  })()`)
+  await waitUntil('Cmd+V Markdown paste renders headings, emphasis, and lists instead of raw Markdown syntax', () => evaluate<boolean>(cdp, `
+    ${rich}.querySelector(':scope > h2')?.textContent === 'Markdown Section'
+      && ${rich}.querySelector(':scope > p > strong')?.textContent === 'strong copy'
+      && ${rich}.querySelectorAll(':scope > ul > li').length === 2
+  `), 5_000)
+  await evaluate(cdp, `(() => {
+    ${rich}.replaceChildren()
+    ${rich}.dispatchEvent(new Event('input', { bubbles: true }))
+    ${rich}.focus()
+    ${rich}.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', code: 'KeyV', metaKey: true, shiftKey: true, bubbles: true, cancelable: true }))
+    const dt = new DataTransfer()
+    dt.setData('text/html', '<h2>Should Not Format</h2><p><strong>Plain only</strong></p>')
+    dt.setData('text/plain', '## Should Not Format\\n\\n**Plain only**')
+    ${rich}.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: dt }))
+  })()`)
+  await waitUntil('Cmd+Shift+V pastes raw unformatted plain text without HTML tags or Markdown conversion', () => evaluate<boolean>(cdp, `
+    !${rich}.querySelector('h2, strong')
+      && (${rich}.textContent || '').includes('## Should Not Format')
+      && (${rich}.textContent || '').includes('**Plain only**')
+  `), 5_000)
+  await evaluate(cdp, `(() => {
+    window.craft = {
+      clipboard: {
+        readText: async () => 'Plain craft paste',
+        readHTML: async () => '<strong>Formatted craft paste</strong>',
+      },
+    }
+    ${rich}.replaceChildren()
+    ${rich}.dispatchEvent(new Event('input', { bubbles: true }))
+    ${rich}.focus()
+    ${rich}.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', code: 'KeyV', metaKey: true, shiftKey: true, bubbles: true, cancelable: true }))
+  })()`)
+  await waitUntil('Cmd+Shift+V works via craft.clipboard in the Blog editor', () => evaluate<boolean>(cdp, `
+    !${rich}.querySelector('strong') && (${rich}.textContent || '').trim() === 'Plain craft paste'
+  `), 5_000)
+  await evaluate(cdp, `(() => {
+    ${composeTitle}.value = ''
+    ${composeTitle}.focus()
+    ${composeTitle}.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', code: 'KeyV', metaKey: true, shiftKey: true, bubbles: true, cancelable: true }))
+  })()`)
+  await waitUntil('Cmd+Shift+V works via craft.clipboard in standard text inputs', () => evaluate<boolean>(cdp, `
+    ${composeTitle}.value === 'Plain craft paste'
+  `), 5_000)
+  await evaluate(cdp, `delete window.craft; ${rich}.focus()`)
+  await pressKey(cdp, 's', 83, 4)
+  await waitUntil('Saving a Blog draft keeps the words on screen, shows inline Last saved without a toast popup, and reveals New post', () => evaluate<boolean>(cdp, `
+    Boolean(document.querySelector('[data-composer-saved]')?.getClientRects().length)
+      && (document.querySelector('[data-composer-saved]')?.textContent || '').includes('Last saved ')
+      && !(document.querySelector('#stx-toast-container')?.textContent || '').includes('Draft saved to the queue.')
+      && ${blogText}.value === 'Plain craft paste'
+      && ${composeTitle}.value === 'Plain craft paste'
+      && (${rich}.textContent || '').trim() === 'Plain craft paste'
+      && Boolean(document.querySelector('[data-composer-new-post]')?.getClientRects().length)
+  `), 5_000)
+  await pressKey(cdp, 's', 83, 4)
+  await waitUntil('Saving a Blog draft a second time updates the existing draft in place without duplicating or throwing', () => evaluate<boolean>(cdp, `(async () => {
+    const { data } = await (await fetch('/api/postline/queue')).json()
+    const matches = (data?.items || []).filter(item => item.body === 'Plain craft paste')
+    return matches.length === 1 && (${rich}.textContent || '').trim() === 'Plain craft paste'
+  })()`), 5_000)
+  await evaluate(cdp, `document.querySelector('[data-composer-new-post]')?.click()`)
+  await waitUntil('Clicking New post clears the title, hidden textarea, and visible rich-text surface together', () => evaluate<boolean>(cdp, `
+    ${blogText}.value === ''
+      && ${composeTitle}.value === ''
+      && (${rich}.textContent || '').trim() === ''
+      && ${rich}.classList.contains('is-empty')
+      && !document.querySelector('[data-composer-saved]')?.getClientRects().length
+      && !document.querySelector('[data-composer-new-post]')?.getClientRects().length
+  `), 5_000)
+  await evaluate(cdp, `${format}.focus()`)
   await waitUntil('The Blog editor is empty again', () => evaluate<boolean>(cdp, `${blogText}.value === '' && document.activeElement === ${format}`), 5_000)
   await pressKey(cdp, 'Enter', 13)
   await waitUntil('Keyboard selection of Thread opens two editors', () => evaluate<boolean>(cdp, `
@@ -1858,9 +2002,12 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
     ${alts}.length === 4 && document.querySelector('[data-image-warnings]').textContent.includes('up to 4 images')`), 5_000)
   await evaluate(cdp, `${editors}[1].focus()`)
   await pressKey(cdp, 's', 83, 4)
-  await waitUntil('Cmd+S saves the thread draft', () => evaluate<boolean>(cdp, `
-    document.querySelector('#stx-toast-container')?.textContent.includes('Draft saved to the queue.')
-      && [...${editors}].every(editor => editor.value === '')`), 5_000)
+  await waitUntil('Cmd+S saves the thread draft inline without wiping the editor or popping a toast', () => evaluate<boolean>(cdp, `
+    Boolean(document.querySelector('[data-composer-new-post]')?.getClientRects().length)
+      && Boolean(document.querySelector('[data-composer-saved]')?.getClientRects().length)
+      && (document.querySelector('[data-composer-saved]')?.textContent || '').includes('Last saved ')
+      && !(document.querySelector('#stx-toast-container')?.textContent || '').includes('Draft saved to the queue.')
+      && JSON.stringify([...${editors}].map(editor => editor.value)) === ${JSON.stringify(JSON.stringify(segments))}`), 5_000)
   const drafts = await evaluate<Array<{ id: number, status: string, body: string }>>(cdp, `(async () => {
     const { data } = await (await fetch('/api/postline/queue')).json()
     return data.items.filter(item => ${JSON.stringify(segments)}.includes(item.body))
@@ -2050,8 +2197,8 @@ async function checkComposerVideo(cdp: Cdp): Promise<void> {
     editor.focus()
   })()`)
   await pressKey(cdp, 's', 83, 4)
-  await waitUntil('Composer clears the video draft after saving', () => evaluate<boolean>(cdp,
-    `document.querySelector('[data-bluesky-text]')?.value === '' && !${video}?.getClientRects().length`), 5_000)
+  await waitUntil('Composer saves the video draft in place without clearing the attachment', () => evaluate<boolean>(cdp,
+    `Boolean(document.querySelector('[data-composer-new-post]')?.getClientRects().length) && document.querySelector('[data-bluesky-text]')?.value === ${JSON.stringify(text)} && Boolean(${video}?.getClientRects().length)`), 5_000)
   const id = await evaluate<number>(cdp, `(async () => {
     const { data } = await (await fetch('/api/postline/queue')).json()
     return data.items.find(item => item.body === ${JSON.stringify(text)} && item.hasVideo)?.id
@@ -3967,6 +4114,25 @@ async function checkPhoneNavigation(cdp: Cdp): Promise<void> {
         && getComputedStyle(queue).display === 'grid' && queue.getBoundingClientRect().height === 48
     })()`), 5_000)
 
+  await waitUntil('Phone Queue compacts automation drawers and keeps search on one row', () => evaluate<boolean>(cdp, `
+    (() => {
+      const toggle = document.querySelector('[data-queue-tools-toggle]')
+      const slots = document.querySelector('[data-posting-slots]')
+      const input = document.getElementById('queue-search')
+      const submit = input?.form?.querySelector('button[type="submit"]')
+      return Boolean(toggle?.getClientRects().length)
+        && toggle.getAttribute('aria-expanded') === 'false'
+        && !slots?.getClientRects().length
+        && Boolean(input && submit)
+        && Math.abs(input.getBoundingClientRect().top - submit.getBoundingClientRect().top) <= 4
+    })()`), 5_000)
+  await evaluate(cdp, "document.querySelector('[data-queue-tools-toggle]').click()")
+  await waitUntil('Tapping Automation on phone Queue expands its drawers', () => evaluate<boolean>(cdp, `
+    document.querySelector('[data-queue-tools-toggle]')?.getAttribute('aria-expanded') === 'true'
+      && Boolean(document.querySelector('[data-posting-slots]')?.getClientRects().length)
+  `), 5_000)
+  await evaluate(cdp, "document.querySelector('[data-queue-tools-toggle]').click()")
+
   const phoneNav = "document.querySelector('[data-postline-mobile-nav]')"
   const queueLink = `${phoneNav}.querySelector('a[href="/queue"]')`
   const inboxLink = `${phoneNav}.querySelector('a[href="/inbox"]')`
@@ -4097,7 +4263,14 @@ async function checkPhoneNavigation(cdp: Cdp): Promise<void> {
 
   const blog = "document.querySelector('[data-provider-toggle=blog]')"
   const scheduledBody = 'Keyboard scheduling fixture'
-  await waitUntil('The phone composer has a publishing channel', () => evaluate<boolean>(cdp, `Boolean(${blog})`), 5_000)
+  await waitUntil('The phone composer has a publishing channel and collapses unconnected chips', () => evaluate<boolean>(cdp, `
+    (() => {
+      const blogChip = ${blog}
+      const unconnected = [...document.querySelectorAll('[data-provider-toggle][data-connect="true"]')]
+      const more = document.querySelector('[data-connect="more"]')
+      return Boolean(blogChip?.getClientRects().length)
+        && (!unconnected.length || (unconnected.every(chip => !chip.getClientRects().length) && Boolean(more?.getClientRects().length)))
+    })()`), 5_000)
   await evaluate(cdp, `(() => {
     for (const chip of document.querySelectorAll('[data-provider-toggle][aria-pressed=true]'))
       if (chip !== ${blog}) chip.click()
@@ -4469,21 +4642,26 @@ async function checkQueueCalendar(cdp: Cdp): Promise<void> {
   await checkTodayLinkName('calendar')
 
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true })
-  await waitUntil('The weekly agenda on a phone', () => evaluate<boolean>(cdp, `(() => {
-    const agenda = document.querySelector('[aria-label="Weekly agenda"]')
-    return agenda?.getClientRects().length && agenda.querySelectorAll('[role=listitem]').length === 7
-      && document.documentElement.scrollWidth - innerWidth <= 1
-  })()`), 5_000)
-  await checkTodayLinkName('agenda')
-  const agendaToday = `document.querySelector('[aria-label="Weekly agenda"] time[datetime="${today}"] + a')`
-  await evaluate(cdp, `${agendaToday}.focus()`)
-  await pressKey(cdp, 'Enter', 13)
-  await waitUntil('The agenda link opens Composer for the named date', () => evaluate<boolean>(cdp, `
-    location.pathname === '/composer' && new URLSearchParams(location.search).get('schedule') === ${JSON.stringify(today)}
-  `), 5_000)
-  await waitUntil('Composer starts the selected date at nine in the workspace time zone', () => evaluate<boolean>(cdp, `
-    document.querySelector('[data-bluesky-publish-label]')?.textContent.includes('9:00 AM')
-  `), 5_000)
+  try {
+    await waitUntil('The weekly agenda on a phone', () => evaluate<boolean>(cdp, `(() => {
+      const agenda = document.querySelector('[aria-label="Weekly agenda"]')
+      return agenda?.getClientRects().length && agenda.querySelectorAll('[role=listitem]').length === 7
+        && document.documentElement.scrollWidth - innerWidth <= 1
+    })()`), 5_000)
+    await checkTodayLinkName('agenda')
+    const agendaToday = `document.querySelector('[aria-label="Weekly agenda"] time[datetime="${today}"] + a')`
+    await evaluate(cdp, `${agendaToday}.focus()`)
+    await pressKey(cdp, 'Enter', 13)
+    await waitUntil('The agenda link opens Composer for the named date', () => evaluate<boolean>(cdp, `
+      location.pathname === '/composer' && new URLSearchParams(location.search).get('schedule') === ${JSON.stringify(today)}
+    `), 5_000)
+    await waitUntil('Composer starts the selected date at nine in the workspace time zone', () => evaluate<boolean>(cdp, `
+      document.querySelector('[data-bluesky-publish-label]')?.textContent.includes('9:00 AM')
+    `), 5_000)
+  }
+  finally {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false })
+  }
 }
 
 async function checkQueueTargetStatuses(cdp: Cdp): Promise<void> {
@@ -6806,7 +6984,7 @@ async function checkSpanishSettings(cdp: Cdp): Promise<void> {
     document.title === 'Postline - Configuración'
       && ${tab('general')}?.getAttribute('aria-selected') === 'true'
       && ${settings}.querySelector('[data-settings-search-input]')?.placeholder === 'Buscar en la configuración'
-      && ${settings}.querySelector('[data-settings-back]')?.innerText.trim() === 'Volver a Postline'
+      && ${settings}.querySelector('[data-settings-return]')?.innerText.trim() === 'Volver a Postline'
       && ${general}?.innerText.includes('Zona horaria')
       && Boolean(${workspaceName}?.value)
   `), 5_000)
@@ -7390,7 +7568,7 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     for (const request of timeline.failed) fail('timeline', 'Spanish', request)
     await waitUntil('Spanish Bluesky Timeline shows the localized count and date', () => evaluate<boolean>(cdp, `
       document.title === 'Postline - Cronología'
-        && document.querySelector('[data-testid="timeline-page"][lang="es"] h1')?.textContent === 'Cronología de Bluesky'
+        && document.querySelector('[data-testid="timeline-page"][lang="es"] h1')?.textContent === 'Cronología'
         && document.querySelector('[aria-label="Cronología de Bluesky"]')?.innerText.includes('1 publicación')
         && document.querySelector('[data-timeline-copy]')?.innerText === 'Mi primera publicación.'
         && document.querySelector('[aria-label="Abrir publicación en Bluesky"]')?.title === 'Abrir en Bluesky'
@@ -7407,16 +7585,23 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     `), 5_000)
     const blogRow = "document.querySelector('[aria-label=\"Publicaciones del blog\"] [data-blog-row]')"
     const editBlog = `${blogRow}.querySelector('[data-blog-edit]')`
-    const blogTitle = `${blogRow}.querySelector('[data-blog-edit-title]')`
-    const cancelBlog = `[...${blogRow}.querySelectorAll('button')].find(button => button.textContent.trim() === 'Cancelar')`
+    const composerTitle = "document.querySelector('[data-compose-title]')"
+    const cancelBlog = "document.querySelector('[data-edit-banner] a')"
+    const saveBlog = "document.querySelector('[data-bluesky-publish]')"
     await evaluate(cdp, `${editBlog}.focus()`)
     await pressKey(cdp, 'Enter', 13)
-    await waitUntil('Opening the Blog editor focuses the title', () => evaluate<boolean>(cdp, `document.activeElement === ${blogTitle}`), 5_000)
-    await evaluate(cdp, `${cancelBlog}.focus()`)
-    await pressKey(cdp, 'Enter', 13)
-    await waitUntil('Cancelling the Blog edit returns focus to Edit', () => evaluate<boolean>(cdp, `document.activeElement === ${editBlog}`), 5_000)
-    await pressKey(cdp, 'Enter', 13)
-    await waitUntil('Reopening the Blog editor focuses the title', () => evaluate<boolean>(cdp, `document.activeElement === ${blogTitle}`), 5_000)
+    await waitUntil('Opening the Blog editor opens the full Composer and focuses the title', () => evaluate<boolean>(cdp, `
+      location.pathname === '/composer' && new URLSearchParams(location.search).has('blog')
+        && document.activeElement === ${composerTitle} && Boolean(document.querySelector('.wysiwyg-surface'))
+    `), 5_000)
+    await evaluate(cdp, `${cancelBlog}.click()`)
+    await waitUntil('Cancelling a Blog edit returns to Blog management', () => evaluate<boolean>(cdp, `
+      location.pathname === '/writing' && Boolean(${editBlog})
+    `), 5_000)
+    await evaluate(cdp, `${editBlog}.click()`)
+    await waitUntil('Reopening the Blog editor in Composer focuses the title', () => evaluate<boolean>(cdp, `
+      location.pathname === '/composer' && document.activeElement === ${composerTitle}
+    `), 5_000)
     await evaluate(cdp, `(() => {
       const beforeSave = window.fetch.bind(window)
       window.fetch = (input, options) => {
@@ -7427,25 +7612,24 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
         return new Promise(resolve => { window.finishBlogSave = () => resolve(response) })
       }
     })()`)
-    const saveBlog = `${blogRow}.querySelector('button[type=submit]')`
-    await evaluate(cdp, `${blogTitle}.select()`)
+    await evaluate(cdp, `${composerTitle}.select()`)
     await pressKey(cdp, 'Backspace', 8)
-    await pressKey(cdp, 'Enter', 13)
-    await waitUntil('Saving the Blog form announces progress and protects the draft', () => evaluate<boolean>(cdp, `
+    await evaluate(cdp, `${saveBlog}.click()`)
+    await waitUntil('Saving the Blog edit announces progress while submitting', () => evaluate<boolean>(cdp, `
       Boolean(window.finishBlogSave) && ${saveBlog}.disabled && ${saveBlog}.getAttribute('aria-busy') === 'true'
-        && ${saveBlog}.innerText.trim() === 'Guardando…' && ${blogTitle}.readOnly
+        && ${saveBlog}.innerText.trim() === 'Guardando…'
     `), 5_000)
     await evaluate(cdp, 'window.finishBlogSave()')
-    await waitUntil('Saving an empty Blog title gives a Spanish error without closing the edit form', () => evaluate<boolean>(cdp, `
+    await waitUntil('Saving an empty Blog title gives a Spanish error without leaving Composer', () => evaluate<boolean>(cdp, `
       document.querySelector('#stx-toast-container')?.textContent.includes('La publicación del blog necesita un título.')
-        && ${blogTitle}.getClientRects().length > 0 && ${blogTitle}.value === '' && !${blogTitle}.readOnly
-        && document.activeElement === ${blogTitle}
+        && location.pathname === '/composer' && ${composerTitle}.value === ''
         && !${saveBlog}.disabled && ${saveBlog}.getAttribute('aria-busy') === 'false'
     `), 5_000)
+    await evaluate(cdp, `${composerTitle}.focus()`)
     await cdp.send('Input.insertText', { text: 'Título revisado' })
-    await pressKey(cdp, 'Enter', 13)
-    await waitUntil('Saving a Blog edit updates the title and restores focus to Edit', () => evaluate<boolean>(cdp, `
-      ${blogRow}.querySelector('h3')?.textContent === 'Título revisado' && document.activeElement === ${editBlog}
+    await evaluate(cdp, `${saveBlog}.click()`)
+    await waitUntil('Saving a Blog edit updates the title and returns to Blog management', () => evaluate<boolean>(cdp, `
+      location.pathname === '/writing' && ${blogRow}?.querySelector('h3')?.textContent === 'Título revisado'
     `), 5_000)
     const importPanel = "document.querySelector('[aria-labelledby=import-heading]')"
     const importInput = `${importPanel}.querySelector('input[type=file]')`

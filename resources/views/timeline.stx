@@ -48,7 +48,7 @@ export const errorStateText = workspaceErrorStateText
                 <button type="button" data-timeline-unread class="px-2.5 py-1 font-semibold text-xs border rounded-full transition-colors" :aria-pressed="unreadOnly() ? 'true' : 'false'" :class="unreadOnly() ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="toggleUnread">{{ timelineText.unreadOnly }}</button>
                 <button type="button" class="px-2.5 py-1 font-semibold text-info text-xs bg-info-soft border border-info-line rounded-full" x-show="activeBlogUuid() || activeTopic()" @click="clearFilters">{{ timelineText.clearFilter }}</button>
               </div>
-              <input type="search" class="px-3 h-8 w-full sm:w-44 text-ink text-xs bg-field border border-line outline-none rounded-lg focus:ring-2 focus:ring-info" placeholder="{{ timelineText.searchPlaceholder }}" aria-label="{{ timelineText.searchPlaceholder }}" x-model="searchQuery" @input="applyFilters" />
+              <input type="search" class="px-3 h-8 w-full sm:w-44 text-ink text-xs bg-bg border border-field-line outline-none rounded-lg focus:ring-2 focus:ring-info" placeholder="{{ timelineText.searchPlaceholder }}" aria-label="{{ timelineText.searchPlaceholder }}" x-model="searchQuery" @input="applyFilters" />
             </div>
 
             <div class="flex flex-wrap gap-1.5 items-center" x-show="topics().length > 0">
@@ -64,7 +64,7 @@ export const errorStateText = workspaceErrorStateText
               <EmptyState :show="showEmpty() && !busy()" variant="bare" title="{{ timelineText.emptyFeed }}" description="{{ timelineText.emptyDescription }}">
                 <Button variant="secondary" size="sm" @click="refresh()">{{ timelineText.refresh }}</Button>
               </EmptyState>
-              <EmptyState :show="notConnected() && !busy() && !feedError()" variant="bare" title="{{ timelineText.connectBluesky }}">
+              <EmptyState :show="notConnected() && !busy() && !feedError()" variant="bare" title="{{ timelineText.connectBluesky }}" description="{{ timelineText.followedBlogsDescription }}">
                 <a class="text-info text-ui underline" href="/settings?pane=channels" data-stx-link data-no-router>{{ timelineText.openChannels }}</a>
               </EmptyState>
             </WorkspaceDeferredContent>
@@ -151,7 +151,7 @@ export const errorStateText = workspaceErrorStateText
                         <span class="h-3.5 w-3.5 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span>
                       </a>
                       <a class="inline-flex gap-1 items-center font-semibold text-ink text-xs hover:underline" :href="item.shareHref" data-stx-link>
-                        <span class="h-3.5 w-3.5 i-hugeicons-pencil-edit-02" aria-hidden="true"></span>
+                        <span class="h-3.5 w-3.5 i-hugeicons-edit-02" aria-hidden="true"></span>
                         <span>{{ timelineText.shareToComposer }}</span>
                       </a>
                     </div>
@@ -200,11 +200,11 @@ export const errorStateText = workspaceErrorStateText
           </div>
 
           <form class="grid gap-2 p-3.5 border-b border-line" @submit="submitFollowBlog" data-timeline-follow-form>
-            <input type="url" required class="px-3 h-9 w-full text-ink text-xs bg-field border border-line outline-none rounded-xl focus:ring-2 focus:ring-info" placeholder="{{ timelineText.followBlogPlaceholder }}" aria-label="{{ timelineText.followBlogLabel }}" x-model="followUrl" data-timeline-follow-input />
+            <input type="url" required class="px-3 h-9 w-full text-ink text-xs bg-bg border border-field-line outline-none rounded-xl focus:ring-2 focus:ring-info" placeholder="{{ timelineText.followBlogPlaceholder }}" aria-label="{{ timelineText.followBlogLabel }}" x-model="followUrl" data-timeline-follow-input />
             <Button type="submit" size="sm" :loading="followingBusy()" :disabled="followingBusy()" data-timeline-follow-submit>
               <span :text="followingBusy() ? copy.followingBlog : copy.followBlogAction">{{ timelineText.followBlogAction }}</span>
             </Button>
-            <p class="m-0 text-danger-fg text-xs" role="alert" x-show="followError()" :text="followError()"></p>
+            <p class="m-0 text-danger text-xs" role="alert" x-show="followError()" :text="followError()"></p>
           </form>
 
           <div class="grid divide-line divide-y" x-show="blogs().length > 0">
@@ -216,9 +216,9 @@ export const errorStateText = workspaceErrorStateText
               <div class="flex flex-wrap gap-1.5 items-center text-xs">
                 <button type="button" class="px-2 py-0.5 border rounded-full transition-colors" :class="blog.priority === 'favorite' ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="cyclePriority(blog)" :text="priorityLabel(blog.priority)"></button>
                 <button type="button" class="text-muted hover:text-ink" @click="syncSingleBlog(blog)">{{ timelineText.syncBlog }}</button>
-                <button type="button" class="text-muted hover:text-danger-fg" @click="unfollowBlog(blog)">{{ timelineText.unfollowBlog }}</button>
+                <button type="button" class="text-muted hover:text-danger" @click="unfollowBlog(blog)">{{ timelineText.unfollowBlog }}</button>
               </div>
-              <p class="m-0 text-danger-fg text-xs" x-show="blog.lastError">{{ blog.lastError }}</p>
+              <p class="m-0 text-danger text-xs" x-show="blog.lastError">{{ blog.lastError }}</p>
             </div>
           </div>
 
@@ -232,7 +232,7 @@ export const errorStateText = workspaceErrorStateText
                   <strong class="font-semibold text-ink text-xs truncate">{{ rec.name }}</strong>
                   <span class="line-clamp-2 text-muted text-xs">{{ rec.description }}</span>
                 </div>
-                <Button variant="secondary" size="sm" :disabled="followingBusy()" @click="followStarter(rec.url)">{{ timelineText.followBlogAction }}</Button>
+                <Button variant="secondary" size="sm" className="shrink-0 whitespace-nowrap" :disabled="followingBusy()" @click="followStarter(rec.url)">{{ timelineText.followBlogAction }}</Button>
               </div>
             </div>
           </div>
@@ -252,7 +252,7 @@ export const errorStateText = workspaceErrorStateText
                 </button>
               </div>
               <form class="flex gap-1.5" @submit="addPreferredTopic">
-                <input type="text" class="flex-1 px-2.5 h-8 min-w-0 text-ink text-xs bg-field border border-line outline-none rounded-lg focus:ring-2 focus:ring-info" placeholder="{{ timelineText.addTopicPlaceholder }}" aria-label="{{ timelineText.preferredTopics }}" x-model="newPreferredTopic" />
+                <input type="text" class="flex-1 px-2.5 h-8 min-w-0 text-ink text-xs bg-bg border border-field-line outline-none rounded-lg focus:ring-2 focus:ring-info" placeholder="{{ timelineText.addTopicPlaceholder }}" aria-label="{{ timelineText.preferredTopics }}" x-model="newPreferredTopic" />
                 <Button type="submit" variant="secondary" size="sm">{{ timelineText.addTopicAction }}</Button>
               </form>
             </div>
@@ -265,7 +265,7 @@ export const errorStateText = workspaceErrorStateText
                 </button>
               </div>
               <form class="flex gap-1.5" @submit="addMutedTopic">
-                <input type="text" class="flex-1 px-2.5 h-8 min-w-0 text-ink text-xs bg-field border border-line outline-none rounded-lg focus:ring-2 focus:ring-info" placeholder="{{ timelineText.addMutedPlaceholder }}" aria-label="{{ timelineText.mutedTopics }}" x-model="newMutedTopic" />
+                <input type="text" class="flex-1 px-2.5 h-8 min-w-0 text-ink text-xs bg-bg border border-field-line outline-none rounded-lg focus:ring-2 focus:ring-info" placeholder="{{ timelineText.addMutedPlaceholder }}" aria-label="{{ timelineText.mutedTopics }}" x-model="newMutedTopic" />
                 <Button type="submit" variant="secondary" size="sm">{{ timelineText.addTopicAction }}</Button>
               </form>
             </div>

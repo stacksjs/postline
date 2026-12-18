@@ -14,7 +14,7 @@ const networks: Record<string, NetworkAppearance> = {
   threads: { label: 'Threads', icon: 'i-simple-icons-threads' },
   facebook: { label: 'Facebook' },
   tiktok: { label: 'TikTok' },
-  blog: { label: 'Blog', icon: 'i-hugeicons-quill-write-02', initial: 'W' },
+  blog: { label: 'Blog', icon: 'i-f7-doc-text', initial: 'B' },
 }
 
 function appearance(provider: string): NetworkAppearance | undefined {

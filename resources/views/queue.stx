@@ -1,14 +1,14 @@
 @extends('layouts/app')
 
 <script server cache>
-import { workspaceErrorStateText, workspaceLocale, workspaceQueuePanelsText, workspaceQueueText, workspaceText } from '../../app/Support/Localization/workspace'
+import { workspaceErrorStateText, workspaceLocale, workspacePlural, workspaceQueuePanelsText, workspaceQueueText, workspaceText } from '../../app/Support/Localization/workspace'
 
 export const queueLocale = workspaceLocale
 export const queueText = workspaceQueueText
 export const queuePanels = workspaceQueuePanelsText
 export const queueDescription = workspaceText('workspace.pages.queue.description')
 export const queueActivity = workspaceText('workspace.navigation.activity')
-export const queueAlertSize = workspaceText('workspace.queue.alertCount', { count: 999999 })
+export const queueAlertSize = workspacePlural('workspace.queue.alertCount', 99)
 export const queueActionClass = 'gap-1.5 px-3 py-1.5 text-sm'
 export const queueRowActionClass = 'gap-1 px-2.5 py-1.5 text-xs'
 export const queueClient = { locale: workspaceLocale, messages: workspaceQueueText, activity: queueActivity }
@@ -53,29 +53,39 @@ export const errorStateText = workspaceErrorStateText
       </a>
     </div>
 
-    <details class="min-w-0 bg-panel border border-line rounded-xl" @toggle="postingSlotsOpen.set($event.currentTarget.open)" data-posting-slots>
-      <summary class="px-3 py-2 font-semibold text-ink text-ui cursor-pointer">{{ queuePanels.slots.title }}</summary>
-      <WorkspaceDeferredContent name="queue-posting-slots" :active="postingSlotsOpen()">
-        <PostingSlotsPanel :expanded="postingSlotsOpen()" />
-      </WorkspaceDeferredContent>
-    </details>
-    <details class="min-w-0 bg-panel border border-line rounded-xl" @toggle="draftFeedsOpen.set($event.currentTarget.open)" data-draft-feeds>
-      <summary class="px-3 py-2 font-semibold text-ink text-ui cursor-pointer">{{ queuePanels.feeds.title }}</summary>
-      <WorkspaceDeferredContent name="queue-draft-feeds" :active="draftFeedsOpen()">
-        <DraftFeedsPanel :expanded="draftFeedsOpen()" @drafts-created="refresh()" />
-      </WorkspaceDeferredContent>
-    </details>
-    <details class="min-w-0 bg-panel border border-line rounded-xl" :open="recurringPostsOpen()" @toggle="toggleRecurringPosts" data-recurring-posts>
-      <summary class="px-3 py-2 font-semibold text-ink text-ui cursor-pointer">{{ queuePanels.repeats.title }}</summary>
-      <WorkspaceDeferredContent name="queue-recurring-posts" :active="recurringPostsOpen()">
-        <RecurringPostsPanel :expanded="recurringPostsOpen()" :source="repeatSelection()" :timeZone="zone()" @closed="repeatSelection.set(null)" />
-      </WorkspaceDeferredContent>
-    </details>
+    <div class="bg-panel border border-line rounded-xl" data-queue-tools>
+      <button type="button" class="flex sm:hidden gap-2 items-center justify-between px-3 py-2 w-full text-left font-semibold text-ink text-ui cursor-pointer ws-fold-btn" :aria-expanded="toolsOpen() ? 'true' : 'false'" aria-controls="queue-tools-list" data-queue-tools-toggle @click="toolsOpen.set(!toolsOpen())">
+        <span class="flex gap-2 items-center min-w-0">
+          <span class="shrink-0">{{ queuePanels.tools }}</span>
+          <span class="font-normal text-muted text-xs truncate">{{ queuePanels.slots.title }} · {{ queuePanels.feeds.title }} · {{ queuePanels.repeats.title }}</span>
+        </span>
+      </button>
+      <div id="queue-tools-list" class="hidden sm:block divide-line divide-y" :class="{ 'hidden': !toolsOpen() }">
+        <details class="min-w-0 ws-fold" @toggle="postingSlotsOpen.set($event.currentTarget.open)" data-posting-slots>
+          <summary class="px-3 py-2 font-semibold text-ink text-ui cursor-pointer">{{ queuePanels.slots.title }}</summary>
+          <WorkspaceDeferredContent name="queue-posting-slots" :active="postingSlotsOpen()">
+            <PostingSlotsPanel :expanded="postingSlotsOpen()" />
+          </WorkspaceDeferredContent>
+        </details>
+        <details class="min-w-0 ws-fold" @toggle="draftFeedsOpen.set($event.currentTarget.open)" data-draft-feeds>
+          <summary class="px-3 py-2 font-semibold text-ink text-ui cursor-pointer">{{ queuePanels.feeds.title }}</summary>
+          <WorkspaceDeferredContent name="queue-draft-feeds" :active="draftFeedsOpen()">
+            <DraftFeedsPanel :expanded="draftFeedsOpen()" @drafts-created="refresh()" />
+          </WorkspaceDeferredContent>
+        </details>
+        <details class="min-w-0 ws-fold" :open="recurringPostsOpen()" @toggle="toggleRecurringPosts" data-recurring-posts>
+          <summary class="px-3 py-2 font-semibold text-ink text-ui cursor-pointer">{{ queuePanels.repeats.title }}</summary>
+          <WorkspaceDeferredContent name="queue-recurring-posts" :active="recurringPostsOpen()">
+            <RecurringPostsPanel :expanded="recurringPostsOpen()" :source="repeatSelection()" :timeZone="zone()" @closed="repeatSelection.set(null)" />
+          </WorkspaceDeferredContent>
+        </details>
+      </div>
+    </div>
 
     <form class="flex flex-wrap gap-2 items-center" role="search" aria-label="{{ queueText.posts }}" @submit.prevent="searchPosts">
       <label class="sr-only" for="queue-search">{{ queueText.searchField }}</label>
-      <input class="px-3 h-9 w-full sm:max-w-xs text-ink text-ui bg-panel border border-field-line rounded-lg" id="queue-search" ref="searchField" type="search" placeholder="{{ queueText.searchPlaceholder }}" maxlength="200" x-model="searchText">
-      <button type="submit" class="min-h-9 workspace-toolbar-primary ws-btn-sm">{{ queueText.search }}</button>
+      <input class="flex-1 px-3 h-9 min-w-0 sm:max-w-xs text-ink text-ui bg-panel border border-field-line rounded-lg" id="queue-search" ref="searchField" type="search" placeholder="{{ queueText.searchPlaceholder }}" maxlength="200" x-model="searchText">
+      <button type="submit" class="min-h-9 workspace-toolbar-secondary ws-btn-sm">{{ queueText.search }}</button>
       <button type="button" class="min-h-9 workspace-toolbar-ghost ws-btn-sm" x-cloak x-show="activeSearch()" @click="clearSearch">{{ queueText.clearSearch }}</button>
     </form>
 
@@ -152,7 +162,7 @@ export const errorStateText = workspaceErrorStateText
                       <span class="text-muted text-xs" x-show="row.meta" :text="row.meta"></span>
                     </div>
                   </div>
-                  <Badge size="sm" className="whitespace-nowrap" :variant="postStatusVariant(row.statusLabel)">{{ row.statusName }}</Badge>
+                  <span x-show="activeSearch() || tab() !== 'drafts' || row.statusLabel !== 'draft'"><Badge size="sm" className="whitespace-nowrap" :variant="postStatusVariant(row.statusLabel)">{{ row.statusName }}</Badge></span>
                 </header>
                 <p class="m-0 leading-normal text-body text-ui">{{ row.body }}</p>
                 <p class="m-0 text-danger text-xs" x-show="row.failure" :text="row.failure"></p>
@@ -382,6 +392,7 @@ export const errorStateText = workspaceErrorStateText
     }
 
     const ACTIONABLE = new Set(['draft', 'scheduled', 'failed'])
+    const toolsOpen = state(false)
     const recurringPostsOpen = state(false)
     const repeatSelection = state<{ id: number, title?: string | null, hasImages: boolean } | null>(null)
 
@@ -398,6 +409,7 @@ export const errorStateText = workspaceErrorStateText
         menu.querySelector('summary')?.focus()
       }
       repeatSelection.set({ id: row.id, title: row.title, hasImages: row.hasImages })
+      toolsOpen.set(true)
       recurringPostsOpen.set(true)
     }
 

@@ -25,7 +25,7 @@ const allowsFirstRun = !isMarketingSite()
   @meta('robots', 'noindex, nofollow')
   {{-- The theme is stamped before paint by `app.colorMode` in config/ui.ts,
       as on every layout. --}}
-  <main class="grid place-items-center px-4 min-h-screen bg-bg" data-testid="login-page" lang="{{ loginLocale }}">
+  <main class="grid place-items-center px-4 min-h-[100dvh] bg-bg" data-testid="login-page" lang="{{ loginLocale }}">
     <section class="grid gap-5 p-6 max-w-sm w-full bg-panel border border-line rounded-2xl shadow-sm">
       <header class="grid gap-2 justify-items-center text-center">
         {{-- The same mark as the favicon and the sidebar (`.brand-mark`). --}}
@@ -53,8 +53,8 @@ const allowsFirstRun = !isMarketingSite()
         <Button size="md" type="submit" fullWidth="true" :disabled="busy()" :loading="pending() === 'password' || pending() === 'code'" :label="submitLabel()">{{ loginText.submit }}</Button>
       </form>
 
-      <Button variant="secondary" size="md" fullWidth="true" :show="passkeysOffered()" :disabled="busy()" :loading="pending() === 'passkey'" leftIcon="<span class='i-hugeicons-key-01' aria-hidden='true'></span>" @click="signInWithPasskey">{{ loginText.passkey }}</Button>
-      <Button variant="ghost" size="sm" :show="Boolean(challenge())" :disabled="busy()" @click="cancelChallenge">{{ loginText.otherAccount }}</Button>
+      <Button type="button" variant="secondary" size="md" fullWidth="true" :show="passkeysOffered()" :disabled="busy()" :loading="pending() === 'passkey'" leftIcon="<span class='i-hugeicons-key-01' aria-hidden='true'></span>" @click="signInWithPasskey">{{ loginText.passkey }}</Button>
+      <Button type="button" variant="ghost" size="sm" :show="Boolean(challenge())" :disabled="busy()" @click="cancelChallenge">{{ loginText.otherAccount }}</Button>
       @if(allowsFirstRun)
         <a :if="setupAvailable() && !challenge()" class="justify-self-center text-info text-sm underline" href="/setup" data-no-router>{{ loginText.setup }}</a>
       @endif

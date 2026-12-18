@@ -47,21 +47,21 @@ export const errorStateText = workspaceErrorStateText
       <Card padding="sm" className="shadow-sm">
         <div class="grid gap-2">
           <span class="text-muted text-xs">{{ analyticsText.engagement }}</span>
-          <strong class="text-2xl" :text="interactions() ?? copy.unavailable" data-analytics-engagement></strong>
+          <strong :class="interactions() === null ? 'font-medium text-base text-muted' : 'text-2xl'" :text="interactions() ?? copy.unavailable" data-analytics-engagement></strong>
           <span class="text-muted text-xs" :text="engagementDescription()" data-analytics-engagement-trend></span>
         </div>
       </Card>
       <Card padding="sm" className="shadow-sm">
         <div class="grid gap-2">
           <span class="text-muted text-xs">{{ analyticsText.bestNetwork }}</span>
-          <strong class="text-2xl" :text="bestNetwork()?.label ?? copy.noRecommendation"></strong>
+          <strong :class="bestNetwork() ? 'text-2xl' : 'font-medium text-base text-muted'" :text="bestNetwork()?.label ?? copy.noRecommendation"></strong>
           <span class="text-muted text-xs" :text="bestNetwork()?.sample ?? words.t('needsNetworks', { count: data()?.stats.minSample })"></span>
         </div>
       </Card>
       <Card padding="sm" className="shadow-sm">
         <div class="grid gap-2">
           <span class="text-muted text-xs">{{ analyticsText.bestWindow }}</span>
-          <strong class="text-2xl" :text="bestWindow()?.label ?? copy.noRecommendation"></strong>
+          <strong :class="bestWindow() ? 'text-2xl' : 'font-medium text-base text-muted'" :text="bestWindow()?.label ?? copy.noRecommendation"></strong>
           <span class="text-muted text-xs" :text="bestWindow()?.sample ?? words.t('needsHours', { count: data()?.stats.minSample })"></span>
         </div>
       </Card>
@@ -79,7 +79,7 @@ export const errorStateText = workspaceErrorStateText
           <div class="relative mx-3.5 my-3.5 h-56 sm:h-64" :show="enoughDays() && !chartUnavailable()">
             <canvas class="block h-full w-full" data-analytics-chart data-view-code="/assets/scripts/view-code.ts" role="img" aria-label="{{ analyticsText.chartName }}"></canvas>
           </div>
-          <details class="p-3.5 text-ui border-line border-t">
+          <details class="p-3.5 text-ui border-line border-t ws-fold">
             <summary class="font-medium text-info cursor-pointer">{{ analyticsText.dailyTotals }}</summary>
             <table class="mt-2 w-full text-left">
               <thead><tr><th scope="col">{{ analyticsText.dateUtc }}</th><th scope="col">{{ analyticsText.postsPublished }}</th></tr></thead>

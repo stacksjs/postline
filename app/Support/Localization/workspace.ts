@@ -29,17 +29,17 @@ export const workspaceCommandsText = workspaceI18n.tm('workspace.commands')
 export const unreadText = workspaceI18n.tm('workspace.unread')
 
 export const workspaceNavigation = [
-  { href: '/composer', view: 'composer', shortcut: '1', icon: 'i-hugeicons-edit-02', primary: true, mobile: true },
-  { href: '/queue', view: 'queue', shortcut: '2', icon: 'i-hugeicons-calendar-03', primary: true, mobile: true },
-  { href: '/timeline', view: 'timeline', shortcut: '3', icon: 'i-hugeicons-news', primary: true },
-  { href: '/analytics', view: 'analytics', shortcut: '4', icon: 'i-hugeicons-chart-line-data-01', primary: true },
-  { href: '/campaigns', view: 'campaigns', shortcut: '5', icon: 'i-hugeicons-flowchart-01', primary: true },
-  { href: '/listening', view: 'listening', shortcut: '6', icon: 'i-hugeicons-radar-02', primary: true },
-  { href: '/inbox', view: 'inbox', shortcut: '7', icon: 'i-hugeicons-message-01', primary: true, mobile: true },
-  { href: '/writing', view: 'writing', shortcut: '8', icon: 'i-hugeicons-quill-write-02', primary: true },
-  { href: '/activity', view: 'activity', shortcut: '9', icon: 'i-hugeicons-activity-01' },
-  { href: CHANNELS_PATH, view: 'channels', icon: 'i-hugeicons-share-08' },
-  { href: '/settings', view: 'settings', shortcut: ',', icon: 'i-hugeicons-settings-02' },
+  { href: '/composer', view: 'composer', shortcut: '1', icon: 'i-f7-square-pencil', primary: true, mobile: true },
+  { href: '/queue', view: 'queue', shortcut: '2', icon: 'i-f7-calendar', primary: true, mobile: true },
+  { href: '/timeline', view: 'timeline', shortcut: '3', icon: 'i-f7-square-list', primary: true },
+  { href: '/analytics', view: 'analytics', shortcut: '4', icon: 'i-f7-chart-bar-square', primary: true },
+  { href: '/campaigns', view: 'campaigns', shortcut: '5', icon: 'i-f7-flowchart', primary: true },
+  { href: '/listening', view: 'listening', shortcut: '6', icon: 'i-f7-dot-radiowaves-left-right', primary: true },
+  { href: '/inbox', view: 'inbox', shortcut: '7', icon: 'i-f7-bubble-left-bubble-right', primary: true, mobile: true },
+  { href: '/writing', view: 'writing', shortcut: '8', icon: 'i-f7-doc-text', primary: true },
+  { href: '/activity', view: 'activity', shortcut: '9', icon: 'i-f7-waveform-path-ecg' },
+  { href: CHANNELS_PATH, view: 'channels', icon: 'i-f7-paperplane' },
+  { href: '/settings', view: 'settings', shortcut: ',', icon: 'i-f7-gear-alt' },
 ].map(({ view, ...link }) => ({
   ...link,
   label: workspaceText(`workspace.navigation.${view}`),

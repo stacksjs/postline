@@ -26,9 +26,9 @@ export const errorStateText = workspaceErrorStateText
       </div>
     </WorkspacePageHeader>
 
-    <div class="flex flex-wrap gap-2" role="group" aria-label="{{ inboxText.sections }}">
-      <WorkspaceActionButton variant="toolbar-secondary" className="px-3 py-1.5 text-sm aria-pressed:text-on-accent aria-pressed:bg-accent" aria-pressed="true" :aria-pressed="inboxSection() === 'messages' ? 'true' : 'false'" @click="inboxSection.set('messages')">{{ inboxText.direct }}</WorkspaceActionButton>
-      <WorkspaceActionButton variant="toolbar-secondary" className="px-3 py-1.5 text-sm aria-pressed:text-on-accent aria-pressed:bg-accent" aria-controls="inbox-public-activity" aria-pressed="false" :aria-pressed="inboxSection() === 'public' ? 'true' : 'false'" @click="inboxSection.set('public')">{{ inboxText.publicActivity }}</WorkspaceActionButton>
+    <div class="ws-seg justify-self-start" role="group" data-stx-segmented-control aria-label="{{ inboxText.sections }}">
+      <button type="button" class="ws-seg-btn" aria-pressed="true" :aria-pressed="inboxSection() === 'messages' ? 'true' : 'false'" @click="inboxSection.set('messages')">{{ inboxText.direct }}</button>
+      <button type="button" class="ws-seg-btn" aria-controls="inbox-public-activity" aria-pressed="false" :aria-pressed="inboxSection() === 'public' ? 'true' : 'false'" @click="inboxSection.set('public')">{{ inboxText.publicActivity }}</button>
     </div>
 
     <div id="inbox-public-activity" x-cloak x-show="inboxSection() === 'public'">
@@ -129,11 +129,15 @@ export const errorStateText = workspaceErrorStateText
       </aside>
 
       <section class="flex overflow-hidden flex-col min-h-[34rem] bg-panel border border-line rounded-2xl shadow-sm" aria-label="{{ inboxText.conversation }}" ref="conversationRegion" tabindex="-1">
-        <div class="grid flex-1 gap-3 place-items-center px-6 py-20 text-center" x-show="!activeId()">
-          <span class="grid place-items-center h-14 w-14 text-2xl text-info bg-info-soft rounded-2xl" aria-hidden="true"><span class="i-hugeicons-message-01"></span></span>
-          <div>
+        <div class="grid flex-1 gap-3 place-items-center content-center px-6 py-20 text-center" x-show="!activeId()">
+          <span class="grid place-items-center h-14 w-14 text-2xl text-info bg-info-soft rounded-2xl" aria-hidden="true"><span class="i-f7-bubble-left-bubble-right"></span></span>
+          <div x-show="conversations().length > 0">
             <h2 class="m-0 font-semibold text-base text-ink">{{ inboxText.pickConversation }}</h2>
             <p class="m-0 mt-1 max-w-md text-muted text-sm">{{ inboxText.pickDescription }}</p>
+          </div>
+          <div x-show="conversations().length === 0">
+            <h2 class="m-0 font-semibold text-base text-ink" :text="connectedCount() || xInbox().accounts.length ? copy.noConversations : copy.connectNetwork">{{ inboxText.noConversations }}</h2>
+            <p class="m-0 mt-1 max-w-md text-muted text-sm" :text="connectedCount() || xInbox().accounts.length ? copy.syncLatest : copy.supportedNetworks">{{ inboxText.syncLatest }}</p>
           </div>
         </div>
 
