@@ -60,6 +60,9 @@ export default {
       entry: 'app/Desktop/Agent.ts',
       prepare: 'app/Desktop/Prepare.ts',
       publicPaths: [
+        '/blog',
+        '/blog/',
+        '/api/postline/blog/media',
         '/api/postline/composer/preview',
         '/api/postline/desktop-network-consent/launch',
         '/api/postline/twitter/callback',

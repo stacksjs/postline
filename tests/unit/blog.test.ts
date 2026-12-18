@@ -12,12 +12,13 @@ import { workspaceArchive } from '../../app/Services/WorkspaceArchiveService'
 import { workspaceBlogErrors, workspaceLocale } from '../../app/Support/Localization/workspace'
 import { readBlogAttachments } from '../../app/Support/Social/blog-attachments'
 import { blogArticle, plainMarkdownTitle } from '../../app/Support/Social/blog-article'
-import { plainTextFromBlogMarkdown } from '../../app/Support/Social/blog-markdown'
+import { excerptFromBlogMarkdown, plainTextFromBlogMarkdown } from '../../app/Support/Social/blog-markdown'
 import { composerPreviewCards } from '../../resources/assets/scripts/composer-previews'
 import { referencedMediaFiles } from '../../app/Support/Social/stored-content'
 import { buildMediaUrl, MEDIA_DIR } from '../../app/Support/Social/uploads'
 import { restorePublishedBlog } from '../../app/Support/Social/blog-files'
 import { publicBlogPost, publicBlogPosts } from '../../app/Support/Social/public-blog'
+import { renderDesktopBlogResponse } from '../../app/Support/Social/public-blog-page'
 
 const database = db as any
 const dir = (): string => process.env.POSTLINE_BLOG_DIR!
@@ -334,12 +335,60 @@ describe('the blog', () => {
     expect(plainMarkdownTitle('{size:24}**Big announcement**{/size}')).toBe('Big announcement')
     expect(plainTextFromBlogMarkdown('{size:30}**sdsdasdasdadads**{/size}')).toBe('sdsdasdasdadads')
     expect(plainTextFromBlogMarkdown('## Heading\n\n*Note* on [Postline](https://postline.sh)')).toBe('Heading\n\nNote on Postline (https://postline.sh)')
+    expect(excerptFromBlogMarkdown('## Heading\n\n{size:24}**Large lead**{/size} with [link](https://postline.sh)')).toBe('Heading Large lead with link')
     const { slug, id } = await publish('{size:24}**Large lead**{/size}\n\n{size:14}Fine print{/size} and `{size:24}literal{/size}`', 'Sized post')
     try {
+      const listed = (await blog.list(500)).find(post => post.id === id)
+      expect(listed?.excerpt).toBe('Large lead Fine print and literal')
       const html = (await publicBlogPost(slug))!.html
       expect(html).toContain('<span class="text-2xl"><strong>Large lead</strong></span>')
       expect(html).toContain('<span class="text-sm">Fine print</span>')
       expect(html).toContain('<code>{size:24}literal{/size}</code>')
+    }
+    finally {
+      await blog.remove(id)
+    }
+  })
+
+  test('renders standalone desktop Blog index and article pages while rejecting hidden or invalid slugs', async () => {
+    const { slug, id } = await publish('{font:serif}{size:24}**Matcha boom**{/size}{/font}\n\n{font:mono}Ceremonial{/font} and `{font:serif}literal{/font}`.', 'Matcha Craze')
+    try {
+      expect(plainMarkdownTitle('{font:serif}{size:24}**Matcha boom**{/size}{/font}')).toBe('Matcha boom')
+      expect(plainTextFromBlogMarkdown('{font:serif}Charter text{/font}')).toBe('Charter text')
+      expect(excerptFromBlogMarkdown('{font:serif}Charter text{/font} and {font:mono}mono{/font}')).toBe('Charter text and mono')
+
+      const index = await renderDesktopBlogResponse('/blog')
+      expect(index.status).toBe(200)
+      expect(index.headers.get('cache-control')).toBe('no-store')
+      expect(index.headers.get('content-security-policy')).toContain('default-src \'none\'')
+      const indexHtml = await index.text()
+      expect(indexHtml).toContain('Matcha Craze')
+      expect(indexHtml).toContain(`/blog/${slug}`)
+      expect(indexHtml).not.toContain('{font:')
+
+      const article = await renderDesktopBlogResponse(`/blog/${slug}`)
+      expect(article.status).toBe(200)
+      const articleHtml = await article.text()
+      expect(articleHtml).toContain('<h1 class="article-title">Matcha Craze</h1>')
+      expect(articleHtml).toContain("font-family: 'Geist'")
+      expect(articleHtml).toContain('.prose { font-family: var(--font-sans);')
+      expect(articleHtml).toContain('.font-blog-serif { font-family: Charter')
+      expect(articleHtml).toContain('<span class="font-blog-serif"><span class="text-2xl"><strong>Matcha boom</strong></span></span>')
+      expect(articleHtml).toContain('<span class="font-blog-mono">Ceremonial</span>')
+      expect(articleHtml).toContain('<code>{font:serif}literal{/font}</code>')
+
+      const head = await renderDesktopBlogResponse(`/blog/${slug}`, true)
+      expect(head.status).toBe(200)
+      expect(await head.text()).toBe('')
+
+      for (const badPath of ['/blog/does-not-exist', '/blog/..', '/blog/a/b', '/blog/%E0%A4%A']) {
+        const missing = await renderDesktopBlogResponse(badPath)
+        expect(missing.status).toBe(404)
+      }
+
+      await blog.unpublish(id)
+      expect((await renderDesktopBlogResponse(`/blog/${slug}`)).status).toBe(404)
+      expect(await (await renderDesktopBlogResponse('/blog')).text()).not.toContain(`/blog/${slug}`)
     }
     finally {
       await blog.remove(id)

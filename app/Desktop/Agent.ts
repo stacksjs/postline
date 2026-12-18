@@ -95,6 +95,11 @@ export default {
       return Response.redirect(new URL('/composer', request.url).toString(), 302)
     if (pathname === '/accounts' || pathname === '/accounts/')
       return new Response(null, { status: 302, headers: { Location: channelsPath(searchParams), 'Cache-Control': 'no-store' } })
+    if ((request.method === 'GET' || request.method === 'HEAD')
+      && (pathname === '/blog' || pathname === '/blog/' || pathname.startsWith('/blog/'))) {
+      return import('../Support/Social/public-blog-page')
+        .then(({ renderDesktopBlogResponse }) => renderDesktopBlogResponse(pathname, request.method === 'HEAD'))
+    }
     if (request.method === 'GET' && pathname.startsWith('/assets/scripts/')) {
       const scriptFile = resolveDesktopScriptFile(pathname)
       if (scriptFile) {

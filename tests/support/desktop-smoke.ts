@@ -790,6 +790,21 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
   check('the Mac agent runs the webhook job without queuing events when disabled', webhookScheduler?.last_status === 'ok' && webhookOutbox.count === 0)
   check('the blog file is in the data directory', existsSync(join(dataDir, 'content/blog')) && readdirSync(join(dataDir, 'content/blog')).includes('desktop-check.md'))
 
+  const publicBlogIndex = await fetch(`${origin}/blog`)
+  const publicBlogIndexHtml = await publicBlogIndex.text()
+  check('an external browser can read the published Blog index', publicBlogIndex.status === 200
+    && publicBlogIndexHtml.includes('Desktop check') && publicBlogIndexHtml.includes('/blog/desktop-check'),
+  `${publicBlogIndex.status} ${publicBlogIndexHtml.slice(0, 120)}`)
+
+  const publicBlogArticle = await fetch(`${origin}/blog/desktop-check`)
+  const publicBlogArticleHtml = await publicBlogArticle.text()
+  check('an external browser can read a published Blog article', publicBlogArticle.status === 200
+    && publicBlogArticleHtml.includes('Desktop check') && publicBlogArticleHtml.includes('Published by the desktop check.'),
+  `${publicBlogArticle.status} ${publicBlogArticleHtml.slice(0, 120)}`)
+
+  const missingBlogArticle = await fetch(`${origin}/blog/does-not-exist`)
+  check('an unknown Blog article returns 404 to an external browser', missingBlogArticle.status === 404, String(missingBlogArticle.status))
+
   if (process.platform === 'darwin' && Number(release().split('.')[0]) >= 23) {
     const available = await call('GET', '/api/postline/bootstrap')
     const accounts: Array<{ id: number, handle: string, isDefault: boolean, transport?: string }> = JSON.parse(available.text).data?.accounts ?? []
