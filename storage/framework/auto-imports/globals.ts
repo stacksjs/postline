@@ -31,6 +31,9 @@ declare global {
   const firstComposerLink: typeof autoImports.firstComposerLink
   const composerVariantsPayload: typeof autoImports.composerVariantsPayload
   const composerVariantRows: typeof autoImports.composerVariantRows
+  const getCraftClipboard: typeof autoImports.getCraftClipboard
+  const insertPlainTextIntoTextControl: typeof autoImports.insertPlainTextIntoTextControl
+  const handleCraftPlainPasteKeydown: typeof autoImports.handleCraftPlainPasteKeydown
   const openNativeNetworkConsent: typeof autoImports.openNativeNetworkConsent
   const providerLabel: typeof autoImports.providerLabel
   const providerInitial: typeof autoImports.providerInitial
@@ -57,7 +60,16 @@ declare global {
   const runWorkspaceCommand: typeof autoImports.runWorkspaceCommand
   const bindWorkspaceDeferredFragments: typeof autoImports.bindWorkspaceDeferredFragments
   const retryWorkspaceRequest: typeof autoImports.retryWorkspaceRequest
+  const detectSeparateSettingsWindow: typeof autoImports.detectSeparateSettingsWindow
+  const closeSeparateSettingsWindow: typeof autoImports.closeSeparateSettingsWindow
   const openWorkspaceSettings: typeof autoImports.openWorkspaceSettings
+  const normalizeWorkspaceReturnPath: typeof autoImports.normalizeWorkspaceReturnPath
+  const rememberWorkspaceWindow: typeof autoImports.rememberWorkspaceWindow
+  const readWorkspaceReturnPath: typeof autoImports.readWorkspaceReturnPath
+  const isMainWorkspaceWindow: typeof autoImports.isMainWorkspaceWindow
+  const initialSeparateSettingsWindow: typeof autoImports.initialSeparateSettingsWindow
+  const WORKSPACE_WINDOW_SESSION_KEY: typeof autoImports.WORKSPACE_WINDOW_SESSION_KEY
+  const LAST_WORKSPACE_PATH_KEY: typeof autoImports.LAST_WORKSPACE_PATH_KEY
   const bindWorkspaceTooltips: typeof autoImports.bindWorkspaceTooltips
   const openXBrowser: typeof autoImports.openXBrowser
   const removeXBrowserProfile: typeof autoImports.removeXBrowserProfile

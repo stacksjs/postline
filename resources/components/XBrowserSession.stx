@@ -335,42 +335,38 @@ async function captureListening(profile: string) {
 </script>
 
 <template>
-  <section aria-labelledby="x-browser-session-title" :if="xBrowser()">
-    <Card padding="sm" className="shadow-sm">
-      <div class="grid gap-3">
-        <header class="flex flex-wrap gap-2 items-start justify-between">
-          <div class="grid gap-1">
-            <h2 class="m-0 font-semibold text-ink text-sm" id="x-browser-session-title">{{ xBrowserSessionText.title }}</h2>
-            <p class="m-0 text-body text-xs">{{ xBrowserSessionText.description }}</p>
-          </div>
-          <div class="flex flex-wrap gap-2 items-center">
-            <Button variant="secondary" size="xs" :disabled="xSessionBusy()" @click="runSessionAction(addSession)" data-x-browser-add>{{ xBrowserSessionText.addAccount }}</Button>
-            <a class="text-info text-xs underline" href="https://help.x.com/en/rules-and-policies/x-automation" target="_blank" rel="noopener noreferrer">{{ xBrowserSessionText.rules }}</a>
-          </div>
-        </header>
-
-        <p class="m-0 text-body text-xs" role="status" :show="xGlobalFeedback()" :text="xGlobalFeedback()"></p>
-
-        <div class="grid gap-2.5" data-x-browser-sessions>
-          <article class="grid gap-2 p-3 bg-panel-2 border border-line rounded-xl" x-for="session in xSessions()" :key="session.profile" :data-x-browser-profile="session.profile">
-            <div class="flex flex-wrap gap-2 items-center justify-between">
-              <span class="font-semibold text-ink text-xs" :text="session.handle ? '@' + session.handle : copy.notSignedIn"></span>
-              <Badge size="sm" :variant="sessionStatusVariant(session)">{{ sessionStatusLabel(session) }}</Badge>
-            </div>
-            <div class="flex flex-wrap gap-2 items-center">
-              <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.open }}" :disabled="xSessionBusy()" @click="runSessionAction(() => openSession(session.profile), session.profile)" />
-              <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.check }}" :disabled="xSessionBusy()" @click="runSessionAction(() => checkSignIn(session.profile), session.profile)" />
-              <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.metrics }}" :show="Boolean(session.handle)" :disabled="xSessionBusy() || session.needsCheck" @click="runSessionAction(() => captureMetrics(session.profile), session.profile)" />
-              <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.mentions }}" :show="Boolean(session.handle)" :disabled="xSessionBusy() || session.needsCheck" @click="runSessionAction(() => captureListening(session.profile), session.profile)" />
-              <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.profile }}" :show="Boolean(session.handle)" :disabled="xSessionBusy() || session.needsCheck" @click="runSessionAction(() => openReadPage(session.profile, 'profile'), session.profile)" />
-              <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.openMentionsPage }}" :show="Boolean(session.handle)" :disabled="xSessionBusy() || session.needsCheck" @click="runSessionAction(() => openReadPage(session.profile, 'mentions'), session.profile)" />
-              <Button variant="ghost" size="xs" label="{{ xBrowserSessionText.removeAccount }}" :show="Boolean(session.handle) || !session.isPrimary" :disabled="xSessionBusy()" @click="runSessionAction(() => removeSession(session.profile), session.profile)" />
-            </div>
-            <p class="m-0 text-body text-xs" role="status" :show="Boolean(xSessionFeedback()[session.profile])" :text="xSessionFeedback()[session.profile] || ''"></p>
-            <p class="m-0 text-warning text-xs" role="status" :show="session.composerHealth === 'layout'">{{ xBrowserSessionText.composerLayout }}</p>
-          </article>
-        </div>
+  <section class="grid gap-2.5" aria-labelledby="x-browser-session-title" :if="xBrowser()">
+    <header class="flex flex-wrap gap-2 items-start justify-between px-1">
+      <div class="grid gap-1">
+        <h2 class="m-0 font-semibold text-ink text-sm" id="x-browser-session-title">{{ xBrowserSessionText.title }}</h2>
+        <p class="m-0 text-muted text-xs">{{ xBrowserSessionText.description }}</p>
       </div>
-    </Card>
+      <div class="flex flex-wrap gap-2 items-center">
+        <Button variant="secondary" size="xs" :disabled="xSessionBusy()" @click="runSessionAction(addSession)" data-x-browser-add>{{ xBrowserSessionText.addAccount }}</Button>
+        <a class="text-info text-xs underline" href="https://help.x.com/en/rules-and-policies/x-automation" target="_blank" rel="noopener noreferrer">{{ xBrowserSessionText.rules }}</a>
+      </div>
+    </header>
+
+    <p class="m-0 px-1 text-body text-xs" role="status" :show="xGlobalFeedback()" :text="xGlobalFeedback()"></p>
+
+    <div class="grid gap-2.5" data-x-browser-sessions>
+      <article class="grid gap-2 p-3.5 ws-mac-card" x-for="session in xSessions()" :key="session.profile" :data-x-browser-profile="session.profile">
+        <div class="flex flex-wrap gap-2 items-center justify-between">
+          <span class="font-semibold text-ink text-xs" :text="session.handle ? '@' + session.handle : copy.notSignedIn"></span>
+          <Badge size="sm" :variant="sessionStatusVariant(session)">{{ sessionStatusLabel(session) }}</Badge>
+        </div>
+        <div class="flex flex-wrap gap-2 items-center">
+          <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.open }}" :disabled="xSessionBusy()" @click="runSessionAction(() => openSession(session.profile), session.profile)" />
+          <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.check }}" :disabled="xSessionBusy()" @click="runSessionAction(() => checkSignIn(session.profile), session.profile)" />
+          <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.metrics }}" :show="Boolean(session.handle)" :disabled="xSessionBusy() || session.needsCheck" @click="runSessionAction(() => captureMetrics(session.profile), session.profile)" />
+          <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.mentions }}" :show="Boolean(session.handle)" :disabled="xSessionBusy() || session.needsCheck" @click="runSessionAction(() => captureListening(session.profile), session.profile)" />
+          <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.profile }}" :show="Boolean(session.handle)" :disabled="xSessionBusy() || session.needsCheck" @click="runSessionAction(() => openReadPage(session.profile, 'profile'), session.profile)" />
+          <Button variant="secondary" size="xs" label="{{ xBrowserSessionText.openMentionsPage }}" :show="Boolean(session.handle)" :disabled="xSessionBusy() || session.needsCheck" @click="runSessionAction(() => openReadPage(session.profile, 'mentions'), session.profile)" />
+          <Button variant="ghost" size="xs" label="{{ xBrowserSessionText.removeAccount }}" :show="Boolean(session.handle) || !session.isPrimary" :disabled="xSessionBusy()" @click="runSessionAction(() => removeSession(session.profile), session.profile)" />
+        </div>
+        <p class="m-0 text-body text-xs" role="status" :show="Boolean(xSessionFeedback()[session.profile])" :text="xSessionFeedback()[session.profile] || ''"></p>
+        <p class="m-0 text-warning text-xs" role="status" :show="session.composerHealth === 'layout'">{{ xBrowserSessionText.composerLayout }}</p>
+      </article>
+    </div>
   </section>
 </template>

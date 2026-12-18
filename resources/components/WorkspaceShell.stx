@@ -20,7 +20,7 @@ export const settingsLabel = workspaceText('workspace.navigation.settings')
 
 <script client>
 import type { CraftBridgeAPI } from 'craft-native'
-import { openWorkspaceSettings } from '../functions/workspace-settings'
+import { openWorkspaceSettings, rememberWorkspaceWindow } from '../functions/workspace-settings'
 
 type WorkspaceBridge = CraftBridgeAPI & {
   window: CraftBridgeAPI['window'] & {
@@ -109,7 +109,9 @@ function closeProfile(restoreFocus = false) {
 }
 
 function syncRoute(event?: Event) {
-  const path = useRoute().path.replace(/\/$/, '')
+  const route = useRoute()
+  const path = route.path.replace(/\/$/, '')
+  rememberWorkspaceWindow(route.fullPath || path)
   activeLabel.set(labels[path] ?? '')
   morePath.set(path)
   closeProfile()
@@ -203,6 +205,10 @@ function receiveSettings(event: MessageEvent) {
     const next = new URL(message.path, location.href)
     if (next.origin !== location.origin) return
     navigate(next.pathname + next.search + next.hash)
+    void bridge()?.window?.focus?.()
+  }
+  if (message?.type === 'focus') {
+    void bridge()?.window?.show?.()
     void bridge()?.window?.focus?.()
   }
   if (message?.type === 'theme' && ['light', 'dark', 'system'].includes(message.pref)) {
@@ -302,11 +308,11 @@ onDestroy(() => {
                 <div class="grid gap-0.5">
                   <p class="m-0 px-2 py-1 text-muted text-xs truncate" :text="workspaceName()">Postline</p>
                   <a class="flex gap-2 items-center px-2 py-1.5 text-ui hover:bg-panel-2 rounded-lg" href="/settings?pane=channels" data-stx-link data-no-router>
-                    <span class="size-4 i-hugeicons-share-08" aria-hidden="true"></span>
+                    <span class="size-4 i-f7-paperplane" aria-hidden="true"></span>
                     {{ channelsLabel }}
                   </a>
                   <a class="flex gap-2 items-center px-2 py-1.5 text-ui hover:bg-panel-2 rounded-lg" href="/settings" data-stx-link data-no-router>
-                    <span class="size-4 i-hugeicons-settings-02" aria-hidden="true"></span>
+                    <span class="size-4 i-f7-gear-alt" aria-hidden="true"></span>
                     {{ settingsLabel }}
                   </a>
                 </div>

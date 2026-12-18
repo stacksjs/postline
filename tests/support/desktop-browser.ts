@@ -225,6 +225,20 @@ async function driveWorkspace(launchUrl: string, reportUrl: string): Promise<voi
     await activate('[data-bluesky-connection]')
     await waitFor('display Channels in the same named window', `location.search === '?pane=channels' &&
       Boolean(document.querySelector('[data-workspace-channels]')?.getClientRects().length)`, 'settings')
+    await evaluate(`document.querySelector('button[data-settings-item="appearance"]')?.click()`, 'settings')
+    await waitFor('display Appearance in the Settings window', `document.querySelector('button[data-settings-item="appearance"]')?.getAttribute('aria-selected') === 'true' &&
+      Boolean(document.querySelector('[data-settings-pane="appearance"] [data-stx-appearance-picker]')?.getClientRects().length)`, 'settings')
+    await evaluate(`document.querySelector('button[data-settings-item="about"]')?.click()`, 'settings')
+    await waitFor('display About in the Settings window', `document.querySelector('button[data-settings-item="about"]')?.getAttribute('aria-selected') === 'true' &&
+      Boolean(document.querySelector('[data-settings-pane="about"] [data-setting="desktop-version"]')?.getClientRects().length) &&
+      Boolean(document.querySelector('[data-settings-pane="about"] [data-setting="reveal-log"]')?.getClientRects().length) &&
+      document.querySelector('button[data-settings-back]')?.disabled === false`, 'settings')
+    await evaluate(`document.querySelector('button[data-settings-back]')?.click()`, 'settings')
+    await waitFor('step back to Appearance with the Settings toolbar Back button', `document.querySelector('button[data-settings-item="appearance"]')?.getAttribute('aria-selected') === 'true' &&
+      Boolean(document.querySelector('[data-settings-pane="appearance"] [data-stx-appearance-picker]')?.getClientRects().length)`, 'settings')
+    await craft.window._call('loadURL', { url: `${origin}/settings?pane=about` }, 'settings')
+    await waitFor('open About directly from ?pane=about', `document.querySelector('button[data-settings-item="about"]')?.getAttribute('aria-selected') === 'true' &&
+      Boolean(document.querySelector('[data-settings-pane="about"] [data-setting="desktop-version"]')?.getClientRects().length)`, 'settings')
     if (!await evaluate(`location.pathname === '/composer' && Boolean(document.querySelector('[data-bluesky-connection]'))`))
       throw new Error('Opening Channels navigated away from Composer.')
     await fetch(reportUrl, { method: 'POST', body: JSON.stringify({ cssBytes }) })

@@ -232,42 +232,40 @@ onMount(() => {
 </script>
 
 <template>
-  <section class="grid gap-4" lang="{{ channelsLocale }}" ref="channels" data-workspace-channels>
+  <section class="grid gap-6" lang="{{ channelsLocale }}" ref="channels" data-workspace-channels>
     <a class="w-fit text-info text-ui underline" href="/setup?step=channels" data-no-router x-cloak x-show="returnToSetup()">{{ channelsText.setup }}</a>
 
     <div x-cloak x-show="chooseInstagramPage">
       <InstagramPagePicker />
     </div>
 
-    <section aria-labelledby="publishing-channels-title" :aria-busy="!channelsReady() && !bootstrap.error()">
-      <Card padding="none" className="shadow-sm">
-        <header class="flex gap-3 items-start justify-between px-4 py-3.5 border-b border-line">
-          <div>
-            <h2 class="m-0 font-semibold text-ink text-sm" id="publishing-channels-title" ref="publishingHeading" tabindex="-1">{{ channelsText.publishing }}</h2>
-            <p class="m-0 mt-1 text-muted text-xs">{{ channelsText.credentialStorage }}</p>
-          </div>
-        </header>
-        <p class="m-0 pt-3 px-4 text-sm" role="status" x-cloak x-show="oauthFeedback()" :class="oauthFailed() ? 'text-danger' : nativeConsentPending() ? 'text-muted' : 'text-success'" :text="oauthFeedback()"></p>
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 p-3" x-show="!channelsReady() && !bootstrap.error()" data-channels-loading>
-          <span class="sr-only" role="status">{{ channelsText.loading }}</span>
-          @foreach (channelPlaceholders as placeholder)
-            <div class="grid gap-4 p-4 min-h-52 border border-line rounded-2xl" aria-hidden="true">
-              <div class="size-10 bg-panel-2 rounded-full motion-safe:animate-pulse"></div>
-              <div class="h-4 w-3/4 bg-panel-2 rounded motion-safe:animate-pulse"></div>
-              <div class="h-4 w-1/2 bg-panel-2 rounded motion-safe:animate-pulse"></div>
-            </div>
-          @endforeach
+    <section class="grid gap-3" aria-labelledby="publishing-channels-title" :aria-busy="!channelsReady() && !bootstrap.error()">
+      <header class="flex gap-3 items-start justify-between px-1">
+        <div>
+          <h2 class="m-0 font-semibold text-ink text-sm" id="publishing-channels-title" ref="publishingHeading" tabindex="-1">{{ channelsText.publishing }}</h2>
+          <p class="m-0 mt-1 text-muted text-xs">{{ channelsText.credentialStorage }}</p>
         </div>
-        <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="bootstrap.error() && !channelsReady()" title="{{ channelsText.loadFailed }}" :message="bootstrap.error()" @retry="retryWorkspaceRequest(publishingHeading.current, () => bootstrap.refresh())" testID="channels-error" />
-        <EmptyState :show="channelsReady() && !channelProviders().length" variant="bare" title="{{ channelsText.empty }}" description="{{ channelsText.emptyDescription }}">
-          <Button variant="secondary" size="xs" @click="bootstrap.refresh()">{{ channelsText.refresh }}</Button>
-        </EmptyState>
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 p-3" x-cloak x-show="channelsReady()" data-publishing-channels>
-          <div class="min-w-0" x-for="provider in channelProviders()" :key="provider">
-            <NetworkChannelCard :provider="provider" :guide="guides[provider]" :authorizing="nativeConsentPending()" @authorize="startConsent(provider, false)" />
+      </header>
+      <p class="m-0 px-1 text-sm" role="status" x-cloak x-show="oauthFeedback()" :class="oauthFailed() ? 'text-danger' : nativeConsentPending() ? 'text-muted' : 'text-success'" :text="oauthFeedback()"></p>
+      <div class="grid gap-3" x-show="!channelsReady() && !bootstrap.error()" data-channels-loading>
+        <span class="sr-only" role="status">{{ channelsText.loading }}</span>
+        @foreach (channelPlaceholders as placeholder)
+          <div class="grid gap-4 p-4 min-h-52 ws-mac-card" aria-hidden="true">
+            <div class="size-10 bg-panel-3 rounded-full motion-safe:animate-pulse"></div>
+            <div class="h-4 w-3/4 bg-panel-3 rounded motion-safe:animate-pulse"></div>
+            <div class="h-4 w-1/2 bg-panel-3 rounded motion-safe:animate-pulse"></div>
           </div>
+        @endforeach
+      </div>
+      <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="bootstrap.error() && !channelsReady()" title="{{ channelsText.loadFailed }}" :message="bootstrap.error()" @retry="retryWorkspaceRequest(publishingHeading.current, () => bootstrap.refresh())" testID="channels-error" />
+      <EmptyState :show="channelsReady() && !channelProviders().length" variant="bare" title="{{ channelsText.empty }}" description="{{ channelsText.emptyDescription }}">
+        <Button variant="secondary" size="xs" @click="bootstrap.refresh()">{{ channelsText.refresh }}</Button>
+      </EmptyState>
+      <div class="grid gap-3" x-cloak x-show="channelsReady()" data-publishing-channels>
+        <div class="min-w-0" x-for="provider in channelProviders()" :key="provider">
+          <NetworkChannelCard :provider="provider" :guide="guides[provider]" :authorizing="nativeConsentPending()" @authorize="startConsent(provider, false)" />
         </div>
-      </Card>
+      </div>
     </section>
 
     <div x-cloak x-show="xBrowserAvailable()">
@@ -280,15 +278,14 @@ onMount(() => {
       secret are entered here (the secret is stored sealed), so no file has to
       be edited, which the Mac app cannot do at all.
     --}}
-    <section aria-label="{{ channelsText.apps }}" x-cloak x-show="channelsReady()" data-network-apps>
-      <Card padding="none" className="shadow-sm">
-        <header class="px-4 py-3.5 border-b border-line">
-          <h2 class="m-0 font-semibold text-ink text-sm">{{ channelsText.apps }}</h2>
-          <p class="m-0 mt-1 text-muted text-xs">{{ channelsText.appsDescription }}</p>
-        </header>
-        <div class="divide-line divide-y">
-          <details class="group" x-for="app in appRows()" :key="app.provider" :data-network-app="app.provider">
-            <summary class="flex gap-3 items-center justify-between px-4 py-3 list-none hover:bg-panel-2 cursor-pointer">
+    <section class="grid gap-2.5" aria-label="{{ channelsText.apps }}" x-cloak x-show="channelsReady()" data-network-apps>
+      <header class="px-1">
+        <h2 class="m-0 font-semibold text-ink text-sm">{{ channelsText.apps }}</h2>
+        <p class="m-0 mt-1 text-muted text-xs">{{ channelsText.appsDescription }}</p>
+      </header>
+      <div class="overflow-hidden ws-mac-card" data-network-apps-list>
+        <details class="group" x-for="app in appRows()" :key="app.provider" :data-network-app="app.provider">
+          <summary class="flex gap-3 items-center justify-between px-4 py-3 list-none hover:bg-panel-3 cursor-pointer">
               <span class="font-medium text-ink text-ui" :text="app.label"></span>
               <span class="flex gap-2 items-center">
                 <Badge size="sm" :variant="app.configured ? 'success' : 'default'">{{ app.status }}</Badge>
@@ -356,8 +353,7 @@ onMount(() => {
               </form>
             </div>
           </details>
-        </div>
-      </Card>
+      </div>
     </section>
 
   </section>

@@ -96,6 +96,7 @@ const availableHere = !isMarketingSite()
     import { systemTimeZone } from '../../app/Support/time'
     import { providerLabel } from '../functions/networks'
     import { targetLabel } from '../functions/social-client'
+    import { rememberWorkspaceWindow } from '../functions/workspace-settings'
 
     type Stage = 'loading' | 'marketing' | 'unavailable' | 'sign-in' | 'account' | 'workspace' | 'channels' | 'complete'
 
@@ -247,6 +248,9 @@ const availableHere = !isMarketingSite()
       setupInProgress.set(true)
     }
 
-    onMount(() => { void loadSetup() })
+    onMount(() => {
+      rememberWorkspaceWindow('/composer')
+      void loadSetup()
+    })
   </script>
 @endsection
