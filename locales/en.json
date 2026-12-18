@@ -75,7 +75,7 @@
         "description": "What's drafted, scheduled, and recently published."
       },
       "timeline": {
-        "title": "Bluesky timeline",
+        "title": "Timeline",
         "description": "Personalized stream of blogs you follow and your connected Bluesky account."
       },
       "analytics": {
@@ -2103,6 +2103,7 @@
       "retry": "Try again"
     },
     "queuePanels": {
+      "tools": "Automation",
       "slots": {
         "title": "Posting slots",
         "description": "Choose weekly times for each network. In Composer, Add to queue fills the next available slot.",
@@ -2451,6 +2452,9 @@
         "scheduleFor": "Schedule for {when}",
         "updatePost": "Update post",
         "saveDraft": "Save draft",
+        "draftSaved": "Draft saved",
+        "lastSaved": "Last saved {time}",
+        "blogUpdated": "Saved. A published post changes on the site too.",
         "updateFailed": "Update failed",
         "queue": "Queue",
         "publishFailed": "Publish failed",

@@ -2,7 +2,7 @@ import type { ComposerPreviewImage } from '../../functions/composer-preview'
 import type { ComposerTarget } from '../../functions/composer-targets'
 import type { ComposerLinkPreview, ComposerSegment } from '../../functions/composer-thread'
 import type { QueueEditView } from '../../../app/Services/Social/QueueService'
-import { stripBlogFontSizeMarkers } from '../../../app/Support/Social/blog-markdown'
+import { stripBlogFontMarkers } from '../../../app/Support/Social/blog-markdown'
 import { countText, textWithinLimit } from '../../../app/Support/Social/count-text'
 import { providerIcon, providerLabel } from '../../functions/networks'
 import { formatHandle } from '../../functions/social-client'
@@ -60,7 +60,7 @@ function avatarToneFor(layout: PreviewLayoutKind): string {
 }
 
 function estimateReadMinutes(texts: readonly string[]): number {
-  const combined = stripBlogFontSizeMarkers(texts.join(' ')).trim()
+  const combined = stripBlogFontMarkers(texts.join(' ')).trim()
   if (!combined) return 1
   const words = combined.split(/\s+/).filter(Boolean).length
   return Math.max(1, Math.ceil(words / 200))
@@ -113,7 +113,7 @@ export function composerPreviewCards(input: {
 
     const posts = input.segments.map((segment, index) => {
       const rawText = (input.variants[provider] || segment.text).trim()
-      const text = blog ? rawText : stripBlogFontSizeMarkers(rawText)
+      const text = blog ? rawText : stripBlogFontMarkers(rawText)
       const count = countText(provider, text)
       const overflow = limit > 0 ? Math.max(0, count - limit) : 0
       const shown = overflow > 0 ? textWithinLimit(provider, text, limit) : text

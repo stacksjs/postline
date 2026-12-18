@@ -75,7 +75,7 @@
         "description": "Borradores, publicaciones programadas y publicaciones recientes."
       },
       "timeline": {
-        "title": "Cronología de Bluesky",
+        "title": "Cronología",
         "description": "Cronología personalizada con los blogs que sigues y tu cuenta de Bluesky conectada."
       },
       "analytics": {
@@ -2103,6 +2103,7 @@
       "retry": "Reintentar"
     },
     "queuePanels": {
+      "tools": "Automatización",
       "slots": {
         "title": "Horarios de publicación",
         "description": "Elige horarios semanales para cada red. En el editor, Añadir a la cola usa el siguiente horario disponible.",
@@ -2451,6 +2452,9 @@
         "scheduleFor": "Programar para {when}",
         "updatePost": "Actualizar publicación",
         "saveDraft": "Guardar borrador",
+        "draftSaved": "Borrador guardado",
+        "lastSaved": "Guardado a las {time}",
+        "blogUpdated": "Guardado. Una publicación en línea también se actualiza en el sitio.",
         "updateFailed": "No se pudo actualizar",
         "queue": "Cola",
         "publishFailed": "No se pudo publicar",

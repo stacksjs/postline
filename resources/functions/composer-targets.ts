@@ -74,7 +74,7 @@ export function composerTargetRows(
   messages: ComposerTargetMessages,
 ) {
   const overKeys = new Set(overTargets.map(target => target.key))
-  return targets.map((target) => {
+  const rows = targets.map((target) => {
     const connected = Boolean(target.canPublish)
     const isSelected = connected && selected.includes(target.key)
     const network = providerLabel(target.provider)
@@ -97,4 +97,5 @@ export function composerTargetRows(
           : target.multi ? targetLabel(target.provider, target.account?.handle) : '',
     }
   })
+  return [...rows.filter(row => row.connected), ...rows.filter(row => !row.connected)]
 }

@@ -46,7 +46,7 @@ export const errorStateText = workspaceErrorStateText
           <WorkspaceDeferredContent name="writing-posts" revealAfterLoad :active="!loading() && items().length > 0">
           <div class="divide-line divide-y">
           <article class="grid gap-3 p-4" x-for="item in rows()" :key="item.id" data-blog-row>
-            <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" x-show="!item.editing">
+            <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
               <div class="min-w-0">
                 <div class="flex gap-2 items-center mb-1.5">
                   <span class="px-2 py-0.5 font-semibold text-xs border rounded-full" :class="item.published ? 'text-success bg-success-soft border-success-line' : 'text-muted bg-panel-2 border-line'" :text="item.published ? copy.published : copy.takenDown"></span>
@@ -60,19 +60,11 @@ export const errorStateText = workspaceErrorStateText
                   {{ writingText.viewLive }}
                   <span class="h-3.5 w-3.5 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span>
                 </a>
-                <Button variant="secondary" size="xs" :disabled="actionsLocked()" @click="startEdit(item.id, $event)" data-blog-edit>{{ writingText.edit }}</Button>
+                <a class="inline-flex gap-1.5 items-center justify-center px-3 h-8 font-medium text-ink text-xs bg-panel-2 hover:bg-raised border border-line rounded-lg transition-colors" :href="'/composer?blog=' + item.id" data-stx-link data-blog-edit>{{ writingText.edit }}</a>
                 <Button variant="secondary" size="xs" :disabled="actionsLocked()" :loading="isUpdating(item.id, 'visibility')" :label="item.published ? copy.takeDown : copy.putBack" @click="toggleLive(item.id)">{{ writingText.takeDown }}</Button>
                 <Button variant="danger" size="xs" :disabled="actionsLocked()" :loading="isUpdating(item.id, 'delete')" @click="removePost(item.id)">{{ writingText.deleteAction }}</Button>
               </div>
             </div>
-            <form class="grid gap-2" x-show="item.editing" @submit.prevent="saveEdit(item.id, $event)">
-              <input class="px-3 h-9 text-ink text-sm bg-panel border border-field-line outline-none rounded-xl focus:border-info-solid focus:ring-2 focus:ring-info-soft" type="text" maxlength="200" aria-label="{{ writingText.title }}" :value="item.draftTitle" :readonly="isUpdating(item.id, 'save')" @input="setDraft(item.id, 'title', $event)" data-blog-edit-title>
-              <textarea class="px-3 py-2 min-h-40 text-ink text-ui bg-panel border border-field-line outline-none rounded-xl focus:border-info-solid focus:ring-2 focus:ring-info-soft resize-y" aria-label="{{ writingText.text }}" :value="item.draftBody" :readonly="isUpdating(item.id, 'save')" @input="setDraft(item.id, 'body', $event)" data-blog-edit-body></textarea>
-              <div class="flex gap-2 justify-end">
-                <Button variant="ghost" size="xs" :disabled="actionsLocked()" @click="cancelEdit($event)">{{ writingText.cancel }}</Button>
-                <Button size="xs" type="submit" :disabled="actionsLocked()" :loading="isUpdating(item.id, 'save')" :label="isUpdating(item.id, 'save') ? copy.saving : copy.save">{{ writingText.save }}</Button>
-              </div>
-            </form>
           </article>
           </div>
           </WorkspaceDeferredContent>
@@ -122,10 +114,8 @@ export const errorStateText = workspaceErrorStateText
     const loaded = state(false)
     const errorMessage = state('')
 
-    type PostOperation = 'save' | 'visibility' | 'delete'
+    type PostOperation = 'visibility' | 'delete'
     const pending = state<{ id: number, operation: PostOperation } | null>(null)
-    const editingId = state(0)
-    const drafts = state({ title: '', body: '' })
 
     const publishedCount = derived(() => items().filter(item => item.status === 'published').length)
     const showEmpty = derived(() => loaded() && !loading() && !errorMessage() && items().length === 0)
@@ -240,9 +230,6 @@ export const errorStateText = workspaceErrorStateText
       published: item.status === 'published',
       excerpt: item.excerpt || item.body,
       date: dateLabel(item.publishedAt),
-      editing: editingId() === item.id,
-      draftTitle: editingId() === item.id ? drafts().title : item.title,
-      draftBody: editingId() === item.id ? drafts().body : item.body,
     })))
 
     const toast = (message: string, tone: 'success' | 'error' = 'success'): void => {
@@ -258,35 +245,6 @@ export const errorStateText = workspaceErrorStateText
       return payload.data
     }
 
-    function moveEditorFocus(origin: HTMLElement, target?: HTMLElement | null) {
-      if (!target) return
-      void nextTick(() => {
-        const owner = origin.ownerDocument
-        if (target.isConnected && (owner.activeElement === origin || owner.activeElement === owner.body))
-          target.focus()
-      })
-    }
-
-    const startEdit = (id: number, event: Event) => {
-      if (actionsLocked()) return
-      const item = items().find(entry => entry.id === id)
-      if (!item) return
-      const button = event.currentTarget as HTMLButtonElement
-      drafts.set({ title: item.title, body: item.body })
-      editingId.set(id)
-      moveEditorFocus(button, button.closest('[data-blog-row]')?.querySelector<HTMLInputElement>('[data-blog-edit-title]'))
-    }
-    const cancelEdit = (event: Event) => {
-      if (actionsLocked()) return
-      const button = event.currentTarget as HTMLButtonElement
-      editingId.set(0)
-      moveEditorFocus(button, button.closest('[data-blog-row]')?.querySelector<HTMLButtonElement>('[data-blog-edit]'))
-    }
-    const setDraft = (id: number, field: 'title' | 'body', event: Event) => {
-      if (editingId() !== id) return
-      drafts.set({ ...drafts(), [field]: String((event.target as HTMLInputElement | null)?.value || '') })
-    }
-
     function isUpdating(id: number, operation: PostOperation): boolean {
       const current = pending()
       return current?.id === id && current.operation === operation
@@ -298,25 +256,6 @@ export const errorStateText = workspaceErrorStateText
       try { await work() }
       catch (error) { toast(error instanceof Error ? error.message : String(error), 'error') }
       finally { pending.set(null) }
-    }
-
-    async function saveEdit(id: number, event: SubmitEvent) {
-      if (editingId() !== id) return
-      const form = event.currentTarget as HTMLFormElement
-      const owner = form.ownerDocument
-      const initialFocus = owner.activeElement
-      const edit = form.closest('[data-blog-row]')?.querySelector<HTMLButtonElement>('[data-blog-edit]')
-      let restoreFrom: HTMLElement | undefined
-      await mutatePost(id, 'save', async () => {
-        await send('update', { id: String(id), title: drafts().title, body: drafts().body })
-        const focused = owner.activeElement
-        if (focused instanceof HTMLElement && (form.contains(focused) || (focused === owner.body && form.contains(initialFocus))))
-          restoreFrom = focused
-        editingId.set(0)
-        await loadPosts()
-        toast(copy.saved)
-      })
-      if (restoreFrom) moveEditorFocus(restoreFrom, edit)
     }
 
     function toggleLive(id: number) {

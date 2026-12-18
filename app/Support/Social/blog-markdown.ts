@@ -23,21 +23,63 @@ export const BLOG_CLASS_TO_FONT_SIZE: Readonly<Record<string, BlogFontSize>> = {
   'text-4xl': 36,
 }
 
+export interface BlogFontFamilyDefinition {
+  id: 'sans' | 'serif' | 'georgia' | 'palatino' | 'mono'
+  label: string
+  stack: string
+}
+
+export const BLOG_FONT_FAMILIES: readonly BlogFontFamilyDefinition[] = [
+  { id: 'sans', label: 'Geist', stack: '\'Geist\', ui-sans-serif, system-ui, -apple-system, \'Segoe UI\', sans-serif' },
+  { id: 'serif', label: 'Charter', stack: 'Charter, \'Bitstream Charter\', \'Sitka Text\', Cambria, Georgia, serif' },
+  { id: 'georgia', label: 'Georgia', stack: 'Georgia, \'Times New Roman\', Times, serif' },
+  { id: 'palatino', label: 'Palatino', stack: '\'Iowan Old Style\', \'Palatino Linotype\', Palatino, \'Book Antiqua\', Georgia, serif' },
+  { id: 'mono', label: 'Geist Mono', stack: '\'Geist Mono\', ui-monospace, \'SF Mono\', Menlo, monospace' },
+] as const
+
+export type BlogFontFamily = BlogFontFamilyDefinition['id']
+export const DEFAULT_BLOG_FONT_FAMILY: BlogFontFamily = 'sans'
+
+export const BLOG_FONT_FAMILY_CLASS: Readonly<Record<Exclude<BlogFontFamily, 'sans'>, string>> = {
+  serif: 'font-blog-serif',
+  georgia: 'font-blog-georgia',
+  palatino: 'font-blog-palatino',
+  mono: 'font-blog-mono',
+}
+
+export const BLOG_FONT_FAMILY_STACK: Readonly<Record<BlogFontFamily, string>> = {
+  sans: BLOG_FONT_FAMILIES[0]!.stack,
+  serif: BLOG_FONT_FAMILIES[1]!.stack,
+  georgia: BLOG_FONT_FAMILIES[2]!.stack,
+  palatino: BLOG_FONT_FAMILIES[3]!.stack,
+  mono: BLOG_FONT_FAMILIES[4]!.stack,
+}
+
 const FONT_SIZE_MARKER_RE = /\{size:(12|14|16|18|20|24|30|36)\}|\{\/size\}/g
+const FONT_FAMILY_MARKER_RE = /\{font:(sans|serif|georgia|palatino|mono)\}|\{\/font\}/g
 const INNER_FONT_SIZE_SPAN_RE = /\{size:(12|14|16|18|20|24|30|36)\}((?:(?!\{size:(?:12|14|16|18|20|24|30|36)\}|\{\/size\}|<\/(?:p|li|h[1-6]|blockquote|div|pre|ul|ol|table|tr|td|th)>)[\s\S])*?)\{\/size\}/g
+const INNER_FONT_FAMILY_SPAN_RE = /\{font:(sans|serif|georgia|palatino|mono)\}((?:(?!\{font:(?:sans|serif|georgia|palatino|mono)\}|\{\/font\}|<\/(?:p|li|h[1-6]|blockquote|div|pre|ul|ol|table|tr|td|th)>)[\s\S])*?)\{\/font\}/g
 
 export function stripBlogFontSizeMarkers(text: string): string {
   return text.replace(FONT_SIZE_MARKER_RE, '')
 }
 
+export function stripBlogFontFamilyMarkers(text: string): string {
+  return text.replace(FONT_FAMILY_MARKER_RE, '')
+}
+
+export function stripBlogFontMarkers(text: string): string {
+  return text.replace(FONT_SIZE_MARKER_RE, '').replace(FONT_FAMILY_MARKER_RE, '')
+}
+
 /**
- * Convert Blog WYSIWYG Markdown (including `{size:N}...{/size}` spans and
+ * Convert Blog WYSIWYG Markdown (including `{size:N}` / `{font:id}` spans and
  * inline/heading formatting) into clean readable plain text when switching
  * from the rich Blog editor to a plain-text composer surface.
  */
 export function plainTextFromBlogMarkdown(markdown: string): string {
   if (!markdown) return ''
-  return stripBlogFontSizeMarkers(markdown)
+  return stripBlogFontMarkers(markdown)
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/^>\s?/gm, '')
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, label: string, url: string) => (label === url ? url : `${label} (${url})`))
@@ -45,6 +87,31 @@ export function plainTextFromBlogMarkdown(markdown: string): string {
     .replace(/__([\s\S]+?)__/g, '$1')
     .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '$1')
     .replace(/(?<!_)_([^_\n]+)_(?!_)/g, '$1')
+}
+
+/**
+ * Derive a clean single-line plain-text excerpt from Blog Markdown without
+ * raw headings, formatting syntax, or `{size:N}` / `{font:id}` markers.
+ */
+export function excerptFromBlogMarkdown(markdown: string, maxLength = 280): string {
+  if (!markdown) return ''
+  return stripBlogFontMarkers(markdown)
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^>\s?/gm, '')
+    .replace(/^[-*+]\s+/gm, '')
+    .replace(/^\d+\.\s+/gm, '')
+    .replace(/^---+$/gm, ' ')
+    .replace(/\*\*([\s\S]+?)\*\*/g, '$1')
+    .replace(/__([\s\S]+?)__/g, '$1')
+    .replace(/(?<!\*)\*([^*\n]+)\*(?!\*)/g, '$1')
+    .replace(/(?<!_)_([^_\n]+)_(?!_)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLength)
 }
 
 /**
@@ -69,4 +136,43 @@ export function expandBlogFontSizes(html: string): string {
     }
     return current
   }).join('')
+}
+
+/**
+ * Expand inline `{font:id}...{/font}` spans in rendered Markdown HTML into
+ * `<span class="font-blog-*">...</span>` outside `<code>` and `<pre>` blocks.
+ */
+export function expandBlogFontFamilies(html: string): string {
+  if (!html.includes('{font:')) return html
+  const segments = html.split(/(<pre\b[\s\S]*?<\/pre>|<code\b[\s\S]*?<\/code>)/gi)
+  return segments.map((segment, index) => {
+    if (index % 2 === 1) return segment
+    let current = segment
+    let previous = ''
+    while (current !== previous) {
+      previous = current
+      current = current.replace(INNER_FONT_FAMILY_SPAN_RE, (_match, rawFamily: string, inner: string) => {
+        const family = rawFamily as BlogFontFamily
+        if (family === 'sans') return inner
+        const className = BLOG_FONT_FAMILY_CLASS[family]
+        return className ? `<span class="${className}">${inner}</span>` : inner
+      })
+    }
+    return current
+  }).join('')
+}
+
+/**
+ * Expand both `{size:N}` and `{font:id}` inline typography spans outside
+ * `<code>` and `<pre>` blocks, preserving arbitrary nesting order.
+ */
+export function expandBlogTypography(html: string): string {
+  if (!html.includes('{size:') && !html.includes('{font:')) return html
+  let current = html
+  let previous = ''
+  while (current !== previous) {
+    previous = current
+    current = expandBlogFontFamilies(expandBlogFontSizes(current))
+  }
+  return current
 }

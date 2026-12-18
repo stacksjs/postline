@@ -9,7 +9,7 @@ import type { ComposerVariants } from '../../functions/composer-variants'
 import { previewImageUrl } from '../../functions/composer-preview'
 import { composerKeyForSpec } from '../../functions/composer-targets'
 import type { POST_OPTION_FIELDS } from '../../../app/Support/Social/post-options'
-import { stripBlogFontSizeMarkers } from '../../../app/Support/Social/blog-markdown'
+import { stripBlogFontMarkers } from '../../../app/Support/Social/blog-markdown'
 import en from '../../../locales/composer-submit/en.json'
 import es from '../../../locales/composer-submit/es.json'
 import { readNetworkOptions, restoreNetworkOptions } from './composer-network-options'
@@ -98,15 +98,15 @@ export function composeSubmission(input: {
   const video = input.attachments[0]?.video ? input.attachments[0] : undefined
   const url = input.imageUrl.trim()
   const includesBlog = input.networks.includes('blog')
-  const cleanSegment = (value: string) => includesBlog ? value.trim() : stripBlogFontSizeMarkers(value.trim())
+  const cleanSegment = (value: string) => includesBlog ? value.trim() : stripBlogFontMarkers(value.trim())
   const leadText = cleanSegment(lead.text)
   const thread = input.posts.length > 1 ? input.posts.map(post => cleanSegment(post.text)) : undefined
   const variants = thread
     ? undefined
     : (() => {
         const next = { ...input.variants }
-        if (includesBlog && leadText.includes('{size:')) {
-          const stripped = stripBlogFontSizeMarkers(leadText)
+        if (includesBlog && (leadText.includes('{size:') || leadText.includes('{font:'))) {
+          const stripped = stripBlogFontMarkers(leadText)
           for (const network of input.networks) {
             if (network !== 'blog' && !next[network]) next[network] = stripped
           }

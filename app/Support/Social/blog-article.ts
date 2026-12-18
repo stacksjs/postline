@@ -1,8 +1,8 @@
-import { stripBlogFontSizeMarkers } from './blog-markdown'
+import { stripBlogFontMarkers } from './blog-markdown'
 
 /** Strip Markdown block and inline syntax when deriving a plain-text fallback title. */
 export function plainMarkdownTitle(line: string): string {
-  let value = stripBlogFontSizeMarkers(line).trim()
+  let value = stripBlogFontMarkers(line).trim()
     .replace(/^(?:>\s*)+/, '')
     .replace(/^#{1,6}\s+/, '')
     .replace(/^(?:[-*+]\s+|\d+\.\s+)/, '')

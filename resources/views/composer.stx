@@ -21,7 +21,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       <WorkspacePageHeader titleKey="workspace.pages.composer.title" descriptionKey="workspace.pages.composer.description">
       </WorkspacePageHeader>
     </div>
-    <section x-show="!previewOpen()" class="grid content-start self-start min-w-0 ws-panel" aria-label="{{ composerText.composer }}" :class="dragDepth() > 0 ? 'ring-2 ring-accent' : ''" @input="markEdited" @change="markEdited" @dragenter="enterImageDrop" @dragleave="leaveImageDrop" @dragover="overImageDrop" @drop="dropImages" @paste="pasteImages" data-composer-image-drop>
+    <section x-show="!previewOpen()" class="grid content-start self-start min-w-0 ws-panel" aria-label="{{ composerText.composer }}" :class="dropClass()" @input="markEdited" @change="markEdited" @dragenter="dragIn" @dragleave="dragOut" @dragover="dragOver" @drop="dropImg" @paste="pasteImg" data-composer-image-drop>
         <WorkspaceDeferredContent name="composer-banners" :active="showBanners()">
           <div :if="setupActive" class="flex flex-wrap gap-2 items-center justify-between px-3 py-2 text-info text-xs bg-info-soft border-b border-line" data-setup-composer>
             <span class="font-semibold" x-show="setupTargetUnavailable()" x-cloak>{{ composerText.channelUnavailable }}</span>
@@ -30,29 +30,29 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
           </div>
           <div class="hidden flex-wrap gap-3 items-center justify-between px-3 py-2 text-xs bg-info-soft border-b border-info-line" :class="{ 'hidden': !editHeading(), 'flex': !!editHeading() }" data-edit-banner>
             <span class="font-semibold text-info">{{ composerText.editQueued }}</span>
-            <a class="inline-flex items-center px-2.5 min-h-6 font-semibold text-info bg-panel hover:bg-info-line border border-info-line rounded-lg transition-colors" href="/composer" data-stx-link>{{ composerText.cancel }}</a>
+            <a class="inline-flex items-center px-2.5 min-h-6 font-semibold text-info bg-panel hover:bg-info-line border border-info-line rounded-lg transition-colors" :href="cancelHref()" data-stx-link>{{ composerText.cancel }}</a>
           </div>
         </WorkspaceDeferredContent>
         <header class="flex flex-wrap gap-3 items-center justify-between p-3 min-h-14 border-b border-line">
           <div class="flex gap-2 items-center">
-            <strong class="text-ui" :text="editHeading() || copy.newPost" data-composer-heading>{{ composerText.newPost }}</strong>
-            <a class="ws-c-conn" :class="accountsConnected() ? 'text-success bg-success-soft border-success-line' : 'text-muted bg-panel-2 border-line'" href="/settings?pane=channels" data-stx-link data-no-router data-bluesky-connection data-craft-no-drag>
-              <span class="h-2 w-2 rounded-full" :class="accountsConnected() ? 'bg-success-solid' : 'bg-line-strong'" aria-hidden="true"></span>
+            <strong class="text-ui" :text="composerHeading()" data-composer-heading>{{ composerText.newPost }}</strong>
+            <a class="ws-c-conn" :class="connClass()" href="/settings?pane=channels" data-stx-link data-no-router data-bluesky-connection data-craft-no-drag>
+              <span class="size-2 rounded-full" :class="connDot()" aria-hidden="true"></span>
               <span :text="connectionLabel()">{{ composerText.checkingAccounts }}</span>
             </a>
+            <button type="button" class="workspace-toolbar-secondary ws-btn-xs" x-cloak x-show="hasSavedDraft()" data-composer-new-post @click="startNewPost">{{ composerText.newPost }}</button>
           </div>
           <div class="ml-auto ws-seg" role="group" data-stx-segmented-control aria-label="{{ composerText.postFormat }}">
-            <button type="button" class="ws-seg-btn" aria-label="{{ composerMessages.single }}" :aria-pressed="isThread() ? 'false' : 'true'" :disabled="editingQueued()" @click="chooseFormat('single')">{{ composerMessages.single }}</button>
-            <button type="button" class="ws-seg-btn" aria-label="{{ composerMessages.thread }}" :aria-pressed="isThread() ? 'true' : 'false'" :disabled="editingQueued()" @click="chooseFormat('thread')">{{ composerMessages.thread }}</button>
+            <button type="button" class="ws-seg-btn" aria-label="{{ composerMessages.single }}" :aria-pressed="fmtSingle()" :disabled="editingQueued()" @click="chooseFormat('single')">{{ composerMessages.single }}</button>
+            <button type="button" class="ws-seg-btn" aria-label="{{ composerMessages.thread }}" :aria-pressed="fmtThread()" :disabled="editingQueued()" @click="chooseFormat('thread')">{{ composerMessages.thread }}</button>
           </div>
-          <button type="button" class="workspace-toolbar-secondary ws-btn-xs" aria-controls="c-prev" :aria-expanded="previewOpen() ? 'true' : 'false'" data-preview-toggle @click="openPreview">
-            <span class="size-3.5 i-hugeicons-book-open-02" aria-hidden="true"></span>
-            <span>{{ composerText.livePreview }}</span>
+          <button type="button" class="workspace-toolbar-secondary ws-btn-xs" aria-controls="c-prev" :aria-expanded="prevExp()" data-preview-toggle @click="openPreview">
+            <span class="size-3.5 i-hugeicons-book-open-02" aria-hidden="true"></span>{{ composerText.livePreview }}
           </button>
         </header>
 
         <div class="grid gap-1 p-4">
-          <div class="flex flex-wrap gap-2 mb-3" role="group" aria-label="{{ composerText.channels }}">
+          <div class="flex flex-wrap gap-2 mb-3" role="group" :data-ch-bar="chMode()" aria-label="{{ composerText.channels }}">
             <span class="text-muted bg-panel-2 border-line ws-c-conn" x-show="providersPending()">{{ composerText.loadingAccounts }}</span>
             <WorkspaceDeferredContent name="composer-channel-state" contents="true" :active="channelStateActive()">
               <a class="flex hidden items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 hover:bg-raised border border-line rounded-xl transition-colors" :class="{ 'hidden': !providersEmpty() }" href="/settings?pane=channels" data-stx-link data-no-router>{{ composerText.connectAccount }}</a>
@@ -61,22 +61,25 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
                 <span class="text-danger">{{ composerText.retryAccounts }}</span>
               </button>
             </WorkspaceDeferredContent>
-            <span class="contents" x-for="row in providerRows()" :key="row.key">
+            <span class="contents" x-for="r in provRows()" :key="r.key">
               <button type="button" class="workspace-channel-button"
-                :data-provider-toggle="row.key"
-                :data-selected="row.selected"
-                :data-over="row.over"
-                :data-connect="!row.connected"
-                :title="row.title"
-                :aria-pressed="row.selected"
-                @click="toggleProvider(row.key)"
+                :data-provider-toggle="r.key"
+                :data-selected="r.selected"
+                :data-over="r.over"
+                :data-connect="!r.connected"
+                :title="r.title"
+                :aria-pressed="r.selected"
+                @click="toggleProvider(r.key)"
               >
-                <span class="h-2 w-2 rounded-full" data-provider-dot aria-hidden="true"></span>
-                <span class="shrink-0 h-3.5 w-3.5" :class="row.icon || 'hidden'" aria-hidden="true"></span>
-                <span :text="row.label"></span>
+                <span class="size-2 rounded-full" data-provider-dot aria-hidden="true"></span>
+                <span class="shrink-0 size-3.5" :class="r.icon || 'hidden'" aria-hidden="true"></span>
+                <span :text="r.label"></span>
               </button>
             </span>
-            <button type="button" class="ml-auto workspace-toolbar-secondary ws-btn-xs" x-cloak x-show="channelBulk().show" :text="channelBulk().label" data-channel-bulk-controls @click="toggleAllChannels"></button>
+            <button type="button" class="sm:hidden workspace-channel-button" x-cloak x-show="moreCh()" data-connect="more" @click="openChannels">
+              <span class="size-3.5 i-hugeicons-plus-sign" aria-hidden="true"></span>{{ composerMessages.connectAnAccount }}
+            </button>
+            <button type="button" class="ml-auto workspace-toolbar-secondary ws-btn-xs" x-cloak x-show="chBulk().show" :text="chBulk().label" data-channel-bulk-controls @click="toggleAllChannels"></button>
           </div>
           <div class="mb-3" x-cloak x-show="variantsAvailable()" data-variant-section>
             <WorkspaceDeferredContent name="composer-variants" :active="variantsAvailable()">
@@ -101,26 +104,26 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
               </div>
             </WorkspaceDeferredContent>
           </div>
-          <input class="hidden ws-c-title" :class="{ 'hidden': !showTitle(), 'block': showTitle() }" data-focus-outline type="text" maxlength="200" placeholder="{{ composerText.postTitle }}" aria-label="{{ composerText.blogTitle }}" x-model="postTitle" data-compose-title>
-          <div class="grid overflow-y-auto content-start gap-4 pr-1" :class="showTitle() || isThread() ? 'max-h-[55vh]' : 'max-h-72'" data-composer-posts>
-            <article class="ws-c-post" x-for="row in postRows()" :key="row.id" :class="isThread() || row.number === 1 ? 'grid' : 'hidden'" data-composer-post :data-active="row.id === activeSegmentId()">
+          <input class="hidden ws-c-title" :class="titleClass()" data-focus-outline type="text" maxlength="200" placeholder="{{ composerText.postTitle }}" aria-label="{{ composerText.blogTitle }}" x-model="postTitle" data-compose-title>
+          <div class="grid overflow-y-auto content-start gap-4 pr-1" :class="postsHeight()" data-composer-posts>
+            <article class="ws-c-post" x-for="r in postRows()" :key="r.id" :class="rowVis(r.number)" data-composer-post :data-active="isAct(r.id)">
               <header class="flex gap-3 items-center justify-between" x-show="isThread()">
-                <button type="button" class="workspace-toolbar-secondary ws-btn-xs ws-c-seg" data-select-post :aria-pressed="row.id === activeSegmentId()" @click="activateSegment(row.id)">
-                  <span class="h-3.5 w-3.5 i-hugeicons-edit-02" aria-hidden="true"></span>
-                  <span :text="numberedPost(copy.postNumber, row.number)"></span>
+                <button type="button" class="workspace-toolbar-secondary ws-btn-xs ws-c-seg" data-select-post :aria-pressed="isAct(r.id)" @click="actSeg(r.id)">
+                  <span class="size-3.5 i-hugeicons-edit-02" aria-hidden="true"></span>
+                  <span :text="r.label"></span>
                 </button>
-                <button :if="row.canRemove" type="button" class="!p-0 size-7 workspace-toolbar-button workspace-toolbar-secondary" :aria-label="numberedPost(copy.removePost, row.number)" aria-describedby="postline-tooltip" data-tooltip :disabled="submitting()" @click="removeSegment(row.id)">
+                <button :if="r.canRemove" type="button" class="!p-0 size-7 workspace-toolbar-button workspace-toolbar-secondary" :aria-label="r.removeLabel" aria-describedby="postline-tooltip" data-tooltip :disabled="submitting()" @click="remSeg(r.id)">
                   <span class="size-4 i-hugeicons-cancel-01" aria-hidden="true"></span>
                 </button>
               </header>
-              <textarea class="ws-c-body" :data-segment-id="row.id" data-focus-outline data-bluesky-text :aria-label="numberedPost(copy.postBody, row.number)" :placeholder="copy.writePrompt" :readonly="submitting()" :value="row.text" @input="editSegment(row.id, { value: $event.target.value })" @focus="activateSegment(row.id)"></textarea>
-              <div :if="row.number === 1" class="hidden" data-richtext-host></div>
+              <textarea class="ws-c-body" :data-segment-id="r.id" data-focus-outline data-bluesky-text :aria-label="r.bodyLabel" :placeholder="copy.writePrompt" :readonly="submitting()" :value="r.text" @input="onSegInput(r.id, $event)" @focus="actSeg(r.id)"></textarea>
+              <div :if="r.number === 1" class="hidden" data-richtext-host></div>
             </article>
           </div>
         </div>
 
         <div class="grid gap-2 pb-3 px-3" x-cloak x-show="hasAttachments()" data-attached-images>
-          <WorkspaceDeferredContent name="composer-attachments" :active="imageRows().length > 0">
+          <WorkspaceDeferredContent name="composer-attachments" :active="hasImgRows()">
             <div class="grid gap-2" x-show="imageRows().length">
               <p class="m-0 text-muted text-xs" :class="linkCardShown() && (previewImages().length || attachedVideo()) ? '' : 'hidden'" data-card-replaced>{{ composerText.linkCardAttachment }}</p>
               <div class="grid gap-2 grid-cols-[minmax(0,1fr)_auto] items-center px-2.5 py-2 bg-panel-2 border border-line rounded-xl" x-for="image in imageRows()" :key="image.id" data-attached-image>
@@ -217,9 +220,9 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
           </WorkspaceDeferredContent>
         </div>
 
-        <details class="mb-3 mx-3 text-ui" x-show="showFirstComments()" @toggle="firstCommentsOpen.set($event.currentTarget.open)" data-first-comments>
+        <details class="mb-3 mx-3 text-ui" x-show="showFirstComments()" @toggle="onFirstCmt" data-first-comments>
           <summary class="w-fit text-muted cursor-pointer">{{ composerText.firstComments }}</summary>
-          <WorkspaceDeferredContent name="composer-first-comments" revealAfterLoad :active="firstCommentsOpen() && showFirstComments()">
+          <WorkspaceDeferredContent name="composer-first-comments" revealAfterLoad :active="firstCommentsActive()">
             <div class="grid gap-2 mt-2">
               <label class="grid gap-1 text-muted text-xs" x-show="showLinkedInComment()">
                 <span>{{ composerText.linkedinComment }}</span>
@@ -235,25 +238,27 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
         </details>
 
         <footer class="ws-c-foot">
-          <div class="flex gap-2 items-center min-w-0">
-            <span class="min-w-0 text-xs truncate" data-bluesky-count :class="countSummary().toneClass" :title="countSummary().text" :text="countSummary().text">{{ composerText.initialCount }}</span>
-          </div>
+          <span class="min-w-0 text-xs truncate" data-bluesky-count :class="countSummary().toneClass" :title="countSummary().text" :text="countSummary().text">{{ composerText.initialCount }}</span>
           <div class="flex flex-wrap gap-2 items-center justify-end w-full sm:w-auto">
-            <button type="button" class="workspace-toolbar-secondary ws-btn-sm" aria-haspopup="dialog" :disabled="submitting()" @click="savedTextOpen.set(true)" data-composer-saved-text>{{ savedTextTitle }}</button>
+            <span class="flex gap-1 items-center text-muted text-xs whitespace-nowrap" x-cloak x-show="lastSaved()" role="status" data-composer-saved>
+              <span class="size-3.5 text-success i-hugeicons-checkmark-circle-02" aria-hidden="true"></span>
+              <span :text="lastSaved()"></span>
+            </span>
+            <button type="button" class="workspace-toolbar-secondary ws-btn-sm" aria-haspopup="dialog" :disabled="submitting()" @click="openSaved" data-composer-saved-text>{{ savedTextTitle }}</button>
             <input class="hidden" type="file" accept="{{ composerAccept }}" multiple aria-label="{{ composerText.attach }}" @change="chooseImages" data-attach-input>
             <button type="button" class="workspace-toolbar-secondary ws-btn-sm" aria-label="{{ composerText.attach }}" aria-describedby="postline-tooltip" data-tooltip="{{ composerText.attachHelp }}" :disabled="submitting()" @click="openImageChooser" data-attach-button>
               <span class="size-4 i-hugeicons-image-01" aria-hidden="true"></span>
             </button>
-            <button type="button" class="workspace-toolbar-secondary ws-btn-sm" aria-label="{{ composerText.addPost }}" aria-describedby="postline-tooltip" data-tooltip :disabled="submitting()" x-show="!editingQueued() || isThread()" @click="appendSegment" data-add-post>
+            <button type="button" class="workspace-toolbar-secondary ws-btn-sm" aria-label="{{ composerText.addPost }}" aria-describedby="postline-tooltip" data-tooltip :disabled="submitting()" x-show="canAddSeg()" @click="appendSegment" data-add-post>
               <span class="size-4 i-hugeicons-plus-sign" aria-hidden="true"></span>
             </button>
             <div class="inline-flex ml-auto sm:ml-0 text-on-accent bg-accent rounded-xl">
               <button type="button" class="workspace-toolbar-primary ws-btn-sm ws-c-pub" data-bluesky-publish aria-keyshortcuts="Meta+Enter Control+Enter"
-                :aria-busy="submitting() ? 'true' : 'false'" :disabled="publishDisabled()" @click="runPostAction">
+                :aria-busy="busyAttr()" :disabled="publishDisabled()" @click="runPostAction">
                 <span class="shrink-0 size-4 i-hugeicons-sent" aria-hidden="true"></span>
                 <span data-bluesky-publish-label :text="postActionLabel()">{{ composerText.publish }}</span>
               </button>
-              <details class="relative border-current border-l" ref="publishActions" data-composer-actions @toggle="publishMenuOpen.set($event.currentTarget.open)" @keydown="closePublishActionsOnEscape">
+              <details class="relative border-current border-l" ref="publishActions" x-show="!editingBlog()" data-composer-actions @toggle="onPubMenu" @keydown="onPubKey">
                 <summary class="ws-c-trig" aria-label="{{ composerText.publishMenu }}">
                   <span class="size-4 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
                 </summary>
@@ -278,7 +283,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
 
     <section id="c-prev" class="grid content-start min-w-0 ws-panel" x-cloak x-show="previewOpen()" aria-labelledby="composer-preview-title" data-composer-preview-page>
       <h2 id="composer-preview-title" class="sr-only">{{ composerText.livePreview }}</h2>
-      <WorkspaceDeferredContent name="composer-preview" revealAfterLoad :active="providersLoaded() || hasNetworks() || previewOpen()">
+      <WorkspaceDeferredContent name="composer-preview" revealAfterLoad :active="previewReady()">
         <div>
           <header class="flex sticky top-0 z-10 flex-wrap gap-3 items-center justify-between px-4 py-3 bg-panel border-b border-line">
             <div class="flex flex-wrap gap-2.5 items-center">
@@ -309,9 +314,9 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
             </div>
           </header>
 
-          <div class="px-6 py-8">
+          <div class="px-5 py-5">
             <section x-for="card in previewCards()" :key="card.provider" :data-network-preview="card.provider" x-show="activePreviewProvider() === card.provider">
-              <div :if="card.layout === 'editorial'" class="grid gap-5 py-2">
+              <div :if="card.layout === 'editorial'" class="grid gap-4">
                 <h3 :if="card.posts[0]?.title" class="m-0 break-words font-semibold text-4xl text-ink" :text="card.posts[0].title"></h3>
                 <div class="flex gap-3 items-center">
                   <img :if="card.avatar" class="object-cover shrink-0 size-10 rounded-full" :src="card.avatar" alt="" referrerpolicy="no-referrer">
@@ -542,6 +547,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     import type { ComposerPreviewImage } from '../functions/composer-preview'
     import type { ComposerSegment } from '../functions/composer-thread'
     import { firstComposerLink } from '../functions/composer-thread'
+    import { handleCraftPlainPasteKeydown } from '../functions/craft-clipboard'
     import { providerLabel } from '../functions/networks'
     import type { ProviderStatus } from '../functions/social-client'
     import { fetchProviders, fetchWorkspace, targetLabel } from '../functions/social-client'
@@ -561,12 +567,16 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const providersFailed = state(false)
     const query = useRoute().query
     const editParam = query.edit || null
-    const setupActive = query.setup === '1' && !editParam
+    const blogParam = query.blog || null
+    const setupActive = query.setup === '1' && !editParam && !blogParam
     const setupTarget = query.target
     const finishSetup = (postId: number) => {
       if (setupActive && Number.isSafeInteger(postId) && postId > 0) navigate(`/setup?step=complete&post=${postId}`)
     }
     const editingId = state<number | null>(null)
+    const editingBlogId = state<number | null>(null)
+    const editingBlog = () => Boolean(blogParam)
+    const cancelHref = () => editingBlog() ? '/writing' : '/composer'
     const editingDraft = state(false)
     const defaultFormat = useLocalStorage<ComposerFormat>(COMPOSER_DEFAULT_FORMAT_KEY, 'single')
     const autosave = useLocalStorage(COMPOSER_AUTOSAVE_KEY, true)
@@ -607,9 +617,9 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
         openingBrowserPreview.set(false)
       }
     }
-    const composerFormat = state<ComposerFormat>(!editParam && !setupActive && defaultFormat() === 'thread' ? 'thread' : 'single')
-    const editingQueued = () => Boolean(editParam)
-    const canPublish = derived(() => selectedConnected().length > 0 && (!editParam || editingId() !== null))
+    const composerFormat = state<ComposerFormat>(!editParam && !blogParam && !setupActive && defaultFormat() === 'thread' ? 'thread' : 'single')
+    const editingQueued = () => Boolean(editParam || blogParam)
+    const canPublish = derived(() => blogParam ? editingBlogId() !== null : (selectedConnected().length > 0 && (!editParam || editingId() !== null)))
     const submitting = state(false)
     const savedTextOpen = state(false)
     const postAction = state<ComposerAction>('publish')
@@ -650,7 +660,10 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       else trigger?.focus()
     }
 
-    function closePublishActionsOnEscape(event: KeyboardEvent) {
+    const onPubMenu = (event: Event) => publishMenuOpen.set((event.currentTarget as HTMLDetailsElement).open)
+    const onFirstCmt = (event: Event) => firstCommentsOpen.set((event.currentTarget as HTMLDetailsElement).open)
+    const openSaved = () => savedTextOpen.set(true)
+    const onPubKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || !publishActions.current?.open) return
       event.preventDefault()
       closePublishActions(true)
@@ -680,6 +693,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
         }
         return
       }
+      if (handleCraftPlainPasteKeydown(event)) return
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
       if (event.key === 'Enter') {
         event.preventDefault()
@@ -687,7 +701,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       }
       else if (event.key.toLowerCase() === 's' && !submitting()) {
         event.preventDefault()
-        choosePostAction('draft')
+        if (!editingBlogId()) choosePostAction('draft')
         runPostAction()
       }
     })
@@ -700,16 +714,15 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const composerPosts = () => composerRoot()?.querySelector<HTMLElement>('[data-composer-posts]') ?? null
     const attachInput = () => composerRoot()?.querySelector<HTMLInputElement>('input[data-attach-input]') ?? null
     effect(() => {
-      const rows = segments()
+      segments()
       const container = composerPosts()
       if (!container) return
       void nextTick(() => {
-        for (const segment of rows) {
+        for (const segment of segments()) {
           const field = container.querySelector<HTMLTextAreaElement>(`textarea[data-segment-id="${segment.id}"]`)
-          if (field && field.value !== segment.text) {
-            field.value = segment.text
-            field.dispatchEvent(new CustomEvent('postline:composer-text', { detail: segment.text }))
-          }
+          if (!field) continue
+          if (field.value !== segment.text) field.value = segment.text
+          field.dispatchEvent(new CustomEvent('postline:composer-text', { detail: segment.text }))
         }
       })
     })
@@ -724,9 +737,24 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const activeSegment = derived(() => segments().find(post => post.id === activeSegmentId()) ?? segments()[0])
     const sharedCopy = derived(() => activeSegment()?.text || '')
     const isThread = derived(() => composerFormat() === 'thread')
+    const titleClass = () => ({ hidden: !showTitle(), block: showTitle() })
+    const postsHeight = () => showTitle() || isThread() ? 'max-h-[55vh]' : 'max-h-72'
+    const rowVis = (number: number) => isThread() || number === 1 ? 'grid' : 'hidden'
+    const isAct = (id: number) => id === activeSegmentId()
+    const onSegInput = (id: number, event: Event) => editSegment(id, { value: (event.target as HTMLTextAreaElement).value })
     const postRows = derived(() => {
       const posts = segments()
-      return posts.map((post, index) => ({ ...post, number: index + 1, canRemove: posts.length > 1 }))
+      return posts.map((post, index) => {
+        const number = index + 1
+        return {
+          ...post,
+          number,
+          canRemove: posts.length > 1,
+          label: numberedPost(copy.postNumber, number),
+          removeLabel: numberedPost(copy.removePost, number),
+          bodyLabel: numberedPost(copy.postBody, number),
+        }
+      })
     })
     const linkCardShown = derived(() => selectedNetworkIds().includes('bluesky') && Boolean(segments()[0]?.preview))
 
@@ -855,7 +883,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       if (submitting()) return
       const result = attachmentRules()?.removeAttachedImage(attachedImages(), id, event, attachInput(), fn => void nextTick(fn))
       if (!result) return
-      if (result.removedKept && editingId()) editRemoveImage = true
+      if ((result.removedKept && editingId()) || (!result.images.length && inPlaceDraftState())) editRemoveImage = true
       attachedImages.set(result.images)
       imageError.set('')
       markEdited()
@@ -1053,27 +1081,36 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const overLimitProviders = () => selectedConnected()
       .filter(provider => provider.characterLimit && countText(provider.provider, bodyFor(provider.provider)) > provider.characterLimit)
     const overLimitNetworks = () => uniqueComposerNetworks(overLimitProviders())
-    const providerRows = derived(() => composerTargetRows(publishTargets(), selectedList(), overLimitProviders(), copy))
+    const provRows = derived(() => {
+      const rows = composerTargetRows(publishTargets(), selectedList(), overLimitProviders(), copy)
+      return editingBlog() ? rows.filter(row => row.key === 'blog') : rows
+    })
+    const moreCh = derived(() => !editingBlog() && accountsConnected() && publishTargets().some(target => !target.canPublish))
 
     const providersPending = derived(() => !providersLoaded())
     const providersEmpty = derived(() => providersLoaded() && providers().length === 0 && !providersFailed())
-    const channelBulk = derived(() => {
+    const chBulk = derived(() => {
       const keys = composerSelectAllKeys(connectedProviders())
       const all = keys.length > 0 && keys.every(k => selectedList().includes(k))
       return { keys, show: providersLoaded() && keys.length > 1, all, label: all ? copy.clearChannels : copy.selectAllChannels }
     })
 
     function toggleAllChannels() {
-      selectedList.set(channelBulk().all ? [] : channelBulk().keys)
+      selectedList.set(chBulk().all ? [] : chBulk().keys)
       markEdited()
     }
 
+    function openChannels() {
+      void openWorkspaceSettings(settingsDesktop(), location.origin + CHANNELS_PATH, {{ composerSettingsTitle }}).then((opened) => {
+        if (!opened) navigate(CHANNELS_PATH, { reload: true })
+      })
+    }
+
     function toggleProvider(key: string) {
+      if (editingBlog()) return
       // A network with no account is a way to connect one, not a dead chip.
       if (!publishTargets().find(target => target.key === key)?.canPublish) {
-        void openWorkspaceSettings(settingsDesktop(), location.origin + CHANNELS_PATH, {{ composerSettingsTitle }}).then((opened) => {
-          if (!opened) navigate(CHANNELS_PATH, { reload: true })
-        })
+        openChannels()
         return
       }
       if (selectedHas(key)) selectedDelete(key)
@@ -1084,6 +1121,25 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const bodyFor = provider => variantsPayload()[provider] || sharedCopy()
 
     const accountsConnected = derived(() => connectedProviders().length > 0)
+    const chMode = () => accountsConnected() ? 'ready' : 'empty'
+    const fmtSingle = () => isThread() ? 'false' : 'true'
+    const fmtThread = () => isThread() ? 'true' : 'false'
+    const prevExp = () => previewOpen() ? 'true' : 'false'
+    const busyAttr = () => submitting() ? 'true' : 'false'
+    const canAddSeg = () => !editingQueued() || isThread()
+    const hasImgRows = () => imageRows().length > 0
+    const firstCommentsActive = () => firstCommentsOpen() && showFirstComments()
+    const previewReady = () => providersLoaded() || hasNetworks() || previewOpen()
+    const dragIn = enterImageDrop
+    const dragOut = leaveImageDrop
+    const dragOver = overImageDrop
+    const dropImg = dropImages
+    const pasteImg = pasteImages
+    const actSeg = activateSegment
+    const remSeg = removeSegment
+    const dropClass = () => dragDepth() > 0 ? 'ring-2 ring-accent' : ''
+    const connClass = () => accountsConnected() ? 'text-success bg-success-soft border-success-line' : 'text-muted bg-panel-2 border-line'
+    const connDot = () => accountsConnected() ? 'bg-success-solid' : 'bg-line-strong'
     const connectionLabel = derived(() => {
       if (!providersLoaded()) return copy.checkingAccounts
       const connected = connectedProviders()
@@ -1145,7 +1201,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     }
 
     const saveDraft = () => {
-      if (editParam || !autosave()) return
+      if (editParam || blogParam || !autosave()) return
       const posts = segments()
       const overrides = Object.entries(variants())
       const firstComments = { linkedin: linkedinFirstComment(), instagram: instagramFirstComment() }
@@ -1282,7 +1338,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     // Unsaved changes to a queued post. Edits never go to the local draft
     // (saveDraft refuses in edit mode), so leaving would drop them silently.
     let editDirty = false
-    const markEdited = () => { if (editingId()) editDirty = true }
+    const markEdited = () => { if (editingId() || editingBlogId()) editDirty = true }
     function scheduleChanged() {
       markEdited()
       queueDraftSave()
@@ -1291,7 +1347,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     // why and offers the way out. Back and forward cannot be held (the URL
     // has already moved); closing the window gets the browser's own prompt.
     useEventListener('stx:before-navigate', (event) => {
-      const id = editingId()
+      const id = editingId() ?? editingBlogId()
       if (!id || !editDirty || !event.cancelable) return
       event.preventDefault()
       const destination = event.detail?.url
@@ -1310,7 +1366,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       })
     })
     useEventListener('beforeunload', (event) => {
-      if (!editingId() || !editDirty) return
+      if (!(editingId() || editingBlogId()) || !editDirty) return
       event.preventDefault()
       event.returnValue = ''
     })
@@ -1364,6 +1420,33 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
           return
         }
         if (error) message = error
+      }
+      catch {}
+      setStatus(message, 'error', { title: copy.edit })
+    }
+
+    const loadEditBlog = async (id: string) => {
+      let message = copy.editLoadFailed
+      try {
+        const response = await fetch('/api/postline/blog')
+        const payload = await response.json()
+        const item = Array.isArray(payload?.data?.items)
+          ? payload.data.items.find((entry: { id: number }) => String(entry.id) === String(id))
+          : null
+        if (item) {
+          await zoneReady
+          editingBlogId.set(Number(item.id))
+          editHeading.set(numberedPost(copy.editingPost, Number(item.id)))
+          composerFormat.set('single')
+          selectedList.set(['blog'])
+          postTitle.set(String(item.title || ''))
+          replaceSegments([String(item.body || '')])
+          postAction.set('publish')
+          editDirty = false
+          void nextTick(() => composerRoot()?.querySelector<HTMLInputElement>('[data-compose-title]')?.focus())
+          return
+        }
+        if (payload?.error) message = payload.error
       }
       catch {}
       setStatus(message, 'error', { title: copy.edit })
@@ -1443,7 +1526,26 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       renderBlogPreview.cancel()
     })
 
+    const inPlaceDraftState = state<{ id: number, ids: number[], thread: boolean } | null>(null)
+    const lastSavedAt = state('')
+    const savedTime = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' })
+    const lastSaved = derived(() => lastSavedAt() ? copy.lastSaved.replace('{time}', () => lastSavedAt()) : '')
+    const hasSavedDraft = () => !editingQueued() && inPlaceDraftState() !== null
+    const composerHeading = derived(() => editHeading() || (hasSavedDraft() ? copy.draftSaved : copy.newPost))
+
+    function deleteReplacedDraft(ids: readonly number[] | null | undefined) {
+      if (!ids?.length) return
+      void fetch('/api/postline/queue/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, undo: false }),
+      }).catch(() => {})
+    }
+
     function clearSubmittedPost(sent: ComposerSegment[]) {
+      inPlaceDraftState.set(null)
+      lastSavedAt.set('')
+      editRemoveImage = false
       richLeadSnapshot = null
       const texts = new Map(sent.map(post => [post.id, post.text]))
       segments.update(posts => posts.map(post => texts.get(post.id) === post.text
@@ -1454,6 +1556,15 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       clearAttachment()
       resetPostOptions()
       saveDraft()
+    }
+
+    function startNewPost() {
+      if (submitting()) return
+      scheduledIso.set(null)
+      if (postAction() === 'draft') postAction.set('publish')
+      clearSubmittedPost(segments())
+      replaceSegments(composerFormat() === 'thread' ? ['', ''] : [''])
+      focusSegment()
     }
 
     async function submissionInput(posts: ComposerSegment[], providers: string[]) {
@@ -1490,23 +1601,35 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       }
     }
 
-    // Draft mode and schedule-time both save to the server-side queue
-    // instead of publishing immediately.
+    // Draft mode saves in place (updating the same draft ID on repeat saves so
+    // the author can keep writing and previewing), while schedule-time moves
+    // the post into the scheduled queue and clears the composer.
     async function saveToQueue(posts: ComposerSegment[], targetProviders: string[], nextSlot: boolean) {
       const scheduleValue = postAction() === 'schedule' ? scheduledIso() : null
+      const isThreadSubmission = posts.length > 1
+      const currentDraft = inPlaceDraftState()
+      const reusableId = currentDraft && currentDraft.thread === isThreadSubmission ? currentDraft.id : null
+      const staleIds = currentDraft && currentDraft.thread !== isThreadSubmission ? currentDraft.ids : null
       try {
-        const { data, messages } = await saveQueued(posts, targetProviders, scheduleValue, null, nextSlot)
+        const { data, messages } = await saveQueued(posts, targetProviders, scheduleValue, reusableId, nextSlot)
+        editRemoveImage = false
+        if (staleIds) deleteReplacedDraft(staleIds)
         const scheduled = data.status === 'scheduled'
 
-        scheduledIso.set(null)
-        if (scheduleValue || nextSlot) postAction.set('publish')
-        clearSubmittedPost(posts)
-        setStatus(
-          scheduled ? messages.scheduledNotice : messages.draftNotice,
-          'success',
-          { title: scheduled ? messages.scheduled : messages.draftSaved },
-        )
-        if (scheduled) finishSetup(data.postId ?? data.postIds?.[0])
+        if (scheduled) {
+          scheduledIso.set(null)
+          postAction.set('publish')
+          clearSubmittedPost(posts)
+          setStatus(messages.scheduledNotice, 'success', { title: messages.scheduled })
+          finishSetup(data.postId ?? data.postIds?.[0])
+        }
+        else {
+          const savedIds = data.postIds?.length ? data.postIds : (data.postId ? [data.postId] : (currentDraft?.ids ?? []))
+          const savedId = data.postId ?? savedIds[0] ?? reusableId
+          if (savedId) inPlaceDraftState.set({ id: savedId, ids: savedIds.length ? savedIds : [savedId], thread: isThreadSubmission })
+          lastSavedAt.set(savedTime.format(new Date()))
+          saveDraft()
+        }
       }
       catch (error) {
         setStatus(error instanceof Error ? error.message : String(error), 'error', { title: copy.queue })
@@ -1533,7 +1656,9 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
         const data = await publishCrosspost(await submissionInput(targets, targetProviders), messages)
         const outcome = summarizePublish(data.results || [], targets.length, providerNames, targetLabel, messages)
 
+        const draftToClean = inPlaceDraftState()?.ids ?? null
         clearSubmittedPost(targets)
+        deleteReplacedDraft(draftToClean)
         toast.dismiss('publish')
         setStatus(outcome.notice.text, outcome.notice.tone, { title: outcome.notice.title, url: outcome.lastUrl })
         if (outcome.firstCommentNeedsAttention)
@@ -1546,9 +1671,30 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       }
     }
 
+    async function updateBlogPost(posts: ComposerSegment[]) {
+      const id = editingBlogId()
+      if (!id) return
+      try {
+        const body = new FormData()
+        body.set('id', String(id))
+        body.set('title', postTitle().trim())
+        body.set('body', posts[0]?.text ?? '')
+        const response = await fetch('/api/postline/blog/update', { method: 'POST', body })
+        const payload = await response.json()
+        if (!response.ok || !payload.ok) throw new Error(payload.error || copy.updateFailed)
+        editDirty = false
+        setStatus(copy.blogUpdated, 'success', { title: copy.updatePost })
+        navigate('/writing')
+      }
+      catch (error) {
+        setStatus(error instanceof Error ? error.message : String(error), 'error', { title: copy.updateFailed })
+      }
+    }
+
     async function submitPost(nextSlot = false) {
       if (!canPublish() || submitting() || attaching() || mediaWarnings().length) return
       const posts = segmentsToSend()
+      const editingBlogPost = Boolean(editingBlogId())
       const editing = Boolean(editingId())
       const now = !nextSlot && postAction() === 'publish'
       if (editing && composerFormat() === 'thread' && posts.length < 2) {
@@ -1557,14 +1703,15 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
         return
       }
       if (!posts.length) {
-        setStatus(editing ? copy.writeBeforeUpdate : now ? copy.writeBeforePublish : copy.writeBeforeSave, 'error')
+        setStatus(editing || editingBlogPost ? copy.writeBeforeUpdate : now ? copy.writeBeforePublish : copy.writeBeforeSave, 'error')
         focusSegment()
         return
       }
       const targets = selectedConnected().map(target => target.key)
       submitting.set(true)
       try {
-        if (editing) await updateQueued(posts, targets, nextSlot)
+        if (editingBlogPost) await updateBlogPost(posts)
+        else if (editing) await updateQueued(posts, targets, nextSlot)
         else if (now) await publish(posts, targets)
         else await saveToQueue(posts, targets, nextSlot)
       }
@@ -1596,7 +1743,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     // Editing a queued post — don't restore a local draft over it. The
     // reciprocal guard (never writing an edit back into the draft) lives in
     // saveDraft itself, so it holds for every caller.
-    if (!editParam) {
+    if (!editParam && !blogParam) {
       useEventListener('beforeunload', saveDraft)
       restoreDraft()
     }
@@ -1618,6 +1765,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const start = async () => {
       await refreshConnection()
       if (editParam) await loadEditPost(editParam)
+      else if (blogParam) await loadEditBlog(blogParam)
       else {
         await zoneReady
         await applyScheduleParam()
@@ -1635,8 +1783,8 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       if (!lead || lead.text === nextText) return
       segments.update(([first, ...rest]) => [{ ...first!, text: nextText }, ...rest])
       const field = composerPosts()?.querySelector<HTMLTextAreaElement>(`textarea[data-segment-id="${lead.id}"]`)
-      if (field && field.value !== nextText) {
-        field.value = nextText
+      if (field) {
+        if (field.value !== nextText) field.value = nextText
         field.dispatchEvent(new CustomEvent('postline:composer-text', { detail: nextText }))
       }
       queueDraftSave()

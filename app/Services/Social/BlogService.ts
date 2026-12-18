@@ -8,6 +8,7 @@ import { classifyFailure } from '../../Support/Social/retry'
 import { blogBodyWithAttachments, readBlogAttachments, removeBlogAttachments, saveBlogAttachments } from '../../Support/Social/blog-attachments'
 import { blogArticle } from '../../Support/Social/blog-article'
 import { blogFile, writePublishedBlogFile } from '../../Support/Social/blog-files'
+import { excerptFromBlogMarkdown } from '../../Support/Social/blog-markdown'
 import { UserFacingError } from '../../Support/Http/user-error'
 import { workspaceBlogErrors, workspaceText } from '../../Support/Localization/workspace'
 
@@ -128,7 +129,7 @@ export class BlogService {
           body,
           published_body: markdownBody,
           attachments: attachments.length ? JSON.stringify(attachments) : null,
-          excerpt: body.slice(0, 280),
+          excerpt: excerptFromBlogMarkdown(articleText),
           status: 'published',
           published_at: publishedAt,
           post_id: post.id,
@@ -210,7 +211,7 @@ export class BlogService {
       body,
       published_body: markdownBody,
       attachments: attachments.length ? JSON.stringify(attachments) : null,
-      excerpt: body.slice(0, 280),
+      excerpt: excerptFromBlogMarkdown(body),
       status,
       access,
       published_at: input.publishedAt,
@@ -288,11 +289,12 @@ export class BlogService {
     const slug = String(row.slug)
     const markdownBody = blogBodyWithAttachments(body, slug, readBlogAttachments(row.attachments))
     if (row.status === 'published' && row.access === 'free') await writePublishedBlogFile(slug, title, String(row.published_at || updatedAt), markdownBody)
+    const excerpt = excerptFromBlogMarkdown(body)
     await database.updateTable('blog_posts')
-      .set({ title, body, published_body: markdownBody, excerpt: body.slice(0, 280), updated_at: updatedAt })
+      .set({ title, body, published_body: markdownBody, excerpt, updated_at: updatedAt })
       .where('id', '=', row.id)
       .execute()
-    return toView({ ...row, title, body, excerpt: body.slice(0, 280) })
+    return toView({ ...row, title, body, excerpt })
   }
 
   /** Take a post off the site. It stays here, and can be published again. */
@@ -336,7 +338,7 @@ function toView(row: any): BlogPostView {
     id: Number(row.id),
     title: String(row.title),
     slug: String(row.slug),
-    excerpt: row.excerpt || null,
+    excerpt: excerptFromBlogMarkdown(String(row.excerpt || row.body || '')) || null,
     body: String(row.body),
     status: published ? 'published' : 'draft',
     publishedAt: row.published_at || null,

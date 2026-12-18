@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { renderSafeMarkdown } from '@stacksjs/cms/markdown'
 import blogConfig from '../../../config/blog'
-import { expandBlogFontSizes, stripBlogFontSizeMarkers } from './blog-markdown'
+import { BLOG_FONT_FAMILY_CLASS, BLOG_FONT_FAMILY_STACK, expandBlogTypography, stripBlogFontMarkers } from './blog-markdown'
 import { countText } from './count-text'
 import { providerLabel } from '../../../resources/functions/networks'
 
@@ -57,10 +57,23 @@ function escapeHtml(value: string): string {
 }
 
 function estimateReadMinutes(texts: readonly string[]): number {
-  const combined = stripBlogFontSizeMarkers(texts.join(' ')).trim()
+  const combined = stripBlogFontMarkers(texts.join(' ')).trim()
   if (!combined) return 1
   const words = combined.split(/\s+/).filter(Boolean).length
   return Math.max(1, Math.ceil(words / 200))
+}
+
+function glueProseEmDashes(html: string): string {
+  let depth = 0
+  return html.replace(/(<\/?(?:code|pre)\b[^>]*>)|(<[^>]+>)|([^<]+)/gi, (match, codeTag?: string, otherTag?: string, text?: string) => {
+    if (codeTag) {
+      if (codeTag.startsWith('</')) depth = Math.max(0, depth - 1)
+      else if (!codeTag.endsWith('/>')) depth++
+      return codeTag
+    }
+    if (otherTag || depth > 0 || !text) return match
+    return text.replace(/([\p{L}\p{N})'"”’])—/gu, '$1\u2060—')
+  })
 }
 
 function pruneExpiredPreviews(now = Date.now()): void {
@@ -123,12 +136,12 @@ export function createComposerPreviewLink(input: {
       if (totalChars > 64_000) return null
       rawSegments.push(seg)
       const trimmed = seg.trim()
-      const cleanText = blog ? trimmed : stripBlogFontSizeMarkers(trimmed)
+      const cleanText = blog ? trimmed : stripBlogFontMarkers(trimmed)
       const count = countText(provider, cleanText)
       posts.push({
         count: limit > 0 ? `${count} / ${limit}` : String(count),
         overflow: limit > 0 && count > limit,
-        html: blog && trimmed ? expandBlogFontSizes(renderSafeMarkdown(trimmed, { headingIds: false })) : '',
+        html: blog && trimmed ? glueProseEmDashes(expandBlogTypography(renderSafeMarkdown(trimmed, { headingIds: false }))) : '',
         text: blog ? '' : cleanText,
       })
     }
@@ -200,15 +213,32 @@ export function renderComposerPreviewDocument(token: unknown, now = Date.now()):
       ).join('\n')
     : ''
 
+  const familyRules = Object.entries(BLOG_FONT_FAMILY_CLASS)
+    .map(([id, cls]) => `.${cls} { font-family: ${BLOG_FONT_FAMILY_STACK[id as keyof typeof BLOG_FONT_FAMILY_CLASS]}; }`)
+    .join('\n    ')
+
   const styles = `
+    @font-face {
+      font-family: 'Geist';
+      src: url('/assets/fonts/geist/Geist-Variable.woff2') format('woff2');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Geist Mono';
+      src: url('/assets/fonts/geist/GeistMono-Variable.woff2') format('woff2');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
     :root {
       color-scheme: light dark;
       --bg: #ffffff; --surface: #fafafa; --panel: #ffffff; --panel-2: #f4f4f5; --line: #e4e4e7; --line-strong: #d4d4d8;
       --ink: #111113; --body: #292929; --muted: #6b6b6b; --brand: #f0441e; --danger: #dc2626;
       --net-x: #0f1419; --net-mastodon: #563acc; --net-bluesky: #1185fe; --net-linkedin: #0a66c2; --net-instagram: #e1306c;
-      --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      --font-serif: Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif;
-      --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+      --font-sans: ${BLOG_FONT_FAMILY_STACK.sans};
+      --font-mono: ${BLOG_FONT_FAMILY_STACK.mono};
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -220,18 +250,18 @@ export function renderComposerPreviewDocument(token: unknown, now = Date.now()):
     * { box-sizing: border-box; }
     body { margin: 0; font-family: var(--font-sans); background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
     .tab-radio { position: absolute; opacity: 0; pointer-events: none; }
-    .banner { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1.5rem; font-size: 0.75rem; color: var(--muted); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+    .banner { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.625rem 1.5rem; font-size: 0.75rem; color: var(--muted); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
     .dot { display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.5rem; border-radius: 999px; background: var(--brand); }
     .tabs { display: flex; flex-wrap: wrap; gap: 0.375rem; }
     .tab-pill { padding: 0.325rem 0.75rem; border-radius: 999px; border: 1px solid var(--line); font-weight: 600; font-size: 0.75rem; color: var(--ink); background: var(--panel-2); cursor: pointer; user-select: none; }
-    main { max-width: 52rem; margin: 0 auto; padding: 3rem 1.5rem 6rem; }
+    main { max-width: 68rem; margin: 0 auto; padding: 1.75rem 1.5rem 4rem; }
     .preview-panel { display: ${entry && entry.cards.length > 1 ? 'none' : 'block'}; }
     ${tabRules}
 
     /* Medium.com Editorial Article */
-    .medium-article { max-width: 42.5rem; margin: 0 auto; }
-    .medium-title { margin: 0 0 1.25rem; font-family: var(--font-sans); font-size: clamp(2rem, 4vw, 2.625rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.028em; color: var(--ink); overflow-wrap: anywhere; }
-    .medium-byline { display: flex; align-items: center; gap: 0.875rem; margin-bottom: 1.5rem; }
+    .medium-article { max-width: 64rem; margin: 0 auto; }
+    .medium-title { margin: 0 0 1rem; font-family: var(--font-sans); font-size: clamp(2rem, 4vw, 2.625rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.028em; color: var(--ink); overflow-wrap: anywhere; }
+    .medium-byline { display: flex; align-items: center; gap: 0.875rem; margin-bottom: 1.125rem; }
     .ava { display: grid; place-items: center; flex-shrink: 0; width: 2.625rem; height: 2.625rem; font-weight: 600; font-size: 0.9375rem; color: #fff; background: var(--ink); border-radius: 999px; }
     .ava-ink { background: var(--ink); color: var(--bg); }
     .ava-x { background: var(--net-x); }
@@ -241,12 +271,25 @@ export function renderComposerPreviewDocument(token: unknown, now = Date.now()):
     .ava-ig { background: linear-gradient(135deg, #f58529, #dd2a7b, #8134af); width: 2.125rem; height: 2.125rem; font-size: 0.8125rem; }
     .byline-name { font-size: 0.9375rem; font-weight: 500; color: var(--ink); }
     .byline-sub { font-size: 0.8125rem; color: var(--muted); margin-top: 0.125rem; }
-    .medium-bar { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 0; margin-bottom: 2rem; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 0.8125rem; }
-    .bar-cluster { display: flex; align-items: center; gap: 1.25rem; }
+    .medium-bar { display: flex; align-items: center; justify-content: space-between; padding: 0.625rem 0; margin-bottom: 1.5rem; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--muted); font-size: 0.875rem; }
+    .bar-cluster { display: inline-flex; align-items: center; gap: 1.25rem; }
+    .ico-item { display: inline-flex; align-items: center; gap: 0.375rem; line-height: 1; }
+    .ico-chat { position: relative; display: inline-block; width: 0.875rem; height: 0.75rem; border: 1.4px solid currentColor; border-radius: 0.3rem; vertical-align: -0.1em; }
+    .ico-chat::after { content: ''; position: absolute; left: 0.14rem; bottom: -0.22rem; width: 0.24rem; height: 0.24rem; background: var(--bg); border-left: 1.4px solid currentColor; border-bottom: 1.4px solid currentColor; transform: skewX(-18deg); }
+    .feed-card .ico-chat::after { background: var(--panel); }
+    .ico-globe { position: relative; display: inline-block; width: 0.75rem; height: 0.75rem; border: 1.25px solid currentColor; border-radius: 999px; vertical-align: -0.1em; }
+    .ico-globe::before { content: ''; position: absolute; inset: 0 0.16rem; border-left: 1.1px solid currentColor; border-right: 1.1px solid currentColor; border-radius: 999px; }
+    .ico-globe::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.1px solid currentColor; transform: translateY(-50%); }
+    .ico-stats { display: inline-flex; align-items: flex-end; gap: 2px; height: 0.75rem; vertical-align: -0.08em; }
+    .ico-stats > i { display: block; width: 2px; background: currentColor; border-radius: 1px; }
+    .ico-stats > i:nth-child(1) { height: 45%; }
+    .ico-stats > i:nth-child(2) { height: 100%; }
+    .ico-stats > i:nth-child(3) { height: 70%; }
     .medium-sep { text-align: center; letter-spacing: 0.6em; color: var(--muted); margin: 2.25rem 0; }
-    .prose { font-family: var(--font-serif); font-size: 1.25rem; line-height: 1.74; color: var(--body); overflow-wrap: anywhere; }
+    .prose { font-family: var(--font-sans); font-size: 1.125rem; line-height: 1.72; color: var(--body); overflow-wrap: anywhere; }
     .prose > :first-child { margin-top: 0; }
     .prose > :last-child { margin-bottom: 0; }
+    .prose p, .prose li, .prose blockquote { text-wrap: pretty; }
     .prose p { margin: 0 0 1.35em; }
     .prose h1, .prose h2, .prose h3, .prose h4 { font-family: var(--font-sans); margin: 1.6em 0 0.45em; font-weight: 700; line-height: 1.22; letter-spacing: -0.02em; color: var(--ink); }
     .prose h1 { font-size: 1.75em; }
@@ -257,9 +300,9 @@ export function renderComposerPreviewDocument(token: unknown, now = Date.now()):
     .prose li { margin: 0 0 0.4em; }
     .prose a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
     .prose strong { font-weight: 700; color: var(--ink); }
-    .prose code { padding: 0.12em 0.35em; font-family: var(--font-mono); font-size: 0.85em; background: var(--panel-2); border-radius: 0.25rem; }
-    .prose pre { margin: 0 0 1.25em; padding: 0.9em 1.1em; overflow-x: auto; font-family: var(--font-mono); font-size: 0.85em; background: var(--panel-2); border-radius: 0.625rem; }
-    .prose pre code { padding: 0; background: none; }
+    .prose code { padding: 0.08em 0.28em; font-family: var(--font-mono); font-size: 0.84em; background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.3rem; }
+    .prose pre { margin: 0 0 1.25em; padding: 0.9em 1.1em; overflow-x: auto; font-family: var(--font-mono); font-size: 0.85em; background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.625rem; }
+    .prose pre code { padding: 0; background: none; border: 0; }
     .text-xs { font-size: 12px; }
     .text-sm { font-size: 14px; }
     .text-base { font-size: 16px; }
@@ -267,6 +310,7 @@ export function renderComposerPreviewDocument(token: unknown, now = Date.now()):
     .text-2xl { font-size: 24px; }
     .text-3xl { font-size: 30px; }
     .text-4xl { font-size: 36px; }
+    ${familyRules}
 
     /* Authentic Social Feed Cards */
     .feed-card { max-width: 34rem; margin: 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
@@ -315,6 +359,17 @@ export function renderComposerPreviewDocument(token: unknown, now = Date.now()):
   const renderCount = (count: string, overflow: boolean, show = true) =>
     show ? `<span class="count${overflow ? ' count-over' : ''}">${escapeHtml(count)}</span>` : ''
 
+  const chatIcon = '<span class="ico-chat" aria-hidden="true"></span>'
+  const globeIcon = '<span class="ico-globe" aria-hidden="true"></span>'
+  const statsIcon = '<span class="ico-stats" aria-hidden="true"><i></i><i></i><i></i></span>'
+  const heartIcon = '&#9825;&#xFE0E;'
+  const repostIcon = '&#8644;&#xFE0E;'
+  const replyIcon = '&#8617;&#xFE0E;'
+  const starIcon = '&#9734;&#xFE0E;'
+  const shareIcon = '&#8599;&#xFE0E;'
+  const sendIcon = '&#9010;&#xFE0E;'
+  const moreIcon = '&#8943;'
+
   const sections = entry.cards.map((card, cardIdx) => {
     let inner = ''
     if (card.blog) {
@@ -326,20 +381,20 @@ export function renderComposerPreviewDocument(token: unknown, now = Date.now()):
       const countBadge = card.hasLimit && card.posts[0]?.overflow
         ? renderCount(card.posts[0].count, true)
         : ''
-      inner = `<article class="medium-article" data-network-preview="blog">${heading}<div class="medium-byline"><div class="ava ava-ink" aria-hidden="true">${escapeHtml(card.initial)}</div><div><div class="byline-name">${escapeHtml(card.displayName)}</div><div class="byline-sub">${escapeHtml(copy.minRead(card.readMinutes))} · ${escapeHtml(copy.justNow)}</div></div></div><div class="medium-bar"><div class="bar-cluster"><span>♡</span><span>💬</span></div><div class="bar-cluster">${countBadge}<span>↗</span><span>⋯</span></div></div>${segmentsHtml}</article>`
+      inner = `<article class="medium-article" data-network-preview="blog">${heading}<div class="medium-byline"><div class="ava ava-ink" aria-hidden="true">${escapeHtml(card.initial)}</div><div><div class="byline-name">${escapeHtml(card.displayName)}</div><div class="byline-sub">${escapeHtml(copy.minRead(card.readMinutes))} · ${escapeHtml(copy.justNow)}</div></div></div><div class="medium-bar"><div class="bar-cluster"><span aria-hidden="true">${heartIcon}</span>${chatIcon}</div><div class="bar-cluster">${countBadge}<span aria-hidden="true">${shareIcon}</span><span aria-hidden="true">${moreIcon}</span></div></div>${segmentsHtml}</article>`
     }
     else if (card.provider === 'mastodon') {
       const postsHtml = card.posts.map((post) => {
         const cw = card.spoiler ? `<div class="cw">CW: ${escapeHtml(card.spoiler)}</div>` : ''
         const body = post.text ? `<div class="post-copy">${escapeHtml(post.text)}</div>` : `<div class="muted post-copy">${escapeHtml(copy.empty)}</div>`
-        return `<div class="masto-post"><div class="masto-head"><div class="ava ava-masto" aria-hidden="true">${escapeHtml(card.initial)}</div><div><div class="disp">${escapeHtml(card.displayName)}</div><div class="byline-sub">${escapeHtml(card.handle)}</div></div><span class="badge">${escapeHtml(copy.justNow)} · Mastodon</span></div>${cw}${body}<div class="actions"><span>↩</span><span>🔁</span><span>☆</span><span>↗</span>${renderCount(post.count, post.overflow, card.hasLimit)}</div></div>`
+        return `<div class="masto-post"><div class="masto-head"><div class="ava ava-masto" aria-hidden="true">${escapeHtml(card.initial)}</div><div><div class="disp">${escapeHtml(card.displayName)}</div><div class="byline-sub">${escapeHtml(card.handle)}</div></div><span class="badge">${escapeHtml(copy.justNow)} · Mastodon</span></div>${cw}${body}<div class="actions"><span aria-hidden="true">${replyIcon}</span><span aria-hidden="true">${repostIcon}</span><span aria-hidden="true">${starIcon}</span><span aria-hidden="true">${shareIcon}</span>${renderCount(post.count, post.overflow, card.hasLimit)}</div></div>`
       }).join('')
       inner = `<section class="feed-card" data-network-preview="mastodon">${postsHtml}</section>`
     }
     else if (card.provider === 'linkedin') {
       const postsHtml = card.posts.map((post) => {
         const body = post.text ? `<div class="post-copy">${escapeHtml(post.text)}</div>` : `<div class="muted post-copy">${escapeHtml(copy.empty)}</div>`
-        return `<div><div class="li-head"><div class="ava ava-li" aria-hidden="true">${escapeHtml(card.initial)}</div><div><div class="disp">${escapeHtml(card.displayName)}</div><div class="byline-sub">${escapeHtml(card.handle)}</div><div class="byline-sub">${escapeHtml(copy.justNow)} · 🌐</div></div><span class="badge">LinkedIn</span></div><div class="li-body">${body}</div><div class="li-foot"><span>♡ ${escapeHtml(copy.like)}</span><span>💬 ${escapeHtml(copy.comment)}</span><span>🔁 ${escapeHtml(copy.repost)}</span><span>⌲ ${escapeHtml(copy.send)}</span>${renderCount(post.count, post.overflow, card.hasLimit)}</div></div>`
+        return `<div><div class="li-head"><div class="ava ava-li" aria-hidden="true">${escapeHtml(card.initial)}</div><div><div class="disp">${escapeHtml(card.displayName)}</div><div class="byline-sub">${escapeHtml(card.handle)}</div><div class="byline-sub">${escapeHtml(copy.justNow)} · ${globeIcon}</div></div><span class="badge">LinkedIn</span></div><div class="li-body">${body}</div><div class="li-foot"><span class="ico-item"><span aria-hidden="true">${heartIcon}</span>${escapeHtml(copy.like)}</span><span class="ico-item">${chatIcon}${escapeHtml(copy.comment)}</span><span class="ico-item"><span aria-hidden="true">${repostIcon}</span>${escapeHtml(copy.repost)}</span><span class="ico-item"><span aria-hidden="true">${sendIcon}</span>${escapeHtml(copy.send)}</span>${renderCount(post.count, post.overflow, card.hasLimit)}</div></div>`
       }).join('')
       inner = `<section class="feed-card" data-network-preview="linkedin">${postsHtml}</section>`
     }
@@ -348,7 +403,7 @@ export function renderComposerPreviewDocument(token: unknown, now = Date.now()):
       const caption = post.text
         ? `<strong>${escapeHtml(card.username)}</strong> <span class="post-copy">${escapeHtml(post.text)}</span>`
         : `<span class="muted">${escapeHtml(copy.empty)}</span>`
-      inner = `<section class="feed-card ig-card" data-network-preview="instagram"><div class="ig-head"><div class="ava ava-ig" aria-hidden="true">${escapeHtml(card.initial)}</div><span>${escapeHtml(card.username)}</span><span class="badge">Instagram</span></div><div class="ig-frame">${escapeHtml(copy.igMedia)}</div><div class="ig-body"><div class="actions ig-actions"><div class="bar-cluster"><span>♡</span><span>💬</span><span>⌲</span></div>${renderCount(post.count, post.overflow, card.hasLimit)}</div><div>${caption}</div></div></section>`
+      inner = `<section class="feed-card ig-card" data-network-preview="instagram"><div class="ig-head"><div class="ava ava-ig" aria-hidden="true">${escapeHtml(card.initial)}</div><span>${escapeHtml(card.username)}</span><span class="badge">Instagram</span></div><div class="ig-frame">${escapeHtml(copy.igMedia)}</div><div class="ig-body"><div class="actions ig-actions"><div class="bar-cluster"><span aria-hidden="true">${heartIcon}</span>${chatIcon}<span aria-hidden="true">${sendIcon}</span></div>${renderCount(post.count, post.overflow, card.hasLimit)}</div><div>${caption}</div></div></section>`
     }
     else {
       const avaClass = card.provider === 'twitter' ? 'ava-x' : card.provider === 'bluesky' ? 'ava-bsky' : 'ava-ink'
@@ -356,10 +411,10 @@ export function renderComposerPreviewDocument(token: unknown, now = Date.now()):
         const spine = idx < card.posts.length - 1 || card.provider === 'threads' ? '<div class="spine" aria-hidden="true"></div>' : ''
         const body = post.text ? `<div class="post-copy">${escapeHtml(post.text)}</div>` : `<div class="muted post-copy">${escapeHtml(copy.empty)}</div>`
         const bar = card.provider === 'twitter'
-          ? `<span>💬</span><span>🔁</span><span>♡</span><span>📊</span><span>↗</span>`
+          ? `${chatIcon}<span aria-hidden="true">${repostIcon}</span><span aria-hidden="true">${heartIcon}</span>${statsIcon}<span aria-hidden="true">${shareIcon}</span>`
           : card.provider === 'threads'
-            ? `<span class="bar-cluster"><span>♡</span><span>💬</span><span>🔁</span><span>⌲</span></span>`
-            : `<span>💬</span><span>🔁</span><span>♡</span><span>⋯</span>`
+            ? `<span class="bar-cluster"><span aria-hidden="true">${heartIcon}</span>${chatIcon}<span aria-hidden="true">${repostIcon}</span><span aria-hidden="true">${sendIcon}</span></span>`
+            : `${chatIcon}<span aria-hidden="true">${repostIcon}</span><span aria-hidden="true">${heartIcon}</span><span aria-hidden="true">${moreIcon}</span>`
         const who = card.provider === 'threads'
           ? `<span class="disp">${escapeHtml(card.username)}</span><span class="muted">${escapeHtml(copy.justNow)}</span>`
           : `<span class="disp">${escapeHtml(card.displayName)}</span><span class="muted">${escapeHtml(card.handle)} · ${escapeHtml(copy.justNow)}</span>`

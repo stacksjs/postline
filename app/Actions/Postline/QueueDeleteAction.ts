@@ -19,6 +19,10 @@ export default new Action({
       return response.json({ ok: false, error: workspaceText('workspace.queueErrors.removalCount', { max: MAX_QUEUE_SELECTION }) }, { status: 422 })
 
     try {
+      if (request.get('undo') === false) {
+        for (const id of ids) await postQueue.remove(id)
+        return response.json({ ok: true, data: { count: ids.length, ...(ids.length === 1 ? { id: ids[0] } : {}) } }, { headers: { 'Cache-Control': 'private, no-store' } })
+      }
       const receipt = await postQueue.removeWithUndo(ids)
       return response.json({ ok: true, data: { ...receipt, ...(ids.length === 1 ? { id: ids[0] } : {}) } }, { headers: { 'Cache-Control': 'private, no-store' } })
     }
