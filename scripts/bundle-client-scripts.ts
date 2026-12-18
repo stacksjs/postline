@@ -17,6 +17,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { bundleClientScripts } from './lib/client-scripts'
+import { optimizeBuiltCssDirectory } from './lib/optimize-css-icons'
 
 const root = resolve(import.meta.dir, '..')
 const dist = resolve(root, process.argv[2] || 'dist')
@@ -80,4 +81,5 @@ if (left.length) {
   console.error(`These pages still load a TypeScript file no script was bundled for:\n  ${left.join('\n  ')}`)
   process.exit(1)
 }
+optimizeBuiltCssDirectory(dist)
 console.log(`Bundled ${renamed.size} client script(s) and pointed ${pages} page(s) at them.`)

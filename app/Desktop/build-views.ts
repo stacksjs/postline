@@ -9,6 +9,7 @@ import { readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { generateStaticSite } from '@stacksjs/stx/ssg'
+import { optimizeBuiltCssDirectory } from '../../scripts/lib/optimize-css-icons'
 import { workspaceLocale } from '../Support/Localization/workspace'
 import { marketingPaths } from '../Support/Marketing/site'
 import { WORKSPACE_LANGUAGE_ASSET } from './workspace-language'
@@ -35,6 +36,8 @@ const marketing = new Set(marketingPaths())
 for (const page of build.pages) {
   if (marketing.has(page.route)) rmSync(page.outputPath)
 }
+
+optimizeBuiltCssDirectory(outDir)
 
 // Prune unreferenced marketing fragments, stylesheets, and raw TypeScript files
 // so the compiled desktop executable only embeds assets reachable from workspace views.
