@@ -22,7 +22,7 @@ useHead({ htmlAttrs: { lang: workspaceLocale }, bodyAttrs: { 'data-postline-app'
 
 <WorkspaceSkipLink />
 <div class="fixed right-3 top-2 z-20">
-  <WorkspaceCommands />
+  <WorkspaceCommands compact />
 </div>
 @yield('content')
 

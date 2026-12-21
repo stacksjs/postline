@@ -61,19 +61,20 @@ export const settingsAppearanceOptions = [
       </template>
 
       <SettingsPane id="general" title="{{ settingsText.general }}" defer>
+        <SettingsPaneHeader icon="i-f7-gear-alt-fill" symbol="gearshape.fill" tone="grey" title="{{ settingsText.general }}" description="{{ settingsText.generalDescription }}" />
         <SettingsGroup>
-          <SettingsRow label="{{ settingsText.channels }}" setting="channels-summary" to="channels" :value="channelPill()" />
-          <SettingsRow label="{{ settingsText.cleanup }}" setting="deletion-summary" to="deletion" :value="statusPill()" />
-          <SettingsRow label="{{ settingsText.appearance }}" setting="appearance-summary" to="appearance" />
-          <SettingsRow label="{{ settingsText.notifications }}" setting="notifications-summary" to="notifications" />
-          <SettingsRow label="{{ settingsText.permissions }}" setting="permissions-summary" to="permissions" :value="permissionsPill()" x-show="ownWindow() || hasMacPermissionControls()" />
+          <SettingsRow icon="i-f7-paperplane-fill" symbol="paperplane.fill" tone="blue" label="{{ settingsText.channels }}" setting="channels-summary" to="channels" :value="channelPill()" />
+          <SettingsRow icon="i-f7-trash-fill" symbol="trash.fill" tone="red" label="{{ settingsText.cleanup }}" setting="deletion-summary" to="deletion" :value="statusPill()" />
+          <SettingsRow icon="i-f7-circle-lefthalf-fill" symbol="circle.lefthalf.filled" tone="ink" label="{{ settingsText.appearance }}" setting="appearance-summary" to="appearance" />
+          <SettingsRow icon="i-f7-bell-fill" symbol="bell.fill" tone="red" label="{{ settingsText.notifications }}" setting="notifications-summary" to="notifications" />
+          <SettingsRow icon="i-hugeicons-checkmark-circle-02" symbol="lock.shield.fill" tone="blue" label="{{ settingsText.permissions }}" setting="permissions-summary" to="permissions" :value="permissionsPill()" x-show="ownWindow() || hasMacPermissionControls()" />
         </SettingsGroup>
 
         {{--
           The workspace. Its time zone is the one every schedule, campaign
           and chart uses, so changing it here moves them together.
         --}}
-        <SettingsGroup title="{{ settingsText.workspace }}" footer="{{ settingsText.workspaceHelp }}">
+        <SettingsGroup header="{{ settingsText.workspace }}" footer="{{ settingsText.workspaceHelp }}">
           <SettingsRow label="{{ settingsText.workspace }}" setting="workspace-name" keywords="{{ settingsText.workspaceKeywords }}">
             <TextInput variant="mac" v-model:value="workspaceName" maxlength="120" data-workspace-name />
           </SettingsRow>
@@ -90,12 +91,12 @@ export const settingsAppearanceOptions = [
           at home), Postline can lend the image one for as long as the network
           takes to fetch it.
         --}}
-        <SettingsGroup title="{{ settingsText.images }}" footer="{{ settingsText.imagesHelp }}">
+        <SettingsGroup header="{{ settingsText.images }}" footer="{{ settingsText.imagesHelp }}">
           <SettingsRow label="{{ settingsText.shareImages }}" setting="share-media" keywords="{{ settingsText.imageKeywords }}">
             <Switch variant="mac" v-model:checked="shareMediaByTunnel" data-share-media @change="saveWorkspaceImmediate" />
           </SettingsRow>
         </SettingsGroup>
-        <SettingsGroup title="{{ settingsText.publishing }}" footer="{{ settingsText.publishingHelp }}">
+        <SettingsGroup header="{{ settingsText.publishing }}" footer="{{ settingsText.publishingHelp }}">
           <SettingsRow label="{{ settingsText.pause }}" setting="publishing-paused" keywords="{{ settingsText.publishingKeywords }}">
             <Switch variant="mac" v-model:checked="publishingPaused" data-publishing-paused @change="saveWorkspaceImmediate" />
           </SettingsRow>
@@ -107,6 +108,7 @@ export const settingsAppearanceOptions = [
       </SettingsPane>
 
       <SettingsPane id="appearance" title="{{ settingsText.appearance }}" defer>
+        <SettingsPaneHeader icon="i-f7-circle-lefthalf-fill" symbol="circle.lefthalf.filled" tone="ink" title="{{ settingsText.appearance }}" description="{{ settingsText.appearanceDescription }}" />
         <SettingsGroup footer="{{ settingsText.appearanceHelp }}">
           <SettingsRow label="{{ settingsText.appearance }}" layout="stacked" setting="appearance" keywords="{{ settingsText.appearanceKeywords }}">
             <AppearancePicker v-model:value="appearance" label="{{ settingsText.appearance }}" :options="appearanceOptions" @change="setAppearance" />
@@ -115,10 +117,12 @@ export const settingsAppearanceOptions = [
       </SettingsPane>
 
       <SettingsPane id="channels" title="{{ settingsText.channels }}" defer>
+        <SettingsPaneHeader icon="i-f7-paperplane-fill" symbol="paperplane.fill" tone="blue" title="{{ settingsText.channels }}" description="{{ settingsText.channelsDescription }}" />
         <WorkspaceChannels />
       </SettingsPane>
 
       <SettingsPane id="notifications" title="{{ settingsText.notifications }}" defer>
+        <SettingsPaneHeader icon="i-f7-bell-fill" symbol="bell.fill" tone="red" title="{{ settingsText.notifications }}" description="{{ settingsText.notificationsDescription }}" />
         <SettingsGroup footer="{{ settingsText.alertsHelp }}">
           <SettingsRow label="{{ settingsText.alerts }}" setting="activity-alerts">
             <Button appearance="mac" @click="openWorkspacePage('/activity')">{{ settingsText.openActivity }}</Button>
@@ -131,7 +135,7 @@ export const settingsAppearanceOptions = [
             <Button appearance="mac" :disabled="sendingTestNotification()" @click="sendNativeTestNotification">{{ settingsText.sendTestNotification }}</Button>
           </SettingsRow>
         </SettingsGroup>
-        <SettingsGroup title="{{ settingsText.delivery }}">
+        <SettingsGroup header="{{ settingsText.delivery }}">
           <SettingsRow label="{{ settingsText.emailDelivery }}" :description="mailDescription()" setting="mail-status" keywords="{{ settingsText.emailKeywords }}" />
           <SettingsRow label="{{ settingsText.emailAlerts }}" setting="email-alerts" :description="delivery() ? (delivery().email ? copy.on : copy.off) : ''" />
           <SettingsRow label="{{ settingsText.webhook }}" setting="alert-webhook" :description="delivery() ? (delivery().webhook ? copy.configured : copy.unconfigured) : ''" />
@@ -139,15 +143,16 @@ export const settingsAppearanceOptions = [
       </SettingsPane>
 
       <SettingsPane id="permissions" title="{{ settingsText.permissions }}" defer>
+        <SettingsPaneHeader icon="i-hugeicons-checkmark-circle-02" symbol="lock.shield.fill" tone="blue" title="{{ settingsText.permissions }}" description="{{ settingsText.permissionsDescription }}" />
         <SettingsGroup footer="{{ settingsText.permissionsHelp }}">
-          <SettingsRow label="{{ settingsText.macNotifications }}" :description="nativeNotificationDescription()" setting="permissions-notifications" x-show="notificationControls()">
+          <SettingsRow icon="i-f7-bell-fill" symbol="bell.fill" tone="red" label="{{ settingsText.macNotifications }}" :description="nativeNotificationDescription()" setting="permissions-notifications" x-show="notificationControls()">
             <div class="flex flex-wrap gap-2 items-center">
               <Button appearance="mac" :disabled="requestingNotifications()" :show="nativeNotificationPermission() === 'notDetermined'" @click="allowNativeNotifications">{{ settingsText.allowNotifications }}</Button>
               <Button appearance="mac" :show="nativeNotificationPermission() !== 'notDetermined'" @click="openMacPermissionPane('notifications')">{{ settingsText.openSystemSettings }}</Button>
               <Button appearance="mac" :disabled="sendingTestNotification()" :show="canSendTestNotification()" @click="sendNativeTestNotification">{{ settingsText.sendTestNotification }}</Button>
             </div>
           </SettingsRow>
-          <SettingsRow label="{{ settingsText.loginItem }}" :description="loginItemDescription()" setting="permissions-login-item" x-show="hasAutoLaunchControls()">
+          <SettingsRow icon="i-f7-gear-alt-fill" symbol="gearshape.fill" tone="grey" label="{{ settingsText.loginItem }}" :description="loginItemDescription()" setting="permissions-login-item" x-show="hasAutoLaunchControls()">
             <div class="flex flex-wrap gap-2 items-center">
               <Button appearance="mac" :show="loginItemStatus() === 'needsApproval' || loginItemStatus() === 'unknown'" @click="openMacPermissionPane('login_items')">{{ settingsText.openLoginItems }}</Button>
               <Switch variant="mac" v-model:checked="loginItemEnabled" :disabled="updatingLoginItem()" @change="toggleLoginItem" />
@@ -156,8 +161,8 @@ export const settingsAppearanceOptions = [
         </SettingsGroup>
         <p class="m-0 mt-2 text-muted text-xs" x-show="permissionsNotice()" :text="permissionsNotice()" role="status" aria-live="polite" data-permissions-status></p>
         <div class="mt-4" x-show="ownWindow()">
-          <SettingsGroup title="{{ settingsText.manualAccessTitle }}" footer="{{ settingsText.manualAccessHelp }}">
-            <SettingsRow label="{{ settingsText.appBundleLabel }}" description="{{ settingsText.appBundleDescription }}" setting="permissions-app-bundle">
+          <SettingsGroup header="{{ settingsText.manualAccessTitle }}" footer="{{ settingsText.manualAccessHelp }}">
+            <SettingsRow icon="i-f7-archivebox-fill" symbol="app.badge.checkmark.fill" tone="blue" label="{{ settingsText.appBundleLabel }}" description="{{ settingsText.appBundleDescription }}" setting="permissions-app-bundle">
               <div class="flex flex-wrap gap-2 items-center">
                 <Button appearance="mac" draggable="true" @dragstart="dragMacAppBundle($event)" @click="revealMacApp">{{ settingsText.revealAppInFinder }}</Button>
                 <Button appearance="mac" @click="openMacPermissionPane('privacy')">{{ settingsText.openPrivacySettings }}</Button>
@@ -176,6 +181,7 @@ export const settingsAppearanceOptions = [
         key is sealed on the server and never sent back to this page.
       --}}
       <SettingsPane id="ai" title="{{ settingsText.ai }}" defer>
+        <SettingsPaneHeader icon="i-f7-sparkles" symbol="sparkles" tone="purple" title="{{ settingsText.ai }}" description="{{ settingsText.aiDescription }}" />
         <SettingsGroup footer="{{ settingsText.aiHelp }}">
           <SettingsRow label="{{ settingsText.provider }}" setting="ai-provider" keywords="anthropic openai ollama">
             <Select variant="mac" v-model:value="aiProvider" placeholder="" :options="aiProviderOptions" :disabled="aiControlsDisabled()" data-ai-provider />
@@ -202,6 +208,7 @@ export const settingsAppearanceOptions = [
       </SettingsPane>
 
       <SettingsPane id="composer" title="{{ settingsText.composer }}" defer>
+        <SettingsPaneHeader icon="i-f7-square-pencil-fill" symbol="square.and.pencil" tone="orange" title="{{ settingsText.composer }}" description="{{ settingsText.composerDescription }}" />
         <SettingsGroup footer="{{ settingsText.characterHelp }}">
           <SettingsRow label="{{ settingsText.characterLimit }}" :description="charLimitSource()" setting="character-limit">
             <span :text="charLimitText()">—</span>
@@ -221,6 +228,7 @@ export const settingsAppearanceOptions = [
         tool below, so it has the same caps and audit trail.
       --}}
       <SettingsPane id="deletion" title="{{ settingsText.cleanup }}" defer>
+        <SettingsPaneHeader icon="i-f7-trash-fill" symbol="trash.fill" tone="red" title="{{ settingsText.cleanup }}" description="{{ settingsText.cleanupDescription }}" />
         <SettingsGroup footer="{{ settingsText.retentionCheck }}">
           <SettingsRow label="{{ settingsText.enableRetention }}" :description="statusPill()" setting="auto-delete" keywords="{{ settingsText.retentionKeywords }}">
             <Switch variant="mac" v-model:checked="autoEnabled" data-retention-enabled />
@@ -266,18 +274,19 @@ export const settingsAppearanceOptions = [
         install, or delete everything here. Sign-ins and keys never travel.
       --}}
       <SettingsPane id="data" title="{{ settingsText.data }}" defer>
+        <SettingsPaneHeader icon="i-f7-archivebox-fill" symbol="archivebox.fill" tone="grey" title="{{ settingsText.data }}" description="{{ settingsText.dataDescription }}" />
         <SettingsGroup footer="{{ settingsText.archiveHelp }}">
           <SettingsRow label="{{ settingsText.exportWorkspace }}" setting="export" keywords="{{ settingsText.exportKeywords }}">
-            <a class="inline-flex items-center px-3 h-7 text-ink text-ui bg-panel border border-line rounded-md" href="/api/postline/settings/export" download data-no-router>{{ settingsText.exportArchive }}</a>
+            <a class="stx-mac-button" data-intent="default" href="/api/postline/settings/export" download data-no-router>{{ settingsText.exportArchive }}</a>
           </SettingsRow>
           <SettingsRow label="{{ settingsText.importArchive }}" description="{{ settingsText.importHelp }}" setting="import" keywords="{{ settingsText.importKeywords }}">
-            <label class="inline-flex items-center px-3 h-7 text-ui bg-panel border border-line rounded-md cursor-pointer">
+            <label class="stx-mac-button" data-intent="default">
               <span :text="dataBusy() ? copy.archiveBusy : copy.chooseArchive">{{ settingsText.chooseArchive }}</span>
               <input class="sr-only" type="file" aria-label="{{ settingsText.chooseArchive }}" accept=".json,application/json" @change="importWorkspace($event)">
             </label>
           </SettingsRow>
         </SettingsGroup>
-        <SettingsGroup title="{{ settingsText.deleteDataHeading }}" footer="{{ settingsText.deleteDataHelp }}">
+        <SettingsGroup header="{{ settingsText.deleteDataHeading }}" footer="{{ settingsText.deleteDataHelp }}">
           <SettingsRow label="{{ workspaceDeletionPrompt }}" setting="delete-everything" keywords="{{ settingsText.deleteDataKeywords }}">
             <TextInput variant="mac" v-model:value="deletePhrase" placeholder="{{ workspaceDeletionPhrase }}" autocomplete="off" data-delete-phrase />
           </SettingsRow>
@@ -289,12 +298,13 @@ export const settingsAppearanceOptions = [
       </SettingsPane>
 
       <SettingsPane id="account" title="{{ settingsText.account }}" defer>
+        <SettingsPaneHeader icon="i-f7-person-fill" symbol="person.fill" tone="indigo" title="{{ settingsText.account }}" description="{{ settingsText.accountDescription }}" />
         {{--
           Ways in besides the password (#95). The password always keeps
           working, so neither a lost passkey nor a lost phone locks the owner
           out; the recovery codes cover the phone, ./buddy user:add the rest.
         --}}
-        <SettingsGroup title="{{ settingsText.passkeys }}" footer="{{ settingsText.passkeysHelp }}">
+        <SettingsGroup header="{{ settingsText.passkeys }}" footer="{{ settingsText.passkeysHelp }}">
           <SettingsRow label="{{ settingsText.yourPasskeys }}" layout="stacked" setting="passkeys" keywords="{{ settingsText.passkeyKeywords }}">
             <ul class="grid gap-1.5 m-0 p-0 list-none" data-passkey-list>
               <li class="flex gap-2 items-center justify-between px-2.5 py-1.5 bg-panel-2 border border-line rounded-lg" x-for="key in passkeyRows()" :key="key.id" data-passkey-row>
@@ -312,7 +322,7 @@ export const settingsAppearanceOptions = [
           </SettingsRow>
         </SettingsGroup>
 
-        <SettingsGroup title="{{ settingsText.twoFactor }}" footer="{{ settingsText.twoFactorHelp }}">
+        <SettingsGroup header="{{ settingsText.twoFactor }}" footer="{{ settingsText.twoFactorHelp }}">
           <SettingsRow label="{{ settingsText.authenticator }}" setting="two-factor" keywords="{{ settingsText.authenticatorKeywords }}">
             <span :class="!twoFactorOn() && !setupQr() ? '' : 'hidden'"><Button appearance="mac" :disabled="securityBusy() || !securityLoaded()" @click="startTwoFactor">{{ settingsText.turnOnDialog }}</Button></span>
             <span :class="twoFactorOn() ? '' : 'hidden'"><Button appearance="mac" variant="danger" :disabled="securityBusy()" @click="askDisableTwoFactor">{{ settingsText.turnOffDialog }}</Button></span>
@@ -382,7 +392,7 @@ export const settingsAppearanceOptions = [
         <p class="mt-2 text-muted text-xs" x-show="desktopUpdateMessage()" :text="desktopUpdateMessage()" role="status" aria-live="polite"></p>
         {{-- The Mac app's log, for a bug report (#202). Only the app has one. --}}
         <div class="mt-4" :class="ownWindow() ? '' : 'hidden'">
-          <SettingsGroup title="{{ settingsText.troubleshooting }}" footer="{{ settingsText.logHelp }}">
+          <SettingsGroup header="{{ settingsText.troubleshooting }}" footer="{{ settingsText.logHelp }}">
             <SettingsRow label="{{ settingsText.logLabel }}" setting="reveal-log" keywords="{{ settingsText.logKeywords }}">
               <Button appearance="mac" @click="revealLog">{{ settingsText.finder }}</Button>
             </SettingsRow>
@@ -1152,7 +1162,7 @@ export const settingsAppearanceOptions = [
       }
     }
     const revealMacApp = async () => {
-      const bundle = macAppBundlePath() || await resolveMacAppBundlePath(macBridge())
+      const bundle = macAppBundlePath() || await resolveMacAppBundlePath(macBridge(), { allowAgentFallback: true })
       if (bundle) macAppBundlePath.set(bundle)
       await revealMacAppInFinder(macBridge(), bundle)
     }
