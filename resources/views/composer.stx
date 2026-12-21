@@ -210,6 +210,26 @@ export const savedTextTitle = workspaceSavedText.title
                     <p class="m-0 text-muted">{{ composerText.blueskyThreadHelp }}</p>
                   </div>
                 </details>
+                <details class="w-full text-body text-xs" x-show="showBlogOptions()" data-blog-options>
+                  <summary class="font-medium cursor-pointer">{{ composerText.blogOptions }}</summary>
+                  <div class="flex flex-wrap gap-2 items-center pt-2">
+                    <label class="inline-flex gap-1.5 items-center text-muted text-xs">
+                      <span>{{ composerText.blogAudience }}</span>
+                      <select class="px-2 h-8 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" name="blogAccess" :value="networkFields().blogAccess" @change="setNetworkField('blogAccess', $event.target.value)" data-blog-access>
+                        <option value="free">{{ composerText.blogAudienceFree }}</option>
+                        <option value="paid">{{ composerText.blogAudiencePaid }}</option>
+                      </select>
+                    </label>
+                    <label class="inline-flex flex-1 gap-1.5 items-center min-w-40 text-muted text-xs">
+                      <span>{{ composerText.blogTags }}</span>
+                      <input class="flex-1 px-2 h-8 text-ink text-ui bg-panel border border-field-line rounded-lg" type="text" maxlength="240" placeholder="{{ composerText.blogTagsPlaceholder }}" name="blogTags" :value="networkFields().blogTags" @input="setNetworkField('blogTags', $event.target.value)" data-blog-tags>
+                    </label>
+                    <label class="inline-flex gap-1.5 items-center text-xs">
+                      <input type="checkbox" name="blogSendNewsletter" :checked="networkFields().blogSendNewsletter" @change="setNetworkField('blogSendNewsletter', $event.target.checked)" data-blog-newsletter>
+                      <span>{{ composerText.blogEmailSubscribers }}</span>
+                    </label>
+                  </div>
+                </details>
               </form>
             </div>
           </WorkspaceDeferredContent>
@@ -970,6 +990,9 @@ export const savedTextTitle = workspaceSavedText.title
       mastodonQuote: '',
       blueskyQuote: '',
       blueskyLabels: '',
+      blogAccess: 'free',
+      blogTags: '',
+      blogSendNewsletter: false,
     }
     const networkFields = state(emptyNetworkFields)
     const postTitle = state('')
@@ -983,6 +1006,7 @@ export const savedTextTitle = workspaceSavedText.title
       && (Boolean(instagramFirstComment()) || providers().some(provider => provider.provider === 'instagram' && provider.firstCommentsEnabled)))
     const showFirstComments = derived(() => showLinkedInComment() || showInstagramComment())
     const showBlueskyOptions = derived(() => selectedNetworkIds().includes('bluesky'))
+    const showBlogOptions = derived(() => selectedNetworkIds().includes('blog') && Boolean(providers().find(p => p.provider === 'blog')?.openTimes?.connected))
     const showLanguage = derived(() => showBlueskyOptions() || showMastodonOptions())
     const languageOptions = state<Array<{ value: string, label: string }>>([])
 
@@ -1238,7 +1262,7 @@ export const savedTextTitle = workspaceSavedText.title
 
     const showBanners = derived(() => setupActive || Boolean(editHeading()))
     const channelStateActive = derived(() => providersEmpty() || providersFailed())
-    const showPostOptions = derived(() => showLanguage() || showImageUrl())
+    const showPostOptions = derived(() => showLanguage() || showImageUrl() || showBlogOptions())
     const hasAttachments = derived(() => imageRows().length > 0 || imageWarnings().length > 0)
     const hasNetworks = derived(() => selectedNetworks().length > 0)
     const publishDisabled = derived(() => submitting() || !canPublish() || attaching() || mediaWarnings().length > 0)

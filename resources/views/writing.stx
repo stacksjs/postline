@@ -15,7 +15,7 @@ export const errorStateText = workspaceErrorStateText
   @meta('description', 'Manage long-form posts published through Postline.')
   <section class="grid gap-4" data-postline-page="blog" data-testid="blog-page" lang="{{ writingLocale }}">
     <WorkspacePageHeader titleKey="workspace.pages.writing.title">
-      <template #description><span :text="summaryText()"></span> · <a class="underline hover:text-ink" href="/blog" data-no-router target="_blank" rel="noopener">{{ writingText.viewPublished }}</a></template>
+      <template #description><span :text="summaryText()"></span> · <a class="underline hover:text-ink" href="/blog" data-no-router target="_blank" rel="noopener">{{ writingText.viewPublished }}</a><span x-show="openTimes()?.connected && openTimes()?.publicUrl"> · <a class="underline hover:text-ink" :href="openTimes()?.publicUrl || '#'" target="_blank" rel="noopener noreferrer" :text="openTimes()?.publicationName || copy.openPublication"></a></span></template>
       <a class="inline-flex gap-2 items-center justify-center px-4 h-9 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl transition-colors" href="/composer" data-stx-link data-craft-no-drag x-show="!loaded() || items().length > 0">
         <span class="h-4 w-4 i-hugeicons-edit-02" aria-hidden="true"></span>
         {{ writingText.writePost }}
@@ -50,12 +50,14 @@ export const errorStateText = workspaceErrorStateText
               <div class="min-w-0">
                 <div class="flex gap-2 items-center mb-1.5">
                   <span class="px-2 py-0.5 font-semibold text-xs border rounded-full" :class="item.published ? 'text-success bg-success-soft border-success-line' : 'text-muted bg-panel-2 border-line'" :text="item.published ? copy.published : copy.takenDown"></span>
+                  <span class="px-2 py-0.5 font-semibold text-info text-xs bg-info-soft border border-info-line rounded-full" x-show="item.remoteProvider === 'opentimes'">{{ writingText.openTimesBadge }}</span>
                   <time class="text-muted text-xs" :datetime="item.publishedAt" :text="item.date"></time>
                 </div>
                 <h3 class="m-0 font-semibold text-ink text-sm" :text="item.title"></h3>
                 <p class="m-0 mt-1 line-clamp-2 text-muted text-ui" :text="item.excerpt"></p>
               </div>
               <div class="flex flex-wrap gap-1.5 items-center justify-end">
+                <Button variant="secondary" size="xs" :show="Boolean(openTimes()?.connected) && !item.remotePostId" :disabled="actionsLocked()" :loading="isUpdating(item.id, 'sync')" @click="syncPost(item.id)" data-blog-sync>{{ writingText.publishToOpenTimes }}</Button>
                 <a class="inline-flex gap-1.5 items-center justify-center px-3 h-8 font-medium text-ink text-xs bg-panel hover:bg-raised border border-line rounded-lg" x-show="item.published" :href="item.url" target="_blank" rel="noopener noreferrer">
                   {{ writingText.viewLive }}
                   <span class="h-3.5 w-3.5 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span>
@@ -110,11 +112,12 @@ export const errorStateText = workspaceErrorStateText
     const dateLocale = language === 'en' ? undefined : language
 
     const items = state([])
+    const openTimes = state<{ connected: boolean, publicationName?: string | null, publicUrl?: string | null } | null>(null)
     const loading = state(true)
     const loaded = state(false)
     const errorMessage = state('')
 
-    type PostOperation = 'visibility' | 'delete'
+    type PostOperation = 'visibility' | 'delete' | 'sync'
     const pending = state<{ id: number, operation: PostOperation } | null>(null)
 
     const publishedCount = derived(() => items().filter(item => item.status === 'published').length)
@@ -214,6 +217,7 @@ export const errorStateText = workspaceErrorStateText
         const payload = await response.json()
         if (!response.ok || !payload.ok) throw new Error(payload.error || copy.loadFailure)
         items.set(Array.isArray(payload.data?.items) ? payload.data.items : [])
+        openTimes.set(payload.data?.openTimes ?? null)
       }
       catch (error) {
         items.set([])
@@ -265,6 +269,14 @@ export const errorStateText = workspaceErrorStateText
         await send(item.status === 'published' ? 'unpublish' : 'republish', { id: String(id) })
         await loadPosts()
         toast(item.status === 'published' ? copy.removedFromSite : copy.backOnSite)
+      })
+    }
+
+    function syncPost(id: number) {
+      return mutatePost(id, 'sync', async () => {
+        await send('sync', { id: String(id) })
+        await loadPosts()
+        toast(copy.syncedToOpenTimes)
       })
     }
 

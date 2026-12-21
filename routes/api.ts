@@ -141,6 +141,12 @@ route.group({ prefix: '/postline/mastodon' }, () => {
   route.post('/connect', 'Actions/Postline/MastodonConnectAction').middleware('auth').rateLimit(10, 'minute')
 })
 
+route.group({ prefix: '/postline/opentimes' }, () => {
+  route.get('/status', 'Actions/Postline/OpenTimesStatusAction').middleware('auth')
+  route.post('/connect', 'Actions/Postline/OpenTimesConnectAction').middleware('auth').rateLimit(10, 'minute')
+  route.post('/disconnect', 'Actions/Postline/OpenTimesDisconnectAction').middleware('auth').rateLimit(20, 'minute')
+})
+
 route.group({ prefix: '/postline' }, () => {
   route.get('/desktop-network-consent/launch', 'Actions/Postline/NativeNetworkConsentLaunchAction').middleware('auth').rateLimit(20, 'minute')
   route.post('/desktop-network-consent', 'Actions/Postline/NativeNetworkConsentAction').middleware('auth').rateLimit(60, 'minute')
@@ -173,6 +179,7 @@ route.group({ prefix: '/postline' }, () => {
   route.post('/blog/update', 'Actions/Postline/BlogUpdateAction').middleware('auth').rateLimit(60, 'minute')
   route.post('/blog/unpublish', 'Actions/Postline/BlogUnpublishAction').middleware('auth').rateLimit(30, 'minute')
   route.post('/blog/republish', 'Actions/Postline/BlogRepublishAction').middleware('auth').rateLimit(30, 'minute')
+  route.post('/blog/sync', 'Actions/Postline/BlogSyncAction').middleware('auth').rateLimit(20, 'minute')
   route.post('/blog/delete', 'Actions/Postline/BlogDeleteAction').middleware('auth').rateLimit(30, 'minute')
   route.get('/queue', 'Actions/Postline/QueueListAction').middleware('auth')
   route.get('/recurring-posts', 'Actions/Postline/RecurringPostListAction').middleware('auth')

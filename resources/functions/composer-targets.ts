@@ -81,7 +81,9 @@ export function composerTargetRows(
       const handle = formatHandle(target.provider, target.account?.handle)
       const label = target.account?.transport === 'browser'
         ? messages.xBrowserAccount.replace('{handle}', () => handle)
-        : target.multi ? handle : network
+        : target.provider === 'blog' && target.openTimes?.connected && target.openTimes.publicationName
+          ? `${network} · ${target.openTimes.publicationName}`
+          : target.multi ? handle : network
       return {
         key: target.key,
         icon: target.multi ? providerIcon(target.provider) : '',

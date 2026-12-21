@@ -69,5 +69,35 @@ export default defineModel({
       validation: { rule: schema.timestamp().optional() },
       factory: faker => faker.date.recent({ days: 30 }).toISOString().slice(0, 19).replace('T', ' '),
     },
+    remoteProvider: {
+      required: false,
+      nullable: true,
+      fillable: true,
+      validation: { rule: schema.string().max(40).optional() },
+    },
+    remoteConnectionId: {
+      required: false,
+      nullable: true,
+      fillable: true,
+      validation: { rule: schema.number().optional() },
+    },
+    remotePostId: {
+      required: false,
+      nullable: true,
+      fillable: true,
+      validation: { rule: schema.string().max(120).optional() },
+    },
+    remoteUrl: {
+      required: false,
+      nullable: true,
+      fillable: true,
+      validation: { rule: schema.string().max(500).optional() },
+    },
+    remoteSyncedAt: {
+      required: false,
+      nullable: true,
+      fillable: true,
+      validation: { rule: schema.timestamp().optional() },
+    },
   },
 } as const)

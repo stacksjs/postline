@@ -40,6 +40,16 @@ export interface ProviderStatus {
   oauthConfigured?: boolean
   firstCommentsEnabled?: boolean
   accounts?: AccountStatus[]
+  openTimes?: {
+    connected: boolean
+    id: number | null
+    siteUrl: string | null
+    publicationSlug: string | null
+    publicationName: string | null
+    publicUrl: string | null
+    authStatus: string
+    configuredFromEnv: boolean
+  }
 }
 
 /**

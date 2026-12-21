@@ -211,6 +211,11 @@ declare module '@stacksjs/database' {
       excerpt: string
       status: "draft" | "published" | "archived"
       published_at: string
+      remote_provider: string | null
+      remote_connection_id: number | null
+      remote_post_id: string | null
+      remote_url: string | null
+      remote_synced_at: string | null
       post_id: number
       account_id: number
       access: string
@@ -1360,6 +1365,20 @@ declare module '@stacksjs/database' {
       resources: string
       audiences: string
       workspace_id: string
+    }
+    opentimes_connections: {
+      // columns
+      id: number
+      uuid: string
+      account_id: number
+      site_url: string
+      publication_slug: string
+      publication_name: string
+      public_url: string | null
+      auth_status: string
+      access_token: string | null
+      created_at: string
+      updated_at: string
     }
     order_idempotency: {
       // columns

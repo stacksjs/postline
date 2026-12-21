@@ -38,6 +38,7 @@ test('restores the saved account, schedule, options, and image when opening a qu
     options: { language: 'es', mastodon: { visibility: 'unlisted', spoilerText: 'Aviso', quote: 'https://social.example.org/posts/one' } },
   }, targets, {
     pollChoices: '', pollMinutes: '60', pollMultiple: false, pollHideTotals: false, mastodonQuote: '', blueskyQuote: '', blueskyLabels: '',
+    blogAccess: 'free', blogTags: '', blogSendNewsletter: false,
   }, 'es')
 
   expect(edit.selected).toEqual(['mastodon'])

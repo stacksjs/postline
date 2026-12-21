@@ -130,7 +130,7 @@ export function composeSubmission(input: {
       mastodon_spoiler: mastodon ? input.mastodonSpoiler.trim() : '',
       linkedin_first_comment: input.networks.includes('linkedin') ? input.linkedinFirstComment.trim() : '',
       instagram_first_comment: input.networks.includes('instagram') ? input.instagramFirstComment.trim() : '',
-      ...(mastodon || bluesky ? readNetworkOptions(input.networkFields, { mastodon, bluesky }) : {}),
+      ...(mastodon || bluesky || includesBlog ? readNetworkOptions(input.networkFields, { mastodon, bluesky, blog: includesBlog }) : {}),
     },
     variants,
   }
@@ -280,7 +280,7 @@ export function prepareQueuedEdit(item: QueueEditView, targets: readonly Compose
     selected: [...new Set(selected)],
     variants: readQueuedVariants(item),
     schedule: composerScheduleIso(item.scheduledAt),
-    networkFields: options?.mastodon || options?.bluesky ? restoreNetworkOptions(options, emptyFields) : emptyFields,
+    networkFields: options?.mastodon || options?.bluesky || options?.blog ? restoreNetworkOptions(options, emptyFields) : emptyFields,
     language: options?.language || '',
     visibility: options?.mastodon?.visibility || 'public',
     spoiler: options?.mastodon?.spoilerText || '',

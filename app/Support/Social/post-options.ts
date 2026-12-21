@@ -34,6 +34,11 @@ export interface PostOptions {
     quote?: string
     selfLabels?: string[]
   }
+  blog?: {
+    access?: 'free' | 'paid'
+    tags?: string[]
+    sendNewsletter?: boolean
+  }
   firstComments?: Partial<Record<FirstCommentProvider, string>>
 }
 
@@ -50,7 +55,7 @@ export function pendingFirstComment(options: PostOptions | undefined, provider: 
 const VISIBILITIES: readonly MastodonVisibility[] = ['public', 'unlisted', 'private', 'direct']
 const LANGUAGE = /^[a-z]{2,3}(?:-[A-Z]{2})?$/
 export const MAX_SPOILER_LENGTH = 500
-export const POST_OPTION_FIELDS = ['language', 'mastodon_visibility', 'mastodon_spoiler', 'mastodon_poll', 'mastodon_quote', 'bluesky_quote', 'bluesky_labels', 'linkedin_first_comment', 'instagram_first_comment'] as const
+export const POST_OPTION_FIELDS = ['language', 'mastodon_visibility', 'mastodon_spoiler', 'mastodon_poll', 'mastodon_quote', 'bluesky_quote', 'bluesky_labels', 'blog_access', 'blog_tags', 'blog_send_newsletter', 'linkedin_first_comment', 'instagram_first_comment'] as const
 
 function jsonField(raw: unknown): unknown {
   if (typeof raw !== 'string') return raw ?? undefined
@@ -147,6 +152,29 @@ export function readPostOptions(get: (key: string) => unknown): PostOptionsResul
     }
   }
 
+  const blogAccess = text('blog_access')
+  if (blogAccess && blogAccess !== 'free' && blogAccess !== 'paid')
+    return { ok: false, error: 'Blog audience must be free or paid.' }
+  const rawBlogTags = get('blog_tags')
+  let blogTags: string[] | undefined
+  if (rawBlogTags !== undefined && rawBlogTags !== null && rawBlogTags !== '') {
+    const parsedTags = typeof rawBlogTags === 'string'
+      ? (rawBlogTags.trim().startsWith('[') ? jsonField(rawBlogTags) : rawBlogTags.split(','))
+      : rawBlogTags
+    if (!Array.isArray(parsedTags))
+      return { ok: false, error: 'Blog tags must be a comma-separated list.' }
+    blogTags = [...new Set(parsedTags.map(tag => String(tag ?? '').trim().slice(0, 50)).filter(Boolean))].slice(0, 12)
+  }
+  const rawNewsletter = get('blog_send_newsletter')
+  const blogSendNewsletter = rawNewsletter === true || rawNewsletter === 'true' || rawNewsletter === '1' || rawNewsletter === 1
+  if (blogAccess === 'paid' || blogTags?.length || blogSendNewsletter) {
+    options.blog = {
+      ...(blogAccess === 'paid' ? { access: 'paid' as const } : {}),
+      ...(blogTags?.length ? { tags: blogTags } : {}),
+      ...(blogSendNewsletter ? { sendNewsletter: true } : {}),
+    }
+  }
+
   for (const provider of FIRST_COMMENT_PROVIDERS) {
     const raw = get(`${provider}_first_comment`)
     if (raw == null || raw === '') continue
@@ -167,7 +195,7 @@ export function sanitizePostOptions(value: unknown): PostOptions | undefined {
 
 function readStoredPostOptions(value: unknown): PostOptionsResult {
   const raw = value as PostOptions | undefined
-  if ([raw, raw?.mastodon, raw?.bluesky, raw?.firstComments].some(option =>
+  if ([raw, raw?.mastodon, raw?.bluesky, raw?.blog, raw?.firstComments].some(option =>
     option != null && (typeof option !== 'object' || Array.isArray(option)),
   )) return { ok: false, error: workspacePostOptionsErrors.reviewStored }
 
@@ -179,6 +207,9 @@ function readStoredPostOptions(value: unknown): PostOptionsResult {
     mastodon_quote: raw?.mastodon?.quote,
     bluesky_quote: raw?.bluesky?.quote,
     bluesky_labels: raw?.bluesky?.selfLabels,
+    blog_access: raw?.blog?.access,
+    blog_tags: raw?.blog?.tags,
+    blog_send_newsletter: raw?.blog?.sendNewsletter,
     linkedin_first_comment: raw?.firstComments?.linkedin,
     instagram_first_comment: raw?.firstComments?.instagram,
   }
