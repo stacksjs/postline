@@ -4263,13 +4263,12 @@ async function checkPhoneNavigation(cdp: Cdp): Promise<void> {
 
   const blog = "document.querySelector('[data-provider-toggle=blog]')"
   const scheduledBody = 'Keyboard scheduling fixture'
-  await waitUntil('The phone composer has a publishing channel and collapses unconnected chips', () => evaluate<boolean>(cdp, `
+  await waitUntil('The phone composer shows only connected or ready publishing channels', () => evaluate<boolean>(cdp, `
     (() => {
       const blogChip = ${blog}
-      const unconnected = [...document.querySelectorAll('[data-provider-toggle][data-connect="true"]')]
-      const more = document.querySelector('[data-connect="more"]')
       return Boolean(blogChip?.getClientRects().length)
-        && (!unconnected.length || (unconnected.every(chip => !chip.getClientRects().length) && Boolean(more?.getClientRects().length)))
+        && !document.querySelector('[data-provider-toggle="instagram"]')
+        && !document.querySelector('[data-provider-toggle="mastodon"]')
     })()`), 5_000)
   await evaluate(cdp, `(() => {
     for (const chip of document.querySelectorAll('[data-provider-toggle][aria-pressed=true]'))
@@ -7727,10 +7726,10 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
         && ${editor}.querySelector('#composer-preview-title')?.textContent === 'Vista previa'
     `), 5_000)
     const instagramChannel = `${editor}.querySelector('button[data-provider-toggle="instagram"]')`
-    await waitUntil('The disconnected Instagram channel has a Spanish name and hint', () => evaluate<boolean>(cdp, `
-      ${instagramChannel}?.getClientRects().length > 0
-        && ${instagramChannel}.textContent.trim() === 'Conectar Instagram'
-        && ${instagramChannel}.title === 'Abre Canales para conectar Instagram.'
+    await waitUntil('Spanish Composer hides disconnected networks and keeps Blog ready', () => evaluate<boolean>(cdp, `
+      !${instagramChannel}
+        && Boolean(${editor}.querySelector('button[data-provider-toggle="blog"]')?.getClientRects().length)
+        && ${editor}.querySelector('[data-bluesky-connection]')?.textContent.includes('con conexión')
     `), 5_000)
     await evaluate(cdp, `${menu}.focus()`)
     await pressKey(cdp, 'Enter', 13)

@@ -467,8 +467,7 @@ const APP_UI: string = `
   [data-workspace-page-header] h1 { font-size: 21px; }
   [data-ch-bar], .stx-settings-list:not([hidden]) { overflow-x: auto; scrollbar-width: none; }
   [data-ch-bar] { flex-wrap: nowrap !important; }
-  [data-ch-bar="ready"] [data-connect="true"] { display: none !important; }
-  [data-provider-toggle], [data-connect="more"] { flex-shrink: 0; white-space: nowrap; }
+  [data-provider-toggle] { flex-shrink: 0; white-space: nowrap; }
   .ws-c-foot .ws-btn-sm { padding: 6px 8px; }
   [data-stx-settings], .stx-settings-nav, .stx-settings-body { overflow: visible !important; }
   [data-stx-settings] { flex-direction: column; height: auto !important; min-height: 100dvh; }
@@ -532,12 +531,11 @@ const QUEUE_STATUS: string = `
  * are layout and typography only, so nothing here competes with a utility.
  */
 const COMPOSER_CHIPS: string = `
-[data-provider-toggle], [data-connect="more"] { border-color: var(--line); background: var(--panel-2); color: var(--muted); }
-[data-provider-toggle]:not([disabled]):not([data-selected="true"]):hover, [data-connect="more"]:hover { border-color: var(--line-strong); background: var(--raised); color: var(--ink); }
+[data-provider-toggle] { border-color: var(--line); background: var(--panel-2); color: var(--muted); }
+[data-provider-toggle]:not([disabled]):not([data-selected="true"]):hover { border-color: var(--line-strong); background: var(--raised); color: var(--ink); }
 [data-provider-toggle][data-selected="true"] { border-color: var(--accent); }
 [data-provider-toggle][data-selected="true"]:not([disabled]):hover { border-color: var(--accent-hover); }
 [data-provider-toggle][disabled] { cursor: not-allowed; }
-[data-connect="true"], [data-connect="more"] { border-style: dashed; color: var(--body); }
 
 [data-provider-toggle] [data-provider-dot] { background: var(--line-strong); }
 [data-provider-toggle][data-selected="true"] [data-provider-dot] { background: var(--success-solid); }

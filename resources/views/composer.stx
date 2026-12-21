@@ -1,7 +1,7 @@
 @extends('layouts/app')
 
 <script server cache>
-import { workspaceComposerText, workspaceLocale, workspaceSavedText, workspaceText } from '../../app/Support/Localization/workspace'
+import { workspaceComposerText, workspaceLocale, workspaceSavedText } from '../../app/Support/Localization/workspace'
 import { composerAttachmentTypes } from '../functions/composer-media'
 
 export const composerAccept = composerAttachmentTypes
@@ -9,7 +9,6 @@ export const composerLocale = workspaceLocale
 export const composerText = workspaceComposerText.labels
 export const composerMessages = { ...workspaceComposerText.client, checkingAccounts: composerText.checkingAccounts }
 export const savedTextTitle = workspaceSavedText.title
-export const composerSettingsTitle = workspaceText('workspace.navigation.settings')
 </script>
 
 @section('title'){{ composerText.documentTitle }}@endsection
@@ -52,7 +51,7 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
         </header>
 
         <div class="grid gap-1 p-4">
-          <div class="flex flex-wrap gap-2 mb-3" role="group" :data-ch-bar="chMode()" aria-label="{{ composerText.channels }}">
+          <div class="flex flex-wrap gap-2 mb-3" role="group" data-ch-bar aria-label="{{ composerText.channels }}">
             <span class="text-muted bg-panel-2 border-line ws-c-conn" x-show="providersPending()">{{ composerText.loadingAccounts }}</span>
             <WorkspaceDeferredContent name="composer-channel-state" contents="true" :active="channelStateActive()">
               <a class="flex hidden items-center px-2.5 min-h-8 text-muted text-xs bg-panel-2 hover:bg-raised border border-line rounded-xl transition-colors" :class="{ 'hidden': !providersEmpty() }" href="/settings?pane=channels" data-stx-link data-no-router>{{ composerText.connectAccount }}</a>
@@ -66,7 +65,6 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
                 :data-provider-toggle="r.key"
                 :data-selected="r.selected"
                 :data-over="r.over"
-                :data-connect="!r.connected"
                 :title="r.title"
                 :aria-pressed="r.selected"
                 @click="toggleProvider(r.key)"
@@ -76,9 +74,6 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
                 <span :text="r.label"></span>
               </button>
             </span>
-            <button type="button" class="sm:hidden workspace-channel-button" x-cloak x-show="moreCh()" data-connect="more" @click="openChannels">
-              <span class="size-3.5 i-hugeicons-plus-sign" aria-hidden="true"></span>{{ composerMessages.connectAnAccount }}
-            </button>
             <button type="button" class="ml-auto workspace-toolbar-secondary ws-btn-xs" x-cloak x-show="chBulk().show" :text="chBulk().label" data-channel-bulk-controls @click="toggleAllChannels"></button>
           </div>
           <div class="mb-3" x-cloak x-show="variantsAvailable()" data-variant-section>
@@ -530,7 +525,6 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
 
   <script client>
     import { showNotification } from '../functions/notification'
-    import { CHANNELS_PATH } from '../../app/Support/settings-paths'
     import type { QueueEditView } from '../../app/Services/Social/QueueService'
     import { plainTextFromBlogMarkdown } from '../../app/Support/Social/blog-markdown'
     import { countText } from '../../app/Support/Social/count-text'
@@ -551,7 +545,6 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     import { providerLabel } from '../functions/networks'
     import type { ProviderStatus } from '../functions/social-client'
     import { fetchProviders, fetchWorkspace, targetLabel } from '../functions/social-client'
-    import { openWorkspaceSettings } from '../functions/workspace-settings'
 
     const copy = {{ composerMessages }}
     const locale = {{ composerLocale }}
@@ -1085,10 +1078,9 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       const rows = composerTargetRows(publishTargets(), selectedList(), overLimitProviders(), copy)
       return editingBlog() ? rows.filter(row => row.key === 'blog') : rows
     })
-    const moreCh = derived(() => !editingBlog() && accountsConnected() && publishTargets().some(target => !target.canPublish))
 
     const providersPending = derived(() => !providersLoaded())
-    const providersEmpty = derived(() => providersLoaded() && providers().length === 0 && !providersFailed())
+    const providersEmpty = derived(() => providersLoaded() && connectedProviders().length === 0 && !providersFailed())
     const chBulk = derived(() => {
       const keys = composerSelectAllKeys(connectedProviders())
       const all = keys.length > 0 && keys.every(k => selectedList().includes(k))
@@ -1100,19 +1092,9 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
       markEdited()
     }
 
-    function openChannels() {
-      void openWorkspaceSettings(settingsDesktop(), location.origin + CHANNELS_PATH, {{ composerSettingsTitle }}).then((opened) => {
-        if (!opened) navigate(CHANNELS_PATH, { reload: true })
-      })
-    }
-
     function toggleProvider(key: string) {
       if (editingBlog()) return
-      // A network with no account is a way to connect one, not a dead chip.
-      if (!publishTargets().find(target => target.key === key)?.canPublish) {
-        openChannels()
-        return
-      }
+      if (!publishTargets().find(target => target.key === key)?.canPublish) return
       if (selectedHas(key)) selectedDelete(key)
       else selectedAdd(key)
       markEdited()
@@ -1121,7 +1103,6 @@ export const composerSettingsTitle = workspaceText('workspace.navigation.setting
     const bodyFor = provider => variantsPayload()[provider] || sharedCopy()
 
     const accountsConnected = derived(() => connectedProviders().length > 0)
-    const chMode = () => accountsConnected() ? 'ready' : 'empty'
     const fmtSingle = () => isThread() ? 'false' : 'true'
     const fmtThread = () => isThread() ? 'true' : 'false'
     const prevExp = () => previewOpen() ? 'true' : 'false'

@@ -61,8 +61,6 @@ export function composerKeyForSpec(targets: readonly ComposerTarget[], spec: str
 }
 
 interface ComposerTargetMessages {
-  connectNetwork: string
-  connectNetworkHint: string
   overlongNetworkHint: string
   xBrowserAccount: string
 }
@@ -74,28 +72,26 @@ export function composerTargetRows(
   messages: ComposerTargetMessages,
 ) {
   const overKeys = new Set(overTargets.map(target => target.key))
-  const rows = targets.map((target) => {
-    const connected = Boolean(target.canPublish)
-    const isSelected = connected && selected.includes(target.key)
-    const network = providerLabel(target.provider)
-    const over = isSelected && overKeys.has(target.key)
-    const handle = formatHandle(target.provider, target.account?.handle)
-    const label = target.account?.transport === 'browser'
-      ? messages.xBrowserAccount.replace('{handle}', () => handle)
-      : target.multi ? handle : network
-    return {
-      key: target.key,
-      icon: target.multi ? providerIcon(target.provider) : '',
-      label: connected ? label : messages.connectNetwork.replace('{network}', () => label),
-      connected,
-      selected: isSelected,
-      over,
-      title: !connected
-        ? messages.connectNetworkHint.replace('{network}', () => network)
-        : over
+  return targets
+    .filter(target => Boolean(target.canPublish))
+    .map((target) => {
+      const isSelected = selected.includes(target.key)
+      const network = providerLabel(target.provider)
+      const over = isSelected && overKeys.has(target.key)
+      const handle = formatHandle(target.provider, target.account?.handle)
+      const label = target.account?.transport === 'browser'
+        ? messages.xBrowserAccount.replace('{handle}', () => handle)
+        : target.multi ? handle : network
+      return {
+        key: target.key,
+        icon: target.multi ? providerIcon(target.provider) : '',
+        label,
+        connected: true,
+        selected: isSelected,
+        over,
+        title: over
           ? messages.overlongNetworkHint.replace('{network}', () => network)
           : target.multi ? targetLabel(target.provider, target.account?.handle) : '',
-    }
-  })
-  return [...rows.filter(row => row.connected), ...rows.filter(row => !row.connected)]
+      }
+    })
 }

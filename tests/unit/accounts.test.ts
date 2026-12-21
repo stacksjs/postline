@@ -6,7 +6,7 @@ import { CrosspostService } from '../../app/Services/Social/CrosspostService'
 import { workspaceXBrowserErrors } from '../../app/Support/Localization/workspace'
 import { matchArchivedTargetAccount, matchIdentity, pickDefaultIdentity, toPublicAccount } from '../../app/Support/Social/accounts'
 import { dedupeTargets, parseTarget, parseTargets, resolveTargets, targetKey, targetProviders } from '../../app/Support/Social/targets'
-import { composerKeyForSpec, composerSelectAllKeys, composerSelection, composerTargets } from '../../resources/functions/composer-targets'
+import { composerKeyForSpec, composerSelectAllKeys, composerSelection, composerTargetRows, composerTargets } from '../../resources/functions/composer-targets'
 
 /**
  * Several accounts per network. Three rules carry the feature, and each is
@@ -404,6 +404,30 @@ describe('crossposting to several accounts on one network', () => {
       'linkedin:6',
       'linkedin:7',
     ])
+  })
+
+  test('composerTargetRows omits unconnected networks and only shows ready or connected channels', () => {
+    const base = { displayName: null, avatar: null, expiresAt: null, expiresSoon: false }
+    const targets = composerTargets([
+      { provider: 'bluesky', connected: false, canPublish: false, handle: null, characterLimit: 300, authStatus: 'disconnected', accounts: [] },
+      { provider: 'instagram', connected: false, canPublish: false, handle: null, characterLimit: 2200, authStatus: 'disconnected', accounts: [] },
+      { provider: 'blog', connected: true, canPublish: true, handle: 'Blog', characterLimit: 10000, authStatus: 'connected', accounts: [] },
+      {
+        provider: 'mastodon',
+        connected: true,
+        canPublish: true,
+        handle: '@glenn@mastodon.social',
+        characterLimit: 500,
+        authStatus: 'connected',
+        accounts: [{ ...base, id: 9, provider: 'mastodon', handle: '@glenn@mastodon.social', connected: true, canPublish: true, isDefault: true, authStatus: 'connected' }],
+      },
+    ])
+    const rows = composerTargetRows(targets, ['blog'], [], {
+      overlongNetworkHint: 'Too long for {network}',
+      xBrowserAccount: 'X browser {handle}',
+    })
+    expect(rows.map(row => row.key)).toEqual(['blog', 'mastodon:9'])
+    expect(rows.map(row => row.label)).toEqual(['Blog', 'Mastodon'])
   })
 
   test('publishExisting fans out independent API targets concurrently while preserving target order', async () => {
