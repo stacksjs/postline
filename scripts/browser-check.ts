@@ -7863,7 +7863,7 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     await writePost('Borrador de verificación.')
     await pressKey(cdp, 's', 83, 4)
     await waitUntil('Saving a draft shows the Spanish confirmation', () => evaluate<boolean>(cdp, `
-      document.querySelector('#stx-toast-container')?.textContent.includes('Se guardó el borrador en la cola.')
+      ${editor}.querySelector('[data-composer-saved]')?.textContent.includes('Guardado a las ')
     `), 5_000)
 
     await writePost('Publicación programada de verificación.')

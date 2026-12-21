@@ -16,6 +16,7 @@ const INTERNAL = new Set([
   'POSTLINE_WEB_ROOT', // set by the desktop launcher to its staged web directory
   'POSTLINE_BLOG_DIR', // the test suite's blog folder
   'POSTLINE_MEDIA_TUNNEL', // set inside the process that opens a temporary image link
+  'POSTLINE_ALLOW_LOCAL_OPENTIMES', // local dev/test loopback opt-in for Open Times
 ])
 
 function files(dir: string): string[] {

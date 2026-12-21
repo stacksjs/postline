@@ -125,9 +125,9 @@ describe('public routes', () => {
     const routes = await registeredRoutes()
     const connecting = routes.filter(route => /^\/api\/postline\/[a-z]+\/(auth|callback|connect)$/.test(route.path))
 
-    // Four OAuth networks with auth + callback + connect, plus Bluesky and
-    // Mastodon, which connect with a pasted credential.
-    expect(connecting.length).toBe(14)
+    // Four OAuth networks with auth + callback + connect, plus Bluesky,
+    // Mastodon, and The Open Times, which connect with a pasted credential.
+    expect(connecting.length).toBe(15)
     for (const route of connecting)
       expect(route.middleware).toContain('auth')
   })

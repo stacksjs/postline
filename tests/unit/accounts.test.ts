@@ -432,11 +432,16 @@ describe('crossposting to several accounts on one network', () => {
 
   test('publishExisting fans out independent API targets concurrently while preserving target order', async () => {
     const started: string[] = []
+    let inFlight = 0
+    let maxInFlight = 0
     const delayed = (provider: 'bluesky' | 'linkedin' | 'mastodon', delayMs: number) => ({
       defaultIdentityId: async () => 1,
       publishToPost: async (_post: { id: number, body: string }, _content?: PublishContent, identityId?: number | null): Promise<CrosspostTargetResult> => {
         started.push(provider)
+        inFlight++
+        if (inFlight > maxInFlight) maxInFlight = inFlight
         await Bun.sleep(delayMs)
+        inFlight--
         return { provider, ok: true, identityId: identityId ?? 1 }
       },
     })
@@ -446,12 +451,10 @@ describe('crossposting to several accounts on one network', () => {
       mastodon: delayed('mastodon', 80),
     })
 
-    const t0 = performance.now()
     const results = await service.publishExisting({ id: 1, body: 'parallel fanout' }, ['bluesky:1', 'linkedin:2', 'mastodon:3'])
-    const elapsed = performance.now() - t0
 
     expect(started).toEqual(['bluesky', 'linkedin', 'mastodon'])
     expect(results.map(r => r.target)).toEqual(['bluesky:1', 'linkedin:2', 'mastodon:3'])
-    expect(elapsed).toBeLessThan(200)
+    expect(maxInFlight).toBe(3)
   })
 })
