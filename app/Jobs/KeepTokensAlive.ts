@@ -2,6 +2,7 @@ import { log } from '@stacksjs/logging'
 import { Job } from '@stacksjs/queue'
 import { Every } from '@stacksjs/types'
 import { linkedin } from '../Services/Social/LinkedInService'
+import { reddit } from '../Services/Social/RedditService'
 import { threads } from '../Services/Social/ThreadsService'
 import { withHeartbeat } from '../Support/heartbeat'
 import { twitter } from '../Services/Social/TwitterService'
@@ -22,7 +23,7 @@ export default new Job({
 
   handle: async () => await withHeartbeat('KeepTokensAlive', async () => {
     const renewed: Record<string, number> = {}
-    for (const [name, service] of Object.entries({ twitter, linkedin, threads })) {
+    for (const [name, service] of Object.entries({ twitter, linkedin, threads, reddit })) {
       try {
         renewed[name] = await service.keepAlive()
       }

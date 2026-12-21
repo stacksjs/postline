@@ -8,6 +8,7 @@ import { acquireSocialOperationLease } from '../../Support/Database/operation-le
 import { bluesky } from './BlueskyService'
 import { linkedin } from './LinkedInService'
 import { mastodon } from './MastodonService'
+import { reddit } from './RedditService'
 import { threads } from './ThreadsService'
 import { ensureAccount, now, uuid } from './support'
 import { UserFacingError } from '../../Support/Http/user-error'
@@ -112,7 +113,7 @@ export function readPreviewToken(token: unknown, expected: { scope: PurgeScope, 
 }
 
 /** Providers whose API can delete a post the account authored. */
-export const PURGEABLE_PROVIDERS: SocialProvider[] = ['bluesky', 'twitter', 'mastodon', 'linkedin', 'threads']
+export const PURGEABLE_PROVIDERS: SocialProvider[] = ['bluesky', 'twitter', 'mastodon', 'linkedin', 'threads', 'reddit']
 
 /**
  * Why the remaining providers can't take part, shown verbatim in the UI.
@@ -245,6 +246,7 @@ const ACCOUNT_SERVICES: Partial<Record<SocialProvider, { listAccounts: () => Pro
   mastodon,
   linkedin,
   threads,
+  reddit,
 }
 
 /** Everything about a run that each provider pass needs. */
@@ -969,6 +971,7 @@ export class PurgeService {
     if (provider === 'mastodon') return await mastodon.purgeAdapter(identityId)
     if (provider === 'linkedin') return await linkedin.purgeAdapter(identityId)
     if (provider === 'threads') return await threads.purgeAdapter(identityId)
+    if (provider === 'reddit') return await reddit.purgeAdapter(identityId)
     throw new Error(workspaceText('workspace.cleanupErrors.unsupportedNetwork', { provider }))
   }
 

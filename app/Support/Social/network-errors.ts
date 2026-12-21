@@ -34,6 +34,7 @@ const NAMES: Record<string, string> = {
   linkedin: 'LinkedIn',
   instagram: 'Instagram',
   threads: 'Threads',
+  reddit: 'Reddit',
 }
 
 /** What Postline was doing when the network said no, so the message names it. */

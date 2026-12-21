@@ -40,7 +40,7 @@ export default defineModel({
       // because the table's constraint has allowed it since the Open Times
       // era and databases from then still hold rows with it; narrowing the
       // list would make the table rebuild fail on exactly those databases.
-      validation: { rule: schema.enum(['bluesky', 'twitter', 'mastodon', 'facebook', 'instagram', 'tiktok', 'linkedin', 'threads', 'blog', 'opentimes']).required() },
+      validation: { rule: schema.enum(['bluesky', 'twitter', 'mastodon', 'facebook', 'instagram', 'tiktok', 'linkedin', 'threads', 'reddit', 'blog', 'opentimes']).required() },
       factory: faker => faker.helpers.arrayElement(['bluesky', 'twitter', 'mastodon']),
     },
     status: {

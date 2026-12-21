@@ -115,6 +115,7 @@ export function composeSubmission(input: {
       })()
   const mastodon = input.networks.includes('mastodon')
   const bluesky = input.networks.includes('bluesky')
+  const reddit = input.networks.includes('reddit')
   return {
     text: leadText,
     providers: input.providers,
@@ -130,7 +131,7 @@ export function composeSubmission(input: {
       mastodon_spoiler: mastodon ? input.mastodonSpoiler.trim() : '',
       linkedin_first_comment: input.networks.includes('linkedin') ? input.linkedinFirstComment.trim() : '',
       instagram_first_comment: input.networks.includes('instagram') ? input.instagramFirstComment.trim() : '',
-      ...(mastodon || bluesky || includesBlog ? readNetworkOptions(input.networkFields, { mastodon, bluesky, blog: includesBlog }) : {}),
+      ...(mastodon || bluesky || includesBlog || reddit ? readNetworkOptions(input.networkFields, { mastodon, bluesky, blog: includesBlog, reddit }) : {}),
     },
     variants,
   }
@@ -280,7 +281,7 @@ export function prepareQueuedEdit(item: QueueEditView, targets: readonly Compose
     selected: [...new Set(selected)],
     variants: readQueuedVariants(item),
     schedule: composerScheduleIso(item.scheduledAt),
-    networkFields: options?.mastodon || options?.bluesky || options?.blog ? restoreNetworkOptions(options, emptyFields) : emptyFields,
+    networkFields: options?.mastodon || options?.bluesky || options?.blog || options?.reddit ? restoreNetworkOptions(options, emptyFields) : emptyFields,
     language: options?.language || '',
     visibility: options?.mastodon?.visibility || 'public',
     spoiler: options?.mastodon?.spoilerText || '',

@@ -217,7 +217,7 @@ async function copyRedirect(provider: string) {
 
 onMount(() => {
   const params = new URLSearchParams(route.fullPath.split('?')[1] || '')
-  for (const provider of ['linkedin', 'twitter', 'instagram', 'threads']) {
+  for (const provider of ['linkedin', 'twitter', 'instagram', 'threads', 'reddit']) {
     const result = route.query[provider]
     if (!showConsentResult(provider, result, params.get('message'))) continue
     params.delete(provider)
@@ -320,7 +320,7 @@ onMount(() => {
                   </label>
                   <label class="gap-2 items-start sm:col-span-2 text-body text-xs" :class="app.allowsPublicClient ? 'flex' : 'hidden'">
                     <input class="mt-0.5" type="checkbox" :checked="app.publicClient" @change="setAppFlag(app.provider, 'publicClient', $event)" data-app-public-client>
-                    <span :text="app.provider === 'linkedin' ? copy.publicLinkedInApp : copy.publicXApp"></span>
+                    <span :text="app.provider === 'linkedin' ? copy.publicLinkedInApp : app.provider === 'reddit' ? copy.publicRedditApp : copy.publicXApp"></span>
                   </label>
                   <p class="sm:col-span-2 m-0 text-muted text-xs" x-show="app.removesSecret">{{ channelsText.publicAppRemovesSecret }}</p>
                   {{-- LinkedIn company Pages (#130): opt-in, since the scopes need a product the app may not have. --}}

@@ -41,7 +41,7 @@ export const savedTextTitle = workspaceSavedText.title
             </a>
             <button type="button" class="workspace-toolbar-secondary ws-btn-xs" x-cloak x-show="hasSavedDraft()" data-composer-new-post @click="startNewPost">{{ composerText.newPost }}</button>
           </div>
-          <div class="ml-auto ws-seg" role="group" data-stx-segmented-control aria-label="{{ composerText.postFormat }}">
+          <div class="ml-auto ws-seg" role="group" data-stx-segmented-control aria-label="{{ composerText.postFormat }}" x-show="showFormat()">
             <button type="button" class="ws-seg-btn" aria-label="{{ composerMessages.single }}" :aria-pressed="fmtSingle()" :disabled="editingQueued()" @click="chooseFormat('single')">{{ composerMessages.single }}</button>
             <button type="button" class="ws-seg-btn" aria-label="{{ composerMessages.thread }}" :aria-pressed="fmtThread()" :disabled="editingQueued()" @click="chooseFormat('thread')">{{ composerMessages.thread }}</button>
           </div>
@@ -99,7 +99,7 @@ export const savedTextTitle = workspaceSavedText.title
               </div>
             </WorkspaceDeferredContent>
           </div>
-          <input class="hidden ws-c-title" :class="titleClass()" data-focus-outline type="text" maxlength="200" placeholder="{{ composerText.postTitle }}" aria-label="{{ composerText.blogTitle }}" x-model="postTitle" data-compose-title>
+          <input class="hidden ws-c-title" :class="titleClass()" data-focus-outline type="text" maxlength="300" placeholder="{{ composerText.postTitle }}" aria-label="{{ composerText.blogTitle }}" x-model="postTitle" data-compose-title>
           <div class="grid overflow-y-auto content-start gap-4 pr-1" :class="postsHeight()" data-composer-posts>
             <article class="ws-c-post" x-for="r in postRows()" :key="r.id" :class="rowVis(r.number)" data-composer-post :data-active="isAct(r.id)">
               <header class="flex gap-3 items-center justify-between" x-show="isThread()">
@@ -228,6 +228,49 @@ export const savedTextTitle = workspaceSavedText.title
                       <input type="checkbox" name="blogSendNewsletter" :checked="networkFields().blogSendNewsletter" @change="setNetworkField('blogSendNewsletter', $event.target.checked)" data-blog-newsletter>
                       <span>{{ composerText.blogEmailSubscribers }}</span>
                     </label>
+                  </div>
+                </details>
+                <details class="w-full text-body text-xs" x-show="showRedditOptions()" @toggle="onRedditToggle" data-reddit-options>
+                  <summary class="font-medium cursor-pointer">{{ composerText.redditOptions }}</summary>
+                  <div class="grid gap-2 pt-2">
+                    <div class="flex flex-wrap gap-2 items-center">
+                      <label class="inline-flex flex-1 gap-1.5 items-center min-w-40 text-muted text-xs">
+                        <span>{{ composerText.redditSubreddit }}</span>
+                        <input class="flex-1 px-2 h-8 text-ink text-ui bg-panel border border-field-line rounded-lg" type="text" maxlength="32" list="reddit-subreddits" placeholder="{{ composerText.redditSubredditPlaceholder }}" name="redditSubreddit" :value="networkFields().redditSubreddit" @input="setNetworkField('redditSubreddit', $event.target.value)" @change="loadRedditFlairs" data-reddit-subreddit>
+                        <datalist id="reddit-subreddits">
+                          <option x-for="sub in redditSubreddits()" :key="sub.name" :value="'r/' + sub.name" :label="sub.title"></option>
+                        </datalist>
+                      </label>
+                      <label class="inline-flex gap-1.5 items-center text-muted text-xs">
+                        <span>{{ composerText.redditPostKind }}</span>
+                        <select class="px-2 h-8 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" name="redditKind" :value="networkFields().redditKind" @change="setNetworkField('redditKind', $event.target.value)" data-reddit-kind>
+                          <option value="self">{{ composerText.redditKindText }}</option>
+                          <option value="link">{{ composerText.redditKindLink }}</option>
+                        </select>
+                      </label>
+                    </div>
+                    <label class="grid gap-1 text-muted text-xs" x-show="networkFields().redditKind === 'link'">
+                      <span>{{ composerText.redditLinkUrl }}</span>
+                      <input class="px-2 h-8 text-ink text-ui bg-panel border border-field-line rounded-lg" type="url" maxlength="2048" placeholder="https://example.com" name="redditUrl" :value="networkFields().redditUrl" @input="setNetworkField('redditUrl', $event.target.value)" data-reddit-url>
+                    </label>
+                    <div class="flex flex-wrap gap-2 items-center">
+                      <label class="inline-flex gap-1.5 items-center text-muted text-xs" x-show="redditFlairs().length">
+                        <span>{{ composerText.redditFlair }}</span>
+                        <select class="px-2 h-8 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" name="redditFlairId" :value="networkFields().redditFlairId" @change="chooseRedditFlair" data-reddit-flair>
+                          <option value="">{{ composerText.redditFlairNone }}</option>
+                          <option x-for="flair in redditFlairs()" :key="flair.id" :value="flair.id" :text="flair.text"></option>
+                        </select>
+                      </label>
+                      <label class="inline-flex gap-1.5 items-center text-xs">
+                        <input type="checkbox" name="redditNsfw" :checked="networkFields().redditNsfw" @change="setNetworkField('redditNsfw', $event.target.checked)" data-reddit-nsfw>
+                        <span>{{ composerText.redditNsfw }}</span>
+                      </label>
+                      <label class="inline-flex gap-1.5 items-center text-xs">
+                        <input type="checkbox" name="redditSpoiler" :checked="networkFields().redditSpoiler" @change="setNetworkField('redditSpoiler', $event.target.checked)" data-reddit-spoiler>
+                        <span>{{ composerText.redditSpoiler }}</span>
+                      </label>
+                    </div>
+                    <p class="m-0 text-muted">{{ composerText.redditHelp }}</p>
                   </div>
                 </details>
               </form>
@@ -487,6 +530,41 @@ export const savedTextTitle = workspaceSavedText.title
                 </article>
               </div>
 
+              <div :if="card.layout === 'reddit'" class="grid overflow-hidden max-w-lg w-full bg-bg border border-line rounded-2xl">
+                <article x-for="post in card.posts" :key="post.id" class="grid gap-3 p-4 min-w-0 border-b border-line last:border-b-0" data-preview-segment>
+                  <div class="flex gap-2 items-center min-w-0 text-xs">
+                    <span class="shrink-0 size-4 text-ink i-simple-icons-reddit" aria-hidden="true"></span>
+                    <span class="font-semibold text-ink truncate" :text="card.redditTarget"></span>
+                    <span class="text-muted truncate" :text="'· ' + card.handle + ' · ' + copy.justNow"></span>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5 items-center">
+                    <h3 :if="post.title" class="m-0 break-words font-semibold text-base text-ink" :text="post.title"></h3>
+                    <span :if="card.redditFlair" class="px-2 py-0.5 text-muted text-xs bg-panel-2 border border-line rounded-lg" :text="card.redditFlair"></span>
+                    <span :if="card.redditNsfw" class="px-2 py-0.5 font-semibold text-danger text-xs bg-panel-2 border border-line rounded-lg">{{ composerText.redditNsfw }}</span>
+                    <span :if="card.redditSpoiler" class="px-2 py-0.5 font-semibold text-warning text-xs bg-panel-2 border border-line rounded-lg">{{ composerText.redditSpoiler }}</span>
+                  </div>
+                  <p :if="card.redditLink" class="m-0 text-info text-xs truncate underline" :text="card.redditLink"></p>
+                  <p class="m-0 leading-relaxed text-sm whitespace-pre-wrap [overflow-wrap:anywhere]" :class="post.text ? 'text-ink' : 'text-muted'" :text="post.text ? post.text + (post.overflow ? '…' : '') : copy.previewEmpty" data-preview-copy></p>
+                  <p :if="post.overflow" class="m-0 text-danger text-xs" :text="previewOverflow(post.overflow)" data-preview-overflow></p>
+                  <div :if="post.images.length" class="grid overflow-hidden gap-1 border border-line rounded-xl grid-cols-1" data-preview-images>
+                    <img class="block aspect-[4/3] object-cover w-full bg-panel-2" :src="post.images[0].src" :alt="post.images[0].alt" referrerpolicy="no-referrer">
+                  </div>
+                  <div class="flex gap-4 items-center justify-between pt-2.5 text-muted text-xs border-line border-t">
+                    <span class="inline-flex gap-1.5 items-center">
+                      <span class="size-4 i-hugeicons-arrow-up-01" aria-hidden="true"></span>
+                      <span>1</span>
+                      <span class="size-4 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
+                    </span>
+                    <span class="inline-flex gap-1 items-center"><span class="size-4 i-hugeicons-comment-02" aria-hidden="true"></span><span>0</span></span>
+                    <span class="size-4 i-hugeicons-share-08" aria-hidden="true"></span>
+                    <span :if="card.hasLimit" class="inline-flex gap-1.5 items-center ml-auto tabular-nums" :class="post.overflow ? 'text-danger' : 'text-muted'">
+                      <span class="shrink-0 size-3.5" :data-preview-count-ring="post.progress" aria-hidden="true"></span>
+                      <span :text="post.count" data-preview-count></span>
+                    </span>
+                  </div>
+                </article>
+              </div>
+
               <div :if="card.layout === 'twitter' || card.layout === 'bluesky' || card.layout === 'threads'" class="grid overflow-hidden max-w-lg w-full bg-bg border border-line rounded-2xl">
                 <article x-for="(post, index) in card.posts" :key="post.id" class="flex gap-3 p-4 min-w-0 border-b border-line last:border-b-0" data-preview-segment>
                   <div class="flex flex-col gap-1.5 items-center shrink-0">
@@ -657,7 +735,7 @@ export const savedTextTitle = workspaceSavedText.title
       return editingQueued() ? copy.updatePost : copy.publish
     })
     const chooseFormat = (format: ComposerFormat) => {
-      if (!editingQueued() && !submitting()) setMode(format)
+      if (!editingQueued() && !submitting() && !(format === 'thread' && singleOnly())) setMode(format)
     }
     const runPostAction = () => void submitPost()
     const addToQueue = () => {
@@ -720,6 +798,14 @@ export const savedTextTitle = workspaceSavedText.title
     })
 
     const selectedNetworkIds = derived(() => selectedNetworks().map(target => target.provider))
+    const singleOnly = derived(() => {
+      const ids = selectedNetworkIds()
+      return ids.length > 0 && ids.every(id => id === 'blog' || id === 'reddit')
+    })
+    const showFormat = derived(() => !singleOnly())
+    effect(() => {
+      if (singleOnly() && composerFormat() === 'thread') setMode('single', { skipSave: true })
+    })
     const segments = state<ComposerSegment[]>([{ id: 1, text: '', preview: null }])
     const activeSegmentId = state(1)
     const segmentFocus = state({ id: 0, revision: 0 })
@@ -993,12 +1079,21 @@ export const savedTextTitle = workspaceSavedText.title
       blogAccess: 'free',
       blogTags: '',
       blogSendNewsletter: false,
+      redditSubreddit: '',
+      redditKind: 'self',
+      redditUrl: '',
+      redditFlairId: '',
+      redditFlairText: '',
+      redditNsfw: false,
+      redditSpoiler: false,
     }
     const networkFields = state(emptyNetworkFields)
+    const redditSubreddits = state<Array<{ name: string, title: string }>>([])
+    const redditFlairs = state<Array<{ id: string, text: string }>>([])
     const postTitle = state('')
     const postImageUrl = state('')
     const editHeading = state('')
-    const showTitle = derived(() => composerFormat() === 'single' && selectedNetworkIds().includes('blog'))
+    const showTitle = derived(() => composerFormat() === 'single' && (selectedNetworkIds().includes('blog') || selectedNetworkIds().includes('reddit')))
     const showImageUrl = derived(() => !attachedVideo() && selectedNetworkIds().includes('instagram'))
     const showMastodonOptions = derived(() => selectedNetworkIds().includes('mastodon'))
     const showLinkedInComment = derived(() => selectedNetworkIds().includes('linkedin'))
@@ -1007,11 +1102,29 @@ export const savedTextTitle = workspaceSavedText.title
     const showFirstComments = derived(() => showLinkedInComment() || showInstagramComment())
     const showBlueskyOptions = derived(() => selectedNetworkIds().includes('bluesky'))
     const showBlogOptions = derived(() => selectedNetworkIds().includes('blog') && Boolean(providers().find(p => p.provider === 'blog')?.openTimes?.connected))
+    const showRedditOptions = derived(() => selectedNetworkIds().includes('reddit'))
     const showLanguage = derived(() => showBlueskyOptions() || showMastodonOptions())
     const languageOptions = state<Array<{ value: string, label: string }>>([])
 
     function setNetworkField<Key extends keyof ComposerNetworkFields>(key: Key, value: ComposerNetworkFields[Key]) {
       networkFields.update(fields => ({ ...fields, [key]: value }))
+      markEdited()
+    }
+    async function loadRedditFlairs() {
+      const sr = networkFields().redditSubreddit
+      const flairs = await loadComposerModule('networkOptions').then(m => m.fetchRedditFlairs(sr)).catch(() => [])
+      redditFlairs.set(flairs)
+    }
+    async function onRedditToggle(event: Event) {
+      if (!(event.currentTarget as HTMLDetailsElement).open) return
+      if (!redditSubreddits().length)
+        redditSubreddits.set(await loadComposerModule('networkOptions').then(m => m.fetchRedditSubreddits()).catch(() => []))
+      if (networkFields().redditSubreddit) void loadRedditFlairs()
+    }
+    function chooseRedditFlair(event: Event) {
+      const id = (event.target as HTMLSelectElement).value
+      const match = redditFlairs().find(flair => flair.id === id)
+      networkFields.update(fields => ({ ...fields, redditFlairId: id, redditFlairText: match?.text ?? '' }))
       markEdited()
     }
 
@@ -1131,7 +1244,7 @@ export const savedTextTitle = workspaceSavedText.title
     const fmtThread = () => isThread() ? 'true' : 'false'
     const prevExp = () => previewOpen() ? 'true' : 'false'
     const busyAttr = () => submitting() ? 'true' : 'false'
-    const canAddSeg = () => !editingQueued() || isThread()
+    const canAddSeg = () => !singleOnly() && (!editingQueued() || isThread())
     const hasImgRows = () => imageRows().length > 0
     const firstCommentsActive = () => firstCommentsOpen() && showFirstComments()
     const previewReady = () => providersLoaded() || hasNetworks() || previewOpen()
@@ -1256,13 +1369,13 @@ export const savedTextTitle = workspaceSavedText.title
      */
     const unthreadedNote = (posts) => {
       if (posts < 2) return ''
-      const names = selectedNetworkIds().filter(provider => provider === 'instagram' || provider === 'linkedin').map(providerLabel)
+      const names = selectedNetworkIds().filter(provider => provider === 'instagram' || provider === 'linkedin' || provider === 'reddit').map(providerLabel)
       return names.length ? ` - ${composerMessage(copy.separateThreadParts, { networks: listFormatter.format(names) })}` : ''
     }
 
     const showBanners = derived(() => setupActive || Boolean(editHeading()))
     const channelStateActive = derived(() => providersEmpty() || providersFailed())
-    const showPostOptions = derived(() => showLanguage() || showImageUrl() || showBlogOptions())
+    const showPostOptions = derived(() => showLanguage() || showImageUrl() || showBlogOptions() || showRedditOptions())
     const hasAttachments = derived(() => imageRows().length > 0 || imageWarnings().length > 0)
     const hasNetworks = derived(() => selectedNetworks().length > 0)
     const publishDisabled = derived(() => submitting() || !canPublish() || attaching() || mediaWarnings().length > 0)
@@ -1478,6 +1591,7 @@ export const savedTextTitle = workspaceSavedText.title
       networks: selectedNetworks(), segments: previewSegments(), variants: variantsPayload(), images: previewImages(),
       hasVideo: Boolean(attachedVideo()), title: composedTitle() || '', spoiler: mastodonSpoiler(), blogHtml: blogPreviewHtml(),
       authorName: workspaceName(), articleLabel: copy.articlePreview,
+      reddit: { subreddit: networkFields().redditSubreddit, kind: networkFields().redditKind, url: networkFields().redditUrl, flairText: networkFields().redditFlairText, nsfw: networkFields().redditNsfw, spoiler: networkFields().redditSpoiler },
     }) ?? [])
     const activePreviewProvider = derived(() => {
       const cards = previewCards()
@@ -1735,7 +1849,7 @@ export const savedTextTitle = workspaceSavedText.title
       queueDraftSave()
     }
     function appendSegment() {
-      if (submitting() || (editingQueued() && composerFormat() === 'single')) return
+      if (submitting() || singleOnly() || (editingQueued() && composerFormat() === 'single')) return
       setMode('thread', { skipSave: true, skipThreadPost: true })
       addPost()
       markEdited()

@@ -5,6 +5,7 @@ import { instagram } from './InstagramService'
 import { linkedin } from './LinkedInService'
 import { threads } from './ThreadsService'
 import { mastodon } from './MastodonService'
+import { reddit } from './RedditService'
 import { twitter } from './TwitterService'
 
 export async function syncEngagement(options: { includeTwitter?: boolean } = {}) {
@@ -14,6 +15,7 @@ export async function syncEngagement(options: { includeTwitter?: boolean } = {})
     { provider: 'linkedin', result: linkedin.syncMetrics() },
     { provider: 'instagram', result: instagram.syncMetrics() },
     { provider: 'threads', result: threads.syncMetrics() },
+    { provider: 'reddit', result: reddit.syncMetrics() },
   ]
   if (options.includeTwitter) sources.push({ provider: 'twitter', result: twitter.syncMetrics() })
   const settled = await Promise.allSettled(sources.map(source => source.result))

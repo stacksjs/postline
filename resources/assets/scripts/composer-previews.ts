@@ -31,7 +31,7 @@ async function fetchLinkPreview(url: string): Promise<Record<string, unknown>> {
   return data
 }
 
-export type PreviewLayoutKind = 'editorial' | 'twitter' | 'mastodon' | 'bluesky' | 'linkedin' | 'instagram' | 'threads'
+export type PreviewLayoutKind = 'editorial' | 'twitter' | 'mastodon' | 'bluesky' | 'linkedin' | 'instagram' | 'threads' | 'reddit'
 
 function previewLayoutFor(provider: string): PreviewLayoutKind {
   switch (provider) {
@@ -42,6 +42,7 @@ function previewLayoutFor(provider: string): PreviewLayoutKind {
     case 'linkedin':
     case 'instagram':
     case 'threads':
+    case 'reddit':
       return provider
     default:
       return 'bluesky'
@@ -77,6 +78,14 @@ export function composerPreviewCards(input: {
   blogHtml: ReadonlyMap<string, string>
   authorName?: string
   articleLabel?: string
+  reddit?: {
+    subreddit?: string
+    kind?: string
+    url?: string
+    flairText?: string
+    nsfw?: boolean
+    spoiler?: boolean
+  }
 }) {
   const fallbackEditorial = input.networks.length === 0
   const targets: readonly ComposerTarget[] = fallbackEditorial
@@ -117,7 +126,7 @@ export function composerPreviewCards(input: {
       const count = countText(provider, text)
       const overflow = limit > 0 ? Math.max(0, count - limit) : 0
       const shown = overflow > 0 ? textWithinLimit(provider, text, limit) : text
-      const title = blog && index === 0 ? input.title.trim() : ''
+      const title = (blog || provider === 'reddit') && index === 0 ? input.title.trim() : ''
       const images = index === 0 ? input.images : []
       const card = index === 0 && images.length === 0 && !input.hasVideo && (provider === 'bluesky' || provider === 'linkedin' || provider === 'twitter' || provider === 'mastodon')
         ? segment.preview
@@ -135,6 +144,12 @@ export function composerPreviewCards(input: {
         images,
       }
     })
+    const rawSub = String(input.reddit?.subreddit ?? '').trim().replace(/^\/+/, '')
+    const redditTarget = provider === 'reddit'
+      ? (rawSub
+          ? (/^(?:r|u)\//i.test(rawSub) ? rawSub : /^u_/i.test(rawSub) ? `u/${rawSub.slice(2)}` : `r/${rawSub}`)
+          : `u/${cleanUser}`)
+      : ''
     return {
       provider,
       layout,
@@ -147,6 +162,11 @@ export function composerPreviewCards(input: {
       displayName,
       username: cleanUser,
       handle: formattedHandle,
+      redditTarget,
+      redditFlair: provider === 'reddit' ? String(input.reddit?.flairText ?? '').trim() : '',
+      redditLink: provider === 'reddit' && input.reddit?.kind === 'link' ? String(input.reddit?.url ?? '').trim() : '',
+      redditNsfw: provider === 'reddit' && Boolean(input.reddit?.nsfw),
+      redditSpoiler: provider === 'reddit' && Boolean(input.reddit?.spoiler),
       avatar: target.account?.avatar || null,
       avatarInitial: (displayName.charAt(0) || 'P').toUpperCase(),
       avatarTone: avatarToneFor(layout),

@@ -46,9 +46,10 @@ export const MEDIA_RULES: Record<string, MediaRule> = {
   linkedin: { count: 4, converts: true, maxBytes: 8 * MB, formats: ['image/jpeg', 'image/png', 'image/gif'] },
   instagram: { count: 4, converts: true, maxBytes: 8 * MB, formats: ['image/jpeg'] },
   threads: { count: 4, converts: true, maxBytes: 8 * MB, formats: ['image/jpeg', 'image/png'] },
+  reddit: { count: 1, converts: true, maxBytes: 20 * MB, formats: ['image/jpeg', 'image/png', 'image/gif'] },
 }
 
-const NAMES: Record<string, string> = { bluesky: 'Bluesky', twitter: 'X', mastodon: 'Mastodon', linkedin: 'LinkedIn', instagram: 'Instagram', threads: 'Threads', blog: 'Blog' }
+const NAMES: Record<string, string> = { bluesky: 'Bluesky', twitter: 'X', mastodon: 'Mastodon', linkedin: 'LinkedIn', instagram: 'Instagram', threads: 'Threads', reddit: 'Reddit', blog: 'Blog' }
 export function videoObjection(providers: readonly string[], locale = 'en'): string | undefined {
   const unsupported = [...new Set(providers)].filter(provider => provider !== 'bluesky' && provider !== 'mastodon')
   if (unsupported.length) {

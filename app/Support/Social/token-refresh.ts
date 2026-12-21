@@ -28,6 +28,7 @@ const DAY = 24 * 60 * 60
  */
 export const REFRESH_BEFORE_SECONDS: Record<string, number> = {
   twitter: 10 * MINUTE,
+  reddit: 10 * MINUTE,
   linkedin: 7 * DAY,
   threads: 7 * DAY,
   instagram: 7 * DAY,
@@ -168,14 +169,14 @@ export function tokenLifetime(
   const left = secondsUntil(identity.token_expires_at, nowMs)
   if (left === null) return { expiresAt: null, renewal: 'none', expiresSoon: false }
 
-  // Threads renews the access token itself; X and LinkedIn need a refresh token.
+  // Threads renews the access token itself; X, LinkedIn and Reddit need a refresh token.
   const automatic = identity.provider === 'threads'
-    || ((identity.provider === 'twitter' || identity.provider === 'linkedin') && Boolean(identity.refresh_token))
+    || ((identity.provider === 'twitter' || identity.provider === 'linkedin' || identity.provider === 'reddit') && Boolean(identity.refresh_token))
 
   const expiresAt = `${String(identity.token_expires_at).replace(' ', 'T')}Z`
   if (automatic) {
     // A renewed token never gets this close. If it has, renewing is failing.
-    const overdue = identity.provider !== 'twitter' && left <= refreshWindow(identity.provider) / 2
+    const overdue = identity.provider !== 'twitter' && identity.provider !== 'reddit' && left <= refreshWindow(identity.provider) / 2
     return { expiresAt, renewal: 'automatic', expiresSoon: overdue }
   }
 

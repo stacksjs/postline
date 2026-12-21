@@ -18,6 +18,7 @@ const PROVIDERS: SocialProvider[] = [
   'instagram',
   'linkedin',
   'threads',
+  'reddit',
   'blog',
 ]
 

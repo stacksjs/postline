@@ -1362,6 +1362,29 @@ async function checkComposerPreferences(cdp: Cdp): Promise<void> {
   const autosave = `document.querySelector('[data-setting=auto-save] button[role=switch]')`
   const thread = `document.querySelector('[data-stx-segmented-control][aria-label="Post format"] [aria-label=Thread]')`
   const editorRequested = `performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname.includes('/richtext-editor'))`
+  const fixture = await cdp.send<{ identifier: string }>('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(() => {
+      const send = window.fetch.bind(window)
+      window.fetch = async (input, options) => {
+        const res = await send(input, options)
+        const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, location.origin)
+        if (url.pathname === '/api/postline/bootstrap' && res.ok) {
+          const payload = await res.clone().json().catch(() => null)
+          if (payload?.data && Array.isArray(payload.data.providers)) {
+            payload.data.providers = payload.data.providers.map(item => item.provider === 'bluesky'
+              ? { ...item, connected: true, canPublish: true, handle: 'fixture.bsky.social' }
+              : item)
+            const accounts = Array.isArray(payload.data.accounts) ? payload.data.accounts : []
+            if (!accounts.some(a => a.provider === 'bluesky')) {
+              payload.data.accounts = [...accounts, { id: 9001, provider: 'bluesky', handle: 'fixture.bsky.social', displayName: 'Fixture', connected: true, isDefault: true, authStatus: 'connected' }]
+            }
+            return new Response(JSON.stringify(payload), { status: res.status, headers: { 'content-type': 'application/json' } })
+          }
+        }
+        return res
+      }
+    })()`,
+  })
   try {
     await auditPage(`${site}/settings`, { cdp })
     await evaluate(cdp, `localStorage.removeItem('postline:composer-draft:v1'); ${tab}.click()`)
@@ -1393,15 +1416,19 @@ async function checkComposerPreferences(cdp: Cdp): Promise<void> {
     if (production && await evaluate<boolean>(cdp, "Boolean(document.querySelector('[data-icon=bold]'))"))
       fail('composer', 'Thread', 'rendered the Blog toolbar markup before it was needed')
     await evaluate(cdp, `(() => {
+      for (const chip of document.querySelectorAll('[data-provider-toggle][aria-pressed=true]'))
+        if (chip.getAttribute('data-provider-toggle') !== 'blog') chip.click()
       const blog = document.querySelector('[data-provider-toggle=blog]')
       if (blog.getAttribute('aria-pressed') !== 'true') blog.click()
-      document.querySelector('[data-stx-segmented-control][aria-label="Post format"] [aria-label=Single]').click()
     })()`)
-    await waitUntil('Switching from Thread to Blog loads the long-form editor', () => evaluate<boolean>(cdp, `
+    await waitUntil('Switching to Blog-only hides Thread controls and loads the long-form editor', () => evaluate<boolean>(cdp, `
       ${editorRequested} && Boolean(document.querySelector('[data-richtext-host] [contenteditable=true]'))
-        && Boolean(document.querySelector('[data-richtext-toolbar] [data-action="bold"] [data-icon="bold"]'))`), 5_000)
+        && Boolean(document.querySelector('[data-richtext-toolbar] [data-action="bold"] [data-icon="bold"]'))
+        && !document.querySelector('[data-stx-segmented-control][aria-label="Post format"]')?.getClientRects().length
+        && !document.querySelector('[data-add-post]')?.getClientRects().length`), 5_000)
   }
   finally {
+    await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fixture.identifier })
     await auditPage(`${site}/settings`, { cdp })
     await evaluate(cdp, `
       localStorage.removeItem('postline:composer-format')
@@ -1641,11 +1668,12 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
     for (const chip of document.querySelectorAll('[data-provider-toggle][aria-pressed=true]'))
       if (chip !== ${blog}) chip.click()
     if (${blog}.getAttribute('aria-pressed') !== 'true') ${blog}.click()
-    ${format}.focus()
   })()`)
   const rich = "document.querySelector('[data-richtext-host] [contenteditable=true]')"
-  await waitUntil('The Blog editor is named and multiline', () => evaluate<boolean>(cdp, `
-    ${rich}?.matches('[role=textbox][aria-multiline=true][aria-label="Post body 1"]')`), 5_000)
+  await waitUntil('The Blog editor is named and multiline and hides Thread controls when Blog-only', () => evaluate<boolean>(cdp, `
+    ${rich}?.matches('[role=textbox][aria-multiline=true][aria-label="Post body 1"]')
+      && !document.querySelector('[data-stx-segmented-control][aria-label="Post format"]')?.getClientRects().length
+      && !document.querySelector('[data-add-post]')?.getClientRects().length`), 5_000)
   await checkAccessibleControls(cdp, 'composer (Blog)')
   await waitUntil('The Blog editor shows its formatting toolbar before anything is selected', () => evaluate<boolean>(cdp, `(() => {
     const bar = document.querySelector('[data-richtext-toolbar].wysiwyg-toolbar')
@@ -1901,6 +1929,9 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
       && !document.querySelector('[data-composer-saved]')?.getClientRects().length
       && !document.querySelector('[data-composer-new-post]')?.getClientRects().length
   `), 5_000)
+  await evaluate(cdp, `${blog}.click()`)
+  await waitUntil('Deselecting Blog reveals the Single/Thread format control', () => evaluate<boolean>(cdp, `
+    Boolean(${format}?.getClientRects().length)`), 5_000)
   await evaluate(cdp, `${format}.focus()`)
   await waitUntil('The Blog editor is empty again', () => evaluate<boolean>(cdp, `${blogText}.value === '' && document.activeElement === ${format}`), 5_000)
   await pressKey(cdp, 'Enter', 13)
@@ -3363,10 +3394,10 @@ async function checkChannels(cdp: Cdp): Promise<void> {
     await evaluate(cdp, 'window.releaseChannels()')
     const card = "document.querySelector('[data-channel=bluesky]')"
     await waitUntil('The shared channel cards and account health', () => evaluate<boolean>(cdp, `
-      document.querySelectorAll('[data-channel]').length === 7
+      document.querySelectorAll('[data-channel]').length === 8
       && ${card}?.innerText.includes('@news.example')
       && ${card}.innerText.includes('Expires in')
-      && document.querySelectorAll('[data-network-app]').length === 4`), 5_000)
+      && document.querySelectorAll('[data-network-app]').length === 5`), 5_000)
     const channelBadge = `${card}.querySelector('[data-channel-status] .rounded-pill')`
     await waitUntil('The channel badge shows a connected state', () => evaluate<boolean>(cdp, `
       ${channelBadge}?.textContent.trim() === 'Connected'
@@ -6805,6 +6836,7 @@ async function checkSpanishChannels(cdp: Cdp): Promise<void> {
     { provider: 'linkedin', slug: 'linkedin', firstStep: 'Abre linkedin.com/developers/apps' },
     { provider: 'instagram', slug: 'instagram', firstStep: 'En Instagram, cambia a una cuenta profesional' },
     { provider: 'threads', slug: 'threads', firstStep: 'Abre developers.facebook.com/apps' },
+    { provider: 'reddit', slug: 'reddit', firstStep: 'Solicita acceso a la API' },
     { provider: 'bluesky', slug: 'bluesky', firstStep: 'En Bluesky, abre Settings' },
     { provider: 'mastodon', slug: 'mastodon', firstStep: 'En tu instancia, abre Preferences' },
   ]

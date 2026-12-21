@@ -125,9 +125,9 @@ describe('public routes', () => {
     const routes = await registeredRoutes()
     const connecting = routes.filter(route => /^\/api\/postline\/[a-z]+\/(auth|callback|connect)$/.test(route.path))
 
-    // Four OAuth networks with auth + callback + connect, plus Bluesky,
+    // Five OAuth networks with auth + callback + connect, plus Bluesky,
     // Mastodon, and The Open Times, which connect with a pasted credential.
-    expect(connecting.length).toBe(15)
+    expect(connecting.length).toBe(18)
     for (const route of connecting)
       expect(route.middleware).toContain('auth')
   })
@@ -173,7 +173,7 @@ describe('public routes', () => {
   })
 
   test('an OAuth callback without a session is refused', async () => {
-    for (const network of ['linkedin', 'instagram', 'threads', 'twitter']) {
+    for (const network of ['linkedin', 'instagram', 'threads', 'twitter', 'reddit']) {
       const response = await featureTest().get(`/api/postline/${network}/callback?code=x&state=y`)
 
       expect(response.status).toBe(401)

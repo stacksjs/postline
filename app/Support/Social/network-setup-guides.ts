@@ -8,6 +8,7 @@ const guideSlugs = {
   linkedin: 'linkedin',
   instagram: 'instagram',
   threads: 'threads',
+  reddit: 'reddit',
 }
 
 export async function loadNetworkSetupGuides(locale = 'en') {

@@ -120,6 +120,14 @@ route.group({ prefix: '/postline/threads' }, () => {
   route.get('/callback', 'Actions/Postline/ThreadsCallbackAction').middleware('auth').rateLimit(10, 'minute')
 })
 
+route.group({ prefix: '/postline/reddit' }, () => {
+  route.get('/status', 'Actions/Postline/RedditStatusAction').middleware('auth')
+  route.post('/connect', 'Actions/Postline/RedditConnectAction').middleware('auth').rateLimit(10, 'minute')
+  route.get('/auth', 'Actions/Postline/RedditAuthAction').middleware('auth').rateLimit(10, 'minute')
+  route.get('/callback', 'Actions/Postline/RedditCallbackAction').middleware('auth').rateLimit(10, 'minute')
+  route.get('/meta', 'Actions/Postline/RedditMetaAction').middleware('auth').rateLimit(60, 'minute')
+})
+
 route.group({ prefix: '/postline/twitter' }, () => {
   route.get('/status', 'Actions/Postline/TwitterStatusAction').middleware('auth')
   route.get('/browser-session', 'Actions/Postline/TwitterBrowserSessionAction').middleware('auth')

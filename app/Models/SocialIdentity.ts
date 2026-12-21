@@ -38,7 +38,7 @@ export default defineModel({
       required: true,
       fillable: true,
       default: 'bluesky',
-      validation: { rule: schema.enum(['bluesky', 'twitter', 'mastodon', 'facebook', 'instagram', 'tiktok', 'linkedin', 'threads']).required() },
+      validation: { rule: schema.enum(['bluesky', 'twitter', 'mastodon', 'facebook', 'instagram', 'tiktok', 'linkedin', 'threads', 'reddit']).required() },
       factory: () => 'bluesky',
     },
     externalId: {

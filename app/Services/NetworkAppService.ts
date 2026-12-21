@@ -17,10 +17,10 @@ import { twitterReadUsage } from './Social/TwitterReadBudget'
 
 const database = db as any
 
-export type AppNetwork = 'twitter' | 'linkedin' | 'instagram' | 'threads'
-export const APP_NETWORKS: readonly AppNetwork[] = ['twitter', 'linkedin', 'instagram', 'threads']
+export type AppNetwork = 'twitter' | 'linkedin' | 'instagram' | 'threads' | 'reddit'
+export const APP_NETWORKS: readonly AppNetwork[] = ['twitter', 'linkedin', 'instagram', 'threads', 'reddit']
 
-const ENV_PREFIX: Record<AppNetwork, string> = { twitter: 'TWITTER', linkedin: 'LINKEDIN', instagram: 'INSTAGRAM', threads: 'THREADS' }
+const ENV_PREFIX: Record<AppNetwork, string> = { twitter: 'TWITTER', linkedin: 'LINKEDIN', instagram: 'INSTAGRAM', threads: 'THREADS', reddit: 'REDDIT' }
 
 export interface NetworkAppCredentials {
   clientId: string
@@ -69,7 +69,7 @@ export function defaultRedirectUrl(network: AppNetwork, origin: string = appOrig
 }
 
 function allowsPublicClient(network: AppNetwork): boolean {
-  return network === 'twitter' || (network === 'linkedin' && isDesktopAgent())
+  return network === 'twitter' || network === 'reddit' || (network === 'linkedin' && isDesktopAgent())
 }
 
 export class NetworkAppService {

@@ -60,6 +60,7 @@ export interface ProviderStatus {
 export function formatHandle(provider: string, handle: string | null | undefined): string {
   const value = String(handle || '').trim()
   if (!value) return ''
+  if (provider === 'reddit') return /^u\//i.test(value) ? value : `u/${value}`
   if (provider === 'linkedin' || value.startsWith('@')) return value
   return `@${value}`
 }

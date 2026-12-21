@@ -18,6 +18,7 @@ import { setDefaultIdentityRow } from './identities'
 import { instagram } from './InstagramService'
 import { linkedin } from './LinkedInService'
 import { mastodon } from './MastodonService'
+import { reddit } from './RedditService'
 import { threads } from './ThreadsService'
 import { twitter } from './TwitterService'
 
@@ -35,6 +36,7 @@ const owners: Partial<Record<SocialProvider, AccountOwner>> = {
   linkedin,
   instagram,
   threads,
+  reddit,
 }
 
 export class AccountService {

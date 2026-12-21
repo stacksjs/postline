@@ -24,7 +24,7 @@ const heldBackPatterns = [
 
 const accountRecoveryKeys = ['accountDisconnected', 'accountChanged', 'accountReconnect', 'restoredTargetReconnect'] as const
 type AccountRecoveryKey = typeof accountRecoveryKeys[number] | 'accountDisconnectedWithoutHandle' | 'accountChangedWithoutHandle'
-const recoveryProviders = ['bluesky', 'mastodon', 'instagram', 'linkedin', 'threads', 'twitter']
+const recoveryProviders = ['bluesky', 'mastodon', 'instagram', 'linkedin', 'threads', 'twitter', 'reddit']
   .map(provider => RegExp.escape(providerLabel(provider))).join('|')
 
 function accountRecoveryPattern(key: AccountRecoveryKey, template: string, providers = recoveryProviders) {

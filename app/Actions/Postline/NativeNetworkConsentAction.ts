@@ -4,6 +4,7 @@ import { Action } from '@stacksjs/actions/runtime'
 import { APP_NETWORKS } from '../../Services/NetworkAppService'
 import { instagram } from '../../Services/Social/InstagramService'
 import { linkedin } from '../../Services/Social/LinkedInService'
+import { reddit } from '../../Services/Social/RedditService'
 import { threads } from '../../Services/Social/ThreadsService'
 import { twitter } from '../../Services/Social/TwitterService'
 import { allowsNativeAppWithoutLogin } from '../../Support/Auth/native'
@@ -11,7 +12,7 @@ import { actionFailure } from '../../Support/Http/action-error'
 import { workspaceNetworkConsentText } from '../../Support/Localization/workspace'
 import { beginNativeNetworkConsent, nativeNetworkConsentResult } from '../../Support/Social/native-network-consent'
 
-const networks = { instagram, linkedin, threads, twitter }
+const networks = { instagram, linkedin, reddit, threads, twitter }
 
 export default new Action({
   name: 'Postline Mac Network Consent',

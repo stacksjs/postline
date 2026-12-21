@@ -27,7 +27,7 @@ export default defineModel({
     provider: {
       required: true,
       fillable: true,
-      validation: { rule: schema.enum(['twitter', 'linkedin', 'instagram', 'threads']).required() },
+      validation: { rule: schema.enum(['twitter', 'linkedin', 'instagram', 'threads', 'reddit']).required() },
       factory: () => 'linkedin',
     },
     clientId: {

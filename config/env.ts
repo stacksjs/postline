@@ -433,4 +433,39 @@ export default {
     validation: schema.string(),
     default: '',
   },
+
+  REDDIT_CLIENT_ID: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  REDDIT_CLIENT_SECRET: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  REDDIT_REDIRECT_URL: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  REDDIT_ACCESS_TOKEN: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  REDDIT_REFRESH_TOKEN: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  REDDIT_USERNAME: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  REDDIT_USER_AGENT: {
+    validation: schema.string(),
+    default: '',
+  },
 } satisfies EnvConfig

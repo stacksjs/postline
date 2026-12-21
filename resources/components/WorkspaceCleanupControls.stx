@@ -20,7 +20,7 @@ const words = createI18n({ locale, messages: { [locale]: copy } })
 const numbers = new Intl.NumberFormat(locale)
 const plural = new Intl.PluralRules(locale)
 
-const PURGEABLE_NETWORKS = ['bluesky', 'twitter', 'mastodon', 'linkedin', 'threads'] as const
+const PURGEABLE_NETWORKS = ['bluesky', 'twitter', 'mastodon', 'linkedin', 'threads', 'reddit'] as const
 
 interface CleanupPreview {
   scope: PurgeScope
@@ -437,6 +437,9 @@ async function cancelPurge() {
         </label>
         <label class="inline-flex gap-2 items-center text-ui">
           <input type="checkbox" value="threads" :checked="providers().includes('threads')" @change="setProvider('threads', $event)" data-purge-provider> Threads
+        </label>
+        <label class="inline-flex gap-2 items-center text-ui">
+          <input type="checkbox" value="reddit" :checked="providers().includes('reddit')" @change="setProvider('reddit', $event)" data-purge-provider> Reddit
         </label>
       </div>
       <p class="m-0 text-muted text-xs">{{ channelsText.deletionLimits }}</p>

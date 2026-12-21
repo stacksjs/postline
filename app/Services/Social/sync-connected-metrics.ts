@@ -9,7 +9,7 @@ import { findIdentityRow, listIdentityRows } from './identities'
 import { saveTargetEngagement } from './save-target-engagement'
 import { now } from './support'
 
-type MetricsSource = Extract<SocialMetricsDriver['provider'], 'linkedin' | 'instagram' | 'threads' | 'twitter'>
+type MetricsSource = Extract<SocialMetricsDriver['provider'], 'linkedin' | 'instagram' | 'threads' | 'twitter'> | 'reddit'
 
 export type PublishedMetricTarget = {
   id: number
@@ -20,7 +20,7 @@ export type PublishedMetricTarget = {
 }
 
 /** Prioritize the actual send, including retries and older targets without their own timestamp. */
-export function publishedMetricTargets(provider: SocialMetricsDriver['provider']) {
+export function publishedMetricTargets(provider: SocialMetricsDriver['provider'] | 'reddit') {
   return db.selectFrom('post_targets')
     .innerJoin('posts', 'posts.id', '=', 'post_targets.post_id')
     .select([

@@ -39,6 +39,7 @@ test('restores the saved account, schedule, options, and image when opening a qu
   }, targets, {
     pollChoices: '', pollMinutes: '60', pollMultiple: false, pollHideTotals: false, mastodonQuote: '', blueskyQuote: '', blueskyLabels: '',
     blogAccess: 'free', blogTags: '', blogSendNewsletter: false,
+    redditSubreddit: '', redditKind: 'self', redditUrl: '', redditFlairId: '', redditFlairText: '', redditNsfw: false, redditSpoiler: false,
   }, 'es')
 
   expect(edit.selected).toEqual(['mastodon'])

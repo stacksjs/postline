@@ -72,6 +72,8 @@ const detail = derived(() => {
     return connected() ? copy.instagramConnected : copy.instagramDescription
   if (provider() === 'twitter')
     return connected() ? copy.xConnected : copy.xDescription
+  if (provider() === 'reddit')
+    return connected() ? copy.redditConnected : copy.redditDescription
   return connected() ? copy.publishReady : words.t('connectToPublish', { network: name() })
 })
 const connectLabel = derived(() => {
@@ -80,6 +82,7 @@ const connectLabel = derived(() => {
 })
 
 function channelHandle(handle: string): string {
+  if (provider() === 'reddit') return /^u\//i.test(handle) ? handle : `u/${handle}`
   if (provider() === 'linkedin' || handle.startsWith('@')) return handle
   return `@${handle}`
 }

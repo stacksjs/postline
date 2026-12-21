@@ -12,6 +12,7 @@ const networks: Record<string, NetworkAppearance> = {
   linkedin: { label: 'LinkedIn', icon: 'i-simple-icons-linkedin', initial: 'in' },
   instagram: { label: 'Instagram', icon: 'i-simple-icons-instagram', color: 'bg-net-instagram' },
   threads: { label: 'Threads', icon: 'i-simple-icons-threads' },
+  reddit: { label: 'Reddit', icon: 'i-simple-icons-reddit', initial: 'r/' },
   facebook: { label: 'Facebook' },
   tiktok: { label: 'TikTok' },
   blog: { label: 'Blog', icon: 'i-f7-doc-text', initial: 'B' },

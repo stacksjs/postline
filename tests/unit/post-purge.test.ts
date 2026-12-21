@@ -17,7 +17,7 @@ import { workspaceCleanupErrors, workspaceLocale, workspaceText } from '../../ap
 
 describe('purge safeguards', () => {
   test('only providers whose API can delete are purgeable', () => {
-    expect(PURGEABLE_PROVIDERS).toEqual(['bluesky', 'twitter', 'mastodon', 'linkedin', 'threads'])
+    expect(PURGEABLE_PROVIDERS).toEqual(['bluesky', 'twitter', 'mastodon', 'linkedin', 'threads', 'reddit'])
     // Neither can delete a feed post through its API at all.
     expect(PURGEABLE_PROVIDERS).not.toContain('instagram')
   })

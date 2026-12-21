@@ -1895,6 +1895,7 @@ function providerName(provider: SocialProvider): string {
     linkedin: 'LinkedIn',
     instagram: 'Instagram',
     threads: 'Threads',
+    reddit: 'Reddit',
     blog: 'Blog',
   }
   return names[provider] || provider

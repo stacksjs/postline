@@ -39,6 +39,15 @@ export interface PostOptions {
     tags?: string[]
     sendNewsletter?: boolean
   }
+  reddit?: {
+    subreddit?: string
+    kind?: 'self' | 'link'
+    url?: string
+    flairId?: string
+    flairText?: string
+    nsfw?: boolean
+    spoiler?: boolean
+  }
   firstComments?: Partial<Record<FirstCommentProvider, string>>
 }
 
@@ -55,7 +64,31 @@ export function pendingFirstComment(options: PostOptions | undefined, provider: 
 const VISIBILITIES: readonly MastodonVisibility[] = ['public', 'unlisted', 'private', 'direct']
 const LANGUAGE = /^[a-z]{2,3}(?:-[A-Z]{2})?$/
 export const MAX_SPOILER_LENGTH = 500
-export const POST_OPTION_FIELDS = ['language', 'mastodon_visibility', 'mastodon_spoiler', 'mastodon_poll', 'mastodon_quote', 'bluesky_quote', 'bluesky_labels', 'blog_access', 'blog_tags', 'blog_send_newsletter', 'linkedin_first_comment', 'instagram_first_comment'] as const
+export const POST_OPTION_FIELDS = ['language', 'mastodon_visibility', 'mastodon_spoiler', 'mastodon_poll', 'mastodon_quote', 'bluesky_quote', 'bluesky_labels', 'blog_access', 'blog_tags', 'blog_send_newsletter', 'reddit_subreddit', 'reddit_kind', 'reddit_url', 'reddit_flair_id', 'reddit_flair_text', 'reddit_nsfw', 'reddit_spoiler', 'linkedin_first_comment', 'instagram_first_comment'] as const
+
+const REDDIT_SUBREDDIT = /^[A-Za-z0-9][A-Za-z0-9_]{1,20}$/
+const REDDIT_PROFILE = /^u_[A-Za-z0-9_-]{3,20}$/
+
+function parseRedditSubreddit(raw: string): string | null {
+  const cleaned = raw.trim().replace(/^\/+/, '')
+  if (!cleaned) return ''
+  if (/^u\//i.test(cleaned)) {
+    const profile = `u_${cleaned.slice(2).trim()}`
+    return REDDIT_PROFILE.test(profile) ? profile : null
+  }
+  if (/^u_/i.test(cleaned))
+    return REDDIT_PROFILE.test(cleaned) ? cleaned : null
+  const sub = cleaned.replace(/^r\//i, '').trim()
+  return REDDIT_SUBREDDIT.test(sub) ? sub : null
+}
+
+function parseRedditUrl(raw: string): string | undefined {
+  if (raw.length > 2048) return undefined
+  const url = URL.parse(raw)
+  if (!url || url.username || url.password) return undefined
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined
+  return url.href
+}
 
 function jsonField(raw: unknown): unknown {
   if (typeof raw !== 'string') return raw ?? undefined
@@ -175,6 +208,41 @@ export function readPostOptions(get: (key: string) => unknown): PostOptionsResul
     }
   }
 
+  const rawRedditSub = text('reddit_subreddit')
+  const redditSubreddit = rawRedditSub ? parseRedditSubreddit(rawRedditSub) : ''
+  if (rawRedditSub && !redditSubreddit)
+    return { ok: false, error: 'Enter a valid subreddit (for example, r/programming) or Reddit profile (u/username).' }
+  const redditKind = text('reddit_kind')
+  if (redditKind && redditKind !== 'self' && redditKind !== 'link')
+    return { ok: false, error: 'Reddit post type must be text or link.' }
+  const rawRedditUrl = text('reddit_url')
+  const redditUrl = rawRedditUrl ? parseRedditUrl(rawRedditUrl) : undefined
+  if (rawRedditUrl && !redditUrl)
+    return { ok: false, error: 'Enter a valid http:// or https:// URL for the Reddit link post.' }
+  if (redditKind === 'link' && !redditUrl)
+    return { ok: false, error: 'Enter a destination URL for a Reddit link post.' }
+  const redditFlairId = text('reddit_flair_id')
+  if (redditFlairId.length > 128)
+    return { ok: false, error: 'Reddit flair ID is too long.' }
+  const redditFlairText = text('reddit_flair_text')
+  if (redditFlairText.length > 64)
+    return { ok: false, error: 'Reddit flair text must be 64 characters or fewer.' }
+  const rawRedditNsfw = get('reddit_nsfw')
+  const redditNsfw = rawRedditNsfw === true || rawRedditNsfw === 'true' || rawRedditNsfw === '1' || rawRedditNsfw === 1
+  const rawRedditSpoiler = get('reddit_spoiler')
+  const redditSpoiler = rawRedditSpoiler === true || rawRedditSpoiler === 'true' || rawRedditSpoiler === '1' || rawRedditSpoiler === 1
+  if (redditSubreddit || redditKind === 'link' || redditUrl || redditFlairId || redditFlairText || redditNsfw || redditSpoiler) {
+    options.reddit = {
+      ...(redditSubreddit ? { subreddit: redditSubreddit } : {}),
+      ...(redditKind === 'link' ? { kind: 'link' as const } : {}),
+      ...(redditUrl ? { url: redditUrl } : {}),
+      ...(redditFlairId ? { flairId: redditFlairId } : {}),
+      ...(redditFlairText ? { flairText: redditFlairText } : {}),
+      ...(redditNsfw ? { nsfw: true } : {}),
+      ...(redditSpoiler ? { spoiler: true } : {}),
+    }
+  }
+
   for (const provider of FIRST_COMMENT_PROVIDERS) {
     const raw = get(`${provider}_first_comment`)
     if (raw == null || raw === '') continue
@@ -195,7 +263,7 @@ export function sanitizePostOptions(value: unknown): PostOptions | undefined {
 
 function readStoredPostOptions(value: unknown): PostOptionsResult {
   const raw = value as PostOptions | undefined
-  if ([raw, raw?.mastodon, raw?.bluesky, raw?.blog, raw?.firstComments].some(option =>
+  if ([raw, raw?.mastodon, raw?.bluesky, raw?.blog, raw?.reddit, raw?.firstComments].some(option =>
     option != null && (typeof option !== 'object' || Array.isArray(option)),
   )) return { ok: false, error: workspacePostOptionsErrors.reviewStored }
 
@@ -210,6 +278,13 @@ function readStoredPostOptions(value: unknown): PostOptionsResult {
     blog_access: raw?.blog?.access,
     blog_tags: raw?.blog?.tags,
     blog_send_newsletter: raw?.blog?.sendNewsletter,
+    reddit_subreddit: raw?.reddit?.subreddit,
+    reddit_kind: raw?.reddit?.kind,
+    reddit_url: raw?.reddit?.url,
+    reddit_flair_id: raw?.reddit?.flairId,
+    reddit_flair_text: raw?.reddit?.flairText,
+    reddit_nsfw: raw?.reddit?.nsfw,
+    reddit_spoiler: raw?.reddit?.spoiler,
     linkedin_first_comment: raw?.firstComments?.linkedin,
     instagram_first_comment: raw?.firstComments?.instagram,
   }

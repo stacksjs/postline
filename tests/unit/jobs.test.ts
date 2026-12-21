@@ -17,6 +17,7 @@ import { keywordMonitoring } from '../../app/Services/KeywordMonitoringService'
 import { retention } from '../../app/Services/RetentionService'
 import { linkedin } from '../../app/Services/Social/LinkedInService'
 import { postQueue } from '../../app/Services/Social/QueueService'
+import { reddit } from '../../app/Services/Social/RedditService'
 import { threads } from '../../app/Services/Social/ThreadsService'
 import { twitter } from '../../app/Services/Social/TwitterService'
 import { readHeartbeats } from '../../app/Support/heartbeat'
@@ -65,8 +66,9 @@ describe('scheduled jobs', () => {
     stub(twitter, 'keepAlive', (async () => { throw new Error('revoked') }) as typeof twitter.keepAlive)
     stub(linkedin, 'keepAlive', (async () => 2) as typeof linkedin.keepAlive)
     stub(threads, 'keepAlive', (async () => 1) as typeof threads.keepAlive)
+    stub(reddit, 'keepAlive', (async () => 1) as typeof reddit.keepAlive)
 
-    expect(await run(KeepTokensAlive)).toEqual({ linkedin: 2, threads: 1 })
+    expect(await run(KeepTokensAlive)).toEqual({ linkedin: 2, threads: 1, reddit: 1 })
     expect((await beat('KeepTokensAlive'))?.lastStatus).toBe('ok')
   })
 
