@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const css = readFileSync(resolve(process.cwd(), 'resources/assets/styles/splash.css'), 'utf8')
+const css = readFileSync(resolve(process.cwd(), 'resources/components/splash.css'), 'utf8')
 export const styleTag = `<style data-stx-public-style>${css}</style>`
 </script>
 

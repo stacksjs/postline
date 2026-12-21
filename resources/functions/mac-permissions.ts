@@ -161,8 +161,9 @@ export async function openMacSystemSettings(
 
 export async function resolveMacAppBundlePath(
   bridge: MacPermissionsBridge | null | undefined,
-  fetcher: typeof fetch = fetch,
+  options: { allowAgentFallback?: boolean, fetcher?: typeof fetch } = {},
 ): Promise<string | null> {
+  const { allowAgentFallback = false, fetcher = fetch } = options
   try {
     const direct = await bridge?.app?.getAppPath?.()
     if (typeof direct === 'string' && direct.endsWith('.app')) return direct
@@ -170,6 +171,7 @@ export async function resolveMacAppBundlePath(
     if (typeof info?.appPath === 'string' && info.appPath.endsWith('.app')) return info.appPath
   }
   catch {}
+  if (!allowAgentFallback) return null
   try {
     const response = await fetcher('/api/postline/desktop/permissions', {
       method: 'POST',
