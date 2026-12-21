@@ -1,7 +1,10 @@
 <script server cache>
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { workspaceChannelsText } from '../../app/Support/Localization/workspace'
 
 export const channelsText = workspaceChannelsText
+export const cleanupStyleTag = `<style data-stx-public-style>${readFileSync(resolve(process.cwd(), 'resources/components/cleanup.css'), 'utf8')}</style>`
 </script>
 
 <script client>
@@ -13,13 +16,17 @@ function openActiveCleanup() {
 </script>
 
 <template>
-  <SettingsGroup>
-    <details ref="cleanupDetails" data-purge-card>
-      <summary class="px-3 py-2 text-ink text-ui cursor-pointer">
-        <strong>{{ channelsText.cleanup }}</strong>
-        <span class="block mt-1 text-muted text-xs">{{ channelsText.cleanupDescription }}</span>
+  <SettingsGroup className="ws-cleanup-group">
+    <details ref="cleanupDetails" class="group" data-purge-card>
+      <summary class="flex gap-3 items-center justify-between px-4 py-3 list-none text-ink text-ui cursor-pointer ws-cleanup-summary">
+        <span class="min-w-0">
+          <strong class="font-semibold">{{ channelsText.cleanup }}</strong>
+          <span class="block mt-0.5 text-muted text-xs">{{ channelsText.cleanupDescription }}</span>
+        </span>
+        <span class="shrink-0 h-4 w-4 text-muted transition-transform group-open:rotate-180 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
       </summary>
       <WorkspaceCleanupControls @resumed="openActiveCleanup" />
     </details>
   </SettingsGroup>
+  {!! cleanupStyleTag !!}
 </template>

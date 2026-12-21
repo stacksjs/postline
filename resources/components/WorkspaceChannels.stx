@@ -1,4 +1,6 @@
 <script server>
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { workspaceChannelsText, workspaceErrorStateText, workspaceLocale, workspaceNetworkAppErrors } from '../../app/Support/Localization/workspace'
 import { loadNetworkSetupGuides } from '../../app/Support/Social/network-setup-guides'
 
@@ -8,6 +10,7 @@ export const channelsLocale = workspaceLocale
 export const channelsText = workspaceChannelsText
 export const channelsClient = { locale: workspaceLocale, messages: workspaceChannelsText, unreadableSecret: workspaceNetworkAppErrors.unreadableClientSecret }
 export const errorStateText = workspaceErrorStateText
+export const channelsStyleTag = `<style data-stx-public-style>${readFileSync(resolve(process.cwd(), 'resources/components/channels.css'), 'utf8')}</style>`
 </script>
 
 <script client>
@@ -259,7 +262,7 @@ onMount(() => {
       </div>
       <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="bootstrap.error() && !channelsReady()" title="{{ channelsText.loadFailed }}" :message="bootstrap.error()" @retry="retryWorkspaceRequest(publishingHeading.current, () => bootstrap.refresh())" testID="channels-error" />
       <EmptyState :show="channelsReady() && !channelProviders().length" variant="bare" title="{{ channelsText.empty }}" description="{{ channelsText.emptyDescription }}">
-        <Button variant="secondary" size="xs" @click="bootstrap.refresh()">{{ channelsText.refresh }}</Button>
+        <Button appearance="mac" @click="bootstrap.refresh()">{{ channelsText.refresh }}</Button>
       </EmptyState>
       <div class="grid gap-3" x-cloak x-show="channelsReady()" data-publishing-channels>
         <div class="min-w-0" x-for="provider in channelProviders()" :key="provider">
@@ -285,14 +288,14 @@ onMount(() => {
       </header>
       <div class="overflow-hidden ws-mac-card" data-network-apps-list>
         <details class="group" x-for="app in appRows()" :key="app.provider" :data-network-app="app.provider">
-          <summary class="flex gap-3 items-center justify-between px-4 py-3 list-none hover:bg-panel-3 cursor-pointer">
+          <summary class="flex gap-3 items-center justify-between px-4 py-3 list-none cursor-pointer ws-mac-summary">
               <span class="font-medium text-ink text-ui" :text="app.label"></span>
               <span class="flex gap-2 items-center">
                 <Badge size="sm" :variant="app.configured ? 'success' : 'default'">{{ app.status }}</Badge>
                 <span class="h-4 w-4 text-muted transition-transform group-open:rotate-180 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
               </span>
             </summary>
-            <div class="grid gap-3 pb-4 px-4">
+            <div class="grid gap-3 pb-4 pt-3 px-4 ws-mac-divider-top">
               <ol class="grid gap-1 m-0 pl-5 text-body text-xs" :lang="app.guideLanguage">
                 <li x-for="step in app.steps" :key="step" :text="step"></li>
               </ol>
@@ -301,19 +304,19 @@ onMount(() => {
               <div class="grid gap-1">
                 <span class="font-medium text-muted text-xs">{{ channelsText.redirectAddress }}</span>
                 <div class="flex gap-2 items-center">
-                  <code class="flex-1 px-2.5 py-1.5 min-w-0 text-ink text-xs truncate bg-panel-2 border border-line rounded-lg" :text="app.redirectUrl" :title="app.redirectUrl"></code>
-                  <Button variant="secondary" size="xs" className="shrink-0" @click="copyRedirect(app.provider)">{{ channelsText.copy }}</Button>
+                  <code class="flex-1 min-w-0 text-ink text-xs truncate ws-mac-code" :text="app.redirectUrl" :title="app.redirectUrl"></code>
+                  <Button appearance="mac" className="shrink-0" @click="copyRedirect(app.provider)">{{ channelsText.copy }}</Button>
                 </div>
               </div>
               <form @submit.prevent="changeApp(app.provider, 'save')">
-                <fieldset class="grid gap-2 sm:grid-cols-2 m-0 p-0 min-w-0 border-0" :disabled="Boolean(appBusy()[app.provider])">
+                <fieldset class="grid gap-2.5 sm:grid-cols-2 m-0 p-0 min-w-0 border-0 ws-mac-checks" :disabled="Boolean(appBusy()[app.provider])">
                   <label class="grid gap-1 text-muted text-xs">
                     <span>{{ channelsText.clientId }}</span>
-                    <input class="px-3 h-9 text-ink text-ui bg-panel border border-field-line outline-none rounded-xl focus:border-info-solid focus:ring-2 focus:ring-info-soft" type="text" autocomplete="off" spellcheck="false" :value="app.clientId" @input="setAppField(app.provider, 'clientId', $event)" data-app-client-id>
+                    <input class="ws-mac-input" type="text" autocomplete="off" spellcheck="false" :value="app.clientId" @input="setAppField(app.provider, 'clientId', $event)" data-app-client-id>
                   </label>
                   <label class="grid gap-1 text-muted text-xs" x-show="!app.publicClient">
                     <span>{{ channelsText.clientSecret }}</span>
-                    <input class="px-3 h-9 text-ink text-ui bg-panel border border-field-line outline-none rounded-xl focus:border-info-solid focus:ring-2 focus:ring-info-soft" type="password" autocomplete="off" :disabled="app.publicClient" :placeholder="app.secretPlaceholder" :value="app.clientSecret" @input="setAppField(app.provider, 'clientSecret', $event)" data-app-client-secret>
+                    <input class="ws-mac-input" type="password" autocomplete="off" :disabled="app.publicClient" :placeholder="app.secretPlaceholder" :value="app.clientSecret" @input="setAppField(app.provider, 'clientSecret', $event)" data-app-client-secret>
                   </label>
                   <label class="gap-2 items-start sm:col-span-2 text-body text-xs" :class="app.allowsPublicClient ? 'flex' : 'hidden'">
                     <input class="mt-0.5" type="checkbox" :checked="app.publicClient" @change="setAppFlag(app.provider, 'publicClient', $event)" data-app-public-client>
@@ -341,15 +344,15 @@ onMount(() => {
                     <input class="mt-0.5" type="checkbox" :checked="app.threadsCleanup" @change="setAppFlag(app.provider, 'threadsCleanup', $event)" data-app-threads-cleanup>
                     <span>{{ channelsText.threadsCleanup }}</span>
                   </label>
-                  <div class="flex flex-wrap gap-2 items-center sm:col-span-2">
+                  <div class="flex flex-wrap gap-2 items-center sm:col-span-2 pt-1">
                     <p class="m-0 mr-auto text-muted text-xs" :text="app.note"></p>
-                    <Button variant="danger" size="xs" :show="app.removable" :disabled="Boolean(appBusy()[app.provider])" :loading="appBusy()[app.provider] === 'clear'" @click="changeApp(app.provider, 'clear')">{{ channelsText.remove }}</Button>
-                    <Button variant="secondary" size="xs" :disabled="!app.testReady || Boolean(appBusy()[app.provider]) || nativeConsentPending()" @click="startConsent(app.provider, true)">{{ channelsText.testConnection }}</Button>
-                    <Button size="xs" type="submit" :disabled="Boolean(appBusy()[app.provider])" :loading="appBusy()[app.provider] === 'save'" :label="appBusy()[app.provider] === 'save' ? copy.saving : copy.save">{{ channelsText.save }}</Button>
+                    <Button appearance="mac" variant="danger" :show="app.removable" :disabled="Boolean(appBusy()[app.provider])" :loading="appBusy()[app.provider] === 'clear'" @click="changeApp(app.provider, 'clear')">{{ channelsText.remove }}</Button>
+                    <Button appearance="mac" :disabled="!app.testReady || Boolean(appBusy()[app.provider]) || nativeConsentPending()" @click="startConsent(app.provider, true)">{{ channelsText.testConnection }}</Button>
+                    <Button appearance="mac" variant="primary" type="submit" :disabled="Boolean(appBusy()[app.provider])" :loading="appBusy()[app.provider] === 'save'" :label="appBusy()[app.provider] === 'save' ? copy.saving : copy.save">{{ channelsText.save }}</Button>
                   </div>
                 </fieldset>
-                <p class="m-0 break-all text-success text-xs" role="status" data-network-app-feedback :show="appFeedback()[app.provider]?.text && !appFeedback()[app.provider]?.error" :text="appFeedback()[app.provider]?.error ? '' : (appFeedback()[app.provider]?.text ?? '')"></p>
-                <p class="m-0 text-danger text-xs" role="alert" data-network-app-feedback :show="appFeedback()[app.provider]?.error" :text="appFeedback()[app.provider]?.error ? appFeedback()[app.provider]?.text : ''"></p>
+                <p class="m-0 mt-2 break-all text-success text-xs" role="status" data-network-app-feedback :show="appFeedback()[app.provider]?.text && !appFeedback()[app.provider]?.error" :text="appFeedback()[app.provider]?.error ? '' : (appFeedback()[app.provider]?.text ?? '')"></p>
+                <p class="m-0 mt-2 text-danger text-xs" role="alert" data-network-app-feedback :show="appFeedback()[app.provider]?.error" :text="appFeedback()[app.provider]?.error ? appFeedback()[app.provider]?.text : ''"></p>
               </form>
             </div>
           </details>
@@ -357,4 +360,5 @@ onMount(() => {
     </section>
 
   </section>
+  {!! channelsStyleTag !!}
 </template>

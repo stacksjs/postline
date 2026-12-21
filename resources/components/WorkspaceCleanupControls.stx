@@ -367,21 +367,21 @@ async function cancelPurge() {
 </script>
 
 <template>
-  <div class="grid gap-4 p-4 border-danger-line border-t">
-    <div class="flex gap-2 items-center p-3 text-danger text-xs bg-danger-soft border border-danger-line rounded-xl"><span class="shrink-0 h-4 w-4 i-hugeicons-alert-02" aria-hidden="true"></span><span>{{ channelsText.cleanupWarning }}</span></div>
+  <div class="grid gap-4 p-4 ws-cleanup-body">
+    <div class="flex gap-2 items-center p-2.5 text-xs ws-cleanup-banner"><span class="shrink-0 h-4 w-4 i-hugeicons-alert-02" aria-hidden="true"></span><span>{{ channelsText.cleanupWarning }}</span></div>
     <fieldset class="grid gap-2 m-0 p-0 border-0" :disabled="selectionLocked()">
       <legend class="mb-1 p-0 font-semibold text-muted text-xs">{{ channelsText.whatToDelete }}</legend>
-      <label class="flex gap-2.5 items-start p-3 border border-line rounded-xl cursor-pointer">
+      <label class="flex gap-2.5 items-start p-2.5 cursor-pointer ws-cleanup-choice">
         <input class="mt-0.5" type="radio" name="purge-scope" value="tracked" checked :checked="scope() === 'tracked'" @change="setScope('tracked')" data-purge-scope>
         <span>
-          <span class="block font-semibold text-ink text-ui">{{ channelsText.trackedPosts }}</span>
+          <span class="block font-medium text-ink text-ui">{{ channelsText.trackedPosts }}</span>
           <span class="block mt-0.5 text-muted text-xs">{{ channelsText.trackedDescription }}</span>
         </span>
       </label>
-      <label class="flex gap-2.5 items-start p-3 border border-line rounded-xl cursor-pointer">
+      <label class="flex gap-2.5 items-start p-2.5 cursor-pointer ws-cleanup-choice">
         <input class="mt-0.5" type="radio" name="purge-scope" value="all" :checked="scope() === 'all'" @change="setScope('all')" data-purge-scope>
         <span>
-          <span class="block font-semibold text-ink text-ui">{{ channelsText.allPosts }}</span>
+          <span class="block font-medium text-ink text-ui">{{ channelsText.allPosts }}</span>
           <span class="block mt-0.5 text-muted text-xs">{{ channelsText.allPostsDescription }}</span>
         </span>
       </label>
@@ -399,7 +399,7 @@ async function cancelPurge() {
           <span>{{ channelsText.ageOlderThan }}</span>
         </label>
         <div class="inline-flex gap-1.5 items-center" x-show="useAgeLimit()">
-          <input class="px-2 h-8 w-20 text-ink text-ui bg-panel border border-field-line rounded-lg" type="number" min="1" max="3650" step="1" :value="olderThanDaysText()" @input="setOlderThanDays($event)" aria-label="{{ channelsText.ageOlderThan }}">
+          <input class="ws-cleanup-input ws-cleanup-days" type="number" min="1" max="3650" step="1" :value="olderThanDaysText()" @input="setOlderThanDays($event)" aria-label="{{ channelsText.ageOlderThan }}">
           <span class="text-muted text-xs">{{ channelsText.ageDaysUnit }}</span>
         </div>
       </div>
@@ -408,12 +408,12 @@ async function cancelPurge() {
     <fieldset class="grid gap-2 m-0 p-0 border-0" :disabled="selectionLocked()">
       <legend class="mb-1 p-0 font-semibold text-muted text-xs">{{ channelsText.accounts }}</legend>
       <div class="flex flex-wrap gap-2 items-center justify-end" x-show="connectedPurgeAccounts().length > 1">
-        <Button variant="ghost" size="xs" @click="selectAllAccounts">{{ channelsText.selectAllAccounts }}</Button>
-        <Button variant="ghost" size="xs" @click="clearAllAccounts">{{ channelsText.clearAccounts }}</Button>
+        <Button appearance="mac" @click="selectAllAccounts">{{ channelsText.selectAllAccounts }}</Button>
+        <Button appearance="mac" @click="clearAllAccounts">{{ channelsText.clearAccounts }}</Button>
       </div>
 
       <div class="grid gap-1.5 sm:grid-cols-2" x-show="connectedPurgeAccounts().length" data-purge-accounts>
-        <label class="flex gap-2 items-center p-2.5 text-ui bg-panel-2 border border-line rounded-xl cursor-pointer" x-for="account in connectedPurgeAccounts()" :key="account.id">
+        <label class="flex gap-2 items-center p-2.5 text-ui cursor-pointer ws-cleanup-choice" x-for="account in connectedPurgeAccounts()" :key="account.id">
           <input type="checkbox" :value="account.id" :checked="selectedAccountIds().includes(account.id)" @change="toggleAccount(account.id, $event)" data-purge-account>
           <span class="shrink-0 h-4 w-4 text-ink" :class="providerIcon(account.provider)" aria-hidden="true"></span>
           <span class="min-w-0 text-ink text-xs truncate" :text="formatHandle(account.provider, account.handle)"></span>
@@ -443,7 +443,7 @@ async function cancelPurge() {
     </fieldset>
 
     <div class="flex flex-wrap gap-3 items-center" data-purge-preview-actions>
-      <Button variant="secondary" size="sm" :disabled="selectionLocked() || !hasSelection()" :loading="previewing()" :label="previewing() ? copy.counting : copy.preview" @click="loadPreview">{{ channelsText.preview }}</Button>
+      <Button appearance="mac" :disabled="selectionLocked() || !hasSelection()" :loading="previewing()" :label="previewing() ? copy.counting : copy.preview" @click="loadPreview">{{ channelsText.preview }}</Button>
       <span class="text-muted text-xs" role="status" :text="summary()" data-purge-summary>{{ channelsText.noPreview }}</span>
     </div>
 
@@ -455,13 +455,13 @@ async function cancelPurge() {
     <p class="m-0 text-danger text-xs" role="alert" data-purge-feedback
       :show="feedback().error || statusError()" :text="feedback().error ? feedback().text : statusError()"></p>
 
-    <div class="flex flex-wrap gap-2 items-center p-3 text-ui bg-panel-2 border border-line rounded-xl" x-show="hasRemainingBatch() && !runId()">
+    <div class="flex flex-wrap gap-2 items-center p-2.5 text-ui ws-cleanup-choice" x-show="hasRemainingBatch() && !runId()">
       <span class="flex-1 text-body text-xs">{{ channelsText.morePostsRemain }}</span>
-      <Button variant="secondary" size="xs" @click="loadPreview">{{ channelsText.previewNextBatch }}</Button>
+      <Button appearance="mac" @click="loadPreview">{{ channelsText.previewNextBatch }}</Button>
     </div>
 
     <div class="grid gap-2" :show="purgeRows().length" data-purge-results>
-      <div class="grid gap-1.5 p-3 text-ui border border-line rounded-xl" x-for="(row, rowIndex) in purgeRows()" :key="rowIndex">
+      <div class="grid gap-1.5 p-2.5 text-ui ws-cleanup-choice" x-for="(row, rowIndex) in purgeRows()" :key="rowIndex">
         <div class="flex flex-wrap gap-2 items-center justify-between">
           <strong :text="row.heading"></strong>
           <Badge size="sm" variant="default" :show="row.transport === 'browser'">{{ channelsText.browserBadge }}</Badge>
@@ -476,16 +476,16 @@ async function cancelPurge() {
       </div>
     </div>
 
-    <div class="grid gap-2 p-3 bg-danger-soft border border-danger-line rounded-xl">
+    <div class="grid gap-2.5 p-3 ws-cleanup-confirm">
       <label class="grid gap-1.5">
         <span class="font-semibold text-danger text-xs">{{ channelsText.type }} <code class="px-1 py-0.5 text-xs bg-panel rounded" :text="preview()?.result.confirmation || copy.thePhrase" data-purge-phrase>{{ channelsText.thePhrase }}</code> {{ channelsText.toConfirm }}</span>
-        <input class="px-3 h-10 text-ink text-sm bg-panel border border-danger-line outline-none rounded-xl focus:border-danger-solid focus:ring-2 focus:ring-danger-soft" type="text" autocomplete="off" placeholder="{{ channelsText.previewFirst }}" aria-label="{{ channelsText.confirmationPhrase }}" :placeholder="preview()?.result.confirmation || copy.previewFirst" :disabled="selectionLocked() || previewing()" x-model="confirmation" data-purge-confirmation>
+        <input class="ws-cleanup-input" type="text" autocomplete="off" placeholder="{{ channelsText.previewFirst }}" aria-label="{{ channelsText.confirmationPhrase }}" :placeholder="preview()?.result.confirmation || copy.previewFirst" :disabled="selectionLocked() || previewing()" x-model="confirmation" data-purge-confirmation>
       </label>
-      <div class="grid gap-2" data-purge-confirmation-actions>
-        <Button variant="danger" size="sm" fullWidth="true" disabled="true" :disabled="!mayDelete()" :loading="startStage() === 'starting' || Boolean(runId())" @click="startPurge">{{ channelsText.deletePermanently }}</Button>
-        <Button variant="secondary" size="sm" fullWidth="true" :show="Boolean(runId())" :loading="cancelling()" :label="cancelling() ? copy.stopping : copy.stopDeleting" @click="cancelPurge">{{ channelsText.stopDeleting }}</Button>
+      <div class="flex flex-wrap gap-2 items-center justify-end" data-purge-confirmation-actions>
+        <p class="m-0 mr-auto text-danger text-xs" :text="hint()" data-purge-hint>{{ channelsText.previewHint }}</p>
+        <Button appearance="mac" variant="danger" disabled="true" :disabled="!mayDelete()" :loading="startStage() === 'starting' || Boolean(runId())" @click="startPurge">{{ channelsText.deletePermanently }}</Button>
+        <Button appearance="mac" :show="Boolean(runId())" :loading="cancelling()" :label="cancelling() ? copy.stopping : copy.stopDeleting" @click="cancelPurge">{{ channelsText.stopDeleting }}</Button>
       </div>
-      <p class="m-0 text-danger text-xs" :text="hint()" data-purge-hint>{{ channelsText.previewHint }}</p>
     </div>
   </div>
 </template>

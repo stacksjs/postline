@@ -1,0 +1,14 @@
+.ws-cleanup-group { margin-top: 18px; }
+.ws-cleanup-summary { border-radius: var(--stx-mac-card-radius, 12px); transition: background-color 150ms ease; }
+.ws-cleanup-summary:hover { background: var(--stx-mac-hover, var(--panel-3)); }
+.ws-cleanup-summary::-webkit-details-marker { display: none; }
+.ws-cleanup-body { border-top: var(--stx-mac-hairline, 1px) solid var(--stx-mac-separator, var(--line)); }
+.ws-cleanup-body input[type="radio"], .ws-cleanup-body input[type="checkbox"] { accent-color: var(--stx-mac-accent, var(--accent)); }
+.ws-cleanup-choice { background: light-dark(#fff, rgb(255 255 255 / 0.04)); box-shadow: inset 0 0 0 var(--stx-mac-hairline, 1px) var(--stx-mac-separator, var(--line)); border-radius: 8px; }
+.ws-cleanup-banner { background: color-mix(in srgb, var(--stx-mac-danger, var(--danger)) 8%, transparent); box-shadow: inset 0 0 0 var(--stx-mac-hairline, 1px) color-mix(in srgb, var(--stx-mac-danger, var(--danger)) 24%, transparent); border-radius: 8px; color: var(--stx-mac-danger, var(--danger)); }
+.ws-cleanup-confirm { background: color-mix(in srgb, var(--stx-mac-danger, var(--danger)) 8%, transparent); box-shadow: inset 0 0 0 var(--stx-mac-hairline, 1px) color-mix(in srgb, var(--stx-mac-danger, var(--danger)) 26%, transparent); border-radius: 10px; }
+.ws-cleanup-input { display: block; box-sizing: border-box; width: 100%; min-width: 0; height: 26px; margin: 0; padding: 0 8px; border: 0; border-radius: var(--stx-mac-control-radius, 6px); background: var(--stx-mac-control, var(--panel)); box-shadow: inset 0 0 0 var(--stx-mac-hairline, 1px) var(--stx-mac-control-line, var(--field-line)); color: var(--stx-mac-ink, var(--ink)); font-size: var(--stx-mac-font-size, 13px); line-height: 16px; outline: none; transition: box-shadow 150ms ease; }
+.ws-cleanup-input::placeholder { color: var(--stx-mac-ink-tertiary, var(--muted)); }
+.ws-cleanup-input:focus-visible { box-shadow: inset 0 0 0 var(--stx-mac-hairline, 1px) var(--stx-mac-control-line, var(--field-line)), var(--stx-mac-focus-ring); }
+.ws-cleanup-input:disabled { opacity: 0.5; }
+.ws-cleanup-days { width: 5rem; }

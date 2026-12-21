@@ -638,18 +638,9 @@ const SETTINGS_STATUS: string = `
 .stx-settings-history { width: 75px !important; }
 .stx-settings-history-button > span { width: 16px !important; height: 16px !important; }
 [data-stx-settings]:has([data-settings-pane="channels"]:not([hidden])) { --stx-settings-content-width: 56rem !important; }
-[data-channels-loading], [data-publishing-channels] { grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); }
-.ws-mac-card { background: var(--stx-mac-card, var(--panel-2)); border-radius: 12px; }
-.ws-mac-tile, .ws-mac-action { background: var(--stx-mac-control, var(--panel)); box-shadow: var(--stx-mac-control-shadow, none); }
-.ws-mac-tile > .i-simple-icons-mastodon { transform: translate(0.5px, 0.5px); }
+[data-postline-app] label.stx-mac-button:has(> input[type='file'].sr-only:focus-visible) { outline: 2px solid var(--focus-ring) !important; outline-offset: 2px !important; }
 .stx-settings-hero-tile:has(> .brand-mark) { background: none !important; border-radius: 23.4% !important; box-shadow: 0 1px 3px rgb(0 0 0 / 0.16) !important; }
 .stx-settings-hero-tile > .brand-mark { width: 100% !important; height: 100% !important; }
-.ws-mac-action, [data-channel] .ws-ch-connect { min-height: 2.25rem; border-radius: 10px !important; }
-.ws-mac-action { border: 0; }
-.ws-mac-action:hover { background: var(--raised); }
-[data-network-apps-list] > details + details { border-top: var(--stx-mac-hairline, 1px) solid var(--stx-mac-separator, var(--line)); }
-[data-channel] .ws-ch-connect { box-shadow: none !important; text-align: center; }
-[data-channel] .ws-ch-connect:disabled { color: var(--muted) !important; background: var(--stx-mac-hover, var(--panel-3)) !important; border: 0; opacity: 1 !important; }
 `
 
 // The marketing site's own rules live in resources/assets/styles/marketing.css,
