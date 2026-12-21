@@ -1,0 +1,148 @@
+/*
+ * Fresh-open splash screen intro for Postline (desktop, web, and mobile WebView).
+ *
+ * `html[data-postline-splash="1"]::before` paints the themed backdrop before the
+ * first frame so the underlying workspace never flashes prior to hydration.
+ * `app-splash.ts` mounts `#postline-splash` over it, runs the choreographed
+ * mark + wordmark reveal once per fresh session, and dissolves cleanly.
+ */
+html[data-postline-splash="1"]::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  background: var(--bg, #fafafa);
+  pointer-events: none;
+}
+
+.pl-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: var(--bg, #fafafa);
+  color: var(--ink, #111113);
+  overflow: hidden;
+  user-select: none;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1), transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.pl-splash.is-leaving {
+  opacity: 0;
+  transform: scale(1.035);
+  pointer-events: none;
+}
+
+.pl-splash-glow {
+  position: absolute;
+  width: min(520px, 82vw);
+  height: min(520px, 82vw);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(240 68 30 / 0.18) 0%, rgb(240 68 30 / 0.06) 38%, transparent 70%);
+  filter: blur(18px);
+  pointer-events: none;
+  animation: pl-splash-glow 1050ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.dark .pl-splash-glow {
+  background: radial-gradient(circle, rgb(240 68 30 / 0.28) 0%, rgb(240 68 30 / 0.09) 40%, transparent 72%);
+}
+
+.pl-splash-stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.pl-splash-mark {
+  width: 76px;
+  height: 76px;
+  box-shadow: 0 22px 54px -16px rgb(0 0 0 / 0.32), 0 0 0 1px rgb(255 255 255 / 0.08) inset;
+  animation: pl-splash-tile 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pl-splash-mark::before {
+  transform-origin: 50% 100%;
+  animation: pl-splash-stem 340ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+.pl-splash-mark::after {
+  transform-origin: 50% 50%;
+  animation: pl-splash-dot 380ms cubic-bezier(0.34, 1.56, 0.64, 1) 250ms both;
+}
+
+.pl-splash-wordmark {
+  font-family: var(--font-sans, ui-sans-serif, system-ui, -apple-system, sans-serif);
+  font-size: 25px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  color: var(--ink, #111113);
+  animation: pl-splash-word 420ms cubic-bezier(0.22, 1, 0.36, 1) 260ms both;
+}
+
+.pl-splash-track {
+  position: relative;
+  width: 48px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: var(--line, rgb(128 128 135 / 0.2));
+  overflow: hidden;
+  animation: pl-splash-word 320ms ease-out 300ms both;
+}
+
+.pl-splash-bar {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--brand, #f0441e);
+  transform-origin: 0 50%;
+  animation: pl-splash-sweep 660ms cubic-bezier(0.22, 1, 0.36, 1) 300ms both;
+}
+
+@keyframes pl-splash-glow {
+  0% { opacity: 0; transform: scale(0.65); }
+  48% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 0.72; transform: scale(1.16); }
+}
+
+@keyframes pl-splash-tile {
+  0% { opacity: 0; transform: scale(0.74) translateY(10px); }
+  70% { opacity: 1; transform: scale(1.04) translateY(0); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes pl-splash-stem {
+  0% { opacity: 0; transform: scaleY(0); }
+  100% { opacity: 1; transform: scaleY(1); }
+}
+
+@keyframes pl-splash-dot {
+  0% { opacity: 0; transform: scale(0); }
+  65% { opacity: 1; transform: scale(1.2); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes pl-splash-word {
+  0% { opacity: 0; transform: translateY(9px); filter: blur(4px); }
+  100% { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+@keyframes pl-splash-sweep {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-postline-splash="1"]::before,
+  .pl-splash {
+    display: none !important;
+  }
+}

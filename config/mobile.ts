@@ -13,6 +13,17 @@ export default {
     url: urlTo('/composer'),
     appIcon: 'resources/assets/images/app-icon.png',
     appearance: 'system',
+    backgroundColor: '#fafafa',
+    backgroundColorDark: '#0a0a0b',
+    tintColor: '#f0441e',
+    splashMaxSeconds: 2,
+    splash: {
+      logo: 'public/favicon.svg',
+      text: 'Postline',
+      accent: '#f0441e',
+      size: 96,
+      shape: 'rounded',
+    },
     deviceFamilies: ['iphone'],
   },
 } satisfies MobileConfig

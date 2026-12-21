@@ -18,9 +18,13 @@ const allowsFirstRun = !isMarketingSite()
 
 @section('pageHead')
   <meta name="stx-router" content="off">
+
+  <script src="/assets/scripts/splash-init.js"></script>
 @endsection
 
 @section('content')
+  <SplashStyles />
+  <script type="module" src="/assets/scripts/app-splash.ts"></script>
   @meta('description', loginText.description)
   @meta('robots', 'noindex, nofollow')
   {{-- The theme is stamped before paint by `app.colorMode` in config/ui.ts,

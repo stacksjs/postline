@@ -1,4 +1,8 @@
 /** Load optional workspace modules when the current visit needs them. */
+import { runFreshSplash } from './app-splash'
+
+runFreshSplash()
+
 const editorUrl = new URL('/assets/scripts/richtext-editor.ts', import.meta.url)
 let loaded: Promise<typeof import('./richtext-editor')> | undefined
 let composer: HTMLElement | null = null

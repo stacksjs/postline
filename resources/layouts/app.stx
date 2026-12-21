@@ -10,10 +10,12 @@ useHead({ htmlAttrs: { lang: workspaceLocale } })
   <meta name="robots" content="noindex, nofollow">
   <meta name="stx-css-group" content="postline-workspace" data-stx-bundle-styles>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/assets/scripts/splash-init.js"></script>
   <CsrfScripts />
   <SessionScripts />
   <script>
-    // Apply the saved sidebar width before the STX shell hydrates.
+    // Apply the saved sidebar width before paint so the shell does not
+    // flash expanded and then collapse.
     try {
       // stx-strict-ignore-next-line window.localStorage
       if (window.localStorage?.getItem('postline.sidebar.collapsed') === 'true')
@@ -32,6 +34,7 @@ useHead({ htmlAttrs: { lang: workspaceLocale } })
       @yield('content')
     </WorkspaceShell>
     <StxToast position="bottom-center" />
+    <SplashStyles />
     {{-- The editor and the analytics chart load with the view that uses them. --}}
     <script type="module" src="/assets/scripts/view-code.ts"></script>
     @stack('scripts')
