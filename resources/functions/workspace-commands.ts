@@ -3,6 +3,7 @@ export interface WorkspaceCommand {
   context?: string
   shortcut?: string
   target: HTMLElement
+  run?: () => void
 }
 
 const actionSelector = 'a[href], button, summary, select, textarea, input, [contenteditable="true"], [role="button"], [role="tab"], [role="switch"], [role="menuitem"]'
@@ -66,10 +67,37 @@ export function workspaceCommands(dialog: HTMLDialogElement, navigationOnly = fa
     const label = commandLabel(target)
     if (label) actions.push({ label: label.slice(0, 120), context: commandContext(target), target })
   }
+  const host = document.defaultView as (Window & { craft?: { window?: unknown, notifications?: unknown } }) | null
+  if (!modal && (host?.craft?.window || host?.craft?.notifications)) {
+    const isSpanish = document.documentElement.lang.toLowerCase().startsWith('es')
+    const permissionsTab = document.querySelector<HTMLElement>('[data-settings-item="permissions"]')
+    actions.push({
+      label: isSpanish ? 'Conceder permisos del sistema…' : 'Grant System Permissions…',
+      context: 'macOS',
+      target: dialog,
+      run: () => {
+        if (permissionsTab) {
+          permissionsTab.focus()
+          permissionsTab.click()
+          return
+        }
+        const event = new CustomEvent('postline:open-settings', {
+          cancelable: true,
+          detail: { path: '/settings?pane=permissions' },
+        })
+        if (host.dispatchEvent(event))
+          host.location.assign('/settings?pane=permissions')
+      },
+    })
+  }
   return modal ? actions : [...navigation, ...actions]
 }
 
 export function runWorkspaceCommand(command: WorkspaceCommand): void {
+  if (command.run) {
+    command.run()
+    return
+  }
   const { target } = command
   if (!target.isConnected || target.matches(':disabled, [aria-disabled="true"]')) return
   if (target.matches(textFields)) {

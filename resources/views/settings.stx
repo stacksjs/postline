@@ -42,6 +42,9 @@ export const settingsAppearanceOptions = [
         <SettingsSidebarGroup>
           <SettingsSidebarItem id="channels" label="{{ settingsText.channels }}" icon="i-f7-paperplane-fill" symbol="paperplane.fill" tone="blue" keywords="{{ settingsText.channelKeywords }}" />
           <SettingsSidebarItem id="notifications" label="{{ settingsText.notifications }}" icon="i-f7-bell-fill" symbol="bell.fill" tone="red" keywords="{{ settingsText.notificationKeywords }}" />
+          <div x-show="ownWindow() || hasMacPermissionControls()">
+            <SettingsSidebarItem id="permissions" label="{{ settingsText.permissions }}" icon="i-hugeicons-checkmark-circle-02" symbol="lock.shield.fill" tone="blue" keywords="{{ settingsText.permissionsKeywords }}" />
+          </div>
           <SettingsSidebarItem id="composer" label="{{ settingsText.composer }}" icon="i-f7-square-pencil-fill" symbol="square.and.pencil" tone="orange" />
           <SettingsSidebarItem id="ai" label="{{ settingsText.ai }}" icon="i-f7-sparkles" symbol="sparkles" tone="purple" keywords="anthropic openai ollama claude api key campaign planner" />
           <SettingsSidebarItem id="deletion" label="{{ settingsText.cleanup }}" icon="i-f7-trash-fill" symbol="trash.fill" tone="red" keywords="retention delete cleanup" />
@@ -63,6 +66,7 @@ export const settingsAppearanceOptions = [
           <SettingsRow label="{{ settingsText.cleanup }}" setting="deletion-summary" to="deletion" :value="statusPill()" />
           <SettingsRow label="{{ settingsText.appearance }}" setting="appearance-summary" to="appearance" />
           <SettingsRow label="{{ settingsText.notifications }}" setting="notifications-summary" to="notifications" />
+          <SettingsRow label="{{ settingsText.permissions }}" setting="permissions-summary" to="permissions" :value="permissionsPill()" x-show="ownWindow() || hasMacPermissionControls()" />
         </SettingsGroup>
 
         {{--
@@ -121,6 +125,10 @@ export const settingsAppearanceOptions = [
           </SettingsRow>
           <SettingsRow label="{{ settingsText.macNotifications }}" :description="nativeNotificationDescription()" setting="macos-notifications" x-show="notificationControls()">
             <Button appearance="mac" :disabled="requestingNotifications()" :show="nativeNotificationPermission() === 'notDetermined'" @click="allowNativeNotifications">{{ settingsText.allowNotifications }}</Button>
+            <Button appearance="mac" :show="notificationNeedsSettings(nativeNotificationPermission())" @click="openMacPermissionPane('notifications')">{{ settingsText.openSystemSettings }}</Button>
+          </SettingsRow>
+          <SettingsRow label="{{ settingsText.testNotification }}" :description="testNotificationStatus()" setting="macos-notifications-test" x-show="canSendTestNotification()">
+            <Button appearance="mac" :disabled="sendingTestNotification()" @click="sendNativeTestNotification">{{ settingsText.sendTestNotification }}</Button>
           </SettingsRow>
         </SettingsGroup>
         <SettingsGroup title="{{ settingsText.delivery }}">
@@ -128,6 +136,38 @@ export const settingsAppearanceOptions = [
           <SettingsRow label="{{ settingsText.emailAlerts }}" setting="email-alerts" :description="delivery() ? (delivery().email ? copy.on : copy.off) : ''" />
           <SettingsRow label="{{ settingsText.webhook }}" setting="alert-webhook" :description="delivery() ? (delivery().webhook ? copy.configured : copy.unconfigured) : ''" />
         </SettingsGroup>
+      </SettingsPane>
+
+      <SettingsPane id="permissions" title="{{ settingsText.permissions }}" defer>
+        <SettingsGroup footer="{{ settingsText.permissionsHelp }}">
+          <SettingsRow label="{{ settingsText.macNotifications }}" :description="nativeNotificationDescription()" setting="permissions-notifications" x-show="notificationControls()">
+            <div class="flex flex-wrap gap-2 items-center">
+              <Button appearance="mac" :disabled="requestingNotifications()" :show="nativeNotificationPermission() === 'notDetermined'" @click="allowNativeNotifications">{{ settingsText.allowNotifications }}</Button>
+              <Button appearance="mac" :show="nativeNotificationPermission() !== 'notDetermined'" @click="openMacPermissionPane('notifications')">{{ settingsText.openSystemSettings }}</Button>
+              <Button appearance="mac" :disabled="sendingTestNotification()" :show="canSendTestNotification()" @click="sendNativeTestNotification">{{ settingsText.sendTestNotification }}</Button>
+            </div>
+          </SettingsRow>
+          <SettingsRow label="{{ settingsText.loginItem }}" :description="loginItemDescription()" setting="permissions-login-item" x-show="hasAutoLaunchControls()">
+            <div class="flex flex-wrap gap-2 items-center">
+              <Button appearance="mac" :show="loginItemStatus() === 'needsApproval' || loginItemStatus() === 'unknown'" @click="openMacPermissionPane('login_items')">{{ settingsText.openLoginItems }}</Button>
+              <Switch variant="mac" v-model:checked="loginItemEnabled" :disabled="updatingLoginItem()" @change="toggleLoginItem" />
+            </div>
+          </SettingsRow>
+        </SettingsGroup>
+        <p class="m-0 mt-2 text-muted text-xs" x-show="permissionsNotice()" :text="permissionsNotice()" role="status" aria-live="polite" data-permissions-status></p>
+        <div class="mt-4" x-show="ownWindow()">
+          <SettingsGroup title="{{ settingsText.manualAccessTitle }}" footer="{{ settingsText.manualAccessHelp }}">
+            <SettingsRow label="{{ settingsText.appBundleLabel }}" description="{{ settingsText.appBundleDescription }}" setting="permissions-app-bundle">
+              <div class="flex flex-wrap gap-2 items-center">
+                <Button appearance="mac" draggable="true" @dragstart="dragMacAppBundle($event)" @click="revealMacApp">{{ settingsText.revealAppInFinder }}</Button>
+                <Button appearance="mac" @click="openMacPermissionPane('privacy')">{{ settingsText.openPrivacySettings }}</Button>
+              </div>
+            </SettingsRow>
+            <SettingsRow label="{{ settingsText.relaunchApp }}" description="{{ settingsText.relaunchAppHelp }}" setting="permissions-relaunch" x-show="canRelaunchApp()">
+              <Button appearance="mac" @click="relaunchDesktopApp">{{ settingsText.relaunchApp }}</Button>
+            </SettingsRow>
+          </SettingsGroup>
+        </div>
       </SettingsPane>
 
       {{--
@@ -357,8 +397,21 @@ export const settingsAppearanceOptions = [
   <script client>
     import type { ImportReport } from '../../app/Services/WorkspaceArchiveService'
     import type { ComposerFormat } from '../functions/composer-draft'
-    import type { DesktopAlertsBridge } from '../functions/desktop-alerts'
+    import type { MacPermissionPane, MacPermissionsBridge, NativeLoginItemStatus, NativeNotificationStatus } from '../functions/mac-permissions'
     import { COMPOSER_AUTOSAVE_KEY, COMPOSER_DEFAULT_FORMAT_KEY } from '../functions/composer-draft'
+    import {
+      notificationNeedsSettings,
+      openMacSystemSettings,
+      readLoginItemPermission,
+      readNotificationPermission,
+      relaunchMacApp,
+      requestNotificationPermission,
+      resolveMacAppBundlePath,
+      revealMacAppInFinder,
+      sendMacTestNotification,
+      setLoginItemPermission,
+      startMacAppDrag,
+    } from '../functions/mac-permissions'
     import { passkeys } from '../functions/passkeys'
     import { requestJson, WorkspaceResponseError } from '../functions/postline-client'
     import { fetchProviders } from '../functions/social-client'
@@ -394,7 +447,7 @@ export const settingsAppearanceOptions = [
     const age = new Intl.NumberFormat(language, { style: 'unit', unit: 'day', unitDisplay: 'long' })
     const themePref = state(readStoredTheme())
     const pane = state('general')
-    const validSettingsPanes = new Set(['general', 'appearance', 'channels', 'notifications', 'composer', 'ai', 'deletion', 'data', 'account', 'about'])
+    const validSettingsPanes = new Set(['general', 'appearance', 'channels', 'notifications', 'permissions', 'composer', 'ai', 'deletion', 'data', 'account', 'about'])
     const paneFromUrl = String(useRoute().query.pane || '')
     const requestedPane = validSettingsPanes.has(paneFromUrl) ? paneFromUrl : ''
     let openedRequestedPane = false
@@ -960,10 +1013,25 @@ export const settingsAppearanceOptions = [
       return current.from ? copy.mailerFrom.replace('{driver}', () => current.driver).replace('{sender}', () => current.from) : copy.mailer.replace('{driver}', () => current.driver)
     })
     const delivery = state<{ email: boolean, webhook: boolean } | null>(null)
-    const notifications = () => (desktop() as DesktopAlertsBridge | null)?.notifications
+    const macBridge = () => desktop() as MacPermissionsBridge | null
+    const notifications = () => macBridge()?.notifications
     const notificationControls = derived(() => Boolean(notifications()?.getPermissionStatus && notifications()?.requestPermission))
-    const nativeNotificationPermission = state('')
+    const hasAutoLaunchControls = derived(() => Boolean(macBridge()?.autoLaunch?.isEnabled))
+    const hasMacPermissionControls = derived(() => notificationControls() || hasAutoLaunchControls())
+    const canRelaunchApp = derived(() => Boolean(macBridge()?.app?.relaunch))
+    const nativeNotificationPermission = state<NativeNotificationStatus | ''>('')
     const requestingNotifications = state(false)
+    const sendingTestNotification = state(false)
+    const testNotificationStatus = state('')
+    const loginItemStatus = state<NativeLoginItemStatus>('unknown')
+    const loginItemEnabled = state(false)
+    const updatingLoginItem = state(false)
+    const macAppBundlePath = state<string | null>(null)
+    const permissionsNotice = state('')
+    let watchingSystemSettings = false
+    let permissionWatchTicks = 0
+    const canSendTestNotification = derived(() => Boolean(notifications()?.show)
+      && (nativeNotificationPermission() === 'authorized' || nativeNotificationPermission() === 'provisional'))
     const nativeNotificationDescription = derived(() => {
       switch (nativeNotificationPermission()) {
         case 'authorized': return copy.on
@@ -974,16 +1042,77 @@ export const settingsAppearanceOptions = [
         default: return ''
       }
     })
+    const loginItemDescription = derived(() => {
+      switch (loginItemStatus()) {
+        case 'enabled': return copy.loginItemEnabled
+        case 'disabled': return copy.loginItemDisabled
+        case 'needsApproval': return copy.loginItemNeedsApproval
+        default: return copy.loginItemUnknown
+      }
+    })
+    const permissionsPill = derived(() => {
+      const notif = nativeNotificationPermission()
+      const login = loginItemStatus()
+      if (notif === 'denied' || notif === 'notDetermined' || login === 'needsApproval')
+        return copy.permissionsActionNeeded
+      if (notif === 'authorized' || notif === 'provisional' || login === 'enabled')
+        return copy.permissionsReady
+      return ''
+    })
     const loadNativeNotificationPermission = async () => {
-      const permission = await notifications()?.getPermissionStatus?.().catch(() => 'unknown')
-      nativeNotificationPermission.set(permission || 'unknown')
+      const permission = await readNotificationPermission(macBridge())
+      nativeNotificationPermission.set(permission)
+    }
+    const loadLoginItemPermission = async () => {
+      const status = await readLoginItemPermission(macBridge())
+      loginItemStatus.set(status)
+      loginItemEnabled.set(status === 'enabled')
+    }
+    const refreshMacPermissions = async () => {
+      if (notificationControls()) await loadNativeNotificationPermission()
+      if (hasAutoLaunchControls()) await loadLoginItemPermission()
+      if (ownWindow() && !macAppBundlePath()) {
+        const resolved = await resolveMacAppBundlePath(macBridge())
+        if (resolved) macAppBundlePath.set(resolved)
+      }
+      if (watchingSystemSettings && nativeNotificationPermission() === 'authorized' && loginItemStatus() !== 'needsApproval') {
+        stopPermissionWatch()
+        permissionsNotice.set('')
+      }
+    }
+    const permissionWatch = useInterval(() => {
+      permissionWatchTicks++
+      void refreshMacPermissions()
+      if (permissionWatchTicks >= 30) {
+        stopPermissionWatch()
+        permissionsNotice.set('')
+      }
+    }, 1500, { immediate: false })
+    const startPermissionWatch = () => {
+      watchingSystemSettings = true
+      permissionWatchTicks = 0
+      permissionsNotice.set(copy.watchingSystemSettings)
+      permissionWatch.resume()
+    }
+    const stopPermissionWatch = () => {
+      watchingSystemSettings = false
+      permissionWatch.pause()
+      permissionWatchTicks = 0
+    }
+    const openMacPermissionPane = async (target: MacPermissionPane) => {
+      const opened = await openMacSystemSettings(macBridge(), target)
+      if (opened) startPermissionWatch()
     }
     const allowNativeNotifications = async () => {
       if (requestingNotifications()) return
       requestingNotifications.set(true)
       try {
-        await notifications()?.requestPermission?.()
-        await loadNativeNotificationPermission()
+        const result = await requestNotificationPermission(macBridge())
+        nativeNotificationPermission.set(result.status)
+        if (result.needsSystemSettings) {
+          const opened = await openMacSystemSettings(macBridge(), 'notifications')
+          if (opened) startPermissionWatch()
+        }
       }
       catch {
         nativeNotificationPermission.set('unknown')
@@ -992,12 +1121,67 @@ export const settingsAppearanceOptions = [
         requestingNotifications.set(false)
       }
     }
+    const sendNativeTestNotification = async () => {
+      if (sendingTestNotification()) return
+      sendingTestNotification.set(true)
+      try {
+        const delivered = await sendMacTestNotification(macBridge(), copy.testNotificationTitle, copy.testNotificationBody)
+        const msg = delivered ? copy.testNotificationSent : copy.testNotificationFailed
+        testNotificationStatus.set(msg)
+        permissionsNotice.set(msg)
+        await loadNativeNotificationPermission()
+      }
+      finally {
+        sendingTestNotification.set(false)
+      }
+    }
+    const toggleLoginItem = async (enabled: boolean) => {
+      if (updatingLoginItem()) return
+      updatingLoginItem.set(true)
+      try {
+        const result = await setLoginItemPermission(macBridge(), enabled)
+        loginItemStatus.set(result.status)
+        loginItemEnabled.set(result.status === 'enabled')
+        if (result.needsSystemSettings) {
+          const opened = await openMacSystemSettings(macBridge(), 'login_items')
+          if (opened) startPermissionWatch()
+        }
+      }
+      finally {
+        updatingLoginItem.set(false)
+      }
+    }
+    const revealMacApp = async () => {
+      const bundle = macAppBundlePath() || await resolveMacAppBundlePath(macBridge())
+      if (bundle) macAppBundlePath.set(bundle)
+      await revealMacAppInFinder(macBridge(), bundle)
+    }
+    const dragMacAppBundle = (event: DragEvent) => {
+      const bundle = macAppBundlePath()
+      if (!bundle) return
+      void startMacAppDrag(macBridge(), bundle, event).then((started) => {
+        if (started) event.preventDefault()
+      })
+    }
+    const relaunchDesktopApp = () => {
+      void relaunchMacApp(macBridge())
+    }
     effect(() => {
-      if (pane() === 'notifications' && notificationControls()) void loadNativeNotificationPermission()
+      const active = pane()
+      if ((active === 'notifications' || active === 'permissions' || active === 'general') && (ownWindow() || hasMacPermissionControls()))
+        void refreshMacPermissions()
     })
     useEventListener('focus', () => {
-      if (pane() === 'notifications' && notificationControls()) void loadNativeNotificationPermission()
+      const active = pane()
+      if ((active === 'notifications' || active === 'permissions' || active === 'general') && (ownWindow() || hasMacPermissionControls()))
+        void refreshMacPermissions()
     })
+    useEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return
+      const active = pane()
+      if ((active === 'notifications' || active === 'permissions' || active === 'general') && (ownWindow() || hasMacPermissionControls()))
+        void refreshMacPermissions()
+    }, { target: document })
     const loadDelivery = async (): Promise<void> => {
       try {
         const response = await fetch('/api/postline/system')

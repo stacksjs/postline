@@ -171,6 +171,12 @@ useInterval(refreshUnread, 60_000, { whileVisible: true })
 useEventListener('pointerdown', (event) => {
   if (event.target instanceof Node && !profile.current?.contains(event.target)) closeProfile()
 })
+useEventListener('postline:open-settings', (event: Event) => {
+  event.preventDefault()
+  const detail = (event as CustomEvent<{ path?: string }>).detail
+  const path = typeof detail?.path === 'string' && detail.path.startsWith('/settings') ? detail.path : '/settings'
+  void openSettings(path)
+})
 
 async function openSettings(path = '/settings') {
   const origin = shell.current?.ownerDocument.location.origin
