@@ -117,7 +117,7 @@ export function createComposerPreviewLink(input: {
     const rawHandle = typeof candidate.handle === 'string' ? candidate.handle.trim().slice(0, 120) : ''
     const rawDisplay = typeof candidate.displayName === 'string' ? candidate.displayName.trim().slice(0, 120) : ''
     const spoiler = typeof candidate.spoiler === 'string' ? candidate.spoiler.trim().slice(0, 500) : ''
-    const blog = provider === 'blog'
+    const blog = provider === 'blog' || provider === 'opentimes'
     const cleanUser = rawHandle.replace(/^@/, '').split('@')[0] || authorName.toLowerCase().replace(/\s+/g, '')
     const displayName = blog
       ? (rawDisplay || authorName)

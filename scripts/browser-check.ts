@@ -3422,7 +3422,7 @@ async function checkChannels(cdp: Cdp): Promise<void> {
     await evaluate(cdp, 'window.releaseChannels()')
     const card = "document.querySelector('[data-channel=bluesky]')"
     await waitUntil('The shared channel cards and account health', () => evaluate<boolean>(cdp, `
-      document.querySelectorAll('[data-channel]').length === 8
+      document.querySelectorAll('[data-channel]').length === 9
       && ${card}?.innerText.includes('@news.example')
       && ${card}.innerText.includes('Expires in')
       && document.querySelectorAll('[data-network-app]').length === 5`), 5_000)
@@ -6867,9 +6867,10 @@ async function checkSpanishChannels(cdp: Cdp): Promise<void> {
     { provider: 'reddit', slug: 'reddit', firstStep: 'Solicita acceso a la API' },
     { provider: 'bluesky', slug: 'bluesky', firstStep: 'En Bluesky, abre Settings' },
     { provider: 'mastodon', slug: 'mastodon', firstStep: 'En tu instancia, abre Preferences' },
+    { provider: 'opentimes', slug: 'opentimes', firstStep: 'Inicia sesión en tu publicación de The Open Times' },
   ]
   for (const { provider, slug, firstStep } of guides) {
-    const details = ['bluesky', 'mastodon'].includes(provider)
+    const details = ['bluesky', 'mastodon', 'opentimes'].includes(provider)
       ? `document.querySelector('[data-channel=${provider}] details')`
       : `document.querySelector('[data-network-app=${provider}]')`
     if (provider !== 'twitter') {
@@ -7872,45 +7873,78 @@ async function checkSpanishWorkspace(cdp: Cdp): Promise<void> {
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Resetting the variant restores the shared text', () => evaluate<boolean>(cdp, `!${variantField} && Boolean(${variant})`), 5_000)
 
-    const thread = `${editor}.querySelector('[data-stx-segmented-control] button[aria-label=Hilo]')`
-    await evaluate(cdp, `${thread}.focus()`)
-    await pressKey(cdp, 'Enter', 13)
-    const reply = `${editor}.querySelector('[data-bluesky-text][aria-label="Texto de la publicación 2"]')`
-    const removeReply = `${editor}.querySelector('button[aria-label="Quitar la publicación 2"]')`
-    await waitUntil('Spanish thread shows the second post and names its controls', () => evaluate<boolean>(cdp, `
-      ${thread}.getAttribute('aria-pressed') === 'true'
-        && ${reply}?.getClientRects().length > 0 && ${removeReply}?.getClientRects().length > 0
-        && ${reply}.closest('[data-composer-post]').querySelector('button[data-select-post]').innerText.trim() === 'Publicación 2'
-    `), 5_000)
-    const selectFirst = `${editor}.querySelector('button[data-select-post]')`
-    const selectReply = `${reply}.closest('[data-composer-post]').querySelector('button[data-select-post]')`
-    await evaluate(cdp, `${selectFirst}.focus()`)
-    await pressKey(cdp, 'Enter', 13)
-    await waitUntil('The first thread post is pressed after keyboard selection', () => evaluate<boolean>(cdp, `
-      ${selectFirst}.getAttribute('aria-pressed') === 'true' && ${selectReply}.getAttribute('aria-pressed') === 'false'
-    `), 5_000)
-    await evaluate(cdp, `${selectReply}.focus()`)
-    await pressKey(cdp, ' ', 32)
-    await waitUntil('The second thread post is pressed after keyboard selection', () => evaluate<boolean>(cdp, `
-      ${selectFirst}.getAttribute('aria-pressed') === 'false' && ${selectReply}.getAttribute('aria-pressed') === 'true'
-    `), 5_000)
-    await evaluate(cdp, `${reply}.focus()`)
-    await cdp.send('Input.insertText', { text: 'Respuesta de prueba' })
-    await evaluate(cdp, `${removeReply}.focus()`)
-    await pressKey(cdp, 'Enter', 13)
-    const removed = "document.querySelector('[data-stx-toast-key=composer-post-removed]:not([data-stx-toast-exiting])')"
-    const undo = `${removed}?.querySelector('[data-stx-toast-action]')`
-    await waitUntil('Removing a Spanish thread post offers a localized Undo', () => evaluate<boolean>(cdp, `
-      !${reply} && ${removed}?.textContent.includes('Se quitó la publicación 2.') && ${undo}?.textContent === 'Deshacer'
-    `), 5_000)
-    await evaluate(cdp, `${undo}.click()`)
-    await waitUntil('Undo restores the Spanish thread post', () => evaluate<boolean>(cdp, `${reply}?.value === 'Respuesta de prueba'`), 5_000)
-    await evaluate(cdp, `${removeReply}.click()`)
-    await evaluate(cdp, `${editor}.querySelector('[data-stx-segmented-control] button[aria-label=Individual]').focus()`)
-    await pressKey(cdp, 'Enter', 13)
-    await waitUntil('Spanish Composer returns to a single post', () => evaluate<boolean>(cdp, `
-      ${editor}.querySelector('[data-stx-segmented-control] button[aria-label=Individual]').getAttribute('aria-pressed') === 'true'
-    `), 5_000)
+    const threadFixtureDb = new Database(database)
+    const threadRow = threadFixtureDb.query(`INSERT INTO social_identities
+      (uuid, provider, handle, external_id, auth_status, access_token)
+      VALUES (?, 'bluesky', 'thread-es.example', 'did:plc:thread-es', 'connected', 'fixture-token')
+      RETURNING id`).get(crypto.randomUUID()) as { id: number }
+    const threadIdentityId = Number(threadRow.id)
+    threadFixtureDb.close()
+    try {
+      await auditPage(`${site}/composer`, { cdp })
+      const threadChip = `${editor}.querySelector('[data-provider-toggle="bluesky:${threadIdentityId}"]')`
+      await waitUntil('Spanish Composer loads the thread-capable channel', () => evaluate<boolean>(cdp, `
+        Boolean(${threadChip}?.getClientRects().length)
+      `), 5_000)
+      await evaluate(cdp, `if (${threadChip}.getAttribute('aria-pressed') !== 'true') ${threadChip}.click()`)
+      const thread = `${editor}.querySelector('[data-stx-segmented-control] button[aria-label=Hilo]')`
+      await waitUntil('Spanish Thread control appears when a thread-capable channel is selected', () => evaluate<boolean>(cdp, `
+        Boolean(${thread}?.getClientRects().length)
+      `), 5_000)
+      await evaluate(cdp, `${thread}.focus()`)
+      await pressKey(cdp, 'Enter', 13)
+      const reply = `${editor}.querySelector('[data-bluesky-text][aria-label="Texto de la publicación 2"]')`
+      const removeReply = `${editor}.querySelector('button[aria-label="Quitar la publicación 2"]')`
+      await waitUntil('Spanish thread shows the second post and names its controls', () => evaluate<boolean>(cdp, `
+        ${thread}.getAttribute('aria-pressed') === 'true'
+          && ${reply}?.getClientRects().length > 0 && ${removeReply}?.getClientRects().length > 0
+          && ${reply}.closest('[data-composer-post]').querySelector('button[data-select-post]').innerText.trim() === 'Publicación 2'
+      `), 5_000)
+      const selectFirst = `${editor}.querySelector('button[data-select-post]')`
+      const selectReply = `${reply}.closest('[data-composer-post]').querySelector('button[data-select-post]')`
+      await evaluate(cdp, `${selectFirst}.focus()`)
+      await pressKey(cdp, 'Enter', 13)
+      await waitUntil('The first thread post is pressed after keyboard selection', () => evaluate<boolean>(cdp, `
+        ${selectFirst}.getAttribute('aria-pressed') === 'true' && ${selectReply}.getAttribute('aria-pressed') === 'false'
+      `), 5_000)
+      await evaluate(cdp, `${selectReply}.focus()`)
+      await pressKey(cdp, ' ', 32)
+      await waitUntil('The second thread post is pressed after keyboard selection', () => evaluate<boolean>(cdp, `
+        ${selectFirst}.getAttribute('aria-pressed') === 'false' && ${selectReply}.getAttribute('aria-pressed') === 'true'
+      `), 5_000)
+      await evaluate(cdp, `${reply}.focus()`)
+      await cdp.send('Input.insertText', { text: 'Respuesta de prueba' })
+      await evaluate(cdp, `${removeReply}.focus()`)
+      await pressKey(cdp, 'Enter', 13)
+      const removed = "document.querySelector('[data-stx-toast-key=composer-post-removed]:not([data-stx-toast-exiting])')"
+      const undo = `${removed}?.querySelector('[data-stx-toast-action]')`
+      await waitUntil('Removing a Spanish thread post offers a localized Undo', () => evaluate<boolean>(cdp, `
+        !${reply} && ${removed}?.textContent.includes('Se quitó la publicación 2.') && ${undo}?.textContent === 'Deshacer'
+      `), 5_000)
+      await evaluate(cdp, `${undo}.click()`)
+      await waitUntil('Undo restores the Spanish thread post', () => evaluate<boolean>(cdp, `${reply}?.value === 'Respuesta de prueba'`), 5_000)
+      await evaluate(cdp, `${removeReply}.click()`)
+      await evaluate(cdp, `${editor}.querySelector('[data-stx-segmented-control] button[aria-label=Individual]').focus()`)
+      await pressKey(cdp, 'Enter', 13)
+      await waitUntil('Spanish Composer returns to a single post', () => evaluate<boolean>(cdp, `
+        ${editor}.querySelector('[data-stx-segmented-control] button[aria-label=Individual]').getAttribute('aria-pressed') === 'true'
+      `), 5_000)
+    }
+    finally {
+      const cleanup = new Database(database)
+      try {
+        cleanup.query('DELETE FROM post_targets WHERE social_identity_id = ?').run(threadIdentityId)
+        cleanup.query('DELETE FROM social_identities WHERE id = ?').run(threadIdentityId)
+      }
+      finally {
+        cleanup.close()
+      }
+      await evaluate(cdp, "localStorage.removeItem('postline:composer-draft:v1')")
+    }
+    await auditPage(`${site}/composer`, { cdp })
+    await waitUntil('Spanish Blog editor is ready after thread check', () => evaluate<boolean>(cdp, `
+      ${rich}?.getClientRects().length > 0
+    `), 10_000)
 
     const writePost = async (text: string) => {
       await evaluate(cdp, `${rich}.focus()`)

@@ -54,7 +54,7 @@ export type TimelineItem = import('@stacksjs/socials').TimelineResult['items'][n
  * extends rather than replaces, and a provider added upstream still arrives
  * here for free.
  */
-export type SocialProvider = SocialPublishingProvider | 'blog' | 'reddit'
+export type SocialProvider = SocialPublishingProvider | 'blog' | 'reddit' | 'opentimes'
 
 /**
  * Kept local, but only just: core's `PublishPostInput` is a strict superset.

@@ -242,7 +242,7 @@ describe('postline api — reads', () => {
     }>()
     expect(body.ok).toBe(true)
     expect(body.data.workspace).toMatchObject({ workspaceName: expect.any(String), timezone: expect.any(String) })
-    expect(body.data.providers.map(provider => provider.provider)).toEqual(['bluesky', 'twitter', 'linkedin', 'instagram', 'threads', 'mastodon', 'reddit', 'blog'])
+    expect(body.data.providers.map(provider => provider.provider)).toEqual(['bluesky', 'twitter', 'linkedin', 'instagram', 'threads', 'mastodon', 'reddit', 'opentimes', 'blog'])
     expect(Array.isArray(body.data.accounts)).toBe(true)
     expect(body.data.unread).toEqual({ inbox: expect.any(Number), listening: expect.any(Number) })
     expect(body.data.networkApps.map(app => app.provider)).toEqual(['twitter', 'linkedin', 'instagram', 'threads', 'reddit'])

@@ -32,6 +32,7 @@ export const ACCOUNT_PROVIDERS: readonly SocialProvider[] = [
   'instagram',
   'threads',
   'reddit',
+  'opentimes',
 ]
 
 export interface PublishTarget {

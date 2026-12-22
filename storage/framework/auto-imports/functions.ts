@@ -15,6 +15,8 @@ export { composerVariantsPayload, composerVariantRows } from '../../../resources
 export type { ComposerVariants } from '../../../resources/functions/composer-variants'
 export { getCraftClipboard, insertPlainTextIntoTextControl, handleCraftPlainPasteKeydown } from '../../../resources/functions/craft-clipboard'
 export type { CraftClipboardBridge } from '../../../resources/functions/craft-clipboard'
+export { readNotificationPermission, requestNotificationPermission, readLoginItemPermission, setLoginItemPermission, openMacSystemSettings, resolveMacAppBundlePath, revealMacAppInFinder, startMacAppDrag, sendMacTestNotification, relaunchMacApp, normalizeNotificationStatus, notificationNeedsSettings, MAC_SETTINGS_URLS } from '../../../resources/functions/mac-permissions'
+export type { MacPermissionPane, NativeNotificationStatus, NativeLoginItemStatus, MacPermissionsBridge } from '../../../resources/functions/mac-permissions'
 export { openNativeNetworkConsent } from '../../../resources/functions/native-network-consent'
 export { providerLabel, providerInitial, providerColor, providerIcon } from '../../../resources/functions/networks'
 export { showNotification } from '../../../resources/functions/notification'

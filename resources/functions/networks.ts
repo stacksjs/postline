@@ -13,6 +13,7 @@ const networks: Record<string, NetworkAppearance> = {
   instagram: { label: 'Instagram', icon: 'i-simple-icons-instagram', color: 'bg-net-instagram' },
   threads: { label: 'Threads', icon: 'i-simple-icons-threads' },
   reddit: { label: 'Reddit', icon: 'i-simple-icons-reddit', initial: 'r/' },
+  opentimes: { label: 'The Open Times', icon: 'i-hugeicons-book-open-02', initial: 'OT' },
   facebook: { label: 'Facebook' },
   tiktok: { label: 'TikTok' },
   blog: { label: 'Blog', icon: 'i-f7-doc-text', initial: 'B' },

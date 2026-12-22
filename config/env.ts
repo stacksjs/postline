@@ -468,4 +468,14 @@ export default {
     validation: schema.string(),
     default: '',
   },
+
+  OPENTIMES_SITE_URL: {
+    validation: schema.string(),
+    default: '',
+  },
+
+  OPENTIMES_ACCESS_TOKEN: {
+    validation: schema.string(),
+    default: '',
+  },
 } satisfies EnvConfig

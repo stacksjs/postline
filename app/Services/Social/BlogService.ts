@@ -1,6 +1,6 @@
 import type { BlogAttachment } from '../../Support/Social/blog-attachments'
 import type { CrosspostTargetResult, PublishContent } from '../../Support/Social/types'
-import type { ActiveOpenTimesCredentials, OpenTimesConnectionStatus } from './OpenTimesService'
+import type { ActiveOpenTimesCredentials } from './OpenTimesService'
 import { existsSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -132,16 +132,13 @@ export class BlogService {
     canPublish: boolean
     characterLimit: number
     configured: boolean
-    openTimes: OpenTimesConnectionStatus
   }> {
-    const ot = await openTimes.status()
     return {
       provider: 'blog',
-      handle: ot.connected && ot.publicationName ? ot.publicationName : 'Postline Blog',
+      handle: 'Postline Blog',
       canPublish: true,
       characterLimit: BLOG_CHARACTER_LIMIT,
       configured: true,
-      openTimes: ot,
     }
   }
 
@@ -185,75 +182,54 @@ export class BlogService {
       markdownPath = blogFile(slug)
 
       const localUrl = `/blog/${slug}`
-      let remoteProvider: string | null = null
-      let remoteConnectionId: number | null = null
-      let remotePostId: string | null = null
-      let remoteUrl: string | null = null
-      let remoteSyncedAt: string | null = null
-
-      const creds = await openTimes.activeCredentials()
-      if (creds) {
-        try {
-          const remoteMedia = await buildRemoteBlogMarkdown(markdownBody, slug, attachments, creds)
-          const blogOpts = content?.options?.blog
-          const idempotencyKey = `postline-blog-${post.id}-${Bun.hash(`${title}\n${articleText}`).toString(36)}`
-          const remote = await openTimes.driver.createPost(creds, {
-            title,
-            body: remoteMedia.body,
-            excerpt: excerpt || null,
-            slug,
-            status: 'published',
-            access: blogOpts?.access === 'paid' ? 'paid' : 'free',
-            tags: blogOpts?.tags,
-            imageUrl: remoteMedia.firstImageUrl,
-            sendNewsletter: blogOpts?.sendNewsletter === true,
-            externalSourceId: String(post.id),
-          }, { idempotencyKey })
-
-          remoteProvider = 'opentimes'
-          remoteConnectionId = creds.connectionId
-          remotePostId = String(remote.id)
-          remoteUrl = remote.url || `${creds.siteUrl}${remote.path}`
-          remoteSyncedAt = publishedAt
-        }
-        catch (error) {
-          await handleOpenTimesError(creds, error)
-        }
-      }
-
-      const finalUrl = remoteUrl || localUrl
       await database.transaction((tx: typeof database) => {
-        tx.insertInto('blog_posts').values({
-          uuid: uuid(),
-          title,
-          slug,
-          body,
-          published_body: markdownBody,
-          attachments: attachments.length ? JSON.stringify(attachments) : null,
-          excerpt,
-          status: 'published',
-          published_at: publishedAt,
-          remote_provider: remoteProvider,
-          remote_connection_id: remoteConnectionId,
-          remote_post_id: remotePostId,
-          remote_url: remoteUrl,
-          remote_synced_at: remoteSyncedAt,
-          post_id: post.id,
-          account_id: accountId,
-          created_at: publishedAt,
-          updated_at: publishedAt,
-        }).execute()
+        const existingRemote = tx.selectFrom('blog_posts')
+          .select(['id'])
+          .where('post_id', '=', post.id)
+          .where('remote_provider', '=', 'opentimes')
+          .executeTakeFirst()
+
+        if (existingRemote) {
+          tx.updateTable('blog_posts').set({
+            title,
+            slug,
+            body,
+            published_body: markdownBody,
+            attachments: attachments.length ? JSON.stringify(attachments) : null,
+            excerpt,
+            status: 'published',
+            published_at: publishedAt,
+            updated_at: publishedAt,
+          }).where('id', '=', existingRemote.id).execute()
+        }
+        else {
+          tx.insertInto('blog_posts').values({
+            uuid: uuid(),
+            title,
+            slug,
+            body,
+            published_body: markdownBody,
+            attachments: attachments.length ? JSON.stringify(attachments) : null,
+            excerpt,
+            status: 'published',
+            published_at: publishedAt,
+            post_id: post.id,
+            account_id: accountId,
+            created_at: publishedAt,
+            updated_at: publishedAt,
+          }).execute()
+        }
 
         tx.updateTable('post_targets').set({
           status: 'published',
           published_at: publishedAt,
-          remote_uri: finalUrl,
+          remote_uri: localUrl,
           failure_reason: null,
           updated_at: publishedAt,
         }).where('id', '=', target.id).execute()
       })
 
-      return { provider: 'blog', ok: true, url: finalUrl, uri: finalUrl, targetId: Number(target.id) }
+      return { provider: 'blog', ok: true, url: localUrl, uri: localUrl, targetId: Number(target.id) }
     }
     catch (error) {
       if (markdownPath) await rm(markdownPath, { force: true }).catch(() => {})
@@ -461,7 +437,7 @@ export class BlogService {
     let remoteUrl = row.remote_url ? String(row.remote_url) : null
     let remoteSyncedAt = row.remote_synced_at ? String(row.remote_synced_at) : null
     if (row.remote_provider === 'opentimes' && row.remote_post_id) {
-      const creds = await this.remoteCredentialsForMutation()
+      const creds = await this.remoteCredentialsForMutation(row.remote_connection_id)
       if (creds) {
         try {
           const remoteMedia = await buildRemoteBlogMarkdown(markdownBody, slug, attachments, creds)
@@ -485,7 +461,8 @@ export class BlogService {
       }
     }
 
-    if (row.status === 'published' && row.access === 'free') await writePublishedBlogFile(slug, title, String(row.published_at || updatedAt), markdownBody)
+    if (row.status === 'published' && row.access === 'free' && (row.remote_provider !== 'opentimes' || existsSync(blogFile(slug))))
+      await writePublishedBlogFile(slug, title, String(row.published_at || updatedAt), markdownBody)
     await database.updateTable('blog_posts')
       .set({
         title,
@@ -508,7 +485,7 @@ export class BlogService {
     let remoteSyncedAt = row.remote_synced_at ? String(row.remote_synced_at) : null
 
     if (row.remote_provider === 'opentimes' && row.remote_post_id) {
-      const creds = await this.remoteCredentialsForMutation()
+      const creds = await this.remoteCredentialsForMutation(row.remote_connection_id)
       if (creds) {
         try {
           await openTimes.driver.updatePost(creds, row.remote_post_id, { status: 'draft' })
@@ -546,7 +523,7 @@ export class BlogService {
     let remoteSyncedAt = row.remote_synced_at ? String(row.remote_synced_at) : null
 
     if (row.remote_provider === 'opentimes' && row.remote_post_id) {
-      const creds = await this.remoteCredentialsForMutation()
+      const creds = await this.remoteCredentialsForMutation(row.remote_connection_id)
       if (creds) {
         try {
           const updated = await openTimes.driver.updatePost(creds, row.remote_post_id, { status: 'published' })
@@ -564,7 +541,8 @@ export class BlogService {
       }
     }
 
-    if (row.access === 'free') await writePublishedBlogFile(String(row.slug), String(row.title), String(publishedAt), String(row.published_body ?? row.body))
+    if (row.access === 'free' && (row.remote_provider !== 'opentimes' || existsSync(blogFile(String(row.slug)))))
+      await writePublishedBlogFile(String(row.slug), String(row.title), String(publishedAt), String(row.published_body ?? row.body))
     await database.updateTable('blog_posts').set({
       status: 'published',
       published_at: publishedAt,
@@ -581,7 +559,7 @@ export class BlogService {
     const attachments = readBlogAttachments(row.attachments)
 
     if (row.remote_provider === 'opentimes' && row.remote_post_id) {
-      const creds = await openTimes.activeCredentials()
+      const creds = await openTimes.credentialsFor(row.remote_connection_id ? Number(row.remote_connection_id) : null)
       if (creds) {
         try {
           await openTimes.driver.deletePost(creds, row.remote_post_id)
@@ -605,8 +583,9 @@ export class BlogService {
     await removeBlogAttachments(attachments)
   }
 
-  private async remoteCredentialsForMutation(): Promise<ActiveOpenTimesCredentials | null> {
-    const creds = await openTimes.activeCredentials()
+  private async remoteCredentialsForMutation(connectionId?: unknown): Promise<ActiveOpenTimesCredentials | null> {
+    const id = Number(connectionId)
+    const creds = await openTimes.credentialsFor(Number.isSafeInteger(id) && id > 0 ? id : null)
     if (creds) return creds
     const st = await openTimes.status()
     if (st.authStatus === 'expired')
@@ -623,7 +602,8 @@ export class BlogService {
 
 function toView(row: any): BlogPostView {
   const published = String(row.status) === 'published'
-  const localUrl = published ? `/blog/${row.slug}` : null
+  const hasLocal = row.remote_provider !== 'opentimes' || existsSync(blogFile(String(row.slug)))
+  const localUrl = published && hasLocal ? `/blog/${row.slug}` : null
   const remoteUrl = row.remote_url ? String(row.remote_url) : null
   return {
     id: Number(row.id),

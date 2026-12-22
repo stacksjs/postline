@@ -3,7 +3,9 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { db } from '@stacksjs/database'
+import { accounts } from '../../app/Services/Social/AccountService'
 import { blog } from '../../app/Services/Social/BlogService'
+import { crosspost } from '../../app/Services/Social/CrosspostService'
 import {
   normalizeOpenTimesSiteUrl,
   OpenTimesApiError,
@@ -16,6 +18,9 @@ import { isSealed } from '../../app/Support/Social/token-vault'
 
 const database = db as any
 const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD1sAAAAASUVORK5CYII=', 'base64')
+
+const TOKEN_PRIMARY = 'ot_test_valid_token_1234567890'
+const TOKEN_SECOND = 'ot_test_second_pub_token_987654'
 
 describe('OpenTimesDriver URL validation & error classification', () => {
   test('normalizes public https origins and rejects unsafe or non-https public URLs', () => {
@@ -58,7 +63,7 @@ describe('OpenTimesDriver URL validation & error classification', () => {
   })
 })
 
-describe('OpenTimesService & BlogService remote publishing lifecycle', () => {
+describe('OpenTimesService standalone channel & BlogService lifecycle', () => {
   const recorded: Array<{ method: string, path: string, auth: string | null, idem: string | null, body: any }> = []
   let nextStatus: number | null = null
   let nextPostId = 500
@@ -80,7 +85,13 @@ describe('OpenTimesService & BlogService remote publishing lifecycle', () => {
           return Response.json({ ok: false, error: `Simulated ${status}` }, { status })
         }
 
-        if (auth !== 'Bearer ot_test_valid_token_1234567890') {
+        const pub = auth === `Bearer ${TOKEN_PRIMARY}`
+          ? { id: 1, name: 'Kyoto Tea Journal', slug: 'kyoto-tea-journal' }
+          : auth === `Bearer ${TOKEN_SECOND}`
+            ? { id: 2, name: 'Osaka Coffee Dispatch', slug: 'osaka-coffee-dispatch' }
+            : null
+
+        if (!pub) {
           return Response.json({ ok: false, error: 'Invalid Open Times API token.' }, { status: 401 })
         }
 
@@ -90,13 +101,11 @@ describe('OpenTimesService & BlogService remote publishing lifecycle', () => {
             ok: true,
             data: {
               publication: {
-                id: 1,
-                name: 'Kyoto Tea Journal',
-                slug: 'kyoto-tea-journal',
-                tagline: 'Daily tea notes',
+                ...pub,
+                tagline: 'Daily notes',
                 domain: null,
                 siteUrl,
-                publicUrl: `${siteUrl}/p/kyoto-tea-journal`,
+                publicUrl: `${siteUrl}/p/${pub.slug}`,
                 listed: true,
               },
             },
@@ -135,8 +144,8 @@ describe('OpenTimesService & BlogService remote publishing lifecycle', () => {
                 slug,
                 status,
                 access: body.access === 'paid' ? 'paid' : 'free',
-                path: `/p/kyoto-tea-journal/${slug}`,
-                url: status === 'published' ? `${siteUrl}/p/kyoto-tea-journal/${slug}` : null,
+                path: `/p/${pub.slug}/${slug}`,
+                url: status === 'published' ? `${siteUrl}/p/${pub.slug}/${slug}` : null,
                 publishedAt: status === 'published' ? '2026-12-18 12:00:00' : null,
               },
             },
@@ -158,8 +167,8 @@ describe('OpenTimesService & BlogService remote publishing lifecycle', () => {
                 slug: 'matcha-dispatch',
                 status,
                 access: body.access || 'free',
-                path: '/p/kyoto-tea-journal/matcha-dispatch',
-                url: status === 'published' ? `${siteUrl}/p/kyoto-tea-journal/matcha-dispatch` : null,
+                path: `/p/${pub.slug}/matcha-dispatch`,
+                url: status === 'published' ? `${siteUrl}/p/${pub.slug}/matcha-dispatch` : null,
                 publishedAt: '2026-12-18 12:00:00',
               },
             },
@@ -189,23 +198,69 @@ describe('OpenTimesService & BlogService remote publishing lifecycle', () => {
     openTimes.driver = new OpenTimesDriver()
   })
 
-  test('connects securely with sealed token, publishes with media rewrite, edits, unpublishes, republishes, and deletes', async () => {
-    const connected = await openTimes.connect({ siteUrl, accessToken: 'ot_test_valid_token_1234567890' })
-    expect(connected.connected).toBe(true)
-    expect(connected.publicationName).toBe('Kyoto Tea Journal')
-    expect(connected.publicationSlug).toBe('kyoto-tea-journal')
+  test('stores sealed tokens in social_identities, supports multiple publications, and keeps Blog purely local', async () => {
+    const first = await openTimes.connect({ siteUrl, accessToken: TOKEN_PRIMARY })
+    expect(first.connected).toBe(true)
+    expect(first.provider).toBe('opentimes')
+    expect(first.publicationName).toBe('Kyoto Tea Journal')
+    expect(first.publicationSlug).toBe('kyoto-tea-journal')
+    expect(first.accounts).toHaveLength(1)
 
-    // Stored token in SQLite must be sealed (never plaintext)
-    const rawConn = await database.selectFrom('opentimes_connections').selectAll().orderBy('id', 'desc').limit(1).executeTakeFirstOrThrow()
-    expect(isSealed(rawConn.access_token)).toBe(true)
-    expect(rawConn.access_token).not.toContain('ot_test_valid_token')
+    // Stored token in social_identities must be sealed (never plaintext)
+    const rawIdentity = await database
+      .selectFrom('social_identities')
+      .selectAll()
+      .where('provider', '=', 'opentimes')
+      .orderBy('id', 'desc')
+      .limit(1)
+      .executeTakeFirstOrThrow()
+    expect(isSealed(rawIdentity.access_token)).toBe(true)
+    expect(rawIdentity.access_token).not.toContain('ot_test_valid_token')
 
-    // Blog status reflects connected Open Times publication
+    // Connect a second publication and verify multi-account management
+    const second = await openTimes.connect({ siteUrl, accessToken: TOKEN_SECOND })
+    expect(second.accounts).toHaveLength(2)
+    expect(second.accounts.map(a => a.handle)).toEqual(['Kyoto Tea Journal', 'Osaka Coffee Dispatch'])
+    const firstId = second.accounts[0]!.id
+    const secondId = second.accounts[1]!.id
+    expect(await openTimes.defaultIdentityId()).toBe(firstId)
+
+    await accounts.makeDefault(secondId)
+    expect(await openTimes.defaultIdentityId()).toBe(secondId)
+
+    await accounts.disconnect(secondId)
+    const remaining = await openTimes.listAccounts()
+    expect(remaining).toHaveLength(1)
+    expect(remaining[0]!.handle).toBe('Kyoto Tea Journal')
+
+    // Blog channel remains purely local even while Open Times is connected
     const blogStatus = await blog.status()
-    expect(blogStatus.handle).toBe('Kyoto Tea Journal')
-    expect(blogStatus.openTimes.connected).toBe(true)
+    expect(blogStatus.handle).toBe('Postline Blog')
 
-    // Create post row and publish to Blog (which publishes to Open Times)
+    recorded.length = 0
+    const localPostUuid = crypto.randomUUID()
+    await database.insertInto('posts').values({
+      uuid: localPostUuid,
+      title: 'Strictly Local Entry',
+      body: 'Only for the built-in Blog channel.',
+      status: 'draft',
+      source: 'composer',
+      timezone: 'UTC',
+    }).execute()
+    const localPost = await database.selectFrom('posts').select(['id']).where('uuid', '=', localPostUuid).executeTakeFirstOrThrow()
+    const localResult = await blog.publishToPost({ id: Number(localPost.id), body: 'Only for the built-in Blog channel.' }, { title: 'Strictly Local Entry' })
+    expect(localResult.ok).toBe(true)
+    expect(localResult.url?.startsWith('/blog/')).toBe(true)
+    expect(recorded).toHaveLength(0)
+
+    const localItem = (await blog.list(50)).find(entry => entry.title === 'Strictly Local Entry')!
+    expect(localItem.remotePostId).toBeNull()
+    await blog.remove(localItem.id)
+  })
+
+  test('publishes via standalone opentimes channel with media & typography, then edits, unpublishes, republishes, and deletes', async () => {
+    await openTimes.connect({ siteUrl, accessToken: TOKEN_PRIMARY })
+
     const postUuid = crypto.randomUUID()
     await database.insertInto('posts').values({
       uuid: postUuid,
@@ -217,7 +272,7 @@ describe('OpenTimesService & BlogService remote publishing lifecycle', () => {
     }).execute()
     const postRow = await database.selectFrom('posts').select(['id']).where('uuid', '=', postUuid).executeTakeFirstOrThrow()
 
-    const published = await blog.publishToPost(
+    const published = await openTimes.publishToPost(
       { id: Number(postRow.id), body: '{font:serif}First harvest notes.{/font}\n\n{size:24}Tasting Notes{/size}' },
       {
         title: 'Matcha Dispatch',
@@ -227,9 +282,10 @@ describe('OpenTimesService & BlogService remote publishing lifecycle', () => {
     )
 
     expect(published.ok).toBe(true)
+    expect(published.provider).toBe('opentimes')
     expect(published.url).toContain(`${siteUrl}/p/kyoto-tea-journal/`)
 
-    // Verify media upload happened and local URL was rewritten to remote URL
+    // Verify media upload happened and remote URL was embedded with typography preserved
     const mediaCall = recorded.find(call => call.method === 'POST' && call.path === '/api/v1/media')
     expect(mediaCall).toBeDefined()
     const createCall = recorded.find(call => call.method === 'POST' && call.path === '/api/v1/posts')
@@ -243,13 +299,24 @@ describe('OpenTimesService & BlogService remote publishing lifecycle', () => {
     expect(createCall?.body.tags).toEqual(['matcha', 'kyoto'])
     expect(createCall?.body.sendNewsletter).toBe(false)
 
-    // Local blog_posts row stores remote metadata
+    // post_targets recorded under provider='opentimes'
+    const targetRow = await database
+      .selectFrom('post_targets')
+      .selectAll()
+      .where('id', '=', published.targetId)
+      .executeTakeFirstOrThrow()
+    expect(targetRow.provider).toBe('opentimes')
+    expect(targetRow.status).toBe('published')
+
+    // Appears in Writing list with remote metadata and no local markdown file
     const list = await blog.list(50)
     const item = list.find(entry => entry.title === 'Matcha Dispatch')!
     expect(item).toBeDefined()
     expect(item.remoteProvider).toBe('opentimes')
     expect(item.remotePostId).toBeTruthy()
     expect(item.url).toBe(item.remoteUrl)
+    expect(item.localUrl).toBeNull()
+    expect(existsSync(join(process.env.POSTLINE_BLOG_DIR!, `${item.slug}.md`))).toBe(false)
 
     // Edit propagates PATCH
     const updated = await blog.update(item.id, { title: 'Matcha Dispatch Revised', body: 'Updated tasting notes.' })
@@ -273,7 +340,28 @@ describe('OpenTimesService & BlogService remote publishing lifecycle', () => {
     expect(recorded.some(call => call.method === 'DELETE' && call.path === `/api/v1/posts/${item.remotePostId}`)).toBe(true)
   })
 
-  test('falls back to local-only when disconnected and syncs existing local post once connected', async () => {
+  test('crossposting to both blog and opentimes merges into one Writing entry with local and remote URLs', async () => {
+    await openTimes.connect({ siteUrl, accessToken: TOKEN_PRIMARY })
+
+    const outcome = await crosspost.publish(
+      'Crossposted long-form essay.',
+      ['blog', 'opentimes'],
+      { title: 'Dual Channel Essay' },
+    )
+
+    expect(outcome.results).toHaveLength(2)
+    expect(outcome.results.every(r => r.ok)).toBe(true)
+
+    const matching = (await blog.list(50)).filter(entry => entry.title === 'Dual Channel Essay')
+    expect(matching).toHaveLength(1)
+    expect(matching[0]!.localUrl?.startsWith('/blog/')).toBe(true)
+    expect(matching[0]!.remoteProvider).toBe('opentimes')
+    expect(matching[0]!.remoteUrl).toContain(`${siteUrl}/p/kyoto-tea-journal/`)
+
+    await blog.remove(matching[0]!.id)
+  })
+
+  test('syncs an existing local-only Blog post to The Open Times once connected', async () => {
     const postUuid = crypto.randomUUID()
     await database.insertInto('posts').values({
       uuid: postUuid,
@@ -292,7 +380,7 @@ describe('OpenTimesService & BlogService remote publishing lifecycle', () => {
     const localItem = (await blog.list(50)).find(entry => entry.title === 'Local Draft First')!
     expect(localItem.remotePostId).toBeNull()
 
-    await openTimes.connect({ siteUrl, accessToken: 'ot_test_valid_token_1234567890' })
+    await openTimes.connect({ siteUrl, accessToken: TOKEN_PRIMARY })
     const synced = await blog.syncToOpenTimes(localItem.id)
     expect(synced.remoteProvider).toBe('opentimes')
     expect(synced.remotePostId).toBeTruthy()
@@ -301,8 +389,8 @@ describe('OpenTimesService & BlogService remote publishing lifecycle', () => {
     await blog.remove(localItem.id)
   })
 
-  test('rolls back local file on transient Open Times error and marks connection expired on 401', async () => {
-    await openTimes.connect({ siteUrl, accessToken: 'ot_test_valid_token_1234567890' })
+  test('classifies transient Open Times errors and marks identity expired on 401', async () => {
+    await openTimes.connect({ siteUrl, accessToken: TOKEN_PRIMARY })
 
     const postUuid = crypto.randomUUID()
     await database.insertInto('posts').values({
@@ -316,14 +404,13 @@ describe('OpenTimesService & BlogService remote publishing lifecycle', () => {
     const postRow = await database.selectFrom('posts').select(['id']).where('uuid', '=', postUuid).executeTakeFirstOrThrow()
 
     nextStatus = 503
-    const failed = await blog.publishToPost({ id: Number(postRow.id), body: 'Retry me cleanly.' }, { title: 'Transient Outage' })
+    const failed = await openTimes.publishToPost({ id: Number(postRow.id), body: 'Retry me cleanly.' }, { title: 'Transient Outage' })
     expect(failed.ok).toBe(false)
     expect(failed.retry?.kind).toBe('transient')
-    expect(existsSync(join(process.env.POSTLINE_BLOG_DIR!, 'transient-outage.md'))).toBe(false)
 
-    // 401 marks connection expired so Channels prompts reconnect
+    // 401 marks identity expired so Channels prompts reconnect
     nextStatus = 401
-    const unauth = await blog.publishToPost({ id: Number(postRow.id), body: 'Retry me cleanly.' }, { title: 'Transient Outage' })
+    const unauth = await openTimes.publishToPost({ id: Number(postRow.id), body: 'Retry me cleanly.' }, { title: 'Transient Outage' })
     expect(unauth.ok).toBe(false)
     expect(unauth.retry?.kind).toBe('permanent')
     const afterStatus = await openTimes.status()

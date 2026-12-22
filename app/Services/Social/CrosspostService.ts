@@ -14,6 +14,7 @@ import { bluesky } from './BlueskyService'
 import { instagram } from './InstagramService'
 import { linkedin } from './LinkedInService'
 import { mastodon } from './MastodonService'
+import { openTimes } from './OpenTimesService'
 import { reddit } from './RedditService'
 import { threads } from './ThreadsService'
 import { twitter } from './TwitterService'
@@ -62,6 +63,7 @@ const publishers: Partial<Record<SocialProvider, ProviderPublisher>> = {
   threads,
   mastodon,
   reddit,
+  opentimes: openTimes,
   blog,
 }
 
@@ -80,7 +82,7 @@ async function mediaSharingAllowed(): Promise<boolean> {
   }
 }
 
-const NETWORK_NAMES: Record<string, string> = { bluesky: 'Bluesky', twitter: 'X', mastodon: 'Mastodon', linkedin: 'LinkedIn', instagram: 'Instagram', threads: 'Threads', reddit: 'Reddit' }
+const NETWORK_NAMES: Record<string, string> = { bluesky: 'Bluesky', twitter: 'X', mastodon: 'Mastodon', linkedin: 'LinkedIn', instagram: 'Instagram', threads: 'Threads', reddit: 'Reddit', opentimes: 'The Open Times' }
 
 /** Networks that fetch an image from an address rather than taking its bytes. */
 const FETCHES_BY_ADDRESS = new Set(['instagram', 'threads'])

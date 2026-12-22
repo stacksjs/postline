@@ -9,6 +9,7 @@ import { listAllActiveStatusRows } from './Social/identities'
 import { instagram } from './Social/InstagramService'
 import { linkedin } from './Social/LinkedInService'
 import { mastodon } from './Social/MastodonService'
+import { openTimes } from './Social/OpenTimesService'
 import { reddit } from './Social/RedditService'
 import { threads } from './Social/ThreadsService'
 import { twitter } from './Social/TwitterService'
@@ -31,6 +32,7 @@ export async function providerStatuses(preloaded?: {
     threads.status({ rows: identities.get('threads') ?? [], app: apps.threads }),
     mastodon.status({ rows: identities.get('mastodon') ?? [] }),
     reddit.status({ rows: identities.get('reddit') ?? [], app: apps.reddit }),
+    openTimes.status({ rows: identities.get('opentimes') ?? [] }),
     blog.status(),
   ])
 }

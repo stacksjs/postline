@@ -800,7 +800,7 @@ export const savedTextTitle = workspaceSavedText.title
     const selectedNetworkIds = derived(() => selectedNetworks().map(target => target.provider))
     const singleOnly = derived(() => {
       const ids = selectedNetworkIds()
-      return ids.length > 0 && ids.every(id => id === 'blog' || id === 'reddit')
+      return ids.length > 0 && ids.every(id => id === 'blog' || id === 'reddit' || id === 'opentimes')
     })
     const showFormat = derived(() => !singleOnly())
     const segments = state<ComposerSegment[]>([{ id: 1, text: '', preview: null }])
@@ -1090,7 +1090,7 @@ export const savedTextTitle = workspaceSavedText.title
     const postTitle = state('')
     const postImageUrl = state('')
     const editHeading = state('')
-    const showTitle = derived(() => composerFormat() === 'single' && (selectedNetworkIds().includes('blog') || selectedNetworkIds().includes('reddit')))
+    const showTitle = derived(() => composerFormat() === 'single' && (selectedNetworkIds().includes('blog') || selectedNetworkIds().includes('reddit') || selectedNetworkIds().includes('opentimes')))
     const showImageUrl = derived(() => !attachedVideo() && selectedNetworkIds().includes('instagram'))
     const showMastodonOptions = derived(() => selectedNetworkIds().includes('mastodon'))
     const showLinkedInComment = derived(() => selectedNetworkIds().includes('linkedin'))
@@ -1098,7 +1098,7 @@ export const savedTextTitle = workspaceSavedText.title
       && (Boolean(instagramFirstComment()) || providers().some(provider => provider.provider === 'instagram' && provider.firstCommentsEnabled)))
     const showFirstComments = derived(() => showLinkedInComment() || showInstagramComment())
     const showBlueskyOptions = derived(() => selectedNetworkIds().includes('bluesky'))
-    const showBlogOptions = derived(() => selectedNetworkIds().includes('blog') && Boolean(providers().find(p => p.provider === 'blog')?.openTimes?.connected))
+    const showBlogOptions = derived(() => selectedNetworkIds().includes('opentimes'))
     const showRedditOptions = derived(() => selectedNetworkIds().includes('reddit'))
     const showLanguage = derived(() => showBlueskyOptions() || showMastodonOptions())
     const languageOptions = state<Array<{ value: string, label: string }>>([])
@@ -1366,7 +1366,7 @@ export const savedTextTitle = workspaceSavedText.title
      */
     const unthreadedNote = (posts) => {
       if (posts < 2) return ''
-      const names = selectedNetworkIds().filter(provider => provider === 'instagram' || provider === 'linkedin' || provider === 'reddit').map(providerLabel)
+      const names = selectedNetworkIds().filter(provider => provider === 'instagram' || provider === 'linkedin' || provider === 'reddit' || provider === 'opentimes').map(providerLabel)
       return names.length ? ` - ${composerMessage(copy.separateThreadParts, { networks: listFormatter.format(names) })}` : ''
     }
 
@@ -1630,8 +1630,9 @@ export const savedTextTitle = workspaceSavedText.title
     effect(() => {
       blogPreviewRequest?.abort()
       if (!previewOpen()) return
-      const override = variantsPayload().blog
-      const entries = selectedNetworkIds().includes('blog') || !selectedNetworkIds().length
+      const ids = selectedNetworkIds()
+      const override = ids.includes('opentimes') && !ids.includes('blog') ? variantsPayload().opentimes : variantsPayload().blog
+      const entries = ids.includes('blog') || ids.includes('opentimes') || !ids.length
         ? previewSegments().map(post => ({ id: post.id, text: override || post.text }))
         : []
       renderBlogPreview(entries)

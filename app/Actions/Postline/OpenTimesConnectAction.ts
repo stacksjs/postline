@@ -11,7 +11,7 @@ export default new Action({
 
   async handle(request: RequestInstance) {
     try {
-      const siteUrl = String(request.get('site_url') ?? request.get('siteUrl') ?? '').trim()
+      const siteUrl = String(request.get('site_url') ?? request.get('instance') ?? request.get('siteUrl') ?? '').trim()
       const accessToken = String(request.get('access_token') ?? request.get('accessToken') ?? '').trim()
       const status = await openTimes.connect({ siteUrl, accessToken })
       return response.json({ ok: true, data: status })

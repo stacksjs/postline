@@ -34,6 +34,19 @@ declare global {
   const getCraftClipboard: typeof autoImports.getCraftClipboard
   const insertPlainTextIntoTextControl: typeof autoImports.insertPlainTextIntoTextControl
   const handleCraftPlainPasteKeydown: typeof autoImports.handleCraftPlainPasteKeydown
+  const readNotificationPermission: typeof autoImports.readNotificationPermission
+  const requestNotificationPermission: typeof autoImports.requestNotificationPermission
+  const readLoginItemPermission: typeof autoImports.readLoginItemPermission
+  const setLoginItemPermission: typeof autoImports.setLoginItemPermission
+  const openMacSystemSettings: typeof autoImports.openMacSystemSettings
+  const resolveMacAppBundlePath: typeof autoImports.resolveMacAppBundlePath
+  const revealMacAppInFinder: typeof autoImports.revealMacAppInFinder
+  const startMacAppDrag: typeof autoImports.startMacAppDrag
+  const sendMacTestNotification: typeof autoImports.sendMacTestNotification
+  const relaunchMacApp: typeof autoImports.relaunchMacApp
+  const normalizeNotificationStatus: typeof autoImports.normalizeNotificationStatus
+  const notificationNeedsSettings: typeof autoImports.notificationNeedsSettings
+  const MAC_SETTINGS_URLS: typeof autoImports.MAC_SETTINGS_URLS
   const openNativeNetworkConsent: typeof autoImports.openNativeNetworkConsent
   const providerLabel: typeof autoImports.providerLabel
   const providerInitial: typeof autoImports.providerInitial

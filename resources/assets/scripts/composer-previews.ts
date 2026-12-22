@@ -35,7 +35,9 @@ export type PreviewLayoutKind = 'editorial' | 'twitter' | 'mastodon' | 'bluesky'
 
 function previewLayoutFor(provider: string): PreviewLayoutKind {
   switch (provider) {
-    case 'blog': return 'editorial'
+    case 'blog':
+    case 'opentimes':
+      return 'editorial'
     case 'twitter':
     case 'mastodon':
     case 'bluesky':
@@ -107,16 +109,18 @@ export function composerPreviewCards(input: {
     const { provider, characterLimit: limit } = target
     const layout = previewLayoutFor(provider)
     const chained = ['bluesky', 'mastodon', 'threads', 'twitter'].includes(provider)
-    const blog = provider === 'blog'
+    const blog = provider === 'blog' || provider === 'opentimes'
     const rawHandle = String(target.account?.handle ?? target.handle ?? '').trim()
     const cleanUser = rawHandle.replace(/^@/, '').split('@')[0] || workspaceAuthor.toLowerCase().replace(/\s+/g, '')
-    const displayName = blog
+    const displayName = provider === 'blog'
       ? workspaceAuthor
-      : (target.account?.displayName || target.displayName || '').trim()
-        || (provider === 'linkedin' ? (rawHandle || workspaceAuthor) : cleanUser)
-    const formattedHandle = blog
+      : provider === 'opentimes'
+        ? (rawHandle || workspaceAuthor)
+        : (target.account?.displayName || target.displayName || '').trim()
+          || (provider === 'linkedin' ? (rawHandle || workspaceAuthor) : cleanUser)
+    const formattedHandle = provider === 'blog'
       ? ''
-      : provider === 'linkedin'
+      : provider === 'linkedin' || provider === 'opentimes'
         ? (rawHandle && rawHandle !== displayName ? rawHandle : workspaceAuthor)
         : (formatHandle(provider, rawHandle) || `@${cleanUser}`)
 

@@ -20,6 +20,7 @@ export const CAMPAIGN_PROVIDERS: SocialProvider[] = [
   'linkedin',
   'threads',
   'reddit',
+  'opentimes',
   'blog',
 ]
 
@@ -263,7 +264,7 @@ export function buildCampaignFallbackPlan(
 }
 
 export function campaignBodyLimit(providers: SocialProvider[]): number {
-  const limits: Partial<Record<SocialProvider, number>> = { twitter: 280, bluesky: 300, mastodon: 500, threads: 500, instagram: 2200, linkedin: 3000, reddit: 4000, blog: 4000 }
+  const limits: Partial<Record<SocialProvider, number>> = { twitter: 280, bluesky: 300, mastodon: 500, threads: 500, instagram: 2200, linkedin: 3000, reddit: 4000, opentimes: 4000, blog: 4000 }
   if (!providers.length) return 4000
   return Math.min(...providers.map(provider => limits[provider] || 4000))
 }

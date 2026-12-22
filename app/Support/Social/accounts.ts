@@ -173,6 +173,7 @@ export function toPublicAccount(row: IdentityLike, options: { isDefault?: boolea
     canPublish: options.canPublish ?? connected,
     isDefault: Boolean(options.isDefault),
     ...(row.provider === 'mastodon' ? { instance: row.external_id || null } : {}),
+    ...(row.provider === 'opentimes' ? { instance: String(row.external_id || '').split('|')[0] || null } : {}),
     ...(row.provider === 'linkedin' && String(row.external_id || '').startsWith('urn:li:organization:') ? { accountKind: 'organization' as const } : {}),
     ...(connected ? tokenLifetime(row) : { expiresAt: null, renewal: 'none' as const, expiresSoon: false }),
     avatar: null,

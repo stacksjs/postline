@@ -95,7 +95,7 @@ function countForMastodon(text: string): number {
 /** The length `provider` would measure `text` at. */
 export function countText(provider: string, text: string): number {
   const raw = String(text ?? '')
-  const value = provider === 'blog' || provider === 'reddit' ? stripBlogFontMarkers(raw) : raw
+  const value = provider === 'blog' || provider === 'reddit' || provider === 'opentimes' ? stripBlogFontMarkers(raw) : raw
   switch (provider) {
     case 'twitter':
       return countForX(value)

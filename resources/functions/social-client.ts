@@ -40,16 +40,6 @@ export interface ProviderStatus {
   oauthConfigured?: boolean
   firstCommentsEnabled?: boolean
   accounts?: AccountStatus[]
-  openTimes?: {
-    connected: boolean
-    id: number | null
-    siteUrl: string | null
-    publicationSlug: string | null
-    publicationName: string | null
-    publicUrl: string | null
-    authStatus: string
-    configuredFromEnv: boolean
-  }
 }
 
 /**
@@ -61,7 +51,7 @@ export function formatHandle(provider: string, handle: string | null | undefined
   const value = String(handle || '').trim()
   if (!value) return ''
   if (provider === 'reddit') return /^u\//i.test(value) ? value : `u/${value}`
-  if (provider === 'linkedin' || value.startsWith('@')) return value
+  if (provider === 'linkedin' || provider === 'opentimes' || value.startsWith('@')) return value
   return `@${value}`
 }
 

@@ -116,6 +116,7 @@ export function composeSubmission(input: {
   const mastodon = input.networks.includes('mastodon')
   const bluesky = input.networks.includes('bluesky')
   const reddit = input.networks.includes('reddit')
+  const openTimes = input.networks.includes('opentimes')
   return {
     text: leadText,
     providers: input.providers,
@@ -131,7 +132,7 @@ export function composeSubmission(input: {
       mastodon_spoiler: mastodon ? input.mastodonSpoiler.trim() : '',
       linkedin_first_comment: input.networks.includes('linkedin') ? input.linkedinFirstComment.trim() : '',
       instagram_first_comment: input.networks.includes('instagram') ? input.instagramFirstComment.trim() : '',
-      ...(mastodon || bluesky || includesBlog || reddit ? readNetworkOptions(input.networkFields, { mastodon, bluesky, blog: includesBlog, reddit }) : {}),
+      ...(mastodon || bluesky || openTimes || reddit ? readNetworkOptions(input.networkFields, { mastodon, bluesky, blog: openTimes, reddit }) : {}),
     },
     variants,
   }
