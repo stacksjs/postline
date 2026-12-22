@@ -803,9 +803,6 @@ export const savedTextTitle = workspaceSavedText.title
       return ids.length > 0 && ids.every(id => id === 'blog' || id === 'reddit')
     })
     const showFormat = derived(() => !singleOnly())
-    effect(() => {
-      if (singleOnly() && composerFormat() === 'thread') setMode('single', { skipSave: true })
-    })
     const segments = state<ComposerSegment[]>([{ id: 1, text: '', preview: null }])
     const activeSegmentId = state(1)
     const segmentFocus = state({ id: 0, revision: 0 })
@@ -1895,6 +1892,9 @@ export const savedTextTitle = workspaceSavedText.title
         variantsOpen.set(false)
         newVariant.set('')
       }
+    })
+    effect(() => {
+      if (singleOnly() && composerFormat() === 'thread') setMode('single', { skipSave: true })
     })
 
     function setLeadSegmentText(nextText: string) {

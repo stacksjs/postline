@@ -38,8 +38,8 @@ jobs:
             for (const locale of ["en", "es"]) {
               const guides = await loadNetworkSetupGuides(locale)
               const entries = Object.values(guides)
-              if (entries.length !== 6 || entries.some(guide => guide.language !== locale || !guide.steps.length))
-                throw new Error(`The container needs all six ${locale} setup guides.`)
+              if (entries.length !== 7 || entries.some(guide => guide.language !== locale || !guide.steps.length))
+                throw new Error(`The container needs all seven ${locale} setup guides.`)
               if (!guides.instagram?.steps.some(step => step.includes("Valid OAuth Redirect URI")))
                 throw new Error(`The ${locale} Instagram guide is missing the redirect setup step.`)
             }

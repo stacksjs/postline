@@ -1658,6 +1658,19 @@ async function checkFirstComments(cdp: Cdp): Promise<void> {
 }
 
 async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
+  const fixture = new Database(database)
+  let threadIdentityId: number | null = null
+  try {
+    const row = fixture.query(`INSERT INTO social_identities
+      (uuid, provider, handle, external_id, auth_status, access_token)
+      VALUES (?, 'bluesky', 'thread-test.example', 'did:plc:thread-test', 'connected', 'fixture-token')
+      RETURNING id`).get(crypto.randomUUID()) as { id: number }
+    threadIdentityId = Number(row.id)
+  }
+  finally {
+    fixture.close()
+  }
+  try {
   await auditPage(`${site}/composer`, { cdp })
   const blog = "document.querySelector('[data-provider-toggle=blog]')"
   const format = "document.querySelector('[data-stx-segmented-control] button[aria-label=Thread]')"
@@ -1929,8 +1942,8 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
       && !document.querySelector('[data-composer-saved]')?.getClientRects().length
       && !document.querySelector('[data-composer-new-post]')?.getClientRects().length
   `), 5_000)
-  await evaluate(cdp, `${blog}.click()`)
-  await waitUntil('Deselecting Blog reveals the Single/Thread format control', () => evaluate<boolean>(cdp, `
+  await evaluate(cdp, `document.querySelector('[data-provider-toggle^="bluesky:"]')?.click()`)
+  await waitUntil('Selecting a thread-capable channel reveals the Single/Thread format control', () => evaluate<boolean>(cdp, `
     Boolean(${format}?.getClientRects().length)`), 5_000)
   await evaluate(cdp, `${format}.focus()`)
   await waitUntil('The Blog editor is empty again', () => evaluate<boolean>(cdp, `${blogText}.value === '' && document.activeElement === ${format}`), 5_000)
@@ -1970,10 +1983,12 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
     ${editors}[1].focus()
   })()`)
   await evaluate(cdp, "document.querySelector('[data-preview-toggle]').click()")
-  await waitUntil('Blog previews both thread segments as individual posts and formats Markdown', () => evaluate<boolean>(cdp, `
+  await waitUntil('Live preview opens with Blog tab available', () => evaluate<boolean>(cdp, `
     Boolean(document.getElementById('c-prev')?.getClientRects().length)
-      && !document.querySelector('[data-composer-image-drop]')?.getClientRects().length
-      && document.querySelectorAll('[data-network-preview=blog] [data-preview-segment]').length === 2
+      && !document.querySelector('[data-composer-image-drop]')?.getClientRects().length`), 5_000)
+  await evaluate(cdp, "document.querySelector('[data-preview-tab=blog]')?.click()")
+  await waitUntil('Blog previews both thread segments as individual posts and formats Markdown', () => evaluate<boolean>(cdp, `
+    document.querySelectorAll('[data-network-preview=blog] [data-preview-segment]').length === 2
       && document.querySelector('[data-network-preview=blog] [data-preview-copy] strong')?.textContent === 'emphasized'
       && document.querySelector('[data-network-preview=blog] [data-preview-segment]:nth-of-type(2)')?.textContent.includes('Post 2')`), 5_000)
   await evaluate(cdp, "document.querySelector('[data-preview-close]').click()")
@@ -2063,6 +2078,19 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
   }
   finally {
     await evaluate(cdp, "localStorage.removeItem('postline:composer-draft:v1')")
+  }
+  }
+  finally {
+    if (threadIdentityId) {
+      const cleanup = new Database(database)
+      try {
+        cleanup.query('DELETE FROM post_targets WHERE social_identity_id = ?').run(threadIdentityId)
+        cleanup.query('DELETE FROM social_identities WHERE id = ?').run(threadIdentityId)
+      }
+      finally {
+        cleanup.close()
+      }
+    }
   }
 }
 
