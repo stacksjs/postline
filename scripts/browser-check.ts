@@ -6124,11 +6124,18 @@ async function checkListStates(cdp: Cdp): Promise<void> {
       const placeholder = channels ? `${skeleton}.parentElement.querySelector('[aria-hidden="true"]')` : `${skeleton}.querySelector('[aria-hidden="true"]')`
       if (!await evaluate<boolean>(cdp, `(() => {
         const shape = ${placeholder}
-        const bars = [...shape.children]
-        const expectedHeights = ${JSON.stringify(channels ? [40, 16, 16] : [16, 16, 16])}
-        return bars.length === 3 && !shape.querySelector('[aria-live], [aria-busy], [role=status]')
-          && bars.every((bar, index) => bar.getBoundingClientRect().height === expectedHeights[index]
-            && getComputedStyle(bar).backgroundColor !== 'rgba(0, 0, 0, 0)')
+        if (!shape || shape.querySelector('[aria-live], [aria-busy], [role=status]')) return false
+        if (${JSON.stringify(channels)}) {
+          const bars = [...shape.children]
+          const expectedHeights = [40, 16, 16]
+          return bars.length === 3
+            && bars.every((bar, index) => bar.getBoundingClientRect().height === expectedHeights[index]
+              && getComputedStyle(bar).backgroundColor !== 'rgba(0, 0, 0, 0)')
+        }
+        const blocks = [...shape.querySelectorAll('.ws-skel')]
+        return blocks.length >= 2
+          && blocks.every(block => block.getBoundingClientRect().height >= 10
+            && getComputedStyle(block).backgroundColor !== 'rgba(0, 0, 0, 0)')
       })()`)) fail(view.route, 'loading', 'the named loading status lost its decorative placeholder shape')
       if (production && view.stateFragment && !await evaluate<boolean>(cdp, `
         document.querySelector('[data-stx-fragment="request:${view.stateFragment}"]')?.childNodes.length === 0

@@ -157,7 +157,8 @@ html[data-postline-splash="1"]::before {
 }
 
 .ws-skel {
-  background: linear-gradient(90deg, var(--panel-2) 0%, var(--panel-3) 50%, var(--panel-2) 100%);
+  background-color: var(--panel-2);
+  background-image: linear-gradient(90deg, var(--panel-2) 0%, var(--panel-3) 50%, var(--panel-2) 100%);
   background-size: 220% 100%;
   animation: ws-skel-shimmer 1.5s ease-in-out infinite;
 }
