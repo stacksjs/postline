@@ -1,12 +1,105 @@
 <script server cache>
 export const skeletonLabelText = $props.label || 'Loading…'
+export const skeletonVariant = $props.variant || 'rows'
+export const skeletonCount = Number($props.count) || 3
+export const rowItems = Array.from({ length: skeletonCount }, (_, i) => i + 1)
+export const compactItems = [1, 2, 3, 4]
+export const metricItems = [1, 2, 3, 4]
+export const calendarDays = [1, 2, 3, 4, 5, 6, 7]
 </script>
 
-<div class="grid gap-4 p-4" role="status" data-workspace-list-skeleton>
+<div role="status" data-workspace-list-skeleton>
   <span class="sr-only">{{ skeletonLabelText }}</span>
-  <div class="grid gap-3" aria-hidden="true">
-    <div class="h-4 w-2/5 bg-panel-2 rounded motion-safe:animate-pulse"></div>
-    <div class="h-4 w-4/5 bg-panel-2 rounded motion-safe:animate-pulse"></div>
-    <div class="h-4 w-3/5 bg-panel-2 rounded motion-safe:animate-pulse"></div>
-  </div>
+
+  @if(skeletonVariant === 'metrics')
+    <div class="grid gap-4" aria-hidden="true">
+      <div class="grid gap-3 sm:grid-cols-4">
+        @foreach(metricItems as _m)
+          <div class="grid gap-2 p-4 bg-panel border border-line rounded-2xl">
+            <div class="h-3 w-1/2 rounded ws-skel"></div>
+            <div class="h-7 w-2/5 rounded-lg ws-skel"></div>
+            <div class="h-3 w-3/4 rounded ws-skel"></div>
+          </div>
+        @endforeach
+      </div>
+      <div class="grid gap-3 p-4 bg-panel border border-line rounded-2xl">
+        <div class="h-4 w-2/5 rounded ws-skel"></div>
+        <div class="h-3 w-4/5 rounded ws-skel"></div>
+        <div class="h-3 w-3/5 rounded ws-skel"></div>
+      </div>
+    </div>
+  @elseif(skeletonVariant === 'cards')
+    <div class="grid gap-4 sm:grid-cols-2" aria-hidden="true">
+      @foreach(rowItems as _c)
+        <div class="grid gap-3 p-4 bg-panel border border-line rounded-2xl">
+          <div class="flex gap-2 items-center justify-between">
+            <div class="h-5 w-28 rounded-full ws-skel"></div>
+            <div class="h-3 w-28 rounded ws-skel"></div>
+          </div>
+          <div class="h-4 w-3/4 rounded ws-skel"></div>
+          <div class="h-3 w-full rounded ws-skel"></div>
+          <div class="h-3 w-3/5 rounded ws-skel"></div>
+        </div>
+      @endforeach
+    </div>
+  @elseif(skeletonVariant === 'feed')
+    <div class="divide-line divide-y" aria-hidden="true">
+      @foreach(rowItems as _f)
+        <div class="flex gap-3 items-start p-4">
+          <div class="shrink-0 size-9 rounded-full ws-skel"></div>
+          <div class="grid flex-1 gap-2 min-w-0">
+            <div class="flex gap-2 items-center">
+              <div class="h-3.5 w-28 rounded ws-skel"></div>
+              <div class="h-3 w-28 rounded ws-skel"></div>
+            </div>
+            <div class="h-3.5 w-full rounded ws-skel"></div>
+            <div class="h-3.5 w-3/4 rounded ws-skel"></div>
+          </div>
+        </div>
+      @endforeach
+    </div>
+  @elseif(skeletonVariant === 'conversations')
+    <div class="divide-line divide-y" aria-hidden="true">
+      @foreach(compactItems as _d)
+        <div class="flex gap-3 items-center p-3">
+          <div class="shrink-0 size-9 rounded-full ws-skel"></div>
+          <div class="grid flex-1 gap-1.5 min-w-0">
+            <div class="h-3.5 w-1/2 rounded ws-skel"></div>
+            <div class="h-3 w-4/5 rounded ws-skel"></div>
+          </div>
+        </div>
+      @endforeach
+    </div>
+  @elseif(skeletonVariant === 'thread')
+    <div class="grid gap-3 p-4" aria-hidden="true">
+      <div class="grid gap-1.5 p-3 w-3/4 rounded-2xl ws-skel">
+        <div class="h-3 w-4/5 bg-panel-3 rounded"></div>
+        <div class="h-3 w-1/2 bg-panel-3 rounded"></div>
+      </div>
+      <div class="grid gap-1.5 ml-auto p-3 w-3/5 rounded-2xl ws-skel">
+        <div class="h-3 w-full bg-panel-3 rounded"></div>
+      </div>
+      <div class="grid gap-1.5 p-3 w-2/5 rounded-2xl ws-skel">
+        <div class="h-3 w-3/4 bg-panel-3 rounded"></div>
+      </div>
+    </div>
+  @elseif(skeletonVariant === 'calendar')
+    <div class="grid gap-2 grid-cols-7 p-4" aria-hidden="true">
+      @foreach(calendarDays as _day)
+        <div class="h-10 rounded-xl ws-skel"></div>
+      @endforeach
+    </div>
+  @else
+    <div class="divide-line divide-y" aria-hidden="true">
+      @foreach(rowItems as _r)
+        <div class="flex gap-3 items-center justify-between p-4">
+          <div class="grid flex-1 gap-2 min-w-0">
+            <div class="h-4 w-2/5 rounded ws-skel"></div>
+            <div class="h-3 w-4/5 rounded ws-skel"></div>
+          </div>
+          <div class="shrink-0 h-8 w-28 rounded-lg ws-skel"></div>
+        </div>
+      @endforeach
+    </div>
+  @endif
 </div>

@@ -26,7 +26,7 @@ export const errorStateText = workspaceErrorStateText
       </label>
     </WorkspacePageHeader>
 
-    <WorkspaceListSkeleton :show="loading()" label="{{ analyticsText.loading }}" />
+    <WorkspaceListSkeleton variant="metrics" :show="loading()" label="{{ analyticsText.loading }}" />
     <WorkspaceDeferredContent name="analytics-state" :active="!loading() && (Boolean(error()) || showEmpty())">
       <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="!loading() && error()" title="{{ analyticsText.loadFailed }}" :message="error()" @retry="retryWorkspaceRequest(analyticsPage.current, () => loadAnalytics(page()))" />
       <EmptyState :show="showEmpty()" :title="words.t('empty', { days: days() })" description="{{ analyticsText.emptyDescription }}">

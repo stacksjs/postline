@@ -12,6 +12,7 @@ import type { POST_OPTION_FIELDS } from '../../../app/Support/Social/post-option
 import { stripBlogFontMarkers } from '../../../app/Support/Social/blog-markdown'
 import en from '../../../locales/composer-submit/en.json'
 import es from '../../../locales/composer-submit/es.json'
+import { clearPrefetchedJson } from '../../functions/splash-prefetch'
 import { readNetworkOptions, restoreNetworkOptions } from './composer-network-options'
 
 type ComposerSubmitCopy = typeof en
@@ -191,6 +192,7 @@ export async function publishCrosspost(input: CrosspostInput, copy = en): Promis
   if (!payload?.data) {
     throw new Error(payload?.error || copy.publishError)
   }
+  clearPrefetchedJson()
   return payload.data as { postId: number, results: CrosspostResultItem[] }
 }
 
@@ -201,6 +203,7 @@ export async function saveQueuedPost(input: CrosspostInput, destination: QueueDe
   const payload = await response.json()
   if (!response.ok || !payload.ok)
     throw new Error(payload.error || (destination.id ? copy.updateError : copy.queueError))
+  clearPrefetchedJson()
   return payload.data
 }
 

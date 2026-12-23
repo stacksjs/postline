@@ -81,7 +81,7 @@ export const errorStateText = workspaceErrorStateText
             </select>
           </header>
 
-          <WorkspaceListSkeleton :show="loading()" label="{{ inboxText.loadingConversations }}" />
+          <WorkspaceListSkeleton variant="conversations" :show="loading()" label="{{ inboxText.loadingConversations }}" />
           <WorkspaceDeferredContent name="inbox-list-state" :active="inboxSection() === 'messages' && !loading() && (Boolean(conversationError()) || showEmptyList())">
             <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="conversationError() && !loading()" title="{{ inboxText.couldNotLoadConversations }}" :message="conversationError()" @retry="retryWorkspaceRequest(conversationsHeading.current, loadConversations)" />
             <EmptyState :show="showEmptyList()" variant="bare" :title="connectedCount() || xInbox().accounts.length ? copy.noConversations : copy.connectNetwork" :description="connectedCount() || xInbox().accounts.length ? copy.syncLatest : copy.supportedNetworks">
@@ -159,7 +159,7 @@ export const errorStateText = workspaceErrorStateText
             </header>
 
             <div class="grid overflow-y-auto content-start flex-1 gap-3 px-4 py-4 max-h-[30rem]" ref="threadList" data-inbox-thread>
-              <WorkspaceListSkeleton :show="threadLoading()" label="{{ inboxText.loadingMessages }}" />
+              <WorkspaceListSkeleton variant="thread" :show="threadLoading()" label="{{ inboxText.loadingMessages }}" />
               <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="threadError() && !threadLoading()" title="{{ inboxText.couldNotLoadMessages }}" :message="threadError()" @retry="retryWorkspaceRequest(conversationRegion.current, loadThread)" />
               <EmptyState :show="!threadLoading() && !threadError() && !messages().length" variant="bare" title="{{ inboxText.noSyncedMessages }}" description="{{ inboxText.syncHistory }}">
                 <Button variant="secondary" size="sm" :show="activeProvider() !== 'twitter'" :loading="syncing()" :label="syncing() ? copy.syncing : copy.sync" @click="runSync">{{ inboxText.sync }}</Button>

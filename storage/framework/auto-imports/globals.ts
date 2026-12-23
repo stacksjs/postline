@@ -68,6 +68,14 @@ declare global {
   const fetchProviders: typeof autoImports.fetchProviders
   const formatHandle: typeof autoImports.formatHandle
   const targetLabel: typeof autoImports.targetLabel
+  const consumePrefetchedJson: typeof autoImports.consumePrefetchedJson
+  const shouldBackgroundPrefetch: typeof autoImports.shouldBackgroundPrefetch
+  const prefetchWorkspaceJson: typeof autoImports.prefetchWorkspaceJson
+  const clearPrefetchedJson: typeof autoImports.clearPrefetchedJson
+  const SPLASH_PREFETCH_TTL_MS: typeof autoImports.SPLASH_PREFETCH_TTL_MS
+  const SPLASH_PREFETCH_BLOG_URL: typeof autoImports.SPLASH_PREFETCH_BLOG_URL
+  const SPLASH_PREFETCH_QUEUE_URL: typeof autoImports.SPLASH_PREFETCH_QUEUE_URL
+  const SPLASH_PREFETCH_ROUTES: typeof autoImports.SPLASH_PREFETCH_ROUTES
   const postStatusVariant: typeof autoImports.postStatusVariant
   const workspaceCommands: typeof autoImports.workspaceCommands
   const runWorkspaceCommand: typeof autoImports.runWorkspaceCommand

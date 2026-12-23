@@ -46,7 +46,7 @@ export const errorStateText = workspaceErrorStateText
       <div class="grid gap-1 px-3.5 py-3 bg-panel"><dt class="text-muted text-xs">{{ campaignText.inQueue }}</dt><dd class="m-0 font-semibold text-ink text-sm">{{ numbers.format(queuedCount()) }}</dd></div>
     </dl>
 
-    <WorkspaceListSkeleton :show="loading()" label="{{ campaignText.loading }}" />
+    <WorkspaceListSkeleton variant="cards" :show="loading()" label="{{ campaignText.loading }}" />
     <WorkspaceDeferredContent name="campaign-list-state" :active="!loading() && (Boolean(loadError()) || showEmptyCampaigns())">
       <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="!loading() && loadError()" title="{{ campaignText.loadFailed }}" :message="loadError()" @retry="retryWorkspaceRequest(campaignPage.current, retryLoad)" />
       <EmptyState :show="showEmptyCampaigns()" title="{{ campaignText.firstCampaign }}" description="{{ campaignText.firstDescription }}">

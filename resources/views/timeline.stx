@@ -58,7 +58,7 @@ export const errorStateText = workspaceErrorStateText
           </div>
 
           <div class="grid">
-            <WorkspaceListSkeleton :show="busy() || !loaded()" label="{{ timelineText.loadingTimeline }}" />
+            <WorkspaceListSkeleton variant="feed" :show="busy() || !loaded()" label="{{ timelineText.loadingTimeline }}" />
             <WorkspaceDeferredContent name="timeline-state" :active="!busy() && (Boolean(feedError()) || showEmpty() || notConnected())">
               <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="feedError()" title="{{ timelineText.loadError }}" :message="feedError()" @retry="retryWorkspaceRequest(timelineResults.current, refresh)" />
               <EmptyState :show="showEmpty() && !busy()" variant="bare" title="{{ timelineText.emptyFeed }}" description="{{ timelineText.emptyDescription }}">

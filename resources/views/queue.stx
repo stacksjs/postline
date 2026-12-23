@@ -134,7 +134,7 @@ export const errorStateText = workspaceErrorStateText
         </WorkspaceDeferredContent>
       </div>
       <div class="grid gap-2.5 p-3" id="queue-results" ref="queueResults" tabindex="-1" :role="activeSearch() ? 'region' : 'tabpanel'" :aria-label="activeSearch() ? queueCopy.matchingPosts : null" :aria-labelledby="activeSearch() ? null : 'queue-tab-' + tab()">
-        <WorkspaceListSkeleton :show="!loaded() && !loadError()" label="{{ queueText.loadingPosts }}" />
+        <WorkspaceListSkeleton count="2" :show="!loaded() && !loadError()" label="{{ queueText.loadingPosts }}" />
         <WorkspaceDeferredContent name="queue-list-state" :active="listVisible() && (Boolean(loadError()) || showEmpty())">
           <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="loadError()" title="{{ queueText.couldNotLoadPosts }}" :message="loadError()" :busy="readingQueue()" @retry="retryWorkspaceRequest(queueResults.current, refresh)" />
           <EmptyState :show="showEmpty()" variant="bare" :title="emptyQueue().title" :description="emptyQueue().description">
@@ -245,7 +245,7 @@ export const errorStateText = workspaceErrorStateText
             <strong class="text-ui" aria-live="polite" :text="calTitle()">{{ queueText.calendar }}</strong>
             <SegmentedControl label="{{ queueText.calendarPeriod }}" size="sm" v-model:value="calendarPeriod" :options="[{ value: 'month', label: queueCopy.month }, { value: 'week', label: queueCopy.week }]" />
           </header>
-          <WorkspaceListSkeleton :show="calendarBusy()" label="{{ queueText.loadingCalendar }}" />
+          <WorkspaceListSkeleton variant="calendar" :show="calendarBusy()" label="{{ queueText.loadingCalendar }}" />
           <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="calendarError() && !calendarBusy()" title="{{ queueText.couldNotLoadCalendar }}" :message="calendarError()" @retry="retryWorkspaceRequest(calendarResults.current, loadCalendar)" />
           <div class="sm:hidden divide-line divide-y" :aria-label="calendarPeriod() === 'week' ? queueCopy.weeklyAgenda : queueCopy.monthlyAgenda" role="list">
             <article class="grid gap-2 px-3 py-2" role="listitem" x-for="day in calDays()" :key="day.key">
@@ -298,6 +298,7 @@ export const errorStateText = workspaceErrorStateText
     import { requestJson } from '../functions/postline-client'
     import { showNotification } from '../functions/notification'
     import { fetchWorkspace, targetLabel } from '../functions/social-client'
+    import { consumePrefetchedJson } from '../functions/splash-prefetch'
     import { postStatusVariant } from '../functions/status-badge'
     import { xBrowserWindow } from '../functions/x-browser-window'
     import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
@@ -856,16 +857,21 @@ export const errorStateText = workspaceErrorStateText
       void reschedulePosts([post], { date: cell.key })
     }
 
-    async function fetchQueuePage(parameters: Record<string, string>) {
+    async function fetchQueuePage(parameters: Record<string, string>, usePrefetch = false) {
       const query = new URLSearchParams(parameters)
       if (activeSearch()) query.set('q', activeSearch())
-      const response = await fetch(`/api/postline/queue?${query}`)
+      const url = `/api/postline/queue?${query}`
+      if (usePrefetch) {
+        const prefetched = await consumePrefetchedJson<any>(url)
+        if (prefetched) return prefetched
+      }
+      const response = await fetch(url)
       const payload = await response.json()
       if (!response.ok || !payload.ok) throw new Error(payload.error || queueCopy.queueRequestError)
       return payload.data
     }
 
-    const refresh = async () => {
+    const refresh = async (usePrefetch?: unknown) => {
       const request = queueRequest() + 1
       queueRequest.set(request)
       readingQueue.set(true)
@@ -876,7 +882,7 @@ export const errorStateText = workspaceErrorStateText
         const page = await fetchQueuePage({
           limit: String(Math.max(50, items().length)),
           ...(!restoredPendingRemovals ? { include_undo: '1' } : {}),
-        })
+        }, usePrefetch === true)
         if (request !== queueRequest()) return
         items.set(page.items || [])
         restorePendingRemovals(page.removals)
@@ -1247,7 +1253,7 @@ export const errorStateText = workspaceErrorStateText
 
     onMount(() => {
       void loadZone()
-      if (listVisible()) void refresh()
+      if (listVisible()) void refresh(true)
       void refreshScheduler()
       void refreshAlerts()
     })

@@ -3,6 +3,7 @@ import type { WorkspaceProfile } from '../../app/Services/WorkspaceService'
 import type { AccountStatus, ProviderStatus } from './social-client'
 import en from '../../locales/workspace-requests/en.json'
 import es from '../../locales/workspace-requests/es.json'
+import { clearPrefetchedJson } from './splash-prefetch'
 
 interface WorkspaceBootstrap {
   workspace: WorkspaceProfile
@@ -35,6 +36,9 @@ const workspaceWrites = new Set([
   '/api/postline/linkedin/connect',
   '/api/postline/instagram/connect',
   '/api/postline/threads/connect',
+  '/api/postline/reddit/connect',
+  '/api/postline/opentimes/connect',
+  '/api/postline/opentimes/disconnect',
   '/api/postline/network-apps',
   '/api/postline/network-apps/clear',
   '/api/postline/settings/workspace',
@@ -94,9 +98,12 @@ export async function requestJson(url: string, options: RequestInit = {}, errorM
     const message = payload?.error || payload?.message || errorMessage || (response.status === 404 ? copy.notFound : copy.requestFailed)
     throw new WorkspaceResponseError(response.status, message)
   }
-  if (options.method && !/^(?:get|head)$/i.test(options.method) && workspaceWrites.has(url)) {
-    void refreshWorkspaceBootstrap()
-    announceWorkspaceChange()
+  if (options.method && !/^(?:get|head)$/i.test(options.method)) {
+    clearPrefetchedJson()
+    if (workspaceWrites.has(url)) {
+      void refreshWorkspaceBootstrap()
+      announceWorkspaceChange()
+    }
   }
   return payload
 }
@@ -127,6 +134,7 @@ export async function refreshWorkspaceBootstrap(): Promise<void> {
 }
 
 export function announceWorkspaceChange(): void {
+  clearPrefetchedJson()
   window.dispatchEvent(new Event('postline:workspace-changed'))
 }
 

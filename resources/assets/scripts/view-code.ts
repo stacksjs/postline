@@ -1,12 +1,26 @@
 /** Load optional workspace modules when the current visit needs them. */
+import { workspaceBootstrapQuery } from '../../functions/postline-client'
+import {
+  prefetchWorkspaceJson,
+  shouldBackgroundPrefetch,
+  SPLASH_PREFETCH_BLOG_URL,
+  SPLASH_PREFETCH_QUEUE_URL,
+  SPLASH_PREFETCH_ROUTES,
+} from '../../functions/splash-prefetch'
 import { runFreshSplash } from './app-splash'
-
-runFreshSplash()
 
 const editorUrl = new URL('/assets/scripts/richtext-editor.ts', import.meta.url)
 let loaded: Promise<typeof import('./richtext-editor')> | undefined
 let composer: HTMLElement | null = null
 let observer: MutationObserver | undefined
+
+function preloadRichTextEditor(): Promise<typeof import('./richtext-editor') | null> {
+  const pending = loaded ??= import(editorUrl.href)
+  return pending.catch(() => {
+    if (loaded === pending) loaded = undefined
+    return null
+  })
+}
 
 export function loadDesktopAlerts(): Promise<typeof import('./desktop-alerts')> {
   const url = new URL('/assets/scripts/desktop-alerts.ts', import.meta.url)
@@ -41,6 +55,50 @@ export const composerModules = {
   savedText: () => import(new URL('/assets/scripts/composer-saved-text.ts', import.meta.url).href) as Promise<typeof import('./composer-saved-text')>,
   submit: () => import(new URL('/assets/scripts/composer-submit.ts', import.meta.url).href) as Promise<typeof import('./composer-submit')>,
 }
+
+function whenDomReady(): Promise<void> {
+  if (document.readyState !== 'loading') return Promise.resolve()
+  return new Promise(resolve => document.addEventListener('DOMContentLoaded', () => resolve(), { once: true }))
+}
+
+function warmSecondaryWorkspace(currentPath: string): void {
+  if (!shouldBackgroundPrefetch()) return
+
+  const router = (window as Window & { stx?: { router?: { prefetch?: (url: string) => Promise<unknown> } } }).stx?.router
+  if (typeof router?.prefetch === 'function') {
+    for (const route of SPLASH_PREFETCH_ROUTES) {
+      if (route !== currentPath) void router.prefetch(route)
+    }
+  }
+
+  if (currentPath === '/composer') {
+    void composerModules.submit().catch(() => {})
+    void composerModules.previews().catch(() => {})
+  }
+
+  if (currentPath !== '/writing') void prefetchWorkspaceJson(SPLASH_PREFETCH_BLOG_URL)
+  if (currentPath !== '/queue') void prefetchWorkspaceJson(SPLASH_PREFETCH_QUEUE_URL)
+}
+
+runFreshSplash({
+  critical: async () => {
+    const currentPath = location.pathname.replace(/\/$/, '') || '/'
+    const onComposer = currentPath === '/composer' || Boolean(document.querySelector('[data-postline-page="composer"]'))
+    const tasks: Array<Promise<unknown>> = []
+
+    if (onComposer) tasks.push(preloadRichTextEditor())
+
+    tasks.push((async () => {
+      await whenDomReady()
+      const stx = (window as Window & { stx?: { cachedQuery?: unknown } }).stx
+      if (typeof stx?.cachedQuery !== 'function') return
+      const data = await workspaceBootstrapQuery().load().catch(() => null)
+      if (data) warmSecondaryWorkspace(currentPath)
+    })())
+
+    await Promise.allSettled(tasks)
+  },
+})
 
 function watchComposer(): void {
   const root = document.querySelector<HTMLElement>('[data-postline-page="composer"]')

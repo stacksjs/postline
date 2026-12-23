@@ -104,6 +104,7 @@ export const errorStateText = workspaceErrorStateText
     import type { ImportReport } from '../../app/Services/ImportService'
     import { createI18n } from '@stacksjs/i18n/client'
     import { showNotification } from '../functions/notification'
+    import { consumePrefetchedJson, SPLASH_PREFETCH_BLOG_URL } from '../functions/splash-prefetch'
     import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
 
     const postsHeading = useRef<HTMLElement>('postsHeading')
@@ -209,15 +210,19 @@ export const errorStateText = workspaceErrorStateText
       }
     }
 
-    const loadPosts = async () => {
+    const loadPosts = async (usePrefetch?: unknown) => {
       loading.set(true)
       errorMessage.set('')
       try {
-        const response = await fetch('/api/postline/blog')
-        const payload = await response.json()
-        if (!response.ok || !payload.ok) throw new Error(payload.error || copy.loadFailure)
-        items.set(Array.isArray(payload.data?.items) ? payload.data.items : [])
-        openTimes.set(payload.data?.openTimes ?? null)
+        let data = usePrefetch === true ? await consumePrefetchedJson<{ items?: unknown[], openTimes?: { connected: boolean, publicationName?: string | null, publicUrl?: string | null } | null }>(SPLASH_PREFETCH_BLOG_URL) : null
+        if (!data) {
+          const response = await fetch('/api/postline/blog')
+          const payload = await response.json()
+          if (!response.ok || !payload.ok) throw new Error(payload.error || copy.loadFailure)
+          data = payload.data
+        }
+        items.set(Array.isArray(data?.items) ? data.items : [])
+        openTimes.set(data?.openTimes ?? null)
       }
       catch (error) {
         items.set([])
@@ -291,6 +296,6 @@ export const errorStateText = workspaceErrorStateText
       })
     }
 
-    onMount(() => void loadPosts())
+    onMount(() => void loadPosts(true))
   </script>
 @endsection
