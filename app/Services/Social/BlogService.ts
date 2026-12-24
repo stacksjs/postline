@@ -35,6 +35,8 @@ export interface BlogPostView {
   /** Local Postline blog path while published. */
   localUrl: string | null
   remoteProvider: string | null
+  remoteConnectionId: number | null
+  remotePublicationName: string | null
   remotePostId: string | null
   remoteUrl: string | null
   remoteSyncedAt: string | null
@@ -117,6 +119,18 @@ async function handleOpenTimesError(creds: ActiveOpenTimesCredentials, error: un
   if (error instanceof OpenTimesApiError && error.status === 401)
     await openTimes.markExpired(creds.connectionId)
   throw error
+}
+
+async function loadOpenTimesPublicationNames(ids: readonly unknown[]): Promise<Map<number, string>> {
+  const unique = [...new Set(ids.map(value => Number(value)).filter(value => Number.isSafeInteger(value) && value > 0))]
+  if (!unique.length) return new Map()
+  const rows = await database
+    .selectFrom('social_identities')
+    .select(['id', 'handle'])
+    .where('provider', '=', 'opentimes')
+    .where('id', 'in', unique)
+    .execute()
+  return new Map(rows.map((row: any) => [Number(row.id), String(row.handle)]))
 }
 
 /**
@@ -246,14 +260,25 @@ export class BlogService {
   }
 
   /**
-   * Publish an existing local-only Blog post to the connected Open Times
+   * Publish an existing local-only Blog post to a connected Open Times
    * publication, uploading any saved attachments along the way.
    */
-  async syncToOpenTimes(id: number): Promise<BlogPostView> {
+  async syncToOpenTimes(id: number, identityId?: number | null): Promise<BlogPostView> {
     const row = await this.find(id)
-    const creds = await openTimes.activeCredentials()
-    if (!creds)
-      throw new UserFacingError('Connect an Open Times publication in Settings → Channels before syncing.')
+    const requestedIdentityId = typeof identityId === 'number' && Number.isSafeInteger(identityId) && identityId > 0
+      ? identityId
+      : null
+    const existingConnectionId = Number(row.remote_connection_id)
+    const resolvedIdentityId = requestedIdentityId
+      ?? (Number.isSafeInteger(existingConnectionId) && existingConnectionId > 0 ? existingConnectionId : null)
+    const creds = resolvedIdentityId
+      ? await openTimes.credentialsFor(resolvedIdentityId)
+      : await openTimes.activeCredentials()
+    if (!creds) {
+      throw new UserFacingError(requestedIdentityId
+        ? 'The selected Open Times publication is not connected. Check Settings → Channels.'
+        : 'Connect an Open Times publication in Settings → Channels before syncing.')
+    }
 
     const slug = String(row.slug)
     const title = String(row.title)
@@ -265,7 +290,8 @@ export class BlogService {
 
     try {
       const remoteMedia = await buildRemoteBlogMarkdown(markdownBody, slug, attachments, creds)
-      const remote = row.remote_provider === 'opentimes' && row.remote_post_id
+      const samePublication = !requestedIdentityId || existingConnectionId === requestedIdentityId
+      const remote = row.remote_provider === 'opentimes' && row.remote_post_id && samePublication
         ? await openTimes.driver.updatePost(creds, row.remote_post_id, {
             title,
             body: remoteMedia.body,
@@ -283,7 +309,7 @@ export class BlogService {
             imageUrl: remoteMedia.firstImageUrl,
             sendNewsletter: false,
             externalSourceId: String(row.id),
-          }, { idempotencyKey: `postline-blog-sync-${row.id}` })
+          }, { idempotencyKey: `postline-blog-sync-${row.id}-${creds.connectionId ?? 'default'}` })
 
       const remoteUrl = remote.url || (status === 'published' ? `${creds.siteUrl}${remote.path}` : null)
       await database.updateTable('blog_posts').set({
@@ -295,6 +321,9 @@ export class BlogService {
         updated_at: syncedAt,
       }).where('id', '=', row.id).execute()
 
+      const publicationNames = creds.connectionId && creds.publicationName
+        ? new Map([[creds.connectionId, creds.publicationName]])
+        : undefined
       return toView({
         ...row,
         remote_provider: 'opentimes',
@@ -302,7 +331,7 @@ export class BlogService {
         remote_post_id: String(remote.id),
         remote_url: remoteUrl,
         remote_synced_at: syncedAt,
-      })
+      }, publicationNames)
     }
     catch (error) {
       if (error instanceof OpenTimesApiError && error.status === 401)
@@ -414,7 +443,8 @@ export class BlogService {
       .orderBy('id', 'desc')
       .limit(limit)
       .execute()
-    return rows.map(toView)
+    const publicationNames = await loadOpenTimesPublicationNames(rows.map((row: any) => row.remote_connection_id))
+    return rows.map((row: any) => toView(row, publicationNames))
   }
 
   /**
@@ -475,7 +505,8 @@ export class BlogService {
       })
       .where('id', '=', row.id)
       .execute()
-    return toView({ ...row, title, body, excerpt, remote_url: remoteUrl, remote_synced_at: remoteSyncedAt })
+    const publicationNames = await loadOpenTimesPublicationNames([row.remote_connection_id])
+    return toView({ ...row, title, body, excerpt, remote_url: remoteUrl, remote_synced_at: remoteSyncedAt }, publicationNames)
   }
 
   /** Take a post off the site. It stays here, and can be published again. */
@@ -508,7 +539,8 @@ export class BlogService {
       remote_synced_at: remoteSyncedAt,
       updated_at: stamp,
     }).where('id', '=', row.id).execute()
-    return toView({ ...row, status: 'draft', remote_synced_at: remoteSyncedAt })
+    const publicationNames = await loadOpenTimesPublicationNames([row.remote_connection_id])
+    return toView({ ...row, status: 'draft', remote_synced_at: remoteSyncedAt }, publicationNames)
   }
 
   /** Put a taken-down post back on the site, at the address it had. */
@@ -550,7 +582,8 @@ export class BlogService {
       remote_synced_at: remoteSyncedAt,
       updated_at: stamp,
     }).where('id', '=', row.id).execute()
-    return toView({ ...row, status: 'published', published_at: publishedAt, remote_url: remoteUrl, remote_synced_at: remoteSyncedAt })
+    const publicationNames = await loadOpenTimesPublicationNames([row.remote_connection_id])
+    return toView({ ...row, status: 'published', published_at: publishedAt, remote_url: remoteUrl, remote_synced_at: remoteSyncedAt }, publicationNames)
   }
 
   /** Delete a post for good: its page, remote copy (if connected), and record. */
@@ -600,11 +633,14 @@ export class BlogService {
   }
 }
 
-function toView(row: any): BlogPostView {
+function toView(row: any, publicationNames?: ReadonlyMap<number, string>): BlogPostView {
   const published = String(row.status) === 'published'
   const hasLocal = row.remote_provider !== 'opentimes' || existsSync(blogFile(String(row.slug)))
   const localUrl = published && hasLocal ? `/blog/${row.slug}` : null
   const remoteUrl = row.remote_url ? String(row.remote_url) : null
+  const parsedConnectionId = Number(row.remote_connection_id)
+  const remoteConnectionId = Number.isSafeInteger(parsedConnectionId) && parsedConnectionId > 0 ? parsedConnectionId : null
+  const remotePublicationName = remoteConnectionId ? (publicationNames?.get(remoteConnectionId) ?? null) : null
   return {
     id: Number(row.id),
     title: String(row.title),
@@ -616,6 +652,8 @@ function toView(row: any): BlogPostView {
     url: published ? (remoteUrl || localUrl) : null,
     localUrl,
     remoteProvider: row.remote_provider ? String(row.remote_provider) : null,
+    remoteConnectionId,
+    remotePublicationName,
     remotePostId: row.remote_post_id ? String(row.remote_post_id) : null,
     remoteUrl,
     remoteSyncedAt: row.remote_synced_at ? String(row.remote_synced_at) : null,

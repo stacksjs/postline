@@ -1483,7 +1483,9 @@
       "openTimesBadge": "The Open Times",
       "publishToOpenTimes": "Publicar en Open Times",
       "syncedToOpenTimes": "Publicado en The Open Times.",
-      "openPublication": "Abrir publicación"
+      "openPublication": "Abrir publicación",
+      "connectOpenTimes": "Conectar The Open Times",
+      "publicationLabel": "Publicación de The Open Times"
     },
     "blogErrors": {
       "attachmentLimit": "Un artículo puede tener hasta {count} imágenes.",
@@ -1755,7 +1757,7 @@
         "scopeHelp": "El historial completo incluye las publicaciones hechas fuera de Postline. Si eliges solo las de Postline, se conservan las que publicaste por otros medios.",
         "scope": "Publicaciones que se eliminarán",
         "networks": "Redes",
-        "retentionNetworksHelp": "Se incluyen todas las cuentas conectadas de las redes activadas. Las API de Instagram y Threads no permiten eliminar publicaciones.",
+        "retentionNetworksHelp": "Se incluyen todas las cuentas conectadas de las redes activadas. La API de Instagram no permite eliminar publicaciones.",
         "acknowledge": "Entiendo",
         "acknowledgeHelp": "Las publicaciones que coincidan con las condiciones se eliminan cada día de las redes de forma permanente.",
         "retentionPreview": "Ver qué publicaciones se eliminarían",

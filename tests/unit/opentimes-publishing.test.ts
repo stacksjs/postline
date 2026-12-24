@@ -384,7 +384,40 @@ describe('OpenTimesService standalone channel & BlogService lifecycle', () => {
     const synced = await blog.syncToOpenTimes(localItem.id)
     expect(synced.remoteProvider).toBe('opentimes')
     expect(synced.remotePostId).toBeTruthy()
+    expect(synced.remotePublicationName).toBe('Kyoto Tea Journal')
     expect(synced.url).toContain(`${siteUrl}/p/kyoto-tea-journal/`)
+
+    await blog.remove(localItem.id)
+  })
+
+  test('syncs a local Blog post to a specifically chosen Open Times publication and exposes publication names in list()', async () => {
+    const first = await openTimes.connect({ siteUrl, accessToken: TOKEN_PRIMARY })
+    const second = await openTimes.connect({ siteUrl, accessToken: TOKEN_SECOND })
+    const secondId = second.accounts.find(account => account.handle === 'Osaka Coffee Dispatch')!.id
+    expect(first.id).not.toBe(secondId)
+
+    const postUuid = crypto.randomUUID()
+    await database.insertInto('posts').values({
+      uuid: postUuid,
+      title: 'Osaka Pour-Over Notes',
+      body: 'Targeted to the second Open Times publication.',
+      status: 'draft',
+      source: 'composer',
+      timezone: 'UTC',
+    }).execute()
+    const postRow = await database.selectFrom('posts').select(['id']).where('uuid', '=', postUuid).executeTakeFirstOrThrow()
+
+    await blog.publishToPost({ id: Number(postRow.id), body: 'Targeted to the second Open Times publication.' }, { title: 'Osaka Pour-Over Notes' })
+    const localItem = (await blog.list(50)).find(entry => entry.title === 'Osaka Pour-Over Notes')!
+
+    const synced = await blog.syncToOpenTimes(localItem.id, secondId)
+    expect(synced.remoteConnectionId).toBe(secondId)
+    expect(synced.remotePublicationName).toBe('Osaka Coffee Dispatch')
+    expect(synced.url).toContain(`${siteUrl}/p/osaka-coffee-dispatch/`)
+
+    const listed = (await blog.list(50)).find(entry => entry.id === localItem.id)!
+    expect(listed.remoteConnectionId).toBe(secondId)
+    expect(listed.remotePublicationName).toBe('Osaka Coffee Dispatch')
 
     await blog.remove(localItem.id)
   })

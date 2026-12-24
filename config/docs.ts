@@ -74,6 +74,8 @@ const config: BunPressOptions = {
             { text: 'LinkedIn', link: '/networks/linkedin' },
             { text: 'Threads', link: '/networks/threads' },
             { text: 'Instagram', link: '/networks/instagram' },
+            { text: 'Reddit', link: '/networks/reddit' },
+            { text: 'The Open Times', link: '/networks/opentimes' },
             { text: 'X', link: '/networks/x' },
           ],
         },

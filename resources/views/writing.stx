@@ -15,7 +15,7 @@ export const errorStateText = workspaceErrorStateText
   @meta('description', 'Manage long-form posts published through Postline.')
   <section class="grid gap-4" data-postline-page="blog" data-testid="blog-page" lang="{{ writingLocale }}">
     <WorkspacePageHeader titleKey="workspace.pages.writing.title">
-      <template #description><span :text="summaryText()"></span> · <a class="underline hover:text-ink" href="/blog" data-no-router target="_blank" rel="noopener">{{ writingText.viewPublished }}</a><span x-show="openTimes()?.connected && openTimes()?.publicUrl"> · <a class="underline hover:text-ink" :href="openTimes()?.publicUrl || '#'" target="_blank" rel="noopener noreferrer" :text="openTimes()?.publicationName || copy.openPublication"></a></span></template>
+      <template #description><span :text="summaryText()"></span> · <a class="underline hover:text-ink" href="/blog" data-no-router target="_blank" rel="noopener">{{ writingText.viewPublished }}</a><span x-show="openTimes()?.connected && openTimes()?.publicUrl"> · <a class="underline hover:text-ink" :href="openTimes()?.publicUrl || '#'" target="_blank" rel="noopener noreferrer" :text="openTimes()?.publicationName || copy.openPublication"></a></span><span x-show="loaded() && !errorMessage() && !openTimes()?.connected"> · <a class="underline hover:text-ink" href="/settings?pane=channels" data-stx-link data-no-router>{{ writingText.connectOpenTimes }}</a></span></template>
       <a class="inline-flex gap-2 items-center justify-center px-4 h-9 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl transition-colors" href="/composer" data-stx-link data-craft-no-drag x-show="!loaded() || items().length > 0">
         <span class="h-4 w-4 i-hugeicons-edit-02" aria-hidden="true"></span>
         {{ writingText.writePost }}
@@ -28,10 +28,15 @@ export const errorStateText = workspaceErrorStateText
           <div>
             <h2 class="m-0 font-semibold text-ink text-sm" id="writing-posts-heading" ref="postsHeading" tabindex="-1">{{ writingText.posts }}</h2>
           </div>
-          <button type="button" class="gap-1 px-2.5 py-1.5 text-xs workspace-toolbar-button workspace-toolbar-secondary" :disabled="Boolean(pending()) || importing() || loading()" :aria-busy="loading() ? 'true' : 'false'" @click="loadPosts">
-            <span class="size-3.5 i-hugeicons-refresh" aria-hidden="true"></span>
-            <span :text="loading() ? copy.loading : copy.refresh">{{ writingText.refresh }}</span>
-          </button>
+          <div class="flex flex-wrap gap-2 items-center">
+            <select class="px-2.5 h-8 font-medium text-ink text-xs bg-panel border border-line rounded-lg" x-show="connectedPublications().length > 1 && hasUnsyncedPosts()" aria-label="{{ writingText.publicationLabel }}" :disabled="actionsLocked()" :value="selectedSyncAccountId()" @change="setSyncPublication($event)" data-blog-sync-publication>
+              <option x-for="pub in connectedPublications()" :key="pub.id" :value="String(pub.id)" :selected="String(pub.id) === selectedSyncAccountId()" :text="pub.handle"></option>
+            </select>
+            <button type="button" class="gap-1 px-2.5 py-1.5 text-xs workspace-toolbar-button workspace-toolbar-secondary" :disabled="Boolean(pending()) || importing() || loading()" :aria-busy="loading() ? 'true' : 'false'" @click="loadPosts">
+              <span class="size-3.5 i-hugeicons-refresh" aria-hidden="true"></span>
+              <span :text="loading() ? copy.loading : copy.refresh">{{ writingText.refresh }}</span>
+            </button>
+          </div>
         </header>
 
         <WorkspaceListSkeleton :show="loading()" label="{{ writingText.loading }}" />
@@ -50,7 +55,7 @@ export const errorStateText = workspaceErrorStateText
               <div class="min-w-0">
                 <div class="flex gap-2 items-center mb-1.5">
                   <span class="px-2 py-0.5 font-semibold text-xs border rounded-full" :class="item.published ? 'text-success bg-success-soft border-success-line' : 'text-muted bg-panel-2 border-line'" :text="item.published ? copy.published : copy.takenDown"></span>
-                  <span class="px-2 py-0.5 font-semibold text-info text-xs bg-info-soft border border-info-line rounded-full" x-show="item.remoteProvider === 'opentimes'">{{ writingText.openTimesBadge }}</span>
+                  <span class="px-2 py-0.5 font-semibold text-info text-xs bg-info-soft border border-info-line rounded-full" x-show="item.remoteProvider === 'opentimes'" :text="item.openTimesBadge">{{ writingText.openTimesBadge }}</span>
                   <time class="text-muted text-xs" :datetime="item.publishedAt" :text="item.date"></time>
                 </div>
                 <h3 class="m-0 font-semibold text-ink text-sm" :text="item.title"></h3>
@@ -112,8 +117,22 @@ export const errorStateText = workspaceErrorStateText
     const words = createI18n({ locale: language, messages: { [language]: copy } })
     const dateLocale = language === 'en' ? undefined : language
 
+    interface OpenTimesAccountSummary {
+      id: number
+      handle: string
+      connected: boolean
+      isDefault?: boolean
+    }
+    interface OpenTimesStatusSummary {
+      connected: boolean
+      publicationName?: string | null
+      publicUrl?: string | null
+      accounts?: OpenTimesAccountSummary[]
+    }
+
     const items = state([])
-    const openTimes = state<{ connected: boolean, publicationName?: string | null, publicUrl?: string | null } | null>(null)
+    const openTimes = state<OpenTimesStatusSummary | null>(null)
+    const selectedSyncAccountId = state('')
     const loading = state(true)
     const loaded = state(false)
     const errorMessage = state('')
@@ -121,6 +140,8 @@ export const errorStateText = workspaceErrorStateText
     type PostOperation = 'visibility' | 'delete' | 'sync'
     const pending = state<{ id: number, operation: PostOperation } | null>(null)
 
+    const connectedPublications = derived(() => (openTimes()?.accounts ?? []).filter(account => account.connected))
+    const hasUnsyncedPosts = derived(() => items().some(item => !item.remotePostId))
     const publishedCount = derived(() => items().filter(item => item.status === 'published').length)
     const showEmpty = derived(() => loaded() && !loading() && !errorMessage() && items().length === 0)
     const summaryText = derived(() => {
@@ -214,7 +235,7 @@ export const errorStateText = workspaceErrorStateText
       loading.set(true)
       errorMessage.set('')
       try {
-        let data = usePrefetch === true ? await consumePrefetchedJson<{ items?: unknown[], openTimes?: { connected: boolean, publicationName?: string | null, publicUrl?: string | null } | null }>(SPLASH_PREFETCH_BLOG_URL) : null
+        let data = usePrefetch === true ? await consumePrefetchedJson<{ items?: unknown[], openTimes?: OpenTimesStatusSummary | null }>(SPLASH_PREFETCH_BLOG_URL) : null
         if (!data) {
           const response = await fetch('/api/postline/blog')
           const payload = await response.json()
@@ -223,6 +244,11 @@ export const errorStateText = workspaceErrorStateText
         }
         items.set(Array.isArray(data?.items) ? data.items : [])
         openTimes.set(data?.openTimes ?? null)
+        const publications = (data?.openTimes?.accounts ?? []).filter(account => account.connected)
+        if (!publications.some(account => String(account.id) === selectedSyncAccountId())) {
+          const preferred = publications.find(account => account.isDefault) ?? publications[0]
+          selectedSyncAccountId.set(preferred ? String(preferred.id) : '')
+        }
       }
       catch (error) {
         items.set([])
@@ -234,12 +260,22 @@ export const errorStateText = workspaceErrorStateText
       }
     }
 
-    const rows = derived(() => items().map(item => ({
-      ...item,
-      published: item.status === 'published',
-      excerpt: item.excerpt || item.body,
-      date: dateLabel(item.publishedAt),
-    })))
+    const rows = derived(() => {
+      const multiPub = connectedPublications().length > 1
+      return items().map(item => ({
+        ...item,
+        published: item.status === 'published',
+        excerpt: item.excerpt || item.body,
+        date: dateLabel(item.publishedAt),
+        openTimesBadge: multiPub && item.remotePublicationName
+          ? `${copy.openTimesBadge} · ${item.remotePublicationName}`
+          : copy.openTimesBadge,
+      }))
+    })
+
+    const setSyncPublication = (event: Event): void => {
+      selectedSyncAccountId.set((event.currentTarget as HTMLSelectElement).value)
+    }
 
     const toast = (message: string, tone: 'success' | 'error' = 'success'): void => {
       showNotification({ message, tone, title: tone === 'error' ? copy.blog : copy.completed })
@@ -279,7 +315,10 @@ export const errorStateText = workspaceErrorStateText
 
     function syncPost(id: number) {
       return mutatePost(id, 'sync', async () => {
-        await send('sync', { id: String(id) })
+        const fields: Record<string, string> = { id: String(id) }
+        const identityId = selectedSyncAccountId()
+        if (connectedPublications().length > 1 && identityId) fields.identity_id = identityId
+        await send('sync', fields)
         await loadPosts()
         toast(copy.syncedToOpenTimes)
       })

@@ -1,8 +1,8 @@
 # Postline
 
 Write a post once and publish it to every network you use. Postline sends one
-draft to Bluesky, X, LinkedIn, Instagram, Threads and Mastodon, then keeps the
-queue, the replies and the numbers in one place.
+draft to Bluesky, X, LinkedIn, Instagram, Threads, Mastodon, Reddit and The Open
+Times, then keeps the queue, the replies and the numbers in one place.
 
 It is open source and runs on your own machine, so the access tokens that let
 it post as you never leave it.
@@ -21,9 +21,9 @@ it post as you never leave it.
 | **Campaigns** | Lay a launch out across weeks, have an assistant draft the sequence, then move it into the queue in one step |
 | **Inbox** | Direct messages from Bluesky, Mastodon and the opt-in X API in one list. Bluesky needs an app password with message access. X API calls use your credits |
 | **Listening** | Keyword rules across Bluesky, X and Mastodon, checked every five minutes |
-| **Analytics** | Publishing activity for every network, with likes, reposts and replies for Bluesky and Mastodon posts |
+| **Analytics** | Publishing activity for every network, with likes, reposts and replies for Bluesky and Mastodon posts, plus Reddit score and comment counts |
 | **Cleanup** | Delete posts older than a set number of days, or clear an account, with a preview first |
-| **Blog** | Write long-form posts under Writing and publish them to your own site |
+| **Blog** | Write long-form posts under Writing, publish locally, or syndicate to The Open Times |
 
 ## Requirements
 
@@ -110,6 +110,8 @@ depends on it, so start with one.
 | [LinkedIn](docs/networks/linkedin.md) | An app with Sign In with LinkedIn using OpenID Connect and Share on LinkedIn |
 | [Instagram](docs/networks/instagram.md) | A Meta app, a Business or Creator account and a Facebook Page |
 | [Threads](docs/networks/threads.md) | A Meta app with the Threads API |
+| [Reddit](docs/networks/reddit.md) | An approved Reddit OAuth app (web or installed) |
+| [The Open Times](docs/networks/opentimes.md) | A publication URL and an Open Times API token. No developer app |
 
 OAuth callbacks are `https://<your host>/api/postline/<network>/callback`, with
 `twitter` for X.

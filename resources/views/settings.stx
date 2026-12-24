@@ -249,6 +249,8 @@ export const settingsAppearanceOptions = [
           <SettingsRow label="X" setting="auto-delete-twitter"><Switch variant="mac" size="mini" v-model:checked="onTwitter" /></SettingsRow>
           <SettingsRow label="Mastodon" setting="auto-delete-mastodon"><Switch variant="mac" size="mini" v-model:checked="onMastodon" /></SettingsRow>
           <SettingsRow label="LinkedIn" setting="auto-delete-linkedin"><Switch variant="mac" size="mini" v-model:checked="onLinkedin" /></SettingsRow>
+          <SettingsRow label="Threads" setting="auto-delete-threads"><Switch variant="mac" size="mini" v-model:checked="onThreads" /></SettingsRow>
+          <SettingsRow label="Reddit" setting="auto-delete-reddit"><Switch variant="mac" size="mini" v-model:checked="onReddit" /></SettingsRow>
         </SettingsGroup>
 
         <div x-show="needsAcknowledgement()">
@@ -1299,11 +1301,15 @@ export const settingsAppearanceOptions = [
     const onTwitter = state(false)
     const onMastodon = state(false)
     const onLinkedin = state(false)
+    const onThreads = state(false)
+    const onReddit = state(false)
     const autoProviders = derived(() => [
       onBluesky() ? 'bluesky' : '',
       onTwitter() ? 'twitter' : '',
       onMastodon() ? 'mastodon' : '',
       onLinkedin() ? 'linkedin' : '',
+      onThreads() ? 'threads' : '',
+      onReddit() ? 'reddit' : '',
     ].filter(Boolean))
     const acknowledged = state(false)
     const saving = state(false)
@@ -1358,11 +1364,13 @@ export const settingsAppearanceOptions = [
       onTwitter.set(providers.includes('twitter'))
       onMastodon.set(providers.includes('mastodon'))
       onLinkedin.set(providers.includes('linkedin'))
+      onThreads.set(providers.includes('threads'))
+      onReddit.set(providers.includes('reddit'))
       acknowledged.set(false)
       lastRunText.set(describeLastRun(lastRun))
     }
 
-    let defaultProviders: string[] = ['bluesky', 'twitter', 'mastodon', 'linkedin']
+    let defaultProviders: string[] = ['bluesky', 'twitter', 'mastodon', 'linkedin', 'threads', 'reddit']
 
     const loadRetention = async (): Promise<void> => {
       try {

@@ -1483,7 +1483,9 @@
       "openTimesBadge": "The Open Times",
       "publishToOpenTimes": "Publish to Open Times",
       "syncedToOpenTimes": "Published to The Open Times.",
-      "openPublication": "Open publication"
+      "openPublication": "Open publication",
+      "connectOpenTimes": "Connect The Open Times",
+      "publicationLabel": "Open Times publication"
     },
     "blogErrors": {
       "attachmentLimit": "An article can have at most {count} images.",
@@ -1755,7 +1757,7 @@
         "scopeHelp": "Everything includes posts made outside Postline. Otherwise anything you posted elsewhere stays.",
         "scope": "Posts to delete",
         "networks": "Networks",
-        "retentionNetworksHelp": "Every connected account on a network that is on is included. Instagram and Threads can't delete posts through their APIs.",
+        "retentionNetworksHelp": "Every connected account on a network that is on is included. Instagram can't delete posts through its API.",
         "acknowledge": "I understand",
         "acknowledgeHelp": "Matching posts are permanently deleted from the networks every day, and cannot be restored.",
         "retentionPreview": "Preview What Would Be Deleted",

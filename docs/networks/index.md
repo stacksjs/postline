@@ -19,6 +19,8 @@ for publishing.
 | [LinkedIn](./linkedin.md) | A LinkedIn developer app | 10 | Free |
 | [Threads](./threads.md) | A Meta app with the Threads API | 15 | Free |
 | [Instagram](./instagram.md) | A Meta app, a Business or Creator account and a Facebook Page | 20 | Free |
+| [Reddit](./reddit.md) | An approved Reddit OAuth app | 10 | Free |
+| [The Open Times](./opentimes.md) | Your publication URL and an API token | 1 | Free |
 | [X](./x.md) | An X developer app with OAuth 2.0 for publishing | 15 | Paid API calls |
 
 The redirect address each OAuth network asks for is shown under **Settings >
@@ -41,5 +43,7 @@ that counts against the workspace's daily read budget.
 | LinkedIn | Yes | No | Up to 4 | Yes | No | No | With approved scopes |
 | Threads | Yes | No | Up to 4 | Up to 100 a day | No | No | With insights access |
 | Instagram | Yes, with an image | No | Required, up to 4 | No | No | No | With insights access |
+| Reddit | Yes | No | 1 image (up to 20 MB) | Yes | No | No | When metrics read is enabled |
+| The Open Times | Yes (long-form articles) | No | Multiple inline images | Yes (via Writing) | No | No | No |
 
-Engagement appears in **Analytics** after Postline receives a measurement for a published post. Bluesky and Mastodon counts refresh through the Scheduler. LinkedIn, Threads, and Instagram need the permissions in their setup guides. For X, use the paid **Refresh engagement** action or import counts visible in your Mac browser session. A measured zero is shown as zero. Posts still awaiting a measurement show no count.
+Engagement appears in **Analytics** after Postline receives a measurement for a published post. Bluesky, Mastodon, and Reddit (when metrics read is enabled) counts refresh through the Scheduler. LinkedIn, Threads, and Instagram need the permissions in their setup guides. For X, use the paid **Refresh engagement** action or import counts visible in your Mac browser session. A measured zero is shown as zero. Posts still awaiting a measurement show no count.
