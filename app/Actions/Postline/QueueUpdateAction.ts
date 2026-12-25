@@ -1,27 +1,29 @@
 import type { VariantMap } from '../../Support/Social/variants'
-import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
-import { actionFailure } from '../../Support/Http/action-error'
-import { workspaceComposerErrors, workspaceQueueErrors } from '../../Support/Localization/workspace'
 import { crosspostProviders } from '../../Services/Social/CrosspostService'
 import { postQueue } from '../../Services/Social/QueueService'
-import { parseTargets, targetKey } from '../../Support/Social/targets'
+import { actionFailure, postlineValidationResponse } from '../../Support/Http/action-error'
+import { UserFacingError } from '../../Support/Http/user-error'
+import { workspaceComposerErrors, workspaceQueueErrors } from '../../Support/Localization/workspace'
 import { readPostAttachments } from '../../Support/Social/attachment-input'
 import { POST_OPTION_FIELDS, readPostOptions } from '../../Support/Social/post-options'
-import { parseVariantsField } from '../../Support/Social/variants'
+import { parseTargets, targetKey } from '../../Support/Social/targets'
 import { readThreadInput } from '../../Support/Social/threads'
-import { UserFacingError } from '../../Support/Http/user-error'
+import { parseVariantsField } from '../../Support/Social/variants'
 
 export default new Action({
   name: 'Postline Queue Update',
   description: 'Edit a draft, scheduled, or failed post in place.',
   method: 'POST',
+  validations: {
+    id: { validator: 'PositiveId', message: workspaceQueueErrors.postIdRequired },
+  },
+  validationResponse: postlineValidationResponse,
 
-  async handle(request: RequestInstance) {
-    const id = Number(request.get('id') || 0)
-    if (!id)
-      return response.json({ ok: false, error: workspaceQueueErrors.postIdRequired }, { status: 422 })
+  async handle(request) {
+    const validated = request.getValidated() as { id?: number }
+    const id = validated.id ?? Number(request.get('id') || 0)
 
     const text = String(request.get('text') || request.get('body') || '').trim()
     // Network names (`bluesky`) and/or account targets (`bluesky:12`).
