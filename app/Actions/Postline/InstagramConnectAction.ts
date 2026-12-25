@@ -1,7 +1,8 @@
 import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
-import { actionFailure } from '../../Support/Http/action-error'
 import { instagram } from '../../Services/Social/InstagramService'
+import { actionFailure } from '../../Support/Http/action-error'
+import { connectionError } from '../../Support/Social/network-errors'
 
 export default new Action({
   name: 'Postline Instagram Connect',
@@ -14,7 +15,7 @@ export default new Action({
       return response.json({ ok: true, data })
     }
     catch (error) {
-      return actionFailure(error, 422)
+      return actionFailure(connectionError('instagram', error), 422)
     }
   },
 })
