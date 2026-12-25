@@ -154,7 +154,7 @@ export class BlueskyService {
     const login = normalizeHandle(identifier)
     // A handle or DID identifies a server. Email sign-in belongs to bsky.social.
     const server = /^[^\s@]+@[^\s@]+$/.test(login) ? DEFAULT_BLUESKY_SERVER : await resolveBlueskyServer(login)
-    const session = await this.driverAt(server).createSession({ identifier: login, password })
+    const session = await this.driverAt(server).createSession({ identifier: login, password: password.trim() })
 
     const identity = await this.saveSession(session, driver, { revive: options.revive ?? true })
     return publicIdentity(identity)

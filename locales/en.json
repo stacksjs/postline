@@ -266,6 +266,10 @@
         "metrics": {
           "thing": "load engagement metrics",
           "verb": "read engagement metrics"
+        },
+        "connect": {
+          "thing": "finish connecting",
+          "verb": "connect"
         }
       },
       "detail": " {provider} said: {reason}.",
@@ -285,6 +289,9 @@
       "failed": "{provider} could not {thing}{status}.{detail}",
       "connectFirst": "Connect {provider} in Channels first.",
       "connectBeforePublishing": "Connect {provider} before publishing.",
+      "connectCredentialsRejected": "{provider} rejected the app credentials or authorization.{detail} Check your app settings in Channels and try again.",
+      "blueskyCredentialsRequired": "Enter your Bluesky handle and app password.",
+      "blueskyCredentialsInvalid": "Bluesky rejected that handle or app password. Check your handle and use an app password, then try again.",
       "blueskyServerHttps": "Use an HTTPS address for the Bluesky server.",
       "blueskyServerResponseTooLarge": "The Bluesky server returned too much data.",
       "blueskyServerUnavailable": "Postline could not find the server for this Bluesky account. Try again shortly.",
@@ -299,6 +306,11 @@
       "mastodonServerRequired": "Enter the address of your Mastodon server.",
       "mastodonServerInvalid": "Enter a valid Mastodon server address.",
       "mastodonTokenRequired": "Enter a Mastodon access token.",
+      "mastodonTokenInvalid": "Mastodon rejected that access token. Check the server address and token, then try again.",
+      "openTimesTokenInvalid": "That Open Times API token contains invalid characters. Paste the token directly without spaces or line breaks.",
+      "openTimesRedirected": "That Open Times address redirected to another location. Enter the final HTTPS address (for example, https://theopentimes.org).",
+      "openTimesTimedOut": "The Open Times took too long to respond. Check the site address and try again.",
+      "openTimesTokenRejected": "The Open Times rejected that API token. Check the site address and token, then try again.",
       "mastodonInboxReconnect": "Reconnect Mastodon under Settings, Channels to save your server address.",
       "accountChanged": "{provider} account @{handle} changed while connecting. Try again under Settings, Channels.",
       "restoredTargetReconnect": "Reconnect {handle} under Settings, Channels to send this restored post.",
@@ -1011,6 +1023,8 @@
       "disconnect": "Disconnect",
       "openBlog": "Open Blog",
       "setUpApp": "Set up this app under Your network apps to sign in.",
+      "setUpAppAction": "Set up {network} app",
+      "setUpAppShort": "Set up app",
       "configuredToken": "Use configured token",
       "manage": "Manage {network}",
       "guideLabel": "Full {network} setup guide",

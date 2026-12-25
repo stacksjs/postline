@@ -266,6 +266,10 @@
         "metrics": {
           "thing": "cargar las métricas de interacción",
           "verb": "leer las métricas de interacción"
+        },
+        "connect": {
+          "thing": "completar la conexión",
+          "verb": "conectar"
         }
       },
       "detail": " {provider} indicó: {reason}.",
@@ -285,6 +289,9 @@
       "failed": "{provider} no pudo {thing}{status}.{detail}",
       "connectFirst": "Conecta {provider} en Canales primero.",
       "connectBeforePublishing": "Conecta {provider} antes de publicar.",
+      "connectCredentialsRejected": "{provider} rechazó las credenciales de la aplicación o la autorización.{detail} Revisa la configuración de la aplicación en Canales y vuelve a intentarlo.",
+      "blueskyCredentialsRequired": "Introduce tu identificador de Bluesky y una contraseña de aplicación.",
+      "blueskyCredentialsInvalid": "Bluesky rechazó ese identificador o contraseña de aplicación. Comprueba tu identificador y usa una contraseña de aplicación, y vuelve a intentarlo.",
       "blueskyServerHttps": "Utiliza una dirección HTTPS para el servidor de Bluesky.",
       "blueskyServerResponseTooLarge": "El servidor de Bluesky devolvió demasiados datos.",
       "blueskyServerUnavailable": "Postline no pudo encontrar el servidor de esta cuenta de Bluesky. Vuelve a intentarlo en unos instantes.",
@@ -299,6 +306,11 @@
       "mastodonServerRequired": "Introduce la dirección del servidor de Mastodon.",
       "mastodonServerInvalid": "Introduce una dirección válida para el servidor de Mastodon.",
       "mastodonTokenRequired": "Introduce un token de acceso de Mastodon.",
+      "mastodonTokenInvalid": "Mastodon rechazó ese token de acceso. Comprueba la dirección del servidor y el token, y vuelve a intentarlo.",
+      "openTimesTokenInvalid": "Ese token de API de The Open Times contiene caracteres no válidos. Pégalo directamente sin espacios ni saltos de línea.",
+      "openTimesRedirected": "Esa dirección de The Open Times redirigió a otra ubicación. Introduce la dirección HTTPS final (por ejemplo, https://theopentimes.org).",
+      "openTimesTimedOut": "The Open Times tardó demasiado en responder. Comprueba la dirección del sitio y vuelve a intentarlo.",
+      "openTimesTokenRejected": "The Open Times rechazó ese token de API. Comprueba la dirección del sitio y el token, y vuelve a intentarlo.",
       "mastodonInboxReconnect": "Vuelve a conectar Mastodon en Configuración > Canales para guardar la dirección de tu servidor.",
       "accountChanged": "La cuenta @{handle} de {provider} cambió mientras se conectaba. Vuelve a intentarlo en Configuración > Canales.",
       "restoredTargetReconnect": "Vuelve a conectar la cuenta {handle} en Configuración > Canales para enviar esta publicación restaurada.",
@@ -1011,6 +1023,8 @@
       "disconnect": "Desconectar",
       "openBlog": "Abrir el blog",
       "setUpApp": "Configura esta aplicación en Tus aplicaciones de redes sociales para iniciar sesión.",
+      "setUpAppAction": "Configurar app de {network}",
+      "setUpAppShort": "Configurar app",
       "configuredToken": "Usar el token configurado",
       "manage": "Administrar {network}",
       "guideLabel": "Guía completa de configuración de {network}",

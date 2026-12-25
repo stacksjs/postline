@@ -14,6 +14,7 @@
  */
 import type { SocialErrorKind } from '@stacksjs/socials'
 import { classifySocialError, networkReason } from '@stacksjs/socials'
+import { UnsafeUrlError } from '../Http/safe-fetch'
 import { UserFacingError } from '../Http/user-error'
 import { workspaceNetworkErrors as copy, workspaceText } from '../Localization/workspace'
 
@@ -39,7 +40,7 @@ const NAMES: Record<string, string> = {
 }
 
 /** What Postline was doing when the network said no, so the message names it. */
-export type NetworkAction = 'post' | 'delete' | 'read' | 'search' | 'metrics' | 'comment'
+export type NetworkAction = 'post' | 'delete' | 'read' | 'search' | 'metrics' | 'comment' | 'connect'
 
 /**
  * A message thrown by Postline's own code reads well as it is; a network's
@@ -86,6 +87,15 @@ export function explainNetworkError(provider: string, error: unknown, action: Ne
 
   switch (kind) {
     case 'expired':
+      if (action === 'connect') {
+        if (provider === 'bluesky')
+          return { kind, message: workspaceText('workspace.networkErrors.blueskyCredentialsInvalid') }
+        if (provider === 'mastodon')
+          return { kind, message: workspaceText('workspace.networkErrors.mastodonTokenInvalid') }
+        if (provider === 'opentimes')
+          return { kind, message: workspaceText('workspace.networkErrors.openTimesTokenRejected') }
+        return { kind, message: workspaceText('workspace.networkErrors.connectCredentialsRejected', values) }
+      }
       return { kind, message: workspaceText('workspace.networkErrors.expired', values) }
     case 'permission':
       return { kind, message: workspaceText('workspace.networkErrors.permission', values) }
@@ -114,4 +124,21 @@ export function explainNetworkError(provider: string, error: unknown, action: Ne
 
 export function describeNetworkError(provider: string, error: unknown, action: NetworkAction = 'post'): string {
   return explainNetworkError(provider, error, action).message
+}
+
+/**
+ * Convert a driver or transport error raised while connecting a channel into
+ * a `UserFacingError`, so actions and OAuth callbacks return an actionable
+ * failure instead of withholding typed API errors as a generic 500.
+ *
+ * Internal bugs and database faults (`status === 0 && kind === 'unknown'`)
+ * pass through unchanged so `actionFailure` still logs and withholds them.
+ */
+export function connectionError(provider: string, error: unknown): unknown {
+  if (error instanceof UserFacingError || error instanceof UnsafeUrlError)
+    return error
+  const { kind, status } = classifySocialError(error)
+  if (status > 0 || kind !== 'unknown')
+    return new UserFacingError(explainNetworkError(provider, error, 'connect').message)
+  return error
 }
