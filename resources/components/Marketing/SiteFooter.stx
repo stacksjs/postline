@@ -3,13 +3,19 @@
 // step with the nav when a page is added.
 import { FEATURES, USE_CASES } from '../../../app/Support/Marketing/catalog'
 
-const features = FEATURES
-const useCases = USE_CASES
+const features = FEATURES.map(feature => ({
+  href: `/features/${feature.slug}`,
+  nav: feature.nav,
+}))
+const useCases = USE_CASES.map(useCase => ({
+  href: `/use-cases/${useCase.slug}`,
+  nav: useCase.nav,
+}))
 const year = new Date().getFullYear()
 </script>
 
 <template>
-  <footer class="border-line border-t" aria-labelledby="footer-heading">
+  <footer class="border-line border-t site-footer" aria-labelledby="footer-heading">
     <h2 id="footer-heading" class="sr-only">Site</h2>
 
     <div class="grid gap-10 lg:gap-12 lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] mx-auto px-5 py-14 sm:px-8 max-w-[1200px]">
@@ -26,14 +32,14 @@ const year = new Date().getFullYear()
       <nav class="grid content-start gap-2.5" aria-label="Features">
         <p class="m-0 pb-1 font-medium text-[13px] text-ink">Features</p>
         @foreach (features as feature)
-          <MarketingLink class="text-[14px] text-muted hover:text-ink transition-colors" href="/features/{{ feature.slug }}">{{ feature.nav }}</MarketingLink>
+          <MarketingLink class="text-[14px] text-muted hover:text-ink transition-colors" href="{{ feature.href }}">{{ feature.nav }}</MarketingLink>
         @endforeach
       </nav>
 
       <nav class="grid content-start gap-2.5" aria-label="Use cases">
         <p class="m-0 pb-1 font-medium text-[13px] text-ink">Use cases</p>
         @foreach (useCases as useCase)
-          <MarketingLink class="text-[14px] text-muted hover:text-ink transition-colors" href="/use-cases/{{ useCase.slug }}">{{ useCase.nav }}</MarketingLink>
+          <MarketingLink class="text-[14px] text-muted hover:text-ink transition-colors" href="{{ useCase.href }}">{{ useCase.nav }}</MarketingLink>
         @endforeach
       </nav>
 
@@ -51,14 +57,26 @@ const year = new Date().getFullYear()
     </div>
 
     <div class="border-line border-t">
-      <div class="flex flex-wrap gap-x-6 gap-y-2 items-center justify-between mx-auto px-5 py-6 sm:px-8 max-w-[1200px] text-[13px] text-muted">
+      <div class="flex flex-wrap gap-x-6 gap-y-3 items-center justify-between mx-auto px-5 py-6 sm:px-8 max-w-[1200px] text-[13px] text-muted">
         <p class="m-0">&copy; {{ year }} Open Web Foundation. Postline is MIT licensed.</p>
         <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="Legal">
           <MarketingLink class="hover:text-ink transition-colors" href="/privacy">Privacy</MarketingLink>
           <MarketingLink class="hover:text-ink transition-colors" href="/your-data">What leaves your machine</MarketingLink>
           <MarketingLink class="hover:text-ink transition-colors" href="/trademarks">Trademarks</MarketingLink>
         </nav>
-        <p class="m-0">Built with <a class="text-body underline underline-offset-4 hover:text-ink" href="https://stacksjs.com">Stacks</a>.</p>
+        <div class="flex gap-4 items-center">
+          <div class="theme-toggle" role="group" aria-label="Color theme">
+            <button type="button" data-t="light" aria-pressed="true">
+              <span class="h-3.5 w-3.5 i-hugeicons-sun-01" aria-hidden="true"></span>
+              <span>Light</span>
+            </button>
+            <button type="button" data-t="dark" aria-pressed="false">
+              <span class="h-3.5 w-3.5 i-hugeicons-moon-02" aria-hidden="true"></span>
+              <span>Dark</span>
+            </button>
+          </div>
+          <p class="m-0">Built with <a class="text-body underline underline-offset-4 hover:text-ink" href="https://stacksjs.com">Stacks</a>.</p>
+        </div>
       </div>
     </div>
   </footer>

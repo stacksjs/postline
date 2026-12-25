@@ -1,14 +1,24 @@
 <script server>
 // The nav is generated from the catalog, so a new feature page appears here
-// without this file changing.
+// without this file changing. Precompute hrefs here so templates never read `.slug`.
 import { FEATURES, USE_CASES } from '../../../app/Support/Marketing/catalog'
 
-const features = FEATURES
-const useCases = USE_CASES
+const features = FEATURES.map(feature => ({
+  href: `/features/${feature.slug}`,
+  icon: `i-hugeicons-${feature.icon}`,
+  nav: feature.nav,
+  title: feature.title,
+}))
+const useCases = USE_CASES.map(useCase => ({
+  href: `/use-cases/${useCase.slug}`,
+  icon: `i-hugeicons-${useCase.icon}`,
+  nav: useCase.nav,
+  title: useCase.title,
+}))
 </script>
 
 <template>
-  <header class="sticky top-0 z-40 bg-bg md:bg-bg/80 border-b border-line md:backdrop-blur-md">
+  <header class="sticky top-0 z-40 bg-bg md:bg-bg/80 border-b border-line md:backdrop-blur-md site-nav">
     <div class="flex gap-6 items-center justify-between mx-auto px-5 sm:px-8 h-16 max-w-[1200px]">
       <MarketingLink class="flex gap-2.5 items-center text-ink" href="/" aria-label="Postline home">
         <span class="h-7 w-7 brand-mark" aria-hidden="true"></span>
@@ -26,8 +36,8 @@ const useCases = USE_CASES
           </summary>
           <div class="grid absolute left-0 top-11 gap-1 lg:grid-cols-2 p-2 w-[22rem] lg:w-[36rem] bg-panel border border-line rounded-2xl shadow-xl">
             @foreach (features as feature)
-              <MarketingLink class="flex gap-3 items-start p-3 hover:bg-panel-2 rounded-xl transition-colors" href="/features/{{ feature.slug }}">
-                <span class="grid place-items-center shrink-0 mt-0.5 h-8 w-8 text-ink bg-panel-2 border border-line rounded-lg" aria-hidden="true"><span class="i-hugeicons-{{ feature.icon }}"></span></span>
+              <MarketingLink class="flex gap-3 items-start p-3 hover:bg-panel-2 rounded-xl transition-colors" href="{{ feature.href }}">
+                <span class="grid place-items-center shrink-0 mt-0.5 h-8 w-8 text-ink bg-panel-2 border border-line rounded-lg" aria-hidden="true"><span class="{{ feature.icon }}"></span></span>
                 <span class="grid gap-0.5">
                   <span class="font-medium text-[14px] text-ink">{{ feature.nav }}</span>
                   <span class="leading-snug text-[12.5px] text-muted">{{ feature.title }}</span>
@@ -44,8 +54,8 @@ const useCases = USE_CASES
           </summary>
           <div class="grid absolute left-0 top-11 gap-1 p-2 w-[22rem] bg-panel border border-line rounded-2xl shadow-xl">
             @foreach (useCases as useCase)
-              <MarketingLink class="flex gap-3 items-start p-3 hover:bg-panel-2 rounded-xl transition-colors" href="/use-cases/{{ useCase.slug }}">
-                <span class="grid place-items-center shrink-0 mt-0.5 h-8 w-8 text-ink bg-panel-2 border border-line rounded-lg" aria-hidden="true"><span class="i-hugeicons-{{ useCase.icon }}"></span></span>
+              <MarketingLink class="flex gap-3 items-start p-3 hover:bg-panel-2 rounded-xl transition-colors" href="{{ useCase.href }}">
+                <span class="grid place-items-center shrink-0 mt-0.5 h-8 w-8 text-ink bg-panel-2 border border-line rounded-lg" aria-hidden="true"><span class="{{ useCase.icon }}"></span></span>
                 <span class="grid gap-0.5">
                   <span class="font-medium text-[14px] text-ink">{{ useCase.nav }}</span>
                   <span class="leading-snug text-[12.5px] text-muted">{{ useCase.title }}</span>
@@ -70,12 +80,12 @@ const useCases = USE_CASES
 
     {{-- Below md the two menus become one row of plain links: a phone has no
         hover and no room for a panel. --}}
-    <nav class="flex md:hidden overflow-x-auto gap-1 pb-2.5 px-4" aria-label="Sections">
-      <MarketingLink class="shrink-0 px-3 py-1.5 text-[13px] text-body bg-panel border border-line rounded-full" href="/features">Features</MarketingLink>
-      <MarketingLink class="shrink-0 px-3 py-1.5 text-[13px] text-body bg-panel border border-line rounded-full" href="/use-cases">Use cases</MarketingLink>
-      <a class="shrink-0 px-3 py-1.5 text-[13px] text-body bg-panel border border-line rounded-full" href="/#pricing" data-no-router>Pricing</a>
-      <a class="shrink-0 px-3 py-1.5 text-[13px] text-body bg-panel border border-line rounded-full" href="/docs/" data-no-router>Docs</a>
-      <a class="shrink-0 px-3 py-1.5 text-[13px] text-body bg-panel border border-line rounded-full" href="https://github.com/stacksjs/postline">GitHub</a>
+    <nav class="flex md:hidden overflow-x-auto gap-1 pb-2.5 px-3" aria-label="Sections">
+      <MarketingLink class="shrink-0 px-2.5 py-1 text-[12.5px] text-body bg-panel border border-line rounded-full" href="/features">Features</MarketingLink>
+      <MarketingLink class="shrink-0 px-2.5 py-1 text-[12.5px] text-body bg-panel border border-line rounded-full" href="/use-cases">Use cases</MarketingLink>
+      <a class="shrink-0 px-2.5 py-1 text-[12.5px] text-body bg-panel border border-line rounded-full" href="/#pricing" data-no-router>Pricing</a>
+      <a class="shrink-0 px-2.5 py-1 text-[12.5px] text-body bg-panel border border-line rounded-full" href="/docs/" data-no-router>Docs</a>
+      <a class="shrink-0 px-2.5 py-1 text-[12.5px] text-body bg-panel border border-line rounded-full" href="https://github.com/stacksjs/postline">GitHub</a>
     </nav>
   </header>
 </template>

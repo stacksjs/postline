@@ -1,6 +1,6 @@
 <script server>
   // htmlAttrs puts the marketing class on the root element, which is what the
-  // marketing rules in config/css.ts are scoped to.
+  // marketing rules in resources/assets/styles/marketing.css are scoped to.
   useHead({
     htmlAttrs: { class: 'text-ink bg-bg marketing' },
     bodyAttrs: { class: 'min-w-0 antialiased' },
@@ -8,27 +8,27 @@
 </script>
 
 @head
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
   <meta name="stx-router" content="off">
   <meta name="stx-css-group" content="postline-marketing" data-stx-bundle-styles>
-  <title>@yield('title', 'Postline — write once, publish everywhere')</title>
-  <meta name="description" content="@yield('description', 'Postline publishes one draft to Bluesky, X, LinkedIn, Instagram, Threads and Mastodon. Queue, campaigns, inbox and analytics in one open-source app that runs with your keys.')">
+  <title>@yield('title', 'Postline: write once, publish everywhere')</title>
+  <meta name="description" content="@yield('description', 'Postline publishes one draft to Bluesky, X, LinkedIn, Instagram, Threads, Mastodon, Reddit, and The Open Times. Queue, campaigns, inbox, and analytics in one open-source app that runs with your keys.')">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/images/postline-icon-180.png">
-  <meta name="theme-color" content="#fafafa">
+  <meta name="theme-color" content="#e9e9ec">
 
   {{-- Open Graph / social. The card image is absolute: crawlers do not resolve
       relative URLs. --}}
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Postline">
-  <meta property="og:title" content="@yield('title', 'Postline — write once, publish everywhere')">
-  <meta property="og:description" content="@yield('description', 'One draft, six networks. Queue, campaigns, inbox and analytics in one open-source app that runs with your keys.')">
+  <meta property="og:title" content="@yield('title', 'Postline: write once, publish everywhere')">
+  <meta property="og:description" content="@yield('description', 'One draft, eight channels. Queue, campaigns, inbox, and analytics in one open-source app that runs with your keys.')">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="@yield('ogImageAlt', 'Postline: write once, publish to every network.')">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="@yield('title', 'Postline — write once, publish everywhere')">
-  <meta name="twitter:description" content="@yield('description', 'One draft, six networks. Queue, campaigns, inbox and analytics in one open-source app that runs with your keys.')">
+  <meta name="twitter:title" content="@yield('title', 'Postline: write once, publish everywhere')">
+  <meta name="twitter:description" content="@yield('description', 'One draft, eight channels. Queue, campaigns, inbox, and analytics in one open-source app that runs with your keys.')">
 
   <FontFaces />
   @yield('image-preloads')
