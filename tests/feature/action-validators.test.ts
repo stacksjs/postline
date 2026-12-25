@@ -1,0 +1,95 @@
+import { describe, expect, test } from 'bun:test'
+import { featureTest } from '@stacksjs/testing'
+import {
+  workspaceAccountErrors,
+  workspaceAnalyticsText,
+  workspaceBlogErrors,
+  workspaceInboxErrors,
+  workspaceNetworkAppErrors,
+  workspaceQueueErrors,
+  workspaceQueueValidation,
+  workspaceSetupErrors,
+  workspaceTrackedLinkErrors,
+} from '../../app/Support/Localization/workspace'
+import User from '../../storage/framework/defaults/app/Models/User'
+
+async function actingUser() {
+  const existing = await User.first()
+  if (existing) return existing
+
+  return await User.create({
+    name: 'Validator Feature Test',
+    email: `validator-feature-${Date.now()}@postline.test`,
+    password: 'not-used-actingAs-bypasses-login',
+  })
+}
+
+async function authedPost(path: string, body: Record<string, unknown>) {
+  const user = await actingUser()
+  const csrf = 'v'.repeat(64)
+  return await featureTest()
+    .actingAs(user)
+    .withHeaders({ 'cookie': `X-CSRF-Token=${csrf}`, 'x-csrf-token': csrf })
+    .post(path, body)
+}
+
+async function authedGet(path: string) {
+  const user = await actingUser()
+  return await featureTest().actingAs(user).get(path)
+}
+
+describe('HTTP action validation pipeline with custom validators', () => {
+  test('returns Postline 422 JSON envelope with localized error across refactored domains', async () => {
+    const cases: Array<{ path: string, method: 'GET' | 'POST', body?: Record<string, unknown>, error: string }> = [
+      { path: '/api/postline/accounts/default', method: 'POST', body: { id: 0 }, error: workspaceAccountErrors.idRequired },
+      { path: '/api/postline/network-apps/clear', method: 'POST', body: { provider: 'bluesky' }, error: workspaceNetworkAppErrors.unsupported },
+      { path: '/api/postline/blog/delete', method: 'POST', body: { id: -2 }, error: workspaceBlogErrors.idRequired },
+      { path: '/api/postline/queue/undo-delete', method: 'POST', body: { token: 'not-a-uuid' }, error: workspaceQueueErrors.recentRemoval },
+      { path: '/api/postline/draft-feeds/state', method: 'POST', body: { uuid: '550e8400-e29b-41d4-a716-446655440000', active: 'true' }, error: workspaceQueueValidation.feedState },
+      { path: '/api/postline/analytics/links/disable', method: 'POST', body: { code: 'too-short' }, error: workspaceTrackedLinkErrors.chooseLink },
+      { path: '/api/postline/inbox/thread?conversation_id=0', method: 'GET', error: workspaceInboxErrors.missingConversation },
+      { path: '/api/postline/analytics?days=14', method: 'GET', error: workspaceAnalyticsText.invalidRange },
+      { path: '/api/postline/queue?calendar_from=2026-02-30&calendar_to=2026-03-05', method: 'GET', error: workspaceQueueErrors.calendarRange },
+      { path: '/api/postline/setup/post-status?id=abc', method: 'GET', error: workspaceSetupErrors.invalidPostId },
+    ]
+
+    for (const entry of cases) {
+      const res = entry.method === 'GET'
+        ? await authedGet(entry.path)
+        : await authedPost(entry.path, entry.body ?? {})
+      expect(res.status).toBe(422)
+      const payload = await res.json() as { ok: boolean, error: string, code: string, errors: Record<string, string[]> }
+      expect(payload.ok).toBe(false)
+      expect(payload.code).toBe('validation_error')
+      expect(payload.error).toBe(entry.error)
+      expect(Object.keys(payload.errors).length).toBeGreaterThan(0)
+    }
+  })
+
+  test('WorkspaceSaveAction skips omitted optional PATCH fields and normalizes supplied TimeZone and BooleanFlag', async () => {
+    const invalidTz = await authedPost('/api/postline/settings/workspace', { timezone: 'Invalid/Zone' })
+    expect(invalidTz.status).toBe(422)
+
+    // Omitting timezone skips TimeZone validation cleanly (PATCH semantics)
+    const partial = await authedPost('/api/postline/settings/workspace', { publishingPaused: '0' })
+    expect(partial.status).toBe(200)
+    const partialBody = await partial.json() as { ok: boolean, data: { publishingPaused: boolean } }
+    expect(partialBody.ok).toBe(true)
+    expect(partialBody.data.publishingPaused).toBe(false)
+
+    // Trims surrounding whitespace on timezone via TimeZone.transform()
+    const normalized = await authedPost('/api/postline/settings/workspace', { timezone: '  UTC  ' })
+    expect(normalized.status).toBe(200)
+    const normalizedBody = await normalized.json() as { ok: boolean, data: { timezone: string } }
+    expect(normalizedBody.ok).toBe(true)
+    expect(normalizedBody.data.timezone).toBe('UTC')
+  })
+
+  test('AlertReadAction accepts omitted id to mark all read and rejects invalid id as 422', async () => {
+    const allRead = await authedPost('/api/postline/alerts/read', {})
+    expect(allRead.status).toBe(200)
+
+    const badId = await authedPost('/api/postline/alerts/read', { id: 'not-a-number' })
+    expect(badId.status).toBe(422)
+  })
+})
