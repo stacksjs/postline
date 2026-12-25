@@ -1,19 +1,21 @@
-import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
-import { actionFailure } from '../../Support/Http/action-error'
-import { workspaceQueueErrors } from '../../Support/Localization/workspace'
 import { postQueue } from '../../Services/Social/QueueService'
+import { actionFailure, postlineValidationResponse } from '../../Support/Http/action-error'
+import { workspaceQueueErrors } from '../../Support/Localization/workspace'
 
 export default new Action({
   name: 'Postline Queue Publish Now',
   description: 'Publish a draft, scheduled, or failed post immediately.',
   method: 'POST',
+  validations: {
+    id: { validator: 'PositiveId', message: workspaceQueueErrors.postIdRequired },
+  },
+  validationResponse: postlineValidationResponse,
 
-  async handle(request: RequestInstance) {
-    const id = Number(request.get('id') || 0)
-    if (!id)
-      return response.json({ ok: false, error: workspaceQueueErrors.postIdRequired }, { status: 422 })
+  async handle(request) {
+    const validated = request.getValidated() as { id?: number }
+    const id = validated.id ?? Number(request.get('id') || 0)
 
     try {
       const data = await postQueue.publishNow(id)
