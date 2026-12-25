@@ -1,19 +1,23 @@
-import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { postQueue } from '../../Services/Social/QueueService'
+import { postlineValidationResponder } from '../../Support/Http/action-error'
 import { workspaceSetupErrors } from '../../Support/Localization/workspace'
+
+const headers = { 'Cache-Control': 'private, no-store' }
 
 export default new Action({
   name: 'Postline Setup Post Status',
   description: 'Check the saved status of the first post created during setup.',
   method: 'GET',
+  validations: {
+    id: { validator: 'PositiveId', message: workspaceSetupErrors.invalidPostId },
+  },
+  validationResponse: postlineValidationResponder({ headers }),
 
-  async handle(request: RequestInstance) {
-    const id = Number(request.get('id'))
-    const headers = { 'Cache-Control': 'private, no-store' }
-    if (!Number.isSafeInteger(id) || id < 1)
-      return response.json({ ok: false, error: workspaceSetupErrors.invalidPostId }, { status: 422, headers })
+  async handle(request) {
+    const validated = request.getValidated() as { id?: number }
+    const id = validated.id ?? Number(request.get('id') || 0)
 
     const status = await postQueue.status(id)
     if (status === null)
