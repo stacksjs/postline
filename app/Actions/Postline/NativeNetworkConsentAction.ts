@@ -11,6 +11,7 @@ import { allowsNativeAppWithoutLogin } from '../../Support/Auth/native'
 import { actionFailure } from '../../Support/Http/action-error'
 import { workspaceNetworkConsentText } from '../../Support/Localization/workspace'
 import { beginNativeNetworkConsent, nativeNetworkConsentResult } from '../../Support/Social/native-network-consent'
+import { connectionError } from '../../Support/Social/network-errors'
 
 const networks = { instagram, linkedin, reddit, threads, twitter }
 
@@ -33,7 +34,7 @@ export default new Action({
       return Response.json({ ok: true, data }, { headers: { 'Cache-Control': 'no-store' } })
     }
     catch (error) {
-      return actionFailure(error, 422)
+      return actionFailure(connectionError(provider, error), 422)
     }
   },
 })

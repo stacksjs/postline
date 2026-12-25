@@ -8,6 +8,7 @@ import { publicMessage } from '../Http/action-error'
 import { workspaceNetworkConsentText as copy } from '../Localization/workspace'
 import { channelsPath } from '../settings-paths'
 import { finishNativeNetworkConsent, nativeConsentIsActive, nativeNetworkConsentPage, NETWORK_CONSENT_TTL_MS, networkConsentPurpose } from './native-network-consent'
+import { connectionError } from './network-errors'
 
 export interface NetworkOAuthExchangeOptions {
   codeVerifier?: string
@@ -63,7 +64,7 @@ export async function redirectToNetworkConsent(
     return networkOAuthRedirect(authorization.toString(), flow.cookie)
   }
   catch (error) {
-    return networkResult(provider, 'error', publicMessage(error, copy.failed))
+    return networkResult(provider, 'error', publicMessage(connectionError(provider, error), copy.failed))
   }
 }
 
@@ -111,7 +112,7 @@ export async function finishNetworkConsent(
     }
   }
   catch (error) {
-    result = networkResult(provider, 'error', publicMessage(error, copy.failed))
+    result = networkResult(provider, 'error', publicMessage(connectionError(provider, error), copy.failed))
   }
   if (native) {
     if (nativeConsentId) finishNativeNetworkConsent(nativeConsentId, result)

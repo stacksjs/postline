@@ -3,6 +3,7 @@ import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { actionFailure } from '../../Support/Http/action-error'
 import { finishInstagramPageSelection } from '../../Support/Social/instagram-page-selection'
+import { connectionError } from '../../Support/Social/network-errors'
 import { workspaceOwner } from '../../Support/Social/network-oauth'
 
 export default new Action({
@@ -18,7 +19,7 @@ export default new Action({
       return await finishInstagramPageSelection(request, owner)
     }
     catch (error) {
-      return actionFailure(error, 422)
+      return actionFailure(connectionError('instagram', error), 422)
     }
   },
 })

@@ -21,13 +21,15 @@ export class RedditApiError extends Error {
   readonly status: number
   readonly retryAfter?: string | null
   readonly code?: string
+  readonly body?: string
 
-  constructor(message: string, status: number, options: { retryAfter?: string | null, code?: string } = {}) {
+  constructor(message: string, status: number, options: { retryAfter?: string | null, code?: string, body?: string } = {}) {
     super(message)
     this.name = 'RedditApiError'
     this.status = status
     this.retryAfter = options.retryAfter
     this.code = options.code
+    this.body = options.body
   }
 }
 
@@ -236,14 +238,21 @@ export class RedditDriver {
     if (!headers.has('Accept')) headers.set('Accept', 'application/json')
 
     const res = await this.fetchWithTimeout(url, { ...init, headers })
-    const payload = await res.json().catch(() => ({})) as any
+    const rawBody = await res.text().catch(() => '')
+    let payload: any = {}
+    if (rawBody) {
+      try {
+        payload = JSON.parse(rawBody)
+      }
+      catch {}
+    }
     const err = extractRedditJsonError(payload)
     if (!res.ok || (Array.isArray(payload?.json?.errors) && payload.json.errors.length > 0)) {
       const status = !res.ok ? res.status : (err?.code === 'RATELIMIT' ? 429 : 422)
       throw new RedditApiError(
         humanizeRedditError(err?.code, err?.message, status),
         status,
-        { retryAfter: readRetryAfter(res.headers), code: err?.code },
+        { retryAfter: readRetryAfter(res.headers), code: err?.code, body: rawBody },
       )
     }
     return payload as T
