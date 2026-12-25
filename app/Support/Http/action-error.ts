@@ -73,20 +73,23 @@ export function actionFailure(error: unknown, status: FailureStatus = 422, fallb
 }
 
 /**
- * Format Stacks router validation failures into Postline's standard 422 JSON
- * envelope (`{ ok: false, error, code, errors }`) so frontend callers and
- * standard API consumers both receive the exact localized message.
+ * Build a Stacks `validationResponse` callback that formats validation errors
+ * into Postline's standard 422 JSON envelope (`{ ok: false, error, code, errors }`).
  */
-export function postlineValidationResponse(
-  errors: Record<string, string[]>,
+export function postlineValidationResponder(
   options: { code?: string, headers?: Record<string, string> } = {},
-): Response {
-  const first = Object.values(errors).flat().find(Boolean) || GENERIC_FAILURE
-  return response.json(
-    { ok: false, error: first, code: options.code ?? 'validation_error', errors },
-    { status: 422, ...(options.headers ? { headers: options.headers } : {}) },
-  )
+): (errors: Record<string, string[]>) => Response {
+  return (errors) => {
+    const first = Object.values(errors).flat().find(Boolean) || GENERIC_FAILURE
+    return response.json(
+      { ok: false, error: first, code: options.code ?? 'validation_error', errors },
+      { status: 422, ...(options.headers ? { headers: options.headers } : {}) },
+    )
+  }
 }
+
+/** Standard Postline 422 JSON responder for `Action.validationResponse`. */
+export const postlineValidationResponse = postlineValidationResponder()
 
 /** Read the router's validated/transformed payload safely (empty object when invoked directly). */
 export function validatedInput<T extends Record<string, unknown> = Record<string, unknown>>(request: RequestInstance): Partial<T> {
