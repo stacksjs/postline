@@ -1,4 +1,3 @@
-import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { db } from '@stacksjs/database'
 import { raw } from '@stacksjs/query-builder'
@@ -6,7 +5,7 @@ import { response } from '@stacksjs/router'
 import { networkApps } from '../../Services/NetworkAppService'
 import { listTwitterBrowserSessions, supportsLocalTwitterBrowser } from '../../Services/Social/TwitterBrowserSession'
 import { workspace } from '../../Services/WorkspaceService'
-import { actionFailure } from '../../Support/Http/action-error'
+import { actionFailure, postlineValidationResponse } from '../../Support/Http/action-error'
 import { workspaceAnalyticsText, workspaceLocale } from '../../Support/Localization/workspace'
 import { readEngagementMetrics, summarizeEngagement } from '../../Support/Social/engagement-analytics'
 
@@ -33,13 +32,17 @@ export default new Action({
   name: 'Postline Analytics',
   description: 'Publishing analytics computed from real posts and targets.',
   method: 'GET',
+  validations: {
+    days: 'AnalyticsDays',
+    page: { validator: 'OptionalPositiveId', message: workspaceAnalyticsText.invalidRange },
+  },
+  validationResponse: postlineValidationResponse,
 
-  async handle(request: RequestInstance) {
-    const days = Number(request.get('days') ?? 30)
+  async handle(request) {
+    const validated = request.getValidated() as { days?: number, page?: number }
+    const days = validated.days ?? 30
     const pageParameter = request.get('page')
-    const requestedPage = Number(pageParameter ?? 1)
-    if (![7, 30, 90].includes(days) || !Number.isSafeInteger(requestedPage) || requestedPage < 1)
-      return response.json({ ok: false, error: workspaceAnalyticsText.invalidRange }, { status: 422 })
+    const requestedPage = validated.page ?? 1
 
     try {
       const now = Date.now()
