@@ -1,49 +1,159 @@
 @extends('layouts/marketing')
 
-@section('title', 'Postline — write once, publish everywhere')
-@section('description', 'Postline publishes one draft to Bluesky, X, LinkedIn, Instagram, Threads and Mastodon. Queue, campaigns, inbox and analytics in one open-source app that runs with your keys.')
+@section('title', 'Postline: write once, publish everywhere')
+@section('description', 'Postline publishes one draft to Bluesky, X, LinkedIn, Instagram, Threads, Mastodon, Reddit, and The Open Times. Queue, campaigns, inbox, and analytics in one open-source app that runs with your keys.')
 
 <script server>
 import { FEATURES, USE_CASES } from '../../app/Support/Marketing/catalog'
 import { desktopRelease } from '../../app/Support/Marketing/desktop-release'
 import { marketingHead } from '../../app/Support/Marketing/head'
 import { urlTo } from '../../config/domains'
+import { highlight, highlightCli, highlightDiff } from '../data/highlight'
+import {
+  codeExampleTabs,
+  corePillars,
+  dxPrimitives,
+  heroScene,
+  homeFaqs,
+  homeStats,
+  longTailCapabilities,
+  ownershipGuarantees,
+  ownershipTargets,
+  supportedNetworks,
+  targetModes,
+  workflowHighlights,
+} from '../data/home'
 
 const marketingPath = '/'
 const { operatingSystem } = desktopRelease
 const composerScreenshot = {
   light: '/images/product/composer-light.webp',
   dark: '/images/product/composer-dark.webp',
-  sizes: '(min-width: 1040px) 976px, (min-width: 640px) calc(100vw - 64px), calc(100vw - 40px)',
+  sizes: '(min-width: 1180px) 620px, (min-width: 640px) calc(100vw - 84px), calc(100vw - 44px)',
 }
 
-const features = FEATURES
-const useCases = USE_CASES
+const networks = supportedNetworks
 
-const networks = [
-  { name: 'Bluesky', icon: 'bluesky' },
-  { name: 'X', icon: 'x' },
-  { name: 'LinkedIn', icon: 'linkedin' },
-  { name: 'Instagram', icon: 'instagram' },
-  { name: 'Threads', icon: 'threads' },
-  { name: 'Mastodon', icon: 'mastodon' },
+const heroPlatforms = [
+  { icon: 'i-hugeicons-apple', label: 'macOS' },
+  { icon: 'i-hugeicons-smart-phone-01', label: 'iPhone' },
+  { icon: 'i-hugeicons-globe-02', label: 'Web' },
+  { icon: 'i-hugeicons-server-stack-01', label: 'Self-hosted' },
+  { icon: 'i-hugeicons-computer-terminal-01', label: 'CLI & API' },
 ]
 
-const steps = [
-  { n: 1, title: 'Connect your accounts', body: 'Connect Bluesky and Mastodon directly. Channels walks you through developer app setup for LinkedIn, Instagram and Threads. For X, use your own developer app for API access or sign in through Postline on macOS 14 or later. Connect several accounts when you post as yourself and as a company.' },
-  { n: 2, title: 'Write it once', body: 'One draft, counted against every network you picked. Give a network its own wording when it needs different words.' },
-  { n: 3, title: 'Publish, or queue it', body: 'Send it now, schedule it in your own timezone, or lay out a whole launch on a campaign calendar.' },
-]
+const heroAgentEvents = heroScene.agentEvents.map((event, i) => ({
+  kind: event.kind,
+  label: event.label ?? '',
+  detail: event.detail ?? '',
+  promptHtml: event.kind === 'prompt' ? highlightCli(event.text ?? '') : '',
+  diffHtml: event.kind === 'diff' && event.diff ? highlightDiff(event.diff) : '',
+  cueClass: `cue-a${i}`,
+}))
 
-const faqs = [
-  { q: 'Is Postline free?', a: 'Yes. Postline is MIT licensed and free to run yourself, with no limit on accounts or posts. A hosted plan is in development. Leave your address below to hear when it opens.' },
-  { q: 'Which networks does it publish to?', a: 'Bluesky, X, LinkedIn, Instagram, Threads and Mastodon, plus long-form posts to a blog on your own site. You can connect several accounts on the same network.' },
-  { q: 'Where are my access tokens kept?', a: 'In your own database, encrypted with a key your instance generates. Postline has no service in the middle, so there is nobody else who could hold a copy.' },
-  { q: 'Do I need a server?', a: `The current desktop download requires an Apple silicon Mac with ${operatingSystem}. For overnight publishing or access from another device, self-host Postline on an always-on server and use it in your browser. On a Mac, you can switch on temporary image links in Settings so Instagram and Threads can fetch your images.` },
-  { q: 'What does X charge?', a: 'X charges for API calls. Postline adds no fee. The Mac browser session uses your sign-in on X.' },
-]
+const heroDevLines = heroScene.devPane.map((line, i) => ({
+  kind: line.kind,
+  prefix: line.prefix ?? '',
+  text: line.text,
+  html: line.kind === 'cmd' ? highlightCli(line.text) : '',
+  cueClass: `cue-d${i}`,
+}))
 
-// Structured data for the application and the FAQ visible on this page.
+const heroDeployLines = heroScene.deployPane.map((line, i) => ({
+  kind: line.kind,
+  prefix: line.prefix ?? '',
+  text: line.text,
+  html: line.kind === 'cmd' ? highlightCli(line.text) : '',
+  cueClass: `cue-v${i}`,
+}))
+
+const heroPhoneEvents = heroScene.phoneEvents.map((event, i) => ({
+  kind: event.kind,
+  label: event.label ?? '',
+  detail: event.detail,
+  cueClass: `cue-p${i}`,
+}))
+
+const codeTabs = codeExampleTabs.map((tab, i) => ({
+  id: tab.id,
+  label: tab.label,
+  file: tab.file,
+  checked: i === 0 ? 'checked' : '',
+  html: tab.label === 'CLI' ? highlightCli(tab.code) : highlight(tab.code),
+}))
+
+const buildTargets = targetModes.map((target, i) => ({
+  ...target,
+  checked: i === 0 ? 'checked' : '',
+  commandHtml: highlightCli(target.command),
+  buildHtml: highlightCli(target.buildCommand),
+}))
+
+const workflowCards = workflowHighlights.map(card => ({
+  ...card,
+  commandHtml: highlightCli(card.command),
+}))
+
+const dxItems = dxPrimitives.map((item, i) => ({
+  id: item.id,
+  index: i + 1,
+  title: item.title,
+  command: item.command,
+  commandHtml: highlightCli(item.command),
+  paneTitle: item.paneTitle,
+  checked: i === 0 ? 'checked' : '',
+  lines: item.lines.map((line, lineIdx) => ({
+    kind: line.kind,
+    text: line.text,
+    html: line.kind === 'cmd' ? highlightCli(line.text) : '',
+    meta: line.meta ?? '',
+    cueClass: `dx-d${lineIdx}`,
+  })),
+}))
+
+const featureLayout: Record<string, { cols: number, tone?: 'tint' | 'gradient' }> = {
+  'crossposting': { cols: 6, tone: 'tint' },
+  'scheduling': { cols: 6 },
+  'per-network-variants': { cols: 4 },
+  'campaigns': { cols: 4 },
+  'inbox': { cols: 4 },
+  'listening': { cols: 4 },
+  'analytics': { cols: 4 },
+  'cleanup': { cols: 4 },
+  'own-your-keys': { cols: 12, tone: 'gradient' },
+}
+
+const bentoCells = FEATURES.map((feature) => {
+  const layout = featureLayout[feature.slug] ?? { cols: 4 }
+  const toneClass = layout.tone ? ` bento-cell--${layout.tone}` : ''
+  return {
+    title: feature.nav,
+    headline: feature.title,
+    summary: feature.summary,
+    icon: `i-hugeicons-${feature.icon}`,
+    href: `/features/${feature.slug}`,
+    className: `bento-cell bento-col-${layout.cols}${toneClass}`,
+    points: feature.points,
+  }
+})
+
+const useCaseChips = USE_CASES.map(useCase => ({
+  nav: useCase.nav,
+  title: useCase.title,
+  summary: useCase.summary,
+  icon: `i-hugeicons-${useCase.icon}`,
+  href: `/use-cases/${useCase.slug}`,
+}))
+
+const faqItems = homeFaqs.map((faq, i) => ({
+  question: faq.q,
+  answer: faq.a,
+  open: i === 0 ? 'open' : '',
+  linkLabel: faq.linkLabel ?? '',
+  linkUrl: faq.linkUrl ?? '',
+  native: Boolean(faq.native),
+}))
+
 const structuredData = [
   {
     '@type': 'SoftwareApplication',
@@ -51,19 +161,20 @@ const structuredData = [
     'applicationCategory': 'BusinessApplication',
     'operatingSystem': operatingSystem,
     'processorRequirements': 'Apple silicon (ARM64)',
-    'description': 'Write a post once and publish it to Bluesky, X, LinkedIn, Instagram, Threads and Mastodon. Open source, and it runs with your own keys.',
+    'description': 'Write a post once and publish it to Bluesky, X, LinkedIn, Instagram, Threads, Mastodon, Reddit, and The Open Times. Open source, and it runs with your own keys.',
     'url': urlTo(marketingPath),
     'license': 'https://opensource.org/licenses/MIT',
     'offers': { '@type': 'Offer', 'price': '0', 'priceCurrency': 'USD' },
   },
   {
     '@type': 'FAQPage',
-    'mainEntity': faqs.map(faq => ({ '@type': 'Question', 'name': faq.q, 'acceptedAnswer': { '@type': 'Answer', 'text': faq.a } })),
+    'mainEntity': homeFaqs.map(faq => ({ '@type': 'Question', 'name': faq.q, 'acceptedAnswer': { '@type': 'Answer', 'text': faq.a } })),
   },
 ]
 const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': structuredData }).replaceAll('<', '\\u003c')
 useHead({
   ...marketingHead(marketingPath, '/images/og/home.png'),
+  bodyAttrs: { class: 'min-w-0 antialiased', 'data-home-bento': 'true' },
   script: [{ type: 'application/ld+json', content: jsonLd }],
 })
 </script>
@@ -73,262 +184,754 @@ useHead({
 @endsection
 
 @section('content')
-  {{-- Hero --}}
-  <section class="overflow-hidden relative">
-    <div class="absolute inset-0 grid-backdrop pointer-events-none" aria-hidden="true"></div>
+  <div class="home home-bento" data-home-bento="true">
+    {{-- Band 1: Rex-style 3-column full-viewport cinema bento masthead --}}
+    <section class="home-hero" aria-labelledby="hero-heading">
+      <input type="checkbox" id="hero-pause" class="hero-pause-input" aria-label="Pause or resume hero animation">
 
-    <div class="relative mx-auto pb-10 pt-16 px-5 sm:pt-24 sm:px-8 max-w-[1200px] text-center">
-      <a class="inline-flex gap-2 items-center px-3 py-1.5 text-[13px] text-body bg-panel hover:bg-panel-2 border border-line rounded-full transition-colors" href="https://github.com/stacksjs/postline">
-        <span class="h-1.5 w-1.5 bg-brand rounded-full live-dot" aria-hidden="true"></span>
-        Open source and MIT licensed
-        <span class="h-3.5 w-3.5 text-muted i-hugeicons-arrow-right-01" aria-hidden="true"></span>
-      </a>
+      <div class="bento-pane hero-pitch">
+        <div class="hero-pitch-top">
+          <a class="hero-announcement" href="https://github.com/stacksjs/postline">
+            <span class="hero-announcement-dot live-dot" aria-hidden="true"></span>
+            <span>Open source</span>
+            <span class="hero-announcement-sep" aria-hidden="true">/</span>
+            <span>MIT licensed</span>
+            <i class="i-hugeicons-arrow-right-01" aria-hidden="true"></i>
+          </a>
+        </div>
 
-      <h1 class="m-0 mt-7 mx-auto max-w-[16ch] font-semibold leading-[1.02] text-[2.75rem] text-ink sm:text-6xl lg:text-7xl">
-        Write it once. Publish it <span class="text-brand">everywhere</span>.
-      </h1>
+        <div class="hero-pitch-main">
+          <img class="hero-mark" src="/favicon.svg" alt="Postline mark" width="64" height="64" decoding="async">
+          <h1 id="hero-heading" class="hero-title">
+            Meet Postline.
+            <span>Write it once.</span>
+            <span>Publish everywhere.</span>
+          </h1>
 
-      <p class="m-0 mt-6 mx-auto max-w-[56ch] leading-relaxed text-[17px] text-body sm:text-lg">
-        Postline sends one draft to Bluesky, X, LinkedIn, Instagram, Threads and Mastodon, then keeps the queue, the replies and the numbers in one place. Open source, and it runs with your keys.
-      </p>
+          <div class="hero-ctas">
+            <MarketingLink class="rex-pill rex-pill--primary" href="/download">
+              <span class="rex-pill-disc" aria-hidden="true"><i class="i-hugeicons-download-04"></i></span>
+              <span>Download for Mac</span>
+            </MarketingLink>
+            <a class="rex-pill rex-pill--secondary" href="/docs/" data-no-router>Docs</a>
+          </div>
 
-      <div class="flex flex-wrap gap-3 items-center justify-center mt-9">
-        <MarketingLink class="inline-flex gap-2 items-center px-6 h-12 font-medium text-[15px] text-on-accent bg-accent rounded-xl hover:opacity-90 transition-opacity" href="/download">
-          <span class="h-4 w-4 i-hugeicons-download-04" aria-hidden="true"></span>
-          Download for Mac
-        </MarketingLink>
-        <a class="inline-flex gap-2 items-center px-6 h-12 font-medium text-[15px] text-ink bg-panel hover:bg-panel-2 border border-line rounded-xl transition-colors" href="https://github.com/stacksjs/postline">
-          <span class="h-4 w-4 i-simple-icons-github" aria-hidden="true"></span>
-          Get the source
-        </a>
+          <button type="button" class="copy-trigger hero-install" data-copy="./bootstrap && ./buddy dev" aria-label="Copy setup command: ./bootstrap && ./buddy dev">
+            <span class="home-prompt" aria-hidden="true">$</span>
+            <code>./bootstrap &amp;&amp; ./buddy dev</code>
+            <span class="copy-state" aria-hidden="true">
+              <i class="copy-icon i-hugeicons-copy-01"></i>
+              <i class="copied-icon i-hugeicons-checkmark-circle-02"></i>
+            </span>
+          </button>
+
+          <ul class="hero-platforms" aria-label="Supported platforms">
+            @foreach (heroPlatforms as platform)
+              <li title="{{ platform.label }}">
+                <i class="{{ platform.icon }}" aria-hidden="true"></i>
+                <span class="sr-only">{{ platform.label }}</span>
+              </li>
+            @endforeach
+          </ul>
+        </div>
       </div>
-      <p class="m-0 mt-4 text-[13px] text-muted">The current download requires Apple silicon and {{ operatingSystem }}. You can also self-host and use Postline in a browser.</p>
-    </div>
 
-    <div class="relative mx-auto pb-20 px-5 sm:px-8 max-w-[1040px]">
-      <ProductScreenshot
-        shot="composer"
-        lightSrc="{{ composerScreenshot.light }}"
-        darkSrc="{{ composerScreenshot.dark }}"
-        sizes="{{ composerScreenshot.sizes }}"
-        width="1280"
-        height="685"
-        alt="Postline Composer showing one draft and live previews for Bluesky and LinkedIn"
-      />
-    </div>
-  </section>
+      <div class="bento-pane hero-backdrop hero-desktop-card" aria-label="Live Postline workspace showing crosspost publish, scheduler, and encrypted SQLite vault">
+        <div class="hero-window">
+          <div class="hero-window-bar">
+            <span class="hero-window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="hero-window-project">
+              <i class="i-hugeicons-folder-01" aria-hidden="true"></i>
+              <strong>{{ heroScene.workspace }}</strong>
+              <span>{{ heroScene.branch }}</span>
+            </span>
+            <div class="hero-window-tabs" aria-hidden="true">
+              @foreach (heroScene.tabs as tab)
+                <span class="hero-window-tab {{ tab.active ? 'hero-window-tab--active' : '' }}">
+                  <i class="{{ tab.icon }}"></i>
+                  {{ tab.label }}
+                </span>
+              @endforeach
+            </div>
+          </div>
 
-  {{-- Networks --}}
-  <section class="relative py-8 border-line border-y marquee" aria-label="Supported networks" data-network-marquee>
-    {{-- The list works statically. Desktop animation adds an optional pause control. --}}
-    <label class="absolute right-3 top-1/2 z-10 items-center justify-center h-8 w-8 text-muted hover:text-ink bg-panel border border-line rounded-full cursor-pointer -translate-y-1/2 marquee-toggle">
-      <input class="sr-only" type="checkbox">
-      {{-- The swap is on plain wrappers: an icon class sets its own display,
-          which would win over a layered rule. --}}
-      <span class="marquee-when-playing" aria-hidden="true"><span class="block h-4 w-4 i-hugeicons-pause"></span></span>
-      <span class="marquee-when-paused" aria-hidden="true"><span class="block h-4 w-4 i-hugeicons-play"></span></span>
-      <span class="sr-only">Pause the list of networks</span>
-    </label>
-    <div class="overflow-hidden marquee-mask">
-      <ul class="flex items-center m-0 list-none marquee-track">
-        @foreach (networks as network)
-          <li class="gap-2.5 items-center text-body"><span class="h-5 w-5 i-simple-icons-{{ network.icon }}" aria-hidden="true"></span><span class="font-medium text-[15px]">{{ network.name }}</span></li>
+          <div class="hero-window-grid">
+            <div class="hero-pane hero-pane--agent">
+              <div class="hero-pane-head">
+                <span><i class="i-hugeicons-share-08" aria-hidden="true"></i>Crosspost ~/{{ heroScene.workspace }}</span>
+                <span class="hero-pane-meta">8 channels</span>
+              </div>
+
+              <div class="hero-pane-body">
+                @foreach (heroAgentEvents as event)
+                  @if (event.kind === 'prompt')
+                    <div class="term-row term-row--prompt term-anim term-line {{ event.cueClass }}">
+                      <span class="term-caret-prefix" aria-hidden="true">&gt;</span>
+                      <span class="term-anim term-type term-type--hero {{ event.cueClass }}">{!! event.promptHtml !!}</span>
+                    </div>
+                  @endif
+                  @if (event.kind === 'tool')
+                    <div class="term-row term-row--tool term-anim term-line {{ event.cueClass }}">
+                      <span class="term-bullet" aria-hidden="true"></span>
+                      <span class="term-call"><strong>{{ event.label }}</strong><span class="term-dim">(</span><span class="term-path">{{ event.detail }}</span><span class="term-dim">)</span></span>
+                    </div>
+                  @endif
+                  @if (event.kind === 'result')
+                    <div class="term-row term-row--sub term-anim term-line {{ event.cueClass }}">
+                      <span class="term-tree" aria-hidden="true">└</span>
+                      <span>{{ event.detail }}</span>
+                    </div>
+                  @endif
+                  @if (event.kind === 'diff')
+                    <div class="term-diff term-anim term-line {{ event.cueClass }}">{!! event.diffHtml !!}</div>
+                  @endif
+                  @if (event.kind === 'pass')
+                    <div class="term-row term-row--pass term-anim term-line {{ event.cueClass }}">
+                      <span class="term-tree" aria-hidden="true">└</span>
+                      <i class="i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
+                      <span>{{ event.detail }}</span>
+                    </div>
+                  @endif
+                  @if (event.kind === 'note')
+                    <div class="term-row term-row--note term-anim term-line {{ event.cueClass }}">
+                      <span class="term-bullet term-bullet--soft" aria-hidden="true"></span>
+                      <span>{{ event.detail }}</span>
+                    </div>
+                  @endif
+                @endforeach
+              </div>
+
+              <div class="hero-pane-input" aria-hidden="true">
+                <span class="term-status">
+                  <span class="term-pulse term-anim"></span>
+                  <span>Ready for next draft</span>
+                </span>
+                <div class="hero-input-box">
+                  <span>&gt;</span>
+                  <span class="term-caret term-anim"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="hero-pane-stack">
+              <div class="hero-pane hero-pane--dev">
+                <div class="hero-pane-head">
+                  <span><i class="i-hugeicons-flash" aria-hidden="true"></i>Scheduler</span>
+                  <span class="hero-pane-meta">queue</span>
+                </div>
+                <div class="hero-pane-body">
+                  @foreach (heroDevLines as line)
+                    <div class="term-row term-row--{{ line.kind }} term-anim term-line {{ line.cueClass }}">
+                      @if (line.prefix)
+                        <span class="term-prefix">{{ line.prefix }}</span>
+                      @endif
+                      @if (line.kind === 'cmd')
+                        <span>{!! line.html !!}</span>
+                      @else
+                        <span>{{ line.text }}</span>
+                      @endif
+                    </div>
+                  @endforeach
+                </div>
+              </div>
+
+              <div class="hero-pane hero-pane--deploy">
+                <div class="hero-pane-head">
+                  <span><i class="i-hugeicons-key-01" aria-hidden="true"></i>Local vault</span>
+                  <span class="hero-pane-meta">SQLite</span>
+                </div>
+                <div class="hero-pane-body">
+                  @foreach (heroDeployLines as line)
+                    <div class="term-row term-row--{{ line.kind }} term-anim term-line {{ line.cueClass }}">
+                      @if (line.prefix)
+                        <span class="term-prefix">{{ line.prefix }}</span>
+                      @endif
+                      @if (line.kind === 'ok')
+                        <i class="i-hugeicons-tick-02" aria-hidden="true"></i>
+                      @endif
+                      @if (line.kind === 'cmd')
+                        <span>{!! line.html !!}</span>
+                      @else
+                        <span>{{ line.text }}</span>
+                      @endif
+                    </div>
+                  @endforeach
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-dock" aria-hidden="true">
+          <span class="hero-dock-item"><i class="i-hugeicons-edit-02"></i></span>
+          <span class="hero-dock-item"><i class="i-hugeicons-calendar-03"></i></span>
+          <span class="hero-dock-item hero-dock-item--active">
+            <img src="/favicon.svg" alt="" width="24" height="24">
+          </span>
+          <span class="hero-dock-item"><i class="i-hugeicons-message-01"></i></span>
+          <span class="hero-dock-item"><i class="i-hugeicons-settings-01"></i></span>
+        </div>
+
+        <label for="hero-pause" class="hero-pause-btn" title="Pause or resume hero animation">
+          <i class="hero-pause-icon i-hugeicons-pause" aria-hidden="true"></i>
+          <i class="hero-play-icon i-hugeicons-play" aria-hidden="true"></i>
+          <span class="sr-only">Pause or resume hero animation</span>
+        </label>
+      </div>
+
+      <div class="bento-pane hero-backdrop hero-phone-card" aria-label="Synchronized Postline iPhone companion preview">
+        <div class="hero-phone">
+          <div class="hero-phone-status" aria-hidden="true">
+            <span>9:41</span>
+            <span class="hero-phone-island"></span>
+            <span class="hero-phone-signals"><i class="i-hugeicons-wifi-01"></i><i class="i-hugeicons-battery-full"></i></span>
+          </div>
+
+          <div class="hero-phone-header">
+            <img src="/favicon.svg" alt="" width="22" height="22">
+            <div>
+              <strong>Postline</strong>
+              <span>Craft iOS · {{ heroScene.branch }}</span>
+            </div>
+          </div>
+
+          <div class="hero-phone-stream">
+            @foreach (heroPhoneEvents as event)
+              <div class="phone-event phone-event--{{ event.kind }} term-anim term-line {{ event.cueClass }}">
+                @if (event.label)
+                  <strong>{{ event.label }}</strong>
+                @endif
+                <span>{{ event.detail }}</span>
+              </div>
+            @endforeach
+          </div>
+
+          <div class="hero-phone-bar" aria-hidden="true">
+            <span>&gt; postline status</span>
+            <span class="term-caret term-anim"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {{-- Band 2: Full-bleed Intro, Supported Channels Strip, Live Composer Shot & Code Explorer --}}
+    <section class="bento-pane intro-card" aria-labelledby="intro-heading">
+      <div class="intro-copy">
+        <div class="inline-lead-group">
+          <h2 id="intro-heading" class="inline-lead">One draft, counted against every channel you use, running with your own keys.</h2>
+          <p class="inline-lead-muted">Publish simultaneously to Bluesky, X, LinkedIn, Instagram, Threads, Mastodon, Reddit, and The Open Times, then keep the queue, inbox, keyword radar, and analytics in your own SQLite workspace.</p>
+        </div>
+        <p class="intro-coda">Free and MIT licensed on your Mac or your own server.</p>
+      </div>
+
+      <div class="intro-marquee marquee" aria-label="Supported networks" data-network-marquee>
+        <label class="absolute right-2 top-1/2 z-10 items-center justify-center h-8 w-8 text-muted hover:text-ink bg-panel border border-line rounded-full cursor-pointer -translate-y-1/2 marquee-toggle">
+          <input class="sr-only" type="checkbox">
+          <span class="marquee-when-playing" aria-hidden="true"><span class="block h-4 w-4 i-hugeicons-pause"></span></span>
+          <span class="marquee-when-paused" aria-hidden="true"><span class="block h-4 w-4 i-hugeicons-play"></span></span>
+          <span class="sr-only">Pause the list of networks</span>
+        </label>
+        <div class="overflow-hidden marquee-mask">
+          <ul class="flex items-center m-0 list-none marquee-track">
+            @foreach (networks as network)
+              <li class="gap-2.5 items-center text-body"><span class="h-5 w-5 {{ network.icon }}" aria-hidden="true"></span><span class="font-medium text-[15px]">{{ network.name }}</span></li>
+            @endforeach
+          </ul>
+        </div>
+      </div>
+
+      <div class="intro-showcase-grid">
+        <div class="intro-shot-wrap">
+          <ProductScreenshot
+            shot="composer"
+            lightSrc="{{ composerScreenshot.light }}"
+            darkSrc="{{ composerScreenshot.dark }}"
+            sizes="{{ composerScreenshot.sizes }}"
+            width="1280"
+            height="685"
+            alt="Postline Composer showing one draft and live previews for Bluesky and LinkedIn"
+          />
+        </div>
+
+        <div class="home-code" role="group" aria-label="Real Postline code across five layers">
+          @foreach (codeTabs as tab)
+            <input class="home-tab-input" type="radio" name="code-tab" id="{{ tab.id }}" {{ tab.checked }}>
+          @endforeach
+
+          <div class="home-code-bar">
+            <span class="home-code-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <div class="home-tabs">
+              @foreach (codeTabs as tab)
+                <label class="home-tab" for="{{ tab.id }}">{{ tab.label }}</label>
+              @endforeach
+            </div>
+          </div>
+
+          <div class="home-code-panes">
+            @foreach (codeTabs as tab)
+              <div class="home-code-pane">
+                <span class="home-code-file"><i class="i-hugeicons-source-code-square" aria-hidden="true"></i>{{ tab.file }}</span>
+                <pre><code>{!! tab.html !!}</code></pre>
+              </div>
+            @endforeach
+          </div>
+
+          <div class="home-code-foot">
+            <span class="home-prompt">$</span>
+            <span>./buddy dev</span>
+            <span class="home-ok">ready</span>
+            <span class="home-dim">composer, queue, api, scheduler on localhost</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="intro-stats" aria-label="What ships in Postline">
+        @foreach (homeStats as stat)
+          <div class="intro-stat">
+            <strong>{{ stat.value }}</strong>
+            <span>{{ stat.label }}</span>
+          </div>
         @endforeach
-      </ul>
-    </div>
-  </section>
+      </div>
+    </section>
 
-  {{-- Features --}}
-  <section class="mx-auto px-5 py-20 sm:px-8 sm:py-28 max-w-[1200px]" aria-labelledby="features-heading" data-home-section="features">
-    <div class="max-w-[44rem] reveal">
-      <p class="m-0 eyebrow">Features</p>
-      <h2 id="features-heading" class="m-0 mt-4 leading-[1.08] text-3xl text-ink sm:text-5xl">Everything that happens after the draft.</h2>
-      <p class="m-0 mt-5 leading-relaxed text-[17px] text-body">Postline keeps the publishing schedule, launch plan, replies, and results in one workspace.</p>
+    {{-- Band 3: 2-Column Split: Real Queue Proof + 5-Mode Run & Publish Switcher --}}
+    <div class="bento-pair" data-home-section="story">
+      <section class="bento-pane story-card" aria-labelledby="how-heading">
+        <div class="inline-lead-group">
+          <h2 id="how-heading" class="inline-lead">Three steps, then the queue runs itself.</h2>
+          <p class="inline-lead-muted">Connect accounts directly or with your own developer app, write once with per-network variants, and publish now or schedule across your calendar in your own time zone.</p>
+        </div>
+
+        <ProductScreenshot
+          shot="queue"
+          lightSrc="/images/product/queue-light.webp"
+          darkSrc="/images/product/queue-dark.webp"
+          sizes="(min-width: 1200px) 536px, (min-width: 1024px) calc(50vw - 64px), (min-width: 640px) calc(100vw - 64px), calc(100vw - 40px)"
+          width="985"
+          height="680"
+          alt="Postline Queue showing three scheduled posts, their dates, and their publishing channels"
+          lazy
+        />
+
+        <div class="builds-foot">
+          <div class="builds-files" aria-hidden="true">
+            <span><i class="i-hugeicons-clock-01"></i>Posting slots</span>
+            <span><i class="i-hugeicons-repeat"></i>Recurring threads</span>
+          </div>
+          <MarketingLink class="rex-link" href="/features/scheduling">Explore scheduling<i class="i-hugeicons-arrow-right-01" aria-hidden="true"></i></MarketingLink>
+        </div>
+      </section>
+
+      <section id="modes" class="bento-pane builds-card" aria-labelledby="modes-heading">
+        @foreach (buildTargets as target)
+          <input type="radio" name="target-tab" id="{{ target.id }}" class="target-radio" {{ target.checked }}>
+        @endforeach
+
+        <div class="inline-lead-group">
+          <h2 id="modes-heading" class="inline-lead">One workspace. Five ways to run and publish.</h2>
+          <p class="inline-lead-muted">Use the native Mac app on Apple silicon, self-host with Docker for overnight queues, build the iPhone companion, automate via CLI, or syndicate straight to The Open Times.</p>
+        </div>
+
+        <div class="target-pills" role="group" aria-label="Deployment and publishing modes">
+          @foreach (buildTargets as target)
+            <label class="target-pill" for="{{ target.id }}">
+              <i class="{{ target.icon }}" aria-hidden="true"></i>
+              <span>{{ target.name }}</span>
+            </label>
+          @endforeach
+        </div>
+
+        <div class="target-panels">
+          @foreach (buildTargets as target)
+            <div class="target-panel">
+              <div class="target-stage">
+                <div class="target-stage-head">
+                  <span class="target-stage-title"><i class="{{ target.icon }}" aria-hidden="true"></i>{{ target.surfaceTitle }}</span>
+                  <span class="target-stage-badge">{{ target.surfaceBadge }}</span>
+                </div>
+                <p class="target-stage-note">{{ target.note }}</p>
+                <div class="target-stage-foot">
+                  <i class="i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
+                  <span>{{ target.surfaceOutput }}</span>
+                </div>
+              </div>
+
+              <div class="target-commands">
+                <button type="button" class="copy-trigger target-cmd" data-copy="{{ target.command }}" aria-label="Copy command: {{ target.command }}">
+                  <span class="home-prompt" aria-hidden="true">$</span>
+                  <code>{!! target.commandHtml !!}</code>
+                  <span class="copy-state" aria-hidden="true">
+                    <i class="copy-icon i-hugeicons-copy-01"></i>
+                    <i class="copied-icon i-hugeicons-checkmark-circle-02"></i>
+                  </span>
+                </button>
+                <button type="button" class="copy-trigger target-cmd" data-copy="{{ target.buildCommand }}" aria-label="Copy command: {{ target.buildCommand }}">
+                  <span class="home-prompt" aria-hidden="true">$</span>
+                  <code>{!! target.buildHtml !!}</code>
+                  <span class="copy-state" aria-hidden="true">
+                    <i class="copy-icon i-hugeicons-copy-01"></i>
+                    <i class="copied-icon i-hugeicons-checkmark-circle-02"></i>
+                  </span>
+                </button>
+              </div>
+            </div>
+          @endforeach
+        </div>
+
+        <div class="builds-foot">
+          <div class="builds-files" aria-hidden="true">
+            <span><i class="i-hugeicons-database-02"></i>postline.sqlite</span>
+            <span><i class="i-hugeicons-file-01"></i>cloud/compose.yml</span>
+          </div>
+          <MarketingLink class="rex-link" href="/download">Mac download &amp; Docker setup<i class="i-hugeicons-arrow-right-01" aria-hidden="true"></i></MarketingLink>
+        </div>
+      </section>
     </div>
 
-    <ul class="grid gap-4 md:grid-cols-2 lg:grid-cols-3 m-0 mt-12 p-0 list-none">
-      @foreach (features as feature)
-        <li class="reveal">
-          <MarketingLink class="grid content-start gap-4 p-6 h-full bg-panel hover:bg-panel-2 border border-line rounded-2xl transition-colors group" href="/features/{{ feature.slug }}">
-            <span class="grid place-items-center h-10 w-10 text-ink text-lg bg-panel-2 group-hover:bg-panel border border-line rounded-xl" aria-hidden="true"><span class="i-hugeicons-{{ feature.icon }}"></span></span>
-            <span class="grid gap-2">
-              <span class="flex gap-2 items-center font-semibold text-[17px] text-ink tracking-tight">
-                {{ feature.nav }}
-                <span class="h-4 w-4 text-muted opacity-0 group-hover:opacity-100 transition-opacity i-hugeicons-arrow-right-01" aria-hidden="true"></span>
-              </span>
-              <span class="leading-relaxed text-[14.5px] text-body">{{ feature.summary }}</span>
+    {{-- Band 4: 3-Up Workflow Highlights Row (#start) --}}
+    <section id="start" class="bento-triple" aria-label="Ways to start with Postline" data-home-section="start">
+      @foreach (workflowCards as card)
+        <article class="bento-pane transfer-card">
+          <div class="transfer-scene" aria-hidden="true">
+            @if (card.visual === 'local')
+              <div class="mini-term">
+                <div class="mini-term-row"><span class="home-prompt">$</span> ./bootstrap</div>
+                <div class="mini-term-row mini-term-ok"><i class="i-hugeicons-tick-02"></i>Bun 1.3+ · SQLite 3.47+ · migrations applied</div>
+                <div class="mini-term-row mini-term-dim">localhost:3000/composer ready</div>
+              </div>
+            @endif
+            @if (card.visual === 'cli')
+              <div class="mini-term">
+                <div class="mini-term-row mini-term-add">+ scheduled 4 channels for 09:00 UTC</div>
+                <div class="mini-term-row mini-term-ok"><i class="i-hugeicons-tick-02"></i>Bluesky · Mastodon · LinkedIn · Reddit</div>
+                <div class="mini-term-row mini-term-dim">scoped token · zero UI clicks</div>
+              </div>
+            @endif
+            @if (card.visual === 'docker')
+              <div class="mini-term">
+                <div class="mini-term-row mini-term-ok"><i class="i-hugeicons-tick-02"></i>web + api + scheduler running</div>
+                <div class="mini-term-row mini-term-ok"><i class="i-hugeicons-tick-02"></i>auto-retries &amp; daily retention live</div>
+                <div class="mini-term-row mini-term-dim">your domain · your SQLite volume</div>
+              </div>
+            @endif
+          </div>
+
+          <div class="inline-lead-group">
+            <h2 class="inline-lead inline-lead--sm">{{ card.title }}</h2>
+            <p class="inline-lead-muted inline-lead--sm">{{ card.body }}</p>
+          </div>
+
+          <button type="button" class="copy-trigger transfer-cmd" data-copy="{{ card.command }}" aria-label="Copy command: {{ card.command }}">
+            <span class="home-prompt" aria-hidden="true">$</span>
+            <code>{!! card.commandHtml !!}</code>
+            <span class="copy-state" aria-hidden="true">
+              <i class="copy-icon i-hugeicons-copy-01"></i>
+              <i class="copied-icon i-hugeicons-checkmark-circle-02"></i>
+            </span>
+          </button>
+        </article>
+      @endforeach
+    </section>
+
+    {{-- Band 5: Full-Bleed Dark Interactive 6-Step Workflow Accordion (#dx) --}}
+    <section id="dx" class="bento-pane dx-card" aria-labelledby="dx-heading" data-home-section="dx">
+      @foreach (dxItems as item)
+        <input type="radio" name="dx-step" id="{{ item.id }}" class="dx-radio" {{ item.checked }}>
+      @endforeach
+
+      <div class="dx-layout">
+        <div class="dx-left">
+          <h2 id="dx-heading" class="dx-title">From first clone to automated publishing in six steps.</h2>
+
+          <div class="dx-accordion" role="group" aria-label="Postline setup and publishing workflow steps">
+            @foreach (dxItems as item)
+              <div class="dx-step">
+                <label class="dx-step-trigger" for="{{ item.id }}">
+                  <span class="dx-step-num">{{ item.index }}</span>
+                  <span class="dx-step-label">{{ item.title }}</span>
+                </label>
+                <div class="dx-step-code">
+                  <button type="button" class="copy-trigger dx-code-btn" data-copy="{{ item.command }}" aria-label="Copy command: {{ item.command }}">
+                    <span class="home-prompt" aria-hidden="true">$</span>
+                    <code>{!! item.commandHtml !!}</code>
+                    <span class="copy-state" aria-hidden="true">
+                      <i class="copy-icon i-hugeicons-copy-01"></i>
+                      <i class="copied-icon i-hugeicons-checkmark-circle-02"></i>
+                    </span>
+                  </button>
+                </div>
+              </div>
+            @endforeach
+          </div>
+
+          <div class="dx-footer">
+            <p>Every workflow works identically from the desktop app, the browser workspace, or your own automation scripts.</p>
+            <div class="dx-links">
+              <a class="rex-pill rex-pill--subtle" href="/docs/automation" data-no-router>CLI &amp; API guide<i class="i-hugeicons-arrow-right-01" aria-hidden="true"></i></a>
+              <a class="rex-pill rex-pill--subtle" href="/docs/networks/" data-no-router>Network setup guides<i class="i-hugeicons-arrow-right-01" aria-hidden="true"></i></a>
+            </div>
+          </div>
+        </div>
+
+        <div class="dx-right">
+          <div class="dx-stage-grid">
+            @foreach (dxItems as item)
+              <div class="dx-pane">
+                <div class="dx-pane-bar">
+                  <span class="hero-window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="dx-pane-title">{{ item.paneTitle }}</span>
+                  <span class="dx-pane-badge">step {{ item.index }} / 6</span>
+                </div>
+                <div class="dx-pane-body">
+                  @foreach (item.lines as line)
+                    <div class="dx-line dx-line--{{ line.kind }} {{ line.cueClass }}">
+                      @if (line.kind === 'cmd')
+                        <span class="home-prompt" aria-hidden="true">$</span>
+                        <span>{!! line.html !!}</span>
+                      @endif
+                      @if (line.kind === 'ok')
+                        <i class="i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
+                        <span>{{ line.text }}</span>
+                      @endif
+                      @if (line.kind === 'tree')
+                        <i class="i-hugeicons-file-02" aria-hidden="true"></i>
+                        <span class="dx-tree-name">{{ line.text }}</span>
+                        @if (line.meta)
+                          <em class="dx-tree-meta">{{ line.meta }}</em>
+                        @endif
+                      @endif
+                      @if (line.kind === 'diff-add')
+                        <span>{{ line.text }}</span>
+                      @endif
+                      @if (line.kind === 'info' || line.kind === 'dim')
+                        <span>{{ line.text }}</span>
+                      @endif
+                    </div>
+                  @endforeach
+                </div>
+              </div>
+            @endforeach
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {{-- Band 6: 12-Column Feature Bento Grid --}}
+    <section id="features" class="bento-pane platform-card" aria-labelledby="features-heading" data-home-section="features">
+      <div class="platform-head inline-lead-group">
+        <h2 id="features-heading" class="inline-lead">Everything that happens after the draft.</h2>
+        <p class="inline-lead-muted">Postline keeps crossposting, scheduling, per-network variants, launch campaigns, direct messages, listening, analytics, and cleanup in one workspace.</p>
+      </div>
+
+      <div class="bento">
+        @foreach (bentoCells as cell)
+          <MarketingLink class="{{ cell.className }}" href="{{ cell.href }}">
+            <span class="bento-icon" aria-hidden="true"><i class="{{ cell.icon }}"></i></span>
+            <h3>{{ cell.title }}</h3>
+            <p>{{ cell.summary }}</p>
+            <span class="bento-caps" aria-hidden="true">
+              @foreach (cell.points as point)
+                <span><i class="i-hugeicons-tick-02"></i>{{ point }}</span>
+              @endforeach
+            </span>
+            <span class="bento-foot">
+              <span>{{ cell.headline }}</span>
+              <i class="i-hugeicons-arrow-up-right-01" aria-hidden="true"></i>
             </span>
           </MarketingLink>
-        </li>
-      @endforeach
-    </ul>
-  </section>
+        @endforeach
+      </div>
+    </section>
 
-  {{-- How it works, beside the queue it produces --}}
-  <section class="bg-panel border-line border-y" aria-labelledby="how-heading" data-home-section="how">
-    <div class="grid gap-12 items-center lg:gap-16 lg:grid-cols-2 mx-auto px-5 py-20 sm:px-8 sm:py-28 max-w-[1200px]">
-      <div class="reveal">
-        <p class="m-0 eyebrow">How it works</p>
-        <h2 id="how-heading" class="m-0 mt-4 leading-[1.08] text-3xl text-ink sm:text-5xl">Three steps, then it runs itself.</h2>
-        <ol class="grid gap-7 m-0 mt-10 p-0 list-none">
-          @foreach (steps as step)
-            <li class="flex gap-5">
-              <span class="grid place-items-center shrink-0 h-8 w-8 font-mono text-[13px] text-ink bg-panel-2 border border-line rounded-full" aria-hidden="true">{{ step.n }}</span>
-              <span class="grid gap-1.5">
-                <span class="font-semibold text-[17px] text-ink tracking-tight">{{ step.title }}</span>
-                <span class="max-w-[46ch] leading-relaxed text-[15px] text-body">{{ step.body }}</span>
-              </span>
+    {{-- Band 7: Own Your Keys Gradient Card + Modular Long Tail Split Row --}}
+    <div class="bento-pair" data-home-section="ownership">
+      <section class="bento-pane ship-card" aria-labelledby="own-heading">
+        <div class="ship-copy">
+          <div class="inline-lead-group inline-lead--invert">
+            <h2 id="own-heading" class="inline-lead inline-lead--invert">Nobody else can post as you.</h2>
+            <p class="inline-lead-muted">A hosted scheduler holds permission to post as you on every account you connect. Postline keeps that permission in your own encrypted SQLite database.</p>
+          </div>
+
+          <button type="button" class="copy-trigger ship-command" data-copy="./bootstrap && ./buddy dev" aria-label="Copy command: ./bootstrap && ./buddy dev">
+            <span class="home-prompt" aria-hidden="true">$</span>
+            <span>./bootstrap &amp;&amp; ./buddy dev</span>
+            <span class="copy-state" aria-hidden="true">
+              <i class="copy-icon i-hugeicons-copy-01"></i>
+              <i class="copied-icon i-hugeicons-checkmark-circle-02"></i>
+            </span>
+          </button>
+
+          <ul class="ship-targets" aria-label="Where Postline runs">
+            @foreach (ownershipTargets as target)
+              <li><i class="{{ target.icon }}" aria-hidden="true"></i>{{ target.label }}</li>
+            @endforeach
+          </ul>
+        </div>
+
+        <ol class="ship-steps">
+          @foreach (ownershipGuarantees as item)
+            <li>
+              <i class="i-hugeicons-checkmark-circle-02" aria-hidden="true"></i>
+              <strong>{{ item.name }}</strong>
+              <span>{{ item.detail }}</span>
             </li>
           @endforeach
         </ol>
-      </div>
+      </section>
 
-      <ProductScreenshot
-        shot="queue"
-        class="reveal"
-        lightSrc="/images/product/queue-light.webp"
-        darkSrc="/images/product/queue-dark.webp"
-        sizes="(min-width: 1200px) 536px, (min-width: 1024px) calc(50vw - 64px), (min-width: 640px) calc(100vw - 64px), calc(100vw - 40px)"
-        width="985"
-        height="680"
-        alt="Postline Queue showing three scheduled posts, their dates, and their publishing channels"
-        lazy
-      />
-    </div>
-  </section>
+      <section class="bento-pane tail-card" aria-labelledby="tail-heading">
+        <div class="tail-copy">
+          <div class="inline-lead-group">
+            <h2 id="tail-heading" class="inline-lead">All the publishing details, already built in.</h2>
+            <p class="inline-lead-muted">Start with one connected channel and grow into threads, long-form articles, RSS draft feeds, and scheduled cleanup without bolt-on services.</p>
+          </div>
 
-  {{-- Self-hosting. The one dark band on the page. --}}
-  <section class="mx-auto px-5 py-20 sm:px-8 sm:py-28 max-w-[1200px]" aria-labelledby="own-heading" data-home-section="ownership">
-    <div class="grid overflow-hidden gap-10 items-center lg:gap-14 lg:grid-cols-2 p-8 sm:p-12 bg-ink rounded-3xl reveal">
-      <div>
-        <p class="m-0 font-mono text-[12px] text-white/50">Own your keys</p>
-        <h2 id="own-heading" class="m-0 mt-4 leading-[1.08] text-3xl text-white sm:text-4xl">Nobody else can post as you.</h2>
-        <p class="m-0 mt-5 max-w-[48ch] leading-relaxed text-[16px] text-white/70">
-          A hosted scheduler holds permission to post as you on every account you connect. Postline keeps that permission in your own database, encrypted with a key your instance generates.
-        </p>
-        <ul class="grid gap-3 m-0 mt-8 p-0 list-none">
-          <li class="flex gap-3 items-start text-[15px] text-white/85"><span class="shrink-0 mt-0.5 h-5 w-5 text-brand i-hugeicons-checkmark-circle-02" aria-hidden="true"></span>Bun and a SQLite file, nothing else to run</li>
-          <li class="flex gap-3 items-start text-[15px] text-white/85"><span class="shrink-0 mt-0.5 h-5 w-5 text-brand i-hugeicons-checkmark-circle-02" aria-hidden="true"></span>MIT licensed, readable end to end</li>
-          <li class="flex gap-3 items-start text-[15px] text-white/85"><span class="shrink-0 mt-0.5 h-5 w-5 text-brand i-hugeicons-checkmark-circle-02" aria-hidden="true"></span>Import and export your workspace, including its posting history</li>
-        </ul>
-        <MarketingLink class="inline-flex gap-2 items-center mt-9 font-medium text-[15px] text-white hover:text-white/80 transition-colors" href="/features/own-your-keys">
-          How your keys are kept
-          <span class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></span>
-        </MarketingLink>
-      </div>
-
-      <div class="overflow-hidden bg-white/5 border border-white/10 rounded-2xl">
-        <div class="flex gap-2 items-center px-4 h-10 border-b border-white/10">
-          <span class="h-2.5 w-2.5 bg-white/15 rounded-full" aria-hidden="true"></span>
-          <span class="h-2.5 w-2.5 bg-white/15 rounded-full" aria-hidden="true"></span>
-          <span class="h-2.5 w-2.5 bg-white/15 rounded-full" aria-hidden="true"></span>
-          <span class="ml-2 font-mono text-[12px] text-white/55">Terminal</span>
+          <button type="button" class="copy-trigger tail-command" data-copy='./buddy postline:token:create "Release scripts" --days 30' aria-label='Copy command: ./buddy postline:token:create "Release scripts" --days 30'>
+            <span class="home-prompt" aria-hidden="true">$</span>
+            <span>./buddy postline:token:create "Release scripts" --days 30</span>
+            <span class="copy-state" aria-hidden="true">
+              <i class="copy-icon i-hugeicons-copy-01"></i>
+              <i class="copied-icon i-hugeicons-checkmark-circle-02"></i>
+            </span>
+          </button>
         </div>
-        <pre class="overflow-x-auto m-0 p-5 font-mono leading-7 text-[13px] text-white/85"><code><span class="text-white/55">$</span> git clone https://github.com/stacksjs/postline
-<span class="text-white/55">$</span> cd postline
-<span class="text-white/55">$</span> ./bootstrap
-<span class="text-white/55">$</span> ./buddy dev
-<span class="text-white/55">  ➜</span> <span class="text-brand">App</span>   http://localhost:3000/composer</code></pre>
-      </div>
-    </div>
-  </section>
 
-  {{-- Use cases --}}
-  <section class="bg-panel border-line border-y" aria-labelledby="who-heading" data-home-section="use-cases">
-    <div class="mx-auto px-5 py-20 sm:px-8 sm:py-28 max-w-[1200px]">
-      <div class="max-w-[44rem] reveal">
-        <p class="m-0 eyebrow">Use cases</p>
-        <h2 id="who-heading" class="m-0 mt-4 leading-[1.08] text-3xl text-ink sm:text-5xl">For people who publish for a living, or for a launch.</h2>
-      </div>
-      <ul class="grid gap-0 m-0 mt-10 p-0 list-none border-line border-t divide-line divide-y">
-        @foreach (useCases as useCase)
-          <li class="reveal">
-            <MarketingLink class="grid gap-3 items-center sm:gap-6 sm:grid-cols-[14rem_minmax(0,1fr)_auto] py-6 group" href="/use-cases/{{ useCase.slug }}">
-              <span class="flex gap-3 items-center font-semibold text-[17px] text-ink tracking-tight"><span class="h-5 w-5 text-muted i-hugeicons-{{ useCase.icon }}" aria-hidden="true"></span>{{ useCase.nav }}</span>
-              <span class="leading-relaxed text-[15px] text-body">{{ useCase.summary }}</span>
-              <span class="hidden sm:block h-5 w-5 text-muted group-hover:text-ink transition-colors i-hugeicons-arrow-right-01" aria-hidden="true"></span>
-            </MarketingLink>
-          </li>
+        <ul class="tail-list" aria-label="Built-in publishing capabilities">
+          @foreach (longTailCapabilities as cap)
+            <li><i class="{{ cap.icon }}" aria-hidden="true"></i>{{ cap.label }}</li>
+          @endforeach
+        </ul>
+      </section>
+    </div>
+
+    {{-- Band 8: Rex-Style 4x2 Minimalist Pillar Grid --}}
+    <section class="bento-pane pillars-card" aria-label="Core Postline principles" data-home-section="pillars">
+      <div class="pillars-grid">
+        @foreach (corePillars as pillar)
+          <div class="pillar-item">
+            <span class="pillar-icon" aria-hidden="true"><i class="{{ pillar.icon }}"></i></span>
+            <h3>{{ pillar.title }}</h3>
+            <p>{{ pillar.text }}</p>
+          </div>
         @endforeach
-      </ul>
-    </div>
-  </section>
+      </div>
+    </section>
 
-  {{-- Pricing --}}
-  <section id="pricing" class="mx-auto px-5 py-20 sm:px-8 sm:py-28 max-w-[1200px] scroll-mt-20" aria-labelledby="pricing-heading" data-home-section="pricing">
-    <div class="mx-auto max-w-[40rem] text-center reveal">
-      <p class="m-0 eyebrow">Pricing</p>
-      <h2 id="pricing-heading" class="m-0 mt-4 leading-[1.08] text-3xl text-ink sm:text-5xl">Free to run. Hosted when you want it.</h2>
-      <p class="m-0 mt-5 leading-relaxed text-[17px] text-body">Postline is open source, so running it yourself costs nothing and has no limits. A hosted plan is on the way for people who would rather not.</p>
-    </div>
+    {{-- Band 9: Use Cases, Pricing (#pricing) & Open Times Production Spotlight --}}
+    <section id="pricing" class="paths-band" aria-labelledby="pricing-heading" data-home-section="pricing">
+      <div class="bento-pair">
+        <article class="bento-pane path-card">
+          <div class="inline-lead-group">
+            <h2 class="inline-lead">For people who publish for a living, or for a launch.</h2>
+            <p class="inline-lead-muted">Founders, developer advocates, maintainers, agencies, and independent publications run the same open-source desk.</p>
+          </div>
+          <div class="path-chips">
+            @foreach (useCaseChips as useCase)
+              <MarketingLink class="path-chip" href="{{ useCase.href }}"><i class="{{ useCase.icon }}" aria-hidden="true"></i>{{ useCase.nav }}</MarketingLink>
+            @endforeach
+          </div>
+          <MarketingLink class="rex-link" href="/use-cases">All {{ useCaseChips.length }} use cases<i class="i-hugeicons-arrow-right-01" aria-hidden="true"></i></MarketingLink>
+        </article>
 
-    <div class="grid gap-4 md:grid-cols-2 mt-12 mx-auto max-w-[56rem]">
-      <div class="grid content-start gap-6 p-8 bg-panel border border-line rounded-3xl reveal">
-        <div>
-          <h3 class="m-0 font-semibold text-ink text-xl">Self-hosted</h3>
-          <p class="m-0 mt-2 text-[15px] text-body">The whole product, on your machine.</p>
-        </div>
-        <p class="flex gap-2 items-baseline m-0"><span class="font-semibold text-5xl text-ink tracking-tight">$0</span><span class="text-[15px] text-muted">forever</span></p>
-        <ul class="grid gap-3 m-0 p-0 list-none">
-          <li class="flex gap-3 items-start text-[15px] text-body"><span class="shrink-0 mt-0.5 h-5 w-5 text-ink i-hugeicons-checkmark-circle-02" aria-hidden="true"></span>Publishing to all six networks</li>
-          <li class="flex gap-3 items-start text-[15px] text-body"><span class="shrink-0 mt-0.5 h-5 w-5 text-ink i-hugeicons-checkmark-circle-02" aria-hidden="true"></span>No limit on accounts or posts</li>
-          <li class="flex gap-3 items-start text-[15px] text-body"><span class="shrink-0 mt-0.5 h-5 w-5 text-ink i-hugeicons-checkmark-circle-02" aria-hidden="true"></span>Runs wherever Bun 1.3 and SQLite 3.47 do</li>
-          <li class="flex gap-3 items-start text-[15px] text-body"><span class="shrink-0 mt-0.5 h-5 w-5 text-ink i-hugeicons-checkmark-circle-02" aria-hidden="true"></span>MIT licensed</li>
-        </ul>
-        <a class="inline-flex gap-2 items-center justify-center px-5 h-11 font-medium text-[15px] text-on-accent bg-accent rounded-xl hover:opacity-90 transition-opacity" href="https://github.com/stacksjs/postline">
-          <span class="h-4 w-4 i-simple-icons-github" aria-hidden="true"></span>
-          Get the source
-        </a>
+        <article class="bento-pane path-card">
+          <div class="inline-lead-group">
+            <h2 id="pricing-heading" class="inline-lead">Free to run yourself. Hosted when you want it.</h2>
+            <p class="inline-lead-muted">Self-hosting costs nothing and has zero account limits. A managed option is coming for people who would rather not run a server.</p>
+          </div>
+          <div class="pricing-tiers">
+            <div class="pricing-tier">
+              <div class="pricing-tier-head">
+                <strong>Self-hosted</strong>
+                <span class="pricing-tier-price">$0 forever</span>
+              </div>
+              <p>All 8 channels, unlimited accounts and posts, Mac app or Docker, MIT licensed.</p>
+            </div>
+            <div class="pricing-tier">
+              <div class="pricing-tier-head">
+                <strong>Hosted</strong>
+                <span class="pricing-tier-price">Coming soon</span>
+              </div>
+              <p>We keep the queue and scheduler running around the clock. Pricing publishes before launch.</p>
+            </div>
+          </div>
+          <a class="rex-link" href="#waitlist">Join the hosted waitlist<i class="i-hugeicons-arrow-down-01" aria-hidden="true"></i></a>
+        </article>
       </div>
 
-      <div class="grid content-start gap-6 p-8 bg-panel-2 border border-line rounded-3xl reveal">
-        <div>
-          <h3 class="flex gap-2.5 items-center m-0 font-semibold text-ink text-xl">Hosted <span class="px-2 py-0.5 font-medium font-mono text-[11px] text-muted bg-panel border border-line rounded-full">Coming soon</span></h3>
-          <p class="m-0 mt-2 text-[15px] text-body">We run it, the queue never sleeps.</p>
-        </div>
-        <p class="m-0 leading-relaxed text-[15px] text-body">The same Postline, kept running and up to date for you, so scheduled posts go out whether or not your laptop is open. Pricing will be published before it opens.</p>
-        <div>
-          <p class="m-0 mb-3 font-medium text-[14px] text-ink">Hear when it opens</p>
-          <Waitlist />
-        </div>
-      </div>
-    </div>
-  </section>
+      <MarketingLink class="bento-pane spotlight-card" href="/use-cases/publications">
+        <span class="spotlight-text">
+          <strong>Used in production by The Open Times</strong>
+          <span>Write long-form stories with rich typography and inline images, publish straight to your Open Times publication, and syndicate every announcement across social networks in one pass.</span>
+        </span>
+        <span class="spotlight-cta">Read the publication workflow<i class="i-hugeicons-arrow-right-01" aria-hidden="true"></i></span>
+      </MarketingLink>
+    </section>
 
-  {{-- FAQ --}}
-  <section class="bg-panel border-line border-y" aria-labelledby="faq-heading" data-home-section="faq">
-    <div class="grid gap-10 lg:gap-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] mx-auto px-5 py-20 sm:px-8 sm:py-28 max-w-[1200px]">
-      <div class="reveal">
-        <p class="m-0 eyebrow">Questions</p>
-        <h2 id="faq-heading" class="m-0 mt-4 leading-[1.08] text-3xl text-ink sm:text-4xl">The ones people ask first.</h2>
+    {{-- Band 10: Questions Before You Install (#faq) --}}
+    <section id="faq" class="bento-pane faq-card" aria-labelledby="faq-heading" data-home-section="faq">
+      <div class="inline-lead-group">
+        <h2 id="faq-heading" class="inline-lead">The questions people ask first.</h2>
+        <p class="inline-lead-muted">Short answers on pricing, supported channels, token storage, and running Postline on Mac or Linux.</p>
       </div>
-      <div class="border-line border-t divide-line divide-y reveal">
-        @foreach (faqs as faq)
-          <details class="py-5 group">
-            <summary class="flex gap-4 items-center justify-between font-medium list-none text-[17px] text-ink cursor-pointer">
-              {{ faq.q }}
-              <span class="shrink-0 h-5 w-5 text-muted transition-transform group-open:rotate-45 i-hugeicons-add-01" aria-hidden="true"></span>
+
+      <div class="faq">
+        @foreach (faqItems as faq)
+          <details class="faq-item" name="home-faq" {{ faq.open }}>
+            <summary>
+              <h3>{{ faq.question }}</h3>
+              <i class="i-hugeicons-add-01" aria-hidden="true"></i>
             </summary>
-            <p class="m-0 mt-3 max-w-[62ch] leading-relaxed text-[15px] text-body">{{ faq.a }}</p>
+            <div class="faq-answer">
+              <p>{{ faq.answer }}</p>
+              @if (faq.linkUrl)
+                @if (faq.native)
+                  <a class="rex-link" href="{{ faq.linkUrl }}" data-no-router>{{ faq.linkLabel }}<i class="i-hugeicons-arrow-right-01" aria-hidden="true"></i></a>
+                @else
+                  <MarketingLink class="rex-link" href="{{ faq.linkUrl }}">{{ faq.linkLabel }}<i class="i-hugeicons-arrow-right-01" aria-hidden="true"></i></MarketingLink>
+                @endif
+              @endif
+            </div>
           </details>
         @endforeach
       </div>
-    </div>
-  </section>
+    </section>
 
-  {{-- Closing call to action --}}
-  <section class="mx-auto px-5 py-24 sm:px-8 sm:py-32 max-w-[1200px] text-center" aria-labelledby="cta-heading" data-home-section="cta">
-    <h2 id="cta-heading" class="m-0 mx-auto max-w-[18ch] leading-[1.05] text-4xl text-ink sm:text-6xl reveal">Post once. Be everywhere.</h2>
-    <p class="m-0 mt-6 mx-auto max-w-[48ch] leading-relaxed text-[17px] text-body reveal">Connect Bluesky or Mastodon and send your first post in a few minutes.</p>
-    <div class="flex flex-wrap gap-3 items-center justify-center mt-9 reveal">
-      <MarketingLink class="inline-flex gap-2 items-center px-6 h-12 font-medium text-[15px] text-on-accent bg-accent rounded-xl hover:opacity-90 transition-opacity" href="/download">
-        Get started
-        <span class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></span>
-      </MarketingLink>
-      <a class="inline-flex gap-2 items-center px-6 h-12 font-medium text-[15px] text-ink bg-panel hover:bg-panel-2 border border-line rounded-xl transition-colors" href="https://github.com/stacksjs/postline">
-        <span class="h-4 w-4 i-simple-icons-github" aria-hidden="true"></span>
-        Star on GitHub
-      </a>
-    </div>
-  </section>
+    {{-- Band 11: Final CTA & Hosted Waitlist Card (#waitlist) --}}
+    <section id="waitlist" class="bento-pane cta-card" aria-labelledby="cta-heading" data-home-section="cta">
+      <div class="cta-main">
+        <img class="cta-mark" src="/favicon.svg" alt="" width="64" height="64" loading="lazy" decoding="async">
+        <div class="cta-text">
+          <h2 id="cta-heading" class="cta-title">Post once. Be everywhere.</h2>
+          <p class="cta-sub">Connect Bluesky, Mastodon, or The Open Times and send your first post in minutes.</p>
+        </div>
+        <div class="cta-actions">
+          <MarketingLink class="rex-pill rex-pill--primary" href="/download">
+            <span class="rex-pill-disc" aria-hidden="true"><i class="i-hugeicons-arrow-right-01"></i></span>
+            <span>Get started</span>
+          </MarketingLink>
+          <a class="rex-pill rex-pill--secondary" href="https://github.com/stacksjs/postline">
+            <i class="i-hugeicons-github" aria-hidden="true"></i>
+            <span>Star on GitHub</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="cta-lower">
+        <button type="button" class="copy-trigger cta-command" data-copy="git clone https://github.com/stacksjs/postline" aria-label="Copy command: git clone https://github.com/stacksjs/postline">
+          <span class="home-prompt" aria-hidden="true">$</span>
+          <span>git clone https://github.com/stacksjs/postline</span>
+          <span class="copy-state" aria-hidden="true">
+            <i class="copy-icon i-hugeicons-copy-01"></i>
+            <i class="copied-icon i-hugeicons-checkmark-circle-02"></i>
+          </span>
+        </button>
+
+        <div class="cta-form">
+          <p class="cta-form-lead">Hear when the hosted plan opens</p>
+          <Waitlist />
+        </div>
+      </div>
+    </section>
+  </div>
 @endsection

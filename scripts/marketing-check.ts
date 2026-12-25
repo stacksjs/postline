@@ -63,7 +63,7 @@ for (const path of paths) {
         if (element.hasAttribute('aria-hidden')) hiddenNetworkRows++
       },
     }).transform(html)
-    if (networkRows !== 6 || hiddenNetworkRows)
+    if (networkRows !== 8 || hiddenNetworkRows)
       throw new Error('The initial homepage must include each supported network once.')
 
     const screenshotPreloads = new Map<string, { type: string | null, srcset: string | null, sizes: string | null }>()

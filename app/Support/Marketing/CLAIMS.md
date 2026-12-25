@@ -12,7 +12,7 @@ Last checked 24 November 2026.
 
 | Claim | Evidence |
 |---|---|
-| One draft to Bluesky, X, LinkedIn, Instagram, Threads and Mastodon | `app/Services/Social/*Service.ts`, `app/Services/Social/CrosspostService.ts` |
+| One draft to Bluesky, X, LinkedIn, Instagram, Threads, Mastodon, Reddit, and The Open Times | `app/Services/Social/*Service.ts`, `app/Services/Social/CrosspostService.ts` |
 | Several accounts per network | `app/Services/Social/identities.ts`, `SocialIdentity.isDefault` |
 | Threads chain where the network supports replies | `app/Support/Social/threads.ts:17`, `TwitterService.ts:246`, `MastodonService.ts`, `ThreadsService.ts` |
 | Each network's character limit is counted | `app/Support/Social/count-text.ts`, `tests/unit/count-text.test.ts` |
@@ -42,7 +42,7 @@ Last checked 24 November 2026.
 | Instagram messages not supported (Meta app review) | `direct-messages.ts` (`DM_UNAVAILABLE.instagram`) |
 | Direct messages from X through an opted-in developer app, with a daily read cap | `app/Services/Social/TwitterDmInbox.ts`, `docs/networks/x.md` |
 | Keyword listening on Bluesky, X, Mastodon, every five minutes, up to 20 keywords | `app/Jobs/ScanKeywordMonitors.ts:13`, `KeywordMonitoringService.ts:48` |
-| Engagement refreshed for Bluesky and Mastodon posts | `app/Services/Social/EngagementService.ts`, `app/Jobs/SyncEngagementMetrics.ts` |
+| Engagement refreshed for Bluesky, Mastodon, and opt-in Reddit posts | `app/Services/Social/EngagementService.ts`, `app/Jobs/SyncEngagementMetrics.ts`, `RedditService.ts` |
 | Thirty days of activity, channel mix, posting windows | `app/Actions/Postline/AnalyticsAction.ts` |
 | Campaign plans from OpenAI, Anthropic, Ollama, or the built-in planner | `config/ai.ts`, `app/Services/CampaignAIService.ts` |
 | Cleanup previews before deleting, daily retention, audit log | `app/Services/Social/PurgeService.ts`, `app/Jobs/AutoDeletePosts.ts` |
