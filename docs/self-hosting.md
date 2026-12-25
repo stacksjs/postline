@@ -152,7 +152,7 @@ management. The Queue includes search, the calendar, posting slots, draft
 feeds, and recurring posts. Activity includes send filters and background job
 status. Composer uses Spanish for its publishing controls, submission
 confirmations, and validation for threads and network options. Channels uses
-the [Spanish setup guides](./es/networks/index.md) for all six networks.
+the [Spanish setup guides](./es/networks/index.md) for all eight channels.
 English is the default. Set the same value when building and serving the frontend.
 
 ## What else to set

@@ -22,7 +22,7 @@ useHead(marketingHead(marketingPath, '/images/og/use-case-publications.png'))
       </nav>
       <span class="grid place-items-center h-12 w-12 text-ink text-xl bg-panel border border-line rounded-2xl" aria-hidden="true"><span class="i-hugeicons-news"></span></span>
       <h1 class="m-0 leading-[1.04] text-4xl text-ink sm:text-6xl">Distribution for a publication</h1>
-      <p class="m-0 max-w-[60ch] leading-relaxed text-[17px] text-body sm:text-lg">Publishing a story is half the job; the other half is telling people it exists, on six networks, in six registers. Postline is the distribution desk: the story goes out once and is announced everywhere.</p>
+      <p class="m-0 max-w-[60ch] leading-relaxed text-[17px] text-body sm:text-lg">Publishing a story is half the job; the other half is telling people it exists, across eight channels, tailored to each one. Postline is the distribution desk: the story goes out once and is announced everywhere.</p>
       <div class="flex flex-wrap gap-3 items-center">
         <MarketingAction href="/download">Get started<span class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></span>
         </MarketingAction>

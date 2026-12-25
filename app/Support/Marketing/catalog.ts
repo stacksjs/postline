@@ -31,17 +31,17 @@ export const FEATURES: MarketingEntry[] = [
   {
     slug: 'crossposting',
     nav: 'Crossposting',
-    title: 'One composer, six networks',
-    summary: 'Write once and publish to Bluesky, X, LinkedIn, Instagram, Threads and Mastodon in a single action.',
+    title: 'One composer, eight channels',
+    summary: 'Write once and publish to Bluesky, X, LinkedIn, Instagram, Threads, Mastodon, Reddit, and The Open Times in a single action.',
     icon: 'share-08',
-    intro: 'The same update has to reach people on whichever network they use. Postline takes one draft, checks it against each network, and publishes to all of them at once, to as many accounts on each as you have connected.',
+    intro: 'The same update has to reach people on whichever network or publication they use. Postline takes one draft, checks it against each channel, and publishes to all of them at once, to as many accounts on each as you have connected.',
     sections: [
       { heading: 'Publish in one pass', body: 'Pick the accounts you want, write the post, and send it. Postline sends to each selected account independently, so the other accounts can still publish if one fails.' },
       { heading: 'Failures stay visible', body: 'A rejected post is recorded against the network that rejected it, with the network\'s own error text. Nothing fails silently. Rate limits and short outages are retried automatically, up to five times, and the queue shows when the next try is; any other failure waits for you.' },
       { heading: 'Several accounts per network', body: 'Connect a personal and a company account on the same network and choose, per post, which of them it goes out from.' },
     ],
     points: [
-      'Six networks from one composer',
+      'Eight channels from one composer',
       'Publishing status for each account',
       'Threads chain automatically where the network supports replies',
     ],
@@ -270,7 +270,7 @@ export const USE_CASES: MarketingEntry[] = [
     title: 'Distribution for a publication',
     summary: 'Announce every story on every network. The Open Times, an independent publishing platform, uses Postline for exactly this.',
     icon: 'news',
-    intro: 'Publishing a story is half the job; the other half is telling people it exists, on six networks, in six registers. Postline is the distribution desk: the story goes out once and is announced everywhere.',
+    intro: 'Publishing a story is half the job; the other half is telling people it exists, across eight channels, tailored to each one. Postline is the distribution desk: the story goes out once and is announced everywhere.',
     sections: [
       { heading: 'Built for a real newsroom', body: 'The Open Times is an open-source publication platform for writers who want to own their list. Its syndication runs on the same engine as Postline.' },
       { heading: 'Announce, then follow up', body: 'Queue the announcement for the moment a story goes live, and the pull quotes and follow-ups for the days after it.' },
