@@ -4,16 +4,38 @@
 // `ValidatorTypeMap` preserves each validator's inferred type without loading
 // validator modules eagerly at runtime.
 export const validators = {
+  'AnalyticsDays': '../../../app/Validators/AnalyticsDays.ts',
+  'BooleanFlag': '../../../app/Validators/BooleanFlag.ts',
   'Exists': '@stacksjs/defaults/app/Validators/Exists.ts',
+  'IsoDate': '../../../app/Validators/IsoDate.ts',
+  'NetworkAppProvider': '../../../app/Validators/NetworkAppProvider.ts',
+  'OptionalPositiveId': '../../../app/Validators/OptionalPositiveId.ts',
+  'OwnerDisplayName': '../../../app/Validators/OwnerDisplayName.ts',
+  'OwnerEmail': '../../../app/Validators/OwnerEmail.ts',
+  'PositiveId': '../../../app/Validators/PositiveId.ts',
+  'TimeZone': '../../../app/Validators/TimeZone.ts',
+  'TrackedLinkCode': '../../../app/Validators/TrackedLinkCode.ts',
   'Unique': '@stacksjs/defaults/app/Validators/Unique.ts',
   'UniqueEmail': '@stacksjs/defaults/app/Validators/UniqueEmail.ts',
+  'Uuid': '../../../app/Validators/Uuid.ts',
 } as const
 
 export interface ValidatorTypeMap {
+  'AnalyticsDays': typeof import('../../../app/Validators/AnalyticsDays.ts')['default']
+  'BooleanFlag': typeof import('../../../app/Validators/BooleanFlag.ts')['default']
   'Exists': typeof import('@stacksjs/defaults/app/Validators/Exists.ts')['default']
+  'IsoDate': typeof import('../../../app/Validators/IsoDate.ts')['default']
+  'NetworkAppProvider': typeof import('../../../app/Validators/NetworkAppProvider.ts')['default']
+  'OptionalPositiveId': typeof import('../../../app/Validators/OptionalPositiveId.ts')['default']
+  'OwnerDisplayName': typeof import('../../../app/Validators/OwnerDisplayName.ts')['default']
+  'OwnerEmail': typeof import('../../../app/Validators/OwnerEmail.ts')['default']
+  'PositiveId': typeof import('../../../app/Validators/PositiveId.ts')['default']
+  'TimeZone': typeof import('../../../app/Validators/TimeZone.ts')['default']
+  'TrackedLinkCode': typeof import('../../../app/Validators/TrackedLinkCode.ts')['default']
   'Unique': typeof import('@stacksjs/defaults/app/Validators/Unique.ts')['default']
   'UniqueEmail': typeof import('@stacksjs/defaults/app/Validators/UniqueEmail.ts')['default']
+  'Uuid': typeof import('../../../app/Validators/Uuid.ts')['default']
 }
 
 export type DefaultValidatorAliases = typeof import('@stacksjs/defaults/app/Validators.ts')['default']
-export type AppValidatorAliases = Record<never, never>
+export type AppValidatorAliases = typeof import('../../../app/Validators.ts')['default']
