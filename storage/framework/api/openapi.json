@@ -640,9 +640,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -657,7 +654,28 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              },
+              "example": {
+                "code": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/auth/two-factor/setup": {
@@ -1008,9 +1026,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -1025,7 +1040,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/accounts/disconnect": {
@@ -1047,9 +1080,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -1064,7 +1094,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/activity": {
@@ -1164,9 +1212,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -1181,14 +1226,49 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/analytics": {
       "get": {
         "summary": "/api/postline/analytics",
         "operationId": "get__api_postline_analytics",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -1202,9 +1282,6 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
-          },
-          "422": {
-            "description": "Validation failed"
           },
           "500": {
             "description": "Server error"
@@ -1318,9 +1395,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -1335,7 +1409,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "code": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/blog": {
@@ -1396,9 +1488,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -1413,7 +1502,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/blog/media": {
@@ -1503,9 +1610,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -1520,7 +1624,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/blog/sync": {
@@ -1542,9 +1664,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -1559,7 +1678,33 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "identity_id": {
+                    "type": "string"
+                  },
+                  "connection_id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "id": "example",
+                "identity_id": "example",
+                "connection_id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/blog/unpublish": {
@@ -1581,9 +1726,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -1598,7 +1740,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/blog/update": {
@@ -1620,9 +1780,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -1637,7 +1794,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/bluesky/connect": {
@@ -1930,9 +2105,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -1947,7 +2119,37 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "start_date": {
+                    "type": "string"
+                  },
+                  "end_date": {
+                    "type": "string"
+                  },
+                  "timezone": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "id": "example",
+                "start_date": "example",
+                "end_date": "example",
+                "timezone": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/campaigns/activate": {
@@ -1969,9 +2171,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -1986,7 +2185,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "campaign_id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "campaign_id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/campaigns/ai/status": {
@@ -2125,9 +2342,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -2142,7 +2356,29 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "campaign_id": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "campaign_id": "example",
+                "id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/campaigns/post/move": {
@@ -2164,9 +2400,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -2181,7 +2414,29 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "campaign_id": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "campaign_id": "example",
+                "id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/composer/presets": {
@@ -2240,9 +2495,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -2257,7 +2509,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "uuid": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "uuid": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/composer/presets/delete": {
@@ -2279,9 +2549,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -2296,7 +2563,28 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid"
+                ]
+              },
+              "example": {
+                "uuid": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/composer/preview": {
@@ -2628,9 +2916,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -2645,7 +2930,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "includeExisting": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "includeExisting": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/draft-feeds/check": {
@@ -2667,9 +2970,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -2684,7 +2984,28 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid"
+                ]
+              },
+              "example": {
+                "uuid": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/draft-feeds/remove": {
@@ -2706,9 +3027,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -2723,7 +3041,28 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid"
+                ]
+              },
+              "example": {
+                "uuid": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/draft-feeds/state": {
@@ -2745,9 +3084,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -2762,7 +3098,33 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "uuid": {
+                    "type": "string"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "active"
+                ]
+              },
+              "example": {
+                "uuid": "example",
+                "active": true
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/health": {
@@ -2891,9 +3253,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -2908,7 +3267,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "conversation_id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "conversation_id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/inbox/mentions": {
@@ -2969,9 +3346,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -2986,7 +3360,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/inbox/mentions/reply": {
@@ -3008,9 +3400,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -3025,7 +3414,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/inbox/mentions/sync": {
@@ -3125,9 +3532,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -3142,7 +3546,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "conversation_id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "conversation_id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/inbox/sync": {
@@ -3188,7 +3610,16 @@
       "get": {
         "summary": "/api/postline/inbox/thread",
         "operationId": "get__api_postline_inbox_thread",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -3202,9 +3633,6 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
-          },
-          "422": {
-            "description": "Validation failed"
           },
           "500": {
             "description": "Server error"
@@ -3706,9 +4134,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -3723,7 +4148,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/listening/read": {
@@ -4006,9 +4449,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -4023,7 +4463,49 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  },
+                  "public_client": {
+                    "type": "string"
+                  },
+                  "organization_pages": {
+                    "type": "string"
+                  },
+                  "engagement_metrics": {
+                    "type": "string"
+                  },
+                  "direct_messages": {
+                    "type": "string"
+                  },
+                  "first_comments": {
+                    "type": "string"
+                  },
+                  "threads_cleanup": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "provider": "example",
+                "public_client": "example",
+                "organization_pages": "example",
+                "engagement_metrics": "example",
+                "direct_messages": "example",
+                "first_comments": "example",
+                "threads_cleanup": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/network-apps/clear": {
@@ -4045,9 +4527,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -4062,7 +4541,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "provider": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/opentimes/connect": {
@@ -4496,7 +4993,24 @@
       "get": {
         "summary": "/api/postline/queue",
         "operationId": "get__api_postline_queue",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "calendar_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "calendar_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -4510,9 +5024,6 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
-          },
-          "422": {
-            "description": "Validation failed"
           },
           "500": {
             "description": "Server error"
@@ -4665,9 +5176,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -4682,14 +5190,50 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "target_id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "target_id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/queue/image": {
       "get": {
         "summary": "/api/postline/queue/image",
         "operationId": "get__api_postline_queue_image",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "index",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -4703,9 +5247,6 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
-          },
-          "422": {
-            "description": "Validation failed"
           },
           "500": {
             "description": "Server error"
@@ -4728,7 +5269,16 @@
       "get": {
         "summary": "/api/postline/queue/item",
         "operationId": "get__api_postline_queue_item",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -4742,9 +5292,6 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
-          },
-          "422": {
-            "description": "Validation failed"
           },
           "500": {
             "description": "Server error"
@@ -4821,9 +5368,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -4838,7 +5382,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/queue/reschedule": {
@@ -4860,9 +5422,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -4877,7 +5436,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "date": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/queue/undo-delete": {
@@ -4899,9 +5476,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -4916,7 +5490,28 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              },
+              "example": {
+                "token": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/queue/update": {
@@ -4938,9 +5533,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -4955,14 +5547,41 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "id": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/queue/video": {
       "get": {
         "summary": "/api/postline/queue/video",
         "operationId": "get__api_postline_queue_video",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -4976,9 +5595,6 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
-          },
-          "422": {
-            "description": "Validation failed"
           },
           "500": {
             "description": "Server error"
@@ -5324,9 +5940,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -5341,7 +5954,25 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "clearKey": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "clearKey": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/settings/delete-everything": {
@@ -5517,9 +6148,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -5534,7 +6162,29 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "enabled": {
+                    "type": "string"
+                  },
+                  "acknowledged": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "enabled": "example",
+                "acknowledged": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/settings/workspace": {
@@ -5593,9 +6243,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -5610,7 +6257,33 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "timezone": {
+                    "type": "string"
+                  },
+                  "shareMediaByTunnel": {
+                    "type": "string"
+                  },
+                  "publishingPaused": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "timezone": "example",
+                "shareMediaByTunnel": "example",
+                "publishingPaused": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/setup/availability": {
@@ -5646,7 +6319,16 @@
       "get": {
         "summary": "/api/postline/setup/post-status",
         "operationId": "get__api_postline_setup_post_status",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -5660,9 +6342,6 @@
           },
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
-          },
-          "422": {
-            "description": "Validation failed"
           },
           "500": {
             "description": "Server error"
@@ -5971,9 +6650,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -5988,7 +6664,28 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid"
+                ]
+              },
+              "example": {
+                "uuid": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/timeline/blogs/sync": {
@@ -6010,9 +6707,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -6027,7 +6721,29 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "uuid": {
+                    "type": "string"
+                  },
+                  "force": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "uuid": "example",
+                "force": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/timeline/blogs/update": {
@@ -6049,9 +6765,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -6066,7 +6779,32 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "uuid": {
+                    "type": "string"
+                  },
+                  "active": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid"
+                ]
+              },
+              "example": {
+                "uuid": "example",
+                "active": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/timeline/entries/interact": {
@@ -6088,9 +6826,6 @@
           "401": {
             "description": "Unauthenticated: the request carried no valid credentials."
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -6105,7 +6840,40 @@
           {
             "cookieAuth": []
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "uuid": {
+                    "type": "string"
+                  },
+                  "read": {
+                    "type": "string"
+                  },
+                  "bookmarked": {
+                    "type": "string"
+                  },
+                  "opened": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid"
+                ]
+              },
+              "example": {
+                "uuid": "example",
+                "read": "example",
+                "bookmarked": "example",
+                "opened": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/postline/timeline/feed": {
@@ -6954,9 +7722,6 @@
               }
             }
           },
-          "422": {
-            "description": "Validation failed"
-          },
           "500": {
             "description": "Server error"
           }
@@ -6964,7 +7729,38 @@
         "tags": [
           "Register"
         ],
-        "security": []
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 255
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              },
+              "example": {
+                "email": "example",
+                "password": "examplex",
+                "name": "example"
+              }
+            }
+          }
+        }
       }
     },
     "/api/updates/files/{channel}/{target}/{version}/{file}": {

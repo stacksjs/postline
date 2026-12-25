@@ -272,8 +272,8 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/auth/two-factor/recovery-codes
    */
-  postAuthTwoFactorRecoveryCodes(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/auth/two-factor/recovery-codes", {}, [], null, "application/json", [], options)
+  postAuthTwoFactorRecoveryCodes(input: { body: { "code": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/auth/two-factor/recovery-codes", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -335,15 +335,15 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/accounts/default
    */
-  postPostlineAccountsDefault(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/accounts/default", {}, [], null, "application/json", [], options)
+  postPostlineAccountsDefault(input?: { body?: { "id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/accounts/default", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/accounts/disconnect
    */
-  postPostlineAccountsDisconnect(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/accounts/disconnect", {}, [], null, "application/json", [], options)
+  postPostlineAccountsDisconnect(input?: { body?: { "id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/accounts/disconnect", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -363,15 +363,15 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/alerts/read
    */
-  postPostlineAlertsRead(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/alerts/read", {}, [], null, "application/json", [], options)
+  postPostlineAlertsRead(input?: { body?: { "id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/alerts/read", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * GET /api/postline/analytics
    */
-  getPostlineAnalytics(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/postline/analytics", {}, [], null, "application/json", [], options)
+  getPostlineAnalytics(input?: { "days"?: string; "page"?: string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/postline/analytics", input ?? {}, [{"name":"days","in":"query","required":false},{"name":"page","in":"query","required":false}], null, "application/json", [], options)
   },
 
   /**
@@ -391,8 +391,8 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/analytics/links/disable
    */
-  postPostlineAnalyticsLinksDisable(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/analytics/links/disable", {}, [], null, "application/json", [], options)
+  postPostlineAnalyticsLinksDisable(input?: { body?: { "code"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/analytics/links/disable", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -405,8 +405,8 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/blog/delete
    */
-  postPostlineBlogDelete(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/blog/delete", {}, [], null, "application/json", [], options)
+  postPostlineBlogDelete(input?: { body?: { "id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/blog/delete", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -426,29 +426,29 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/blog/republish
    */
-  postPostlineBlogRepublish(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/blog/republish", {}, [], null, "application/json", [], options)
+  postPostlineBlogRepublish(input?: { body?: { "id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/blog/republish", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/blog/sync
    */
-  postPostlineBlogSync(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/blog/sync", {}, [], null, "application/json", [], options)
+  postPostlineBlogSync(input?: { body?: { "id"?: string; "identity_id"?: string; "connection_id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/blog/sync", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/blog/unpublish
    */
-  postPostlineBlogUnpublish(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/blog/unpublish", {}, [], null, "application/json", [], options)
+  postPostlineBlogUnpublish(input?: { body?: { "id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/blog/unpublish", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/blog/update
    */
-  postPostlineBlogUpdate(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/blog/update", {}, [], null, "application/json", [], options)
+  postPostlineBlogUpdate(input?: { body?: { "id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/blog/update", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -503,15 +503,15 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/campaigns
    */
-  postPostlineCampaigns(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/campaigns", {}, [], null, "application/json", [], options)
+  postPostlineCampaigns(input?: { body?: { "id"?: string; "start_date"?: string; "end_date"?: string; "timezone"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/campaigns", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/campaigns/activate
    */
-  postPostlineCampaignsActivate(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/campaigns/activate", {}, [], null, "application/json", [], options)
+  postPostlineCampaignsActivate(input?: { body?: { "campaign_id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/campaigns/activate", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -538,15 +538,15 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/campaigns/post/delete
    */
-  postPostlineCampaignsPostDelete(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/campaigns/post/delete", {}, [], null, "application/json", [], options)
+  postPostlineCampaignsPostDelete(input?: { body?: { "campaign_id"?: string; "id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/campaigns/post/delete", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/campaigns/post/move
    */
-  postPostlineCampaignsPostMove(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/campaigns/post/move", {}, [], null, "application/json", [], options)
+  postPostlineCampaignsPostMove(input?: { body?: { "campaign_id"?: string; "id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/campaigns/post/move", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -559,15 +559,15 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/composer/presets
    */
-  postPostlineComposerPresets(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/composer/presets", {}, [], null, "application/json", [], options)
+  postPostlineComposerPresets(input?: { body?: { "uuid"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/composer/presets", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/composer/presets/delete
    */
-  postPostlineComposerPresetsDelete(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/composer/presets/delete", {}, [], null, "application/json", [], options)
+  postPostlineComposerPresetsDelete(input: { body: { "uuid": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/composer/presets/delete", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -629,29 +629,29 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/draft-feeds
    */
-  postPostlineDraftFeeds(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/draft-feeds", {}, [], null, "application/json", [], options)
+  postPostlineDraftFeeds(input?: { body?: { "includeExisting"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/draft-feeds", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/draft-feeds/check
    */
-  postPostlineDraftFeedsCheck(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/draft-feeds/check", {}, [], null, "application/json", [], options)
+  postPostlineDraftFeedsCheck(input: { body: { "uuid": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/draft-feeds/check", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/draft-feeds/remove
    */
-  postPostlineDraftFeedsRemove(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/draft-feeds/remove", {}, [], null, "application/json", [], options)
+  postPostlineDraftFeedsRemove(input: { body: { "uuid": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/draft-feeds/remove", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/draft-feeds/state
    */
-  postPostlineDraftFeedsState(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/draft-feeds/state", {}, [], null, "application/json", [], options)
+  postPostlineDraftFeedsState(input: { body: { "uuid": string; "active": boolean } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/draft-feeds/state", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -678,8 +678,8 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/inbox/archive
    */
-  postPostlineInboxArchive(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/inbox/archive", {}, [], null, "application/json", [], options)
+  postPostlineInboxArchive(input?: { body?: { "conversation_id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/inbox/archive", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -692,15 +692,15 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/inbox/mentions/read
    */
-  postPostlineInboxMentionsRead(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/inbox/mentions/read", {}, [], null, "application/json", [], options)
+  postPostlineInboxMentionsRead(input?: { body?: { "id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/inbox/mentions/read", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/inbox/mentions/reply
    */
-  postPostlineInboxMentionsReply(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/inbox/mentions/reply", {}, [], null, "application/json", [], options)
+  postPostlineInboxMentionsReply(input?: { body?: { "id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/inbox/mentions/reply", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -720,8 +720,8 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/inbox/reply
    */
-  postPostlineInboxReply(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/inbox/reply", {}, [], null, "application/json", [], options)
+  postPostlineInboxReply(input?: { body?: { "conversation_id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/inbox/reply", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -734,8 +734,8 @@ export function createClient(config: ClientConfig) {
   /**
    * GET /api/postline/inbox/thread
    */
-  getPostlineInboxThread(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/postline/inbox/thread", {}, [], null, "application/json", [], options)
+  getPostlineInboxThread(input?: { "conversation_id"?: string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/postline/inbox/thread", input ?? {}, [{"name":"conversation_id","in":"query","required":false}], null, "application/json", [], options)
   },
 
   /**
@@ -825,8 +825,8 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/listening/delete
    */
-  postPostlineListeningDelete(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/listening/delete", {}, [], null, "application/json", [], options)
+  postPostlineListeningDelete(input?: { body?: { "id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/listening/delete", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -881,15 +881,15 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/network-apps
    */
-  postPostlineNetworkApps(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/network-apps", {}, [], null, "application/json", [], options)
+  postPostlineNetworkApps(input?: { body?: { "provider"?: string; "public_client"?: string; "organization_pages"?: string; "engagement_metrics"?: string; "direct_messages"?: string; "first_comments"?: string; "threads_cleanup"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/network-apps", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/network-apps/clear
    */
-  postPostlineNetworkAppsClear(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/network-apps/clear", {}, [], null, "application/json", [], options)
+  postPostlineNetworkAppsClear(input?: { body?: { "provider"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/network-apps/clear", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -972,8 +972,8 @@ export function createClient(config: ClientConfig) {
   /**
    * GET /api/postline/queue
    */
-  getPostlineQueue(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/postline/queue", {}, [], null, "application/json", [], options)
+  getPostlineQueue(input?: { "calendar_from"?: string; "calendar_to"?: string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/postline/queue", input ?? {}, [{"name":"calendar_from","in":"query","required":false},{"name":"calendar_to","in":"query","required":false}], null, "application/json", [], options)
   },
 
   /**
@@ -1000,22 +1000,22 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/queue/first-comment/retry
    */
-  postPostlineQueueFirstCommentRetry(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/queue/first-comment/retry", {}, [], null, "application/json", [], options)
+  postPostlineQueueFirstCommentRetry(input?: { body?: { "target_id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/queue/first-comment/retry", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * GET /api/postline/queue/image
    */
-  getPostlineQueueImage(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/postline/queue/image", {}, [], null, "application/json", [], options)
+  getPostlineQueueImage(input: { "id"?: string; "index": number }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/postline/queue/image", input ?? {}, [{"name":"id","in":"query","required":false},{"name":"index","in":"query","required":true}], null, "application/json", [], options)
   },
 
   /**
    * GET /api/postline/queue/item
    */
-  getPostlineQueueItem(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/postline/queue/item", {}, [], null, "application/json", [], options)
+  getPostlineQueueItem(input?: { "id"?: string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/postline/queue/item", input ?? {}, [{"name":"id","in":"query","required":false}], null, "application/json", [], options)
   },
 
   /**
@@ -1028,36 +1028,36 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/queue/publish-now
    */
-  postPostlineQueuePublishNow(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/queue/publish-now", {}, [], null, "application/json", [], options)
+  postPostlineQueuePublishNow(input?: { body?: { "id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/queue/publish-now", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/queue/reschedule
    */
-  postPostlineQueueReschedule(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/queue/reschedule", {}, [], null, "application/json", [], options)
+  postPostlineQueueReschedule(input?: { body?: { "date"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/queue/reschedule", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/queue/undo-delete
    */
-  postPostlineQueueUndoDelete(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/queue/undo-delete", {}, [], null, "application/json", [], options)
+  postPostlineQueueUndoDelete(input: { body: { "token": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/queue/undo-delete", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/queue/update
    */
-  postPostlineQueueUpdate(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/queue/update", {}, [], null, "application/json", [], options)
+  postPostlineQueueUpdate(input?: { body?: { "id"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/queue/update", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * GET /api/postline/queue/video
    */
-  getPostlineQueueVideo(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/postline/queue/video", {}, [], null, "application/json", [], options)
+  getPostlineQueueVideo(input?: { "id"?: string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/postline/queue/video", input ?? {}, [{"name":"id","in":"query","required":false}], null, "application/json", [], options)
   },
 
   /**
@@ -1119,8 +1119,8 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/settings/ai
    */
-  postPostlineSettingsAi(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/settings/ai", {}, [], null, "application/json", [], options)
+  postPostlineSettingsAi(input?: { body?: { "clearKey"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/settings/ai", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -1154,8 +1154,8 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/settings/retention
    */
-  postPostlineSettingsRetention(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/settings/retention", {}, [], null, "application/json", [], options)
+  postPostlineSettingsRetention(input?: { body?: { "enabled"?: string; "acknowledged"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/settings/retention", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -1168,8 +1168,8 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/settings/workspace
    */
-  postPostlineSettingsWorkspace(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/settings/workspace", {}, [], null, "application/json", [], options)
+  postPostlineSettingsWorkspace(input?: { body?: { "timezone"?: string; "shareMediaByTunnel"?: string; "publishingPaused"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/settings/workspace", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -1182,8 +1182,8 @@ export function createClient(config: ClientConfig) {
   /**
    * GET /api/postline/setup/post-status
    */
-  getPostlineSetupPostStatus(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/postline/setup/post-status", {}, [], null, "application/json", [], options)
+  getPostlineSetupPostStatus(input?: { "id"?: string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/postline/setup/post-status", input ?? {}, [{"name":"id","in":"query","required":false}], null, "application/json", [], options)
   },
 
   /**
@@ -1238,29 +1238,29 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/timeline/blogs/remove
    */
-  postPostlineTimelineBlogsRemove(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/timeline/blogs/remove", {}, [], null, "application/json", [], options)
+  postPostlineTimelineBlogsRemove(input: { body: { "uuid": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/timeline/blogs/remove", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/timeline/blogs/sync
    */
-  postPostlineTimelineBlogsSync(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/timeline/blogs/sync", {}, [], null, "application/json", [], options)
+  postPostlineTimelineBlogsSync(input?: { body?: { "uuid"?: string; "force"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/timeline/blogs/sync", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/timeline/blogs/update
    */
-  postPostlineTimelineBlogsUpdate(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/timeline/blogs/update", {}, [], null, "application/json", [], options)
+  postPostlineTimelineBlogsUpdate(input: { body: { "uuid": string; "active"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/timeline/blogs/update", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
    * POST /api/postline/timeline/entries/interact
    */
-  postPostlineTimelineEntriesInteract(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/timeline/entries/interact", {}, [], null, "application/json", [], options)
+  postPostlineTimelineEntriesInteract(input: { body: { "uuid": string; "read"?: string; "bookmarked"?: string; "opened"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/timeline/entries/interact", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -1420,8 +1420,8 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/register
    */
-  postRegister(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/register", {}, [], null, "application/json", [], options)
+  postRegister(input: { body: { "email"?: string; "password": string; "name"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/register", input ?? {}, [], {"required":true,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
