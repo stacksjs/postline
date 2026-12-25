@@ -1,15 +1,25 @@
-import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { workspace } from '../../Services/WorkspaceService'
-import { actionFailure } from '../../Support/Http/action-error'
+import { actionFailure, postlineValidationResponse } from '../../Support/Http/action-error'
 
 export default new Action({
   name: 'Postline Workspace Save',
   description: 'Change the workspace name, the owner name or the time zone.',
   method: 'POST',
+  validations: {
+    timezone: 'TimeZone',
+    shareMediaByTunnel: 'BooleanFlag',
+    publishingPaused: 'BooleanFlag',
+  },
+  validationResponse: postlineValidationResponse,
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
+    const validated = request.getValidated() as {
+      timezone?: string
+      shareMediaByTunnel?: boolean
+      publishingPaused?: boolean
+    }
     const field = (name: string): string | undefined => {
       const value = request.get(name)
       return value === undefined || value === null ? undefined : String(value)
@@ -19,9 +29,9 @@ export default new Action({
       const data = await workspace.save({
         name: field('name'),
         workspaceName: field('workspaceName'),
-        timezone: field('timezone'),
-        shareMediaByTunnel: field('shareMediaByTunnel') === undefined ? undefined : ['1', 'true', 'on'].includes(String(field('shareMediaByTunnel')).toLowerCase()),
-        publishingPaused: field('publishingPaused') === undefined ? undefined : ['1', 'true', 'on'].includes(String(field('publishingPaused')).toLowerCase()),
+        timezone: validated.timezone ?? field('timezone'),
+        shareMediaByTunnel: validated.shareMediaByTunnel,
+        publishingPaused: validated.publishingPaused,
       })
       return response.json({ ok: true, data })
     }
