@@ -17,7 +17,7 @@ export const channelsStyleTag = `<style data-stx-public-style>${readFileSync(res
 import { createI18n } from '@stacksjs/i18n/client'
 import { openNativeNetworkConsent } from '../functions/native-network-consent'
 import { xBrowserWindow } from '../functions/x-browser-window'
-import { retryWorkspaceRequest } from '../functions/workspace-request-focus'
+import { focusNetworkApp, retryWorkspaceRequest } from '../functions/workspace-request-focus'
 
 const { locale: language, messages: copy, unreadableSecret } = {{ channelsClient }}
 const words = createI18n({ locale: language, messages: { [language]: copy } })
@@ -266,7 +266,7 @@ onMount(() => {
       </EmptyState>
       <div class="grid gap-3" x-cloak x-show="channelsReady()" data-publishing-channels>
         <div class="min-w-0" x-for="provider in channelProviders()" :key="provider">
-          <NetworkChannelCard :provider="provider" :guide="guides[provider]" :authorizing="nativeConsentPending()" @authorize="startConsent(provider, false)" />
+          <NetworkChannelCard :provider="provider" :guide="guides[provider]" :authorizing="nativeConsentPending()" @authorize="startConsent(provider, false)" @configure="focusNetworkApp(channels.current, provider)" />
         </div>
       </div>
     </section>

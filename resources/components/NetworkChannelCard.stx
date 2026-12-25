@@ -15,7 +15,7 @@ const plural = new Intl.PluralRules(language)
 const provider = useReactiveProp('provider', '')
 const guide = useReactiveProp('guide', null, { parse: value => value })
 const authorizing = useReactiveProp('authorizing', false)
-const emit = defineEmits(['authorize'])
+const emit = defineEmits(['authorize', 'configure'])
 const bootstrap = workspaceBootstrapQuery()
 const sending = state(false)
 type AccountAction = 'default' | 'disconnect'
@@ -205,6 +205,7 @@ function cancelDisconnect(event: Event) {
       <div class="grid gap-2" x-show="!manual() && !blog()">
         <p class="m-0 text-muted text-xs" x-show="!status()?.oauthConfigured">{{ channelCardText.setUpApp }}</p>
         <Button appearance="mac" variant="primary" fullWidth="true" className="ws-ch-connect" :disabled="!status()?.oauthConfigured || sending() || authorizing()" :label="connectLabel()" @click="emit('authorize', {})">{{ channelCardText.connect }}</Button>
+        <Button appearance="mac" fullWidth="true" :show="!status()?.oauthConfigured" :label="words.t('setUpAppAction', { network: name() })" @click="emit('configure', {})">{{ channelCardText.setUpAppShort }}</Button>
         <Button appearance="mac" fullWidth="true" :loading="sending()" :show="status()?.configuredFromEnv" @click="connect()">{{ channelCardText.configuredToken }}</Button>
       </div>
       <details ref="connectDetails" x-show="manual()">
@@ -219,6 +220,7 @@ function cancelDisconnect(event: Event) {
           <Button appearance="mac" variant="primary" type="submit" fullWidth="true" className="ws-ch-connect" :loading="sending()" :label="sending() ? copy.connecting : connectLabel()">{{ channelCardText.connect }}</Button>
         </form>
       </details>
+      <Button appearance="mac" fullWidth="true" :loading="sending()" :show="manual() && status()?.configuredFromEnv && !connected()" @click="connect()">{{ channelCardText.configuredToken }}</Button>
       <p class="m-0 text-xs" role="status" x-show="message()" :class="failed() ? 'text-danger' : 'text-success'" :text="message()"></p>
     </div>
     <dialog ref="disconnectDialog" class="p-4 max-w-[22rem] shadow-xl" :aria-labelledby="'disconnect-' + provider()" @cancel="cancelDisconnect($event)" data-channel-confirmation>
