@@ -15,6 +15,7 @@
  * errors that occasionally embed a network's raw reply; giving those typed
  * errors of their own is tracked with the per-network error work.
  */
+import type { RequestInstance } from '@stacksjs/types'
 import { log } from '@stacksjs/logging'
 import { response } from '@stacksjs/router'
 import { workspaceText } from '../Localization/workspace'
@@ -69,4 +70,28 @@ export function actionFailure(error: unknown, status: FailureStatus = 422, fallb
     return response.json({ ok: false, error: publicMessage(error, fallback), code: 'internal_error' }, { status: fallback === GENERIC_FAILURE ? 500 : status })
   const code = error instanceof UserFacingError ? error.code : 'request_failed'
   return response.json({ ok: false, error: publicMessage(error, fallback), code }, { status })
+}
+
+/**
+ * Format Stacks router validation failures into Postline's standard 422 JSON
+ * envelope (`{ ok: false, error, code, errors }`) so frontend callers and
+ * standard API consumers both receive the exact localized message.
+ */
+export function postlineValidationResponse(
+  errors: Record<string, string[]>,
+  options: { code?: string, headers?: Record<string, string> } = {},
+): Response {
+  const first = Object.values(errors).flat().find(Boolean) || GENERIC_FAILURE
+  return response.json(
+    { ok: false, error: first, code: options.code ?? 'validation_error', errors },
+    { status: 422, ...(options.headers ? { headers: options.headers } : {}) },
+  )
+}
+
+/** Read the router's validated/transformed payload safely (empty object when invoked directly). */
+export function validatedInput<T extends Record<string, unknown> = Record<string, unknown>>(request: RequestInstance): Partial<T> {
+  const validated = typeof (request as { getValidated?: () => unknown }).getValidated === 'function'
+    ? (request as { getValidated: () => unknown }).getValidated()
+    : undefined
+  return (validated && typeof validated === 'object' ? validated : {}) as Partial<T>
 }
