@@ -26,7 +26,7 @@ useHead(marketingHead(marketingPath, '/images/og/feature-index.png'))
           <span class="grid place-items-center h-10 w-10 text-ink text-lg bg-panel-2 border border-line rounded-xl" aria-hidden="true"><span class="i-hugeicons-share-08"></span></span>
           <span class="grid gap-2">
             <span class="font-semibold text-[17px] text-ink">Crossposting</span>
-            <span class="leading-relaxed text-[14.5px] text-body">Write once and publish to Bluesky, X, LinkedIn, Instagram, Threads and Mastodon in a single action.</span>
+            <span class="leading-relaxed text-[14.5px] text-body">Write once and publish to Bluesky, X, LinkedIn, Instagram, Threads, Mastodon, Reddit, and The Open Times in a single action.</span>
           </span>
         </MarketingLink>
       </li>
