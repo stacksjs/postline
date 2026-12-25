@@ -102,7 +102,7 @@ const cards: Card[] = [
     file: 'home',
     eyebrow: 'Open source',
     title: 'Write it once. Publish it everywhere.',
-    subtitle: fit('One draft, six networks, and your keys on your machine.'),
+    subtitle: fit('One draft, eight channels, and your keys on your machine.'),
   },
   {
     file: 'feature-index',

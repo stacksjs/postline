@@ -130,7 +130,9 @@ await withServices('source server', command('serve').split(/\r?\n/), async (sign
 await withServices('marketing dev', [command('marketing-start')], async (signal) => {
   await waitUntil('marketing landing page', signal, async () => {
     const landing = await page('/')
-    return Boolean(landing?.ok && (await landing.text()).includes('Write it once. Publish it'))
+    if (!landing?.ok) return false
+    const body = await landing.text()
+    return body.includes('Write it once.') && body.includes('Publish everywhere.')
   })
   await waitUntil('marketing workspace verification', signal, async () => {
     const connection = await page('/api/postline/workspace/connection')
