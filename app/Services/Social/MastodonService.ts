@@ -92,7 +92,9 @@ export class MastodonService {
       displayName: identity?.display_name || null,
       instance: identity?.external_id || null,
       authStatus: connected ? 'connected' : (identity?.handle ? identity.auth_status : 'missing'),
-      characterLimit: identity && connected ? (await this.driver.instanceLimits(this.credentialsFor(identity))).characters : this.driver.characterLimit,
+      characterLimit: identity && connected
+        ? (await this.driver.instanceLimits(this.credentialsFor(identity)).catch(() => null))?.characters ?? this.driver.characterLimit
+        : this.driver.characterLimit,
       canPublish: connected,
       requiresMedia: false,
       configuredFromEnv: Boolean(cfg.instance && cfg.accessToken),

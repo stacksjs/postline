@@ -3,6 +3,7 @@ import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { openTimes } from '../../Services/Social/OpenTimesService'
 import { actionFailure } from '../../Support/Http/action-error'
+import { connectionError } from '../../Support/Social/network-errors'
 
 export default new Action({
   name: 'Postline Open Times Connect',
@@ -10,14 +11,17 @@ export default new Action({
   method: 'POST',
 
   async handle(request: RequestInstance) {
+    const siteUrl = String(request.get('site_url') ?? request.get('instance') ?? request.get('siteUrl') ?? '').trim()
+    const accessToken = String(request.get('access_token') ?? request.get('accessToken') ?? request.get('token') ?? '').trim()
+
     try {
-      const siteUrl = String(request.get('site_url') ?? request.get('instance') ?? request.get('siteUrl') ?? '').trim()
-      const accessToken = String(request.get('access_token') ?? request.get('accessToken') ?? '').trim()
-      const status = await openTimes.connect({ siteUrl, accessToken })
+      const status = siteUrl || accessToken
+        ? await openTimes.connect({ siteUrl, accessToken })
+        : await openTimes.connectFromEnv()
       return response.json({ ok: true, data: status })
     }
     catch (error) {
-      return actionFailure(error, 422)
+      return actionFailure(connectionError('opentimes', error), 422)
     }
   },
 })

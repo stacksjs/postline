@@ -9,6 +9,7 @@ import { isUsableIdentity, pickDefaultIdentity, toPublicAccount } from '../../Su
 import { blogArticle } from '../../Support/Social/blog-article'
 import { excerptFromBlogMarkdown } from '../../Support/Social/blog-markdown'
 import { exceedsLimit } from '../../Support/Social/count-text'
+import { connectionError } from '../../Support/Social/network-errors'
 import { classifyFailure } from '../../Support/Social/retry'
 import { normalizeOpenTimesSiteUrl, OpenTimesApiError, OpenTimesDriver } from './Drivers/OpenTimesDriver'
 import { findIdentityRow, listIdentityRows, markIdentityExpired, revokeIdentityRow, unavailableAccountError, upsertIdentityRow } from './identities'
@@ -209,14 +210,25 @@ export class OpenTimesService {
       pub = await this.driver.verifyPublication({ siteUrl, accessToken })
     }
     catch (error) {
-      throw new UserFacingError(error instanceof Error ? error.message : String(error))
+      const translated = connectionError('opentimes', error)
+      if (translated instanceof UserFacingError) throw translated
+      throw new UserFacingError(translated instanceof Error ? translated.message : String(translated))
     }
 
     const accountId = await ensureAccount()
     const driverRow = await this.ensureDriver()
     const externalId = encodeOpenTimesRef(siteUrl, pub.slug, pub.publicUrl)
+    // Match an existing publication by origin + slug so reconnecting after a
+    // custom domain or title change updates the row in place instead of
+    // creating a duplicate channel entry.
+    const existingRows = await listIdentityRows<SocialIdentityRow>('opentimes', { includeRevoked: true })
+    const existingPub = existingRows.find((row) => {
+      const ref = parseOpenTimesRef(row.external_id)
+      return ref.siteUrl === siteUrl && ref.slug === pub.slug
+    })
+    const lookupExternalId = existingPub?.external_id || externalId
 
-    await upsertIdentityRow<SocialIdentityRow>('opentimes', { externalId, handle: pub.name }, {
+    await upsertIdentityRow<SocialIdentityRow>('opentimes', { externalId: lookupExternalId, handle: pub.name }, {
       handle: pub.name,
       display_name: pub.publicUrl || siteUrl,
       provider: 'opentimes',

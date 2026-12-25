@@ -1,5 +1,7 @@
 import process from 'node:process'
 import { assertPublicHttpUrl, UnsafeUrlError } from '../../../Support/Http/safe-fetch'
+import { UserFacingError } from '../../../Support/Http/user-error'
+import { workspaceText } from '../../../Support/Localization/workspace'
 
 const DEFAULT_TIMEOUT_MS = 20_000
 
@@ -56,12 +58,14 @@ export interface OpenTimesRemotePost {
 export class OpenTimesApiError extends Error {
   readonly status: number
   readonly retryAfter?: string | null
+  readonly body?: string
 
-  constructor(message: string, status: number, retryAfter?: string | null) {
+  constructor(message: string, status: number, retryAfter?: string | null, body?: string) {
     super(message)
     this.name = 'OpenTimesApiError'
     this.status = status
     this.retryAfter = retryAfter
+    this.body = body
   }
 }
 
@@ -122,7 +126,8 @@ export function normalizeOpenTimesSiteUrl(raw: string, options: { allowLocal?: b
 }
 
 function errorMessageForStatus(status: number, serverMessage?: string): string {
-  const clean = String(serverMessage || '').trim()
+  const raw = String(serverMessage || '').trim()
+  const clean = raw && raw.length <= 300 && !/[{}<>]|\n\s+at /.test(raw) ? raw : ''
   if (status === 401)
     return clean || 'Your Open Times API token was rejected or revoked. Reconnect in Settings → Channels.'
   if (status === 403)
@@ -186,10 +191,14 @@ export class OpenTimesDriver {
     path: string,
     options: { json?: unknown, formData?: FormData, idempotencyKey?: string } = {},
   ): Promise<T> {
+    const token = String(creds.accessToken || '').trim()
+    if (!token || !/^[\x21-\x7E]+$/.test(token))
+      throw new UserFacingError(workspaceText('workspace.networkErrors.openTimesTokenInvalid'))
+
     const url = await this.endpointUrl(creds.siteUrl, path)
     const headers = new Headers({
       Accept: 'application/json',
-      Authorization: `Bearer ${creds.accessToken}`,
+      Authorization: `Bearer ${token}`,
     })
     if (options.idempotencyKey)
       headers.set('Idempotency-Key', options.idempotencyKey)
@@ -216,19 +225,34 @@ export class OpenTimesDriver {
       })
     }
     catch (error) {
+      if (controller.signal.aborted)
+        throw new UserFacingError(workspaceText('workspace.networkErrors.openTimesTimedOut'))
       const msg = error instanceof Error ? error.message : String(error)
-      throw new Error(`Could not reach The Open Times (${msg}).`)
+      if (/redirect/i.test(msg))
+        throw new UserFacingError(workspaceText('workspace.networkErrors.openTimesRedirected'))
+      throw new UserFacingError(workspaceText('workspace.networkErrors.unreachable', {
+        provider: 'The Open Times',
+        retry: workspaceText('workspace.networkErrors.tryAgain'),
+      }))
     }
     finally {
       clearTimeout(timer)
     }
 
-    const payload = await res.json().catch(() => ({})) as { ok?: boolean, data?: T, error?: string }
+    const rawBody = await res.text().catch(() => '')
+    let payload: { ok?: boolean, data?: T, error?: string } = {}
+    if (rawBody) {
+      try {
+        payload = JSON.parse(rawBody) as { ok?: boolean, data?: T, error?: string }
+      }
+      catch {}
+    }
     if (!res.ok || payload.ok === false) {
       throw new OpenTimesApiError(
         errorMessageForStatus(res.status, payload.error),
         res.status,
         res.headers.get('retry-after'),
+        rawBody,
       )
     }
     return payload.data as T
