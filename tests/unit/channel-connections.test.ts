@@ -228,14 +228,14 @@ describe('OAuth callback and env-token connect error surfacing', () => {
     spyOn(reddit, 'connectFromEnv').mockRejectedValue(
       new RedditApiError('Unauthorized', 401, { body: '{"error":"invalid_token"}' }),
     )
-    const redditRes = await RedditConnectAction.handle(makeRequest()) as Response
+    const redditRes = await RedditConnectAction.handle(makeRequest() as never) as Response
     expect(redditRes.status).toBe(422)
     expect(((await redditRes.json()) as { code: string }).code).not.toBe('internal_error')
 
     spyOn(twitter, 'connectFromEnv').mockRejectedValue(
       new TwitterApiError('Twitter API failed (401)', 401, '{"title":"Unauthorized"}'),
     )
-    const twitterRes = await TwitterConnectAction.handle(makeRequest()) as Response
+    const twitterRes = await TwitterConnectAction.handle(makeRequest() as never) as Response
     expect(twitterRes.status).toBe(422)
     expect(((await twitterRes.json()) as { code: string }).code).not.toBe('internal_error')
   })

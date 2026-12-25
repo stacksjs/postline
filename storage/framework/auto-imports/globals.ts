@@ -81,6 +81,7 @@ declare global {
   const runWorkspaceCommand: typeof autoImports.runWorkspaceCommand
   const bindWorkspaceDeferredFragments: typeof autoImports.bindWorkspaceDeferredFragments
   const retryWorkspaceRequest: typeof autoImports.retryWorkspaceRequest
+  const focusNetworkApp: typeof autoImports.focusNetworkApp
   const detectSeparateSettingsWindow: typeof autoImports.detectSeparateSettingsWindow
   const closeSeparateSettingsWindow: typeof autoImports.closeSeparateSettingsWindow
   const openWorkspaceSettings: typeof autoImports.openWorkspaceSettings
