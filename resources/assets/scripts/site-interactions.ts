@@ -1,4 +1,7 @@
+import { bootTheme } from '../../data/theme'
 import './lib/site-waitlist'
+
+bootTheme()
 
 const marquee = document.querySelector('[data-network-marquee]')
 const track = marquee?.querySelector('.marquee-track')
