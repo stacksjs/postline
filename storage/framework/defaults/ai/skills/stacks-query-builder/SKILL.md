@@ -1,6 +1,6 @@
 ---
 name: stacks-query-builder
-description: Use for fluent SQL query construction and query builder configuration. Covers @stacksjs/query-builder (bun-query-builder) and config/query-builder.ts.
+description: Use for fluent SQL queries and query-builder config. Covers config/query-builder.ts.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript, SQLite >= 3.47.2
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -49,6 +49,10 @@ const users = await db.selectFrom('users')
 await db.insertInto('users')
   .values({ name: 'Alice', email: 'alice@example.com' })
   .execute()
+
+// Insert what is new, skip rows that hit a unique key. Returns the number inserted.
+// A model does it too, with its casts and defaults: `await User.insertOrIgnore(rows)`
+db.insertOrIgnore('users', rows)
 
 // Update
 await db.updateTable('users')

@@ -1,6 +1,6 @@
 @extends('layouts/storefront')
 
-@section('title', 'Checkout — Payment')
+@section('title', 'Checkout - Payment')
 
 <script server>
 // The columns the line query selects.
@@ -77,9 +77,10 @@ const items = found.items
 // (app/Actions/Storefront/_shipping.ts), in minor units, so the running
 // totals on every checkout step match what gets charged.
 const subtotal = items.reduce((s: number, i: StorefrontLineItem) => s + i.lineTotal, 0)
-const summary = found.summary ?? { ...storefrontSummary(subtotal, storefrontCurrency(cart?.currency)), discountLabel: '', discountTitle: '' }
+const summary = found.summary ?? { ...storefrontSummary(subtotal, storefrontCurrency(cart?.currency)), discountLabel: '', discountTitle: '', taxLabel: '' }
 const discountLabel = summary.discountLabel
 const discountTitle = summary.discountTitle
+const taxLabel = summary.taxLabel
 const subtotalLabel = summary.subtotalLabel
 const shippingLabel = summary.shippingLabel
 const totalLabel = summary.totalLabel
@@ -108,7 +109,7 @@ const formError = requestContext.formError()
       <div class="grid gap-10 items-start md:grid-cols-[1fr_360px]">
         <div>
           <h1 class="font-bold text-3xl text-stone-900 tracking-tight">Payment</h1>
-          <p class="mt-2 text-stone-600">No card is charged — this is a demo store. Swap in Stripe at <code class="px-1.5 py-0.5 text-xs bg-stone-100 rounded">Actions/Storefront/PlaceOrderAction.ts</code>.</p>
+          <p class="mt-2 text-stone-600">No card is charged: this is a demo store. Swap in Stripe at <code class="px-1.5 py-0.5 text-xs bg-stone-100 rounded">Actions/Storefront/PlaceOrderAction.ts</code>.</p>
 
           <!-- Mock card form. The fields aren't actually submitted —
               the real submit goes to /api/checkout/place which uses
@@ -140,7 +141,7 @@ const formError = requestContext.formError()
             <div class="flex gap-4 items-center justify-between pt-2">
               <a href="/checkout/shipping" class="text-sm text-stone-500 hover:text-stone-900">← Back</a>
               <button type="submit" class="px-6 py-3 font-semibold text-sm text-stone-50 bg-stone-900 hover:bg-stone-800 rounded-full transition-colors">
-                Place order — {{ totalLabel }}
+                Place order, {{ totalLabel }}
               </button>
             </div>
           </form>
@@ -150,6 +151,7 @@ const formError = requestContext.formError()
           :items="items"
           subtotalLabel="{{ subtotalLabel }}"
           shippingLabel="{{ shippingLabel }}"
+          taxLabel="{{ taxLabel }}"
           totalLabel="{{ totalLabel }}"
           freeShippingNote="{{ freeShippingNote }}"
           discountLabel="{{ discountLabel }}"

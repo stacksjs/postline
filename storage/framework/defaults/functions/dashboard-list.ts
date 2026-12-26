@@ -201,6 +201,8 @@ export function useRecordsDashboard<T>(options: RecordsDashboardOptions<T>): Rec
     },
 
     openCreate(): void {
+      if (saving())
+        return
       editing.set(null)
       editorMode.set('create')
       editorError.set('')
@@ -208,6 +210,8 @@ export function useRecordsDashboard<T>(options: RecordsDashboardOptions<T>): Rec
     },
 
     openEdit(record: T): void {
+      if (saving())
+        return
       editing.set(record)
       editorMode.set('edit')
       editorError.set('')
@@ -223,6 +227,8 @@ export function useRecordsDashboard<T>(options: RecordsDashboardOptions<T>): Rec
     },
 
     requestDelete(record: T): void {
+      if (deleteBusy())
+        return
       deleting.set(record)
       deleteError.set('')
     },
@@ -237,6 +243,7 @@ export function useRecordsDashboard<T>(options: RecordsDashboardOptions<T>): Rec
     upsert(record: T, replacing: T | null): void {
       if (replacing) {
         records.set(records().map(existing => sameRecord(existing, replacing) ? record : existing))
+        clampPage()
         return
       }
       const next = [...records(), record]
@@ -260,6 +267,15 @@ export interface ServerListPage<T> {
   records?: T[]
   total?: number
   page?: number
+}
+
+function pageTotal(value: unknown): number | undefined {
+  if (value === undefined)
+    return undefined
+  const count = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value
+  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0)
+    throw new TypeError('Server returned a page with an invalid total')
+  return count
 }
 
 export interface ServerListOptions<T> {
@@ -430,14 +446,19 @@ export function useServerList<T>(options: ServerListOptions<T>): ServerList<T> {
     syncUrl()
     try {
       const query = params()
-      query.set('page', String(page()))
+      const requestedPage = page()
+      query.set('page', String(requestedPage))
       query.set('per_page', String(perPage()))
       const result = await options.fetch(query, controller?.signal)
       if (disposed || current !== request)
         return
-      records.set(Array.isArray(result.records) ? result.records : [])
-      total.set(Number(result.total) || 0)
-      const serverPage = Math.max(1, Math.trunc(Number(result.page)) || 1)
+      if (!Array.isArray(result?.records))
+        throw new TypeError('Server returned a page without records')
+      const count = pageTotal(result.total)
+      records.set(result.records)
+      total.set(count ?? 0)
+      const reportedPage = Number(result.page)
+      const serverPage = Number.isSafeInteger(reportedPage) && reportedPage > 0 ? reportedPage : requestedPage
       if (serverPage !== page()) {
         page.set(serverPage)
         syncUrl()
@@ -590,10 +611,12 @@ export async function readEveryPage<T>(
   for (let page = 1; page <= maxPages; page++) {
     options.signal?.throwIfAborted()
     const data = await get(page, LARGEST_PAGE)
+    options.signal?.throwIfAborted()
     if (!Array.isArray(data?.records))
       throw new TypeError('Server returned a page without records')
+    const count = pageTotal(data.total)
     all.push(...data.records)
-    if (data.records.length < LARGEST_PAGE || all.length >= Number(data.total))
+    if (data.records.length < LARGEST_PAGE || (count !== undefined && all.length >= count))
       return all
   }
   return all

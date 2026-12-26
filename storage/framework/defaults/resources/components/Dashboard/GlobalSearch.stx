@@ -6,6 +6,7 @@ export const applicationSections = buildWebSidebarSections().filter(section => s
 const isPageAvailable = dashboardPageVisibility()
 const SPOTLIGHT_PATHS = [
   '/',
+  '/library/page-builder',
   '/models',
   '/deployments',
   '/queue',
@@ -14,6 +15,7 @@ const SPOTLIGHT_PATHS = [
   '/inbox',
   '/commerce/dashboard',
   '/webhooks',
+  '/security/compliance',
   '/security/quarantine',
   '/health',
   '/insights',
@@ -46,6 +48,8 @@ interface SpotlightItem extends SearchResultItem {
 
 const QUICK_PAGES: SpotlightItem[] = [
   { id: 'page-dashboard', title: 'Dashboard', subtitle: 'Overview metrics and recent activity', href: '/', icon: 'i-hugeicons-home-01', keywords: ['home', 'overview', 'stats'] },
+  { id: 'page-builder', title: 'Visual Page Builder', subtitle: 'Design STX pages visually, generate with AI, and sync to ./resources/views', href: '/library/page-builder', icon: 'i-hugeicons-paint-board', keywords: ['page builder', 'visual', 'squarespace', 'ai', 'resources', 'views', 'stx', 'blocks', 'landing'], roles: ['admin', 'dev'] },
+  { id: 'page-mediahq', title: 'MediaHQ', subtitle: 'Upload, tag, optimize, and transform images, videos, and files', href: '/library/media', icon: 'i-hugeicons-image-01', keywords: ['mediahq', 'meema', 'media', 'files', 'assets', 'images', 'dam', 'transform', 'upload'] },
   { id: 'page-models', title: 'Models', subtitle: 'Browse, filter, and export model records', href: '/models', icon: 'i-hugeicons-database-01', keywords: ['tables', 'records', 'data', 'crud'] },
   { id: 'page-deployments', title: 'Deployments', subtitle: 'Release history, previews, and rollbacks', href: '/deployments', icon: 'i-hugeicons-rocket-01', keywords: ['deploy', 'release', 'cloud', 'rollback'], roles: ['admin', 'dev'] },
   { id: 'page-queue', title: 'Queue', subtitle: 'Monitor background jobs and workers', href: '/queue', icon: 'i-hugeicons-layers-01', keywords: ['jobs', 'workers', 'failed', 'batches'], roles: ['admin', 'dev'] },
@@ -54,6 +58,7 @@ const QUICK_PAGES: SpotlightItem[] = [
   { id: 'page-email', title: 'Email', subtitle: 'Inbox, captured mail, and delivery activity', href: '/inbox', icon: 'i-hugeicons-mail-01', keywords: ['mail', 'inbox', 'smtp', 'captured'] },
   { id: 'page-commerce', title: 'Commerce', subtitle: 'Orders, products, customers, and payments', href: '/commerce/dashboard', icon: 'i-hugeicons-shopping-bag-01', keywords: ['orders', 'products', 'customers', 'payments', 'pos'] },
   { id: 'page-webhooks', title: 'Webhooks', subtitle: 'Outbound webhook endpoints and delivery logs', href: '/webhooks', icon: 'i-hugeicons-webhook', keywords: ['hooks', 'events', 'endpoints', 'deliveries'], roles: ['admin', 'dev'] },
+  { id: 'page-compliance', title: 'Compliance', subtitle: 'SOC 2, HIPAA, and GDPR readiness checks and evidence bundles', href: '/security/compliance', icon: 'i-hugeicons-security-check', keywords: ['soc2', 'soc 2', 'hipaa', 'gdpr', 'compliance', 'security', 'evidence', 'controls'], roles: ['admin'] },
   { id: 'page-quarantine', title: 'Quarantine', subtitle: 'Blocked uploads and malware scan findings', href: '/security/quarantine', icon: 'i-hugeicons-shield-02', keywords: ['malware', 'security', 'uploads', 'scan'], roles: ['admin'] },
   { id: 'page-health', title: 'Health', subtitle: 'Runtime probes and service readiness', href: '/health', icon: 'i-hugeicons-health', keywords: ['status', 'uptime', 'probes', 'diagnostics'] },
   { id: 'page-insights', title: 'Insights', subtitle: 'Performance, requests, and cloud metrics', href: '/insights', icon: 'i-hugeicons-pulse-01', keywords: ['analytics', 'performance', 'metrics'] },
@@ -66,8 +71,11 @@ const QUICK_PAGES: SpotlightItem[] = [
 
 const QUICK_ACTIONS: SpotlightItem[] = [
   { id: 'action-onboarding', title: 'Show onboarding', href: DASHBOARD_ONBOARDING_PATH, icon: 'i-hugeicons-compass-01', keywords: ['welcome', 'setup', 'tour'] },
+  { id: 'action-ai-page-builder', title: 'Generate a Page with AI in Visual Page Builder', subtitle: 'Synthesize multi-section STX pages and save directly to ./resources/views', href: '/library/page-builder', icon: 'i-hugeicons-sparkles', keywords: ['ai page', 'generate page', 'visual builder', 'squarespace', 'resources'], roles: ['admin', 'dev'] },
+  { id: 'action-mediahq-upload', title: 'Open MediaHQ Asset Library', subtitle: 'Manage, tag, optimize, and transform images and media files', href: '/library/media', icon: 'i-hugeicons-upload-01', keywords: ['mediahq', 'meema', 'upload', 'media', 'images', 'transform'] },
   { id: 'action-browse-models', title: 'Browse & Export Model Data', subtitle: 'Jump to model tables with CSV & NDJSON export', href: '/models', icon: 'i-hugeicons-download-01', keywords: ['export', 'csv', 'ndjson', 'table'] },
   { id: 'action-audit-trail', title: 'Inspect Application Audit Trail', subtitle: 'Verify model_audits, auth_privileged_audits and security_events chains', href: '/operations/audit', icon: 'i-hugeicons-security-check', keywords: ['verify', 'chain', 'audit', 'impersonation', 'sign-in', 'sign in', 'login', 'security events'], roles: ['admin'] },
+  { id: 'action-compliance-check', title: 'Run SOC 2, HIPAA & GDPR Compliance Checks', subtitle: 'Inspect automated security controls and export auditor evidence bundles', href: '/security/compliance', icon: 'i-hugeicons-shield-check', keywords: ['compliance', 'soc2', 'hipaa', 'gdpr', 'evidence', 'secureframe'], roles: ['admin'] },
   { id: 'action-health-check', title: 'View System Health Checks', subtitle: 'Check database, cache, disk, and queue readiness', href: '/health', icon: 'i-hugeicons-activity-03', keywords: ['doctor', 'ready', 'live', 'check'] },
   { id: 'action-api-reference', title: 'Open Interactive API Reference', subtitle: 'Explore live OpenAPI endpoints at /docs/api', href: '/docs/api', icon: 'i-hugeicons-book-open-01', keywords: ['openapi', 'scalar', 'docs', 'api'] },
   { id: 'action-settings', title: 'Open Workspace Settings', subtitle: 'Configure application and security settings', href: '/settings', icon: 'i-hugeicons-sliders-horizontal', keywords: ['settings', 'preferences'] },
@@ -113,8 +121,9 @@ const resultGroups = derived<Array<{ type: string, items: SearchResultItem[] }>>
   const needle = query().trim().toLowerCase()
   const groups: Array<{ type: string, items: SearchResultItem[] }> = []
 
-  const appPages = authStore.loaded() && !authStore.unauthenticated()
-    ? applicationSearchPages(applicationSections, authStore.roles()).filter(item => matchesQuery(item, needle))
+  const localViewer = authStore.isLocalViewer()
+  const appPages = authStore.loaded() && (!authStore.unauthenticated() || localViewer)
+    ? applicationSearchPages(applicationSections, authStore.roles(), localViewer).filter(item => matchesQuery(item, needle))
     : []
   const matchedPages = [...appPages, ...QUICK_PAGES.filter(item => matchesSpotlight(item, needle))]
   if (matchedPages.length > 0)
@@ -207,7 +216,8 @@ async function runSearch(value: string): Promise<void> {
     selectedIndex.set(0)
   }
   catch (reason) {
-    if (searchRequest !== request || (reason instanceof DOMException && reason.name === 'AbortError')) return
+    const isAbort = (reason instanceof DOMException || reason instanceof Error) && reason.name === 'AbortError'
+    if (searchRequest !== request || request.signal.aborted || isAbort) return
     results.set({})
     unavailable.set([])
     error.set(reason instanceof Error ? reason.message : 'Search is temporarily unavailable.')
@@ -273,6 +283,10 @@ function handleDialogKeydown(event: KeyboardEvent): void {
     event.preventDefault()
     selectCurrent()
   }
+  else if (event.key === 'Escape') {
+    event.preventDefault()
+    close()
+  }
 }
 
 function handleGlobalKeydown(event: KeyboardEvent): void {
@@ -335,39 +349,37 @@ onDestroy(() => {
       </div>
 
       <div id="global-search-listbox" role="listbox" aria-label="Search results">
-        <template :if="resultGroups().length > 0">
-          <div :for="group in resultGroups()" :key="group.type" role="group" :aria-label="group.type">
-            <div class="pb-1 pt-3 px-3" role="presentation">
-              <h3 data-dashboard-muted class="px-1 font-semibold text-neutral-500 text-xs tracking-wider uppercase dark:text-neutral-400">
-                {{ group.type }}
-              </h3>
-            </div>
-            <button :for="item in group.items"
-              :key="group.type + ':' + item.id"
-              :id="optionId(group.type, item)"
-              data-dashboard-global-search-option
-              type="button"
-              role="option"
-              tabindex="-1"
-              :aria-selected="String(resultIndex(group.type, item) === selectedIndex())"
-              class="flex gap-3 items-center px-4 py-2.5 w-full text-left transition-colors"
-              :class="resultIndex(group.type, item) === selectedIndex() ? 'bg-blue-50 dark:bg-blue-950/40' : 'hover:bg-neutral-50 dark:hover:bg-neutral-800'"
-              @mouseenter="selectedIndex.set(resultIndex(group.type, item))"
-              @click="openResult(item)"
-            >
-              <span aria-hidden="true" data-dashboard-muted :class="'shrink-0 h-5 w-5 text-neutral-400 ' + item.icon"></span>
-              <span class="flex-1 min-w-0">
-                <span data-dashboard-ink class="block font-medium text-neutral-900 text-sm truncate dark:text-white">
-                  {{ item.title }}
-                </span>
-                <span :if="item.subtitle" data-dashboard-muted class="block text-neutral-500 text-xs truncate dark:text-neutral-400">
-                  {{ item.subtitle }}
-                </span>
-              </span>
-              <span aria-hidden="true" data-dashboard-muted class="shrink-0 h-4 w-4 text-neutral-300 dark:text-neutral-600 i-hugeicons-arrow-right-01"></span>
-            </button>
+        <div :for="group in resultGroups()" :key="group.type" role="group" :aria-label="group.type">
+          <div class="pb-1 pt-3 px-3" role="presentation">
+            <h3 data-dashboard-muted class="px-1 font-semibold text-neutral-500 text-xs tracking-wider uppercase dark:text-neutral-400">
+              {{ group.type }}
+            </h3>
           </div>
-        </template>
+          <button :for="item in group.items"
+            :key="group.type + ':' + item.id"
+            :id="optionId(group.type, item)"
+            data-dashboard-global-search-option
+            type="button"
+            role="option"
+            tabindex="-1"
+            :aria-selected="String(resultIndex(group.type, item) === selectedIndex())"
+            class="flex gap-3 items-center px-4 py-2.5 w-full text-left transition-colors"
+            :class="resultIndex(group.type, item) === selectedIndex() ? 'bg-blue-50 dark:bg-blue-950/40' : 'hover:bg-neutral-50 dark:hover:bg-neutral-800'"
+            @mouseenter="selectedIndex.set(resultIndex(group.type, item))"
+            @click="openResult(item)"
+          >
+            <span aria-hidden="true" data-dashboard-muted :class="'shrink-0 h-5 w-5 text-neutral-400 ' + item.icon"></span>
+            <span class="flex-1 min-w-0">
+              <span data-dashboard-ink class="block font-medium text-neutral-900 text-sm truncate dark:text-white">
+                {{ item.title }}
+              </span>
+              <span :if="item.subtitle" data-dashboard-muted class="block text-neutral-500 text-xs truncate dark:text-neutral-400">
+                {{ item.subtitle }}
+              </span>
+            </span>
+            <span aria-hidden="true" data-dashboard-muted class="shrink-0 h-4 w-4 text-neutral-300 dark:text-neutral-600 i-hugeicons-arrow-right-01"></span>
+          </button>
+        </div>
       </div>
 
       <div :if="!error() && query().trim() && !isSearching() && resultGroups().length === 0" role="status" class="px-4 py-8 text-center">

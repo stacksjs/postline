@@ -7,7 +7,7 @@ import { refuse } from '@stacksjs/router'
 import { readCartCookie } from '../../Storefront/CartCookie'
 import { DISCOUNT_CODE_MESSAGES } from '../../Storefront/DiscountCodeMessages'
 import { storefrontCurrency } from '../../Storefront/StorefrontMoney'
-import { priceStorefront } from '../../Storefront/StorefrontPricing'
+import { priceStorefront, storefrontTaxRates } from '../../Storefront/StorefrontPricing'
 
 const CART_COOKIE = 'stacks_cart'
 
@@ -25,7 +25,7 @@ export default new Action({
   method: 'POST',
   notice: (result: { code: string | null }) => result.code ? `Discount code ${result.code} applied.` : 'Discount code removed.',
 
-  async handle(request: any) {
+  async handle(request) {
     const token = readCartCookie(request, CART_COOKIE)
     const cart = token
       ? await (db as any).selectFrom('carts').where('session_token', '=', token).where('status', '=', 'active').selectAll().executeTakeFirst()
@@ -81,7 +81,7 @@ export default new Action({
       return refuse('Discount codes are not available right now.', { field: 'code' })
     }
 
-    const priced = priceStorefront(lines, rules, storefrontCurrency(cart.currency), new Date(), [code])
+    const priced = priceStorefront(lines, rules, storefrontCurrency(cart.currency), new Date(), [code], await storefrontTaxRates(db))
     const rejected = priced.result.rejectedCodes.find(r => r.code.toUpperCase() === code.toUpperCase())
     if (rejected)
       return refuse(DISCOUNT_CODE_MESSAGES[rejected.reason], { field: 'code' })

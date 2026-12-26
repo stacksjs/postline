@@ -4,6 +4,15 @@ import { confirm } from '@stacksjs/newsletter'
 import { sendSubscriptionConfirmation } from '../Mail/SubscriptionConfirmation'
 import { subscriptionPage } from './subscription-page'
 
+async function welcome(to: string, token: string): Promise<void> {
+  try {
+    await sendSubscriptionConfirmation({ to, token })
+  }
+  catch (error) {
+    console.error('Failed to send welcome email:', error instanceof Error ? error.message : String(error))
+  }
+}
+
 /**
  * `GET /api/email/confirm?token=…`: the button in the double opt-in email.
  *
@@ -28,7 +37,7 @@ export default new Action({
       return html('Missing token', 'This confirmation link is incomplete. Open it again from the email.', false)
 
     try {
-      const result = await confirm(token)
+      const result = await confirm(token, { includeUnsubscribeToken: true })
 
       if (!result.ok)
         return html('Link no longer valid', 'This confirmation link has expired or was already used to unsubscribe. Sign up again to get a fresh one.', false)
@@ -36,14 +45,12 @@ export default new Action({
       if (result.alreadyConfirmed)
         return html('Already confirmed', `${result.email ?? 'Your address'} is already subscribed. Nothing else to do.`, true)
 
-      if (result.email) {
-        sendSubscriptionConfirmation({ to: result.email, token }).catch((err: unknown) => {
-          const message = err instanceof Error ? err.message : String(err)
-          console.error(`Failed to send welcome email to ${result.email}:`, message)
-        })
-      }
+      // Confirmation links expire. A welcome email needs the active list
+      // membership's own unsubscribe link, even after that expiration.
+      if (result.email && result.unsubscribeToken)
+        void welcome(result.email, result.unsubscribeToken)
 
-      return html('You are subscribed', `Thanks for confirming. ${result.email ?? 'Your address'} is on the list, and a welcome email is on its way.`, true)
+      return html('You are subscribed', `Thanks for confirming. ${result.email ?? 'Your address'} is on the list.`, true)
     }
     catch (error: unknown) {
       console.error('Confirm subscription error:', error instanceof Error ? error.message : String(error))

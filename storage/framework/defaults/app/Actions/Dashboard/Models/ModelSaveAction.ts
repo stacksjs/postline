@@ -8,7 +8,7 @@ import type { RelatedPanelMeta } from './model-related'
 import { relatedPanelMeta } from './model-related'
 import { hasRelations } from './model-relations'
 import type { RowRefusal } from './model-row-writes'
-import { destroyModelRow, formFields, requestAccountId, storeModelRow, updateModelRow } from './model-row-writes'
+import { destroyModelRow, formFields, requestAccountId, requirePrivilegedModelWriteAccess, storeModelRow, updateModelRow } from './model-row-writes'
 import type { ResolvedModel } from './model-write'
 import type { RowKey } from './model-write'
 import { isValidModelSlug, parseRowKey, resolveWritableModel, rowKeyShape } from './model-write'
@@ -80,6 +80,10 @@ function readRelatedChanges(raw: unknown): PanelChanges[] | string {
       return 'Each related panel needs the related model\'s slug.'
     if (panels.some(panel => panel.slug === entry.slug))
       return `The ${entry.slug} panel was sent twice.`
+    for (const operation of ['create', 'update', 'destroy']) {
+      if (entry[operation] !== undefined && !Array.isArray(entry[operation]))
+        return `${entry.slug} ${operation} changes must be a list.`
+    }
     const create: PanelChanges['create'] = []
     for (const row of Array.isArray(entry.create) ? entry.create : []) {
       if (!isRecord(row) || typeof row.key !== 'string' || row.key === '' || !isRecord(row.fields))
@@ -180,6 +184,8 @@ export default new Action({
   apiResponse: true,
   async handle(request: RequestInstance) {
     const input = request.all()
+    if (input.fields !== undefined && !isRecord(input.fields))
+      return response.json({ message: 'Record fields must be an object.' }, 422)
     const fields = formFields(input.fields)
     const related = readRelatedChanges(input.related)
     if (typeof related === 'string')
@@ -193,6 +199,11 @@ export default new Action({
     const resolved = await resolveWritableModel(request.getParam('slug'), editsRecord ? 'update' : undefined)
     if ('error' in resolved)
       return response.json({ message: resolved.error }, resolved.status)
+    if (editsRecord) {
+      const denied = await requirePrivilegedModelWriteAccess(resolved, request)
+      if (denied)
+        return denied
+    }
     // The record's own key: a number, or the value of one its model declares (stacksjs/stacks#3350).
     const id = parseRowKey(resolved.Model, request.getParam('id'))
     if (id === null)
@@ -218,6 +229,11 @@ export default new Action({
         const target = await resolveWritableModel(changes.slug)
         if ('error' in target)
           return response.json({ message: target.error, at: { operation: 'update', panel: changes.slug } }, target.status)
+        if (changes.create.length > 0 || changes.update.length > 0 || changes.destroy.length > 0) {
+          const targetDenied = await requirePrivilegedModelWriteAccess(target, request)
+          if (targetDenied)
+            return targetDenied
+        }
         // Each row's key read the way its own model is keyed.
         const update: PanelChanges['update'] = []
         for (const row of changes.update) {

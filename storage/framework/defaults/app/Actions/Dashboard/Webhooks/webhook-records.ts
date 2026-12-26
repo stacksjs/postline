@@ -91,15 +91,18 @@ export function webhookErrorResponse(error: unknown, message: string, action: st
 /** A route's endpoint or delivery id: the module's ids are UUIDs. */
 export function webhookId(request: RequestInstance, name = 'id'): string | null {
   const id = String(request.getParam(name) ?? '').trim()
-  return /^[0-9a-f-]{36}$/i.test(id) ? id : null
+  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ? id : null
 }
 
 /** The list of event names a form sent: an array, or one comma-separated string. */
 export function eventList(value: unknown): string[] | undefined {
   if (value === undefined || value === null || value === '')
     return undefined
-  const list = Array.isArray(value) ? value : String(value).split(',')
-  return list.map(item => String(item).trim()).filter(Boolean)
+  if (typeof value === 'string')
+    return value.split(',').map(item => item.trim()).filter(Boolean)
+  if (!Array.isArray(value) || !value.every(item => typeof item === 'string' && item.trim()))
+    return undefined
+  return value.map(item => item.trim())
 }
 
 /** `owner_type` and `owner_id` from the query or body, when both are given and short enough to be stored. */

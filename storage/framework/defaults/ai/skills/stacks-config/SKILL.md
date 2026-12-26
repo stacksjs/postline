@@ -1,6 +1,6 @@
 ---
 name: stacks-config
-description: Use for config/ files, bunfig.toml preload, tsconfig/tsgo, workspaces, .env, async overrides, driver capabilities, feature gates. Covers @stacksjs/config.
+description: Use for config/*.ts, async overrides, driver capabilities, feature gates, compliance profiles.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -110,15 +110,15 @@ experiments and persisted user flags belong to the separate native
 
 ## Compliance profile
 
-`config/compliance.ts` sets `profile: false | 'soc2' | 'hipaa'` (default
+`config/compliance.ts` sets `profile: false | 'soc2' | 'hipaa' | 'gdpr'` (default
 `false`, stacksjs/stacks#3599). A package reads any setting a profile can
 supply through `complianceDefault(key, explicit, fallback)` from
 `@stacksjs/config`: an explicit app setting wins (`false` and `0` included),
 an unset one takes the profile's value, and with no profile it returns
-`fallback`, today's behaviour. `'hipaa'` includes every key `'soc2'` sets.
+`fallback`, today's behaviour. `'hipaa'` and `'gdpr'` include every key `'soc2'` sets.
 `complianceProfile()` throws on an unknown name instead of reading it as no
 profile, and `validateConfig` reports it. To add a setting, add the key to
-`ComplianceDefaults` and a value to both profiles in
+`ComplianceDefaults` and a value to each profile in
 `core/config/src/compliance.ts`, then read it through `complianceDefault`.
 
 ## Native resource discovery
@@ -136,7 +136,10 @@ Default view selection uses `resolveViewPatterns` and the exported bundle
 metadata. Request-local configuration context lives in `request-context.ts`:
 `useRequestEvent()` reads the scoped request snapshot, while entrypoints
 install scopes. Request context must be established per request; globals or
-cached snapshots cannot represent concurrent users.
+cached snapshots cannot represent concurrent users. A custom view server calls
+`enterRequestScope(request)` as the first statement of stx's `onRequest` hook:
+after an `await` it reaches no script. `runWithViewRequestScopes()` in
+`@stacksjs/server` wraps a render with that request's cache and feature flags.
 
 ## Configuration paths
 
@@ -157,6 +160,16 @@ Use `stacks-env` for validated/coerced environment variables, encrypted files
 and shared-box tenant isolation. Config files hold expressions referencing env;
 editing a nested live object is not the same as persisting that source file.
 
+## Gotchas
+
+- **`@stacksjs/config` is a Proxy over `defaults` and `overrides`:** never capture `const s = config.services` and mutate it in place (once `overridesReady` resolves, reads flip to `overrides[key]` and ignore mutations on the captured default object). In tests, `await overridesReady` in `beforeAll` and assign (`config.services = { ...config.services, ... }`). Assigning `{}` reads as unset and falls back to defaults.
+- **Config sections overlay framework defaults** rather than discarding omitted sibling keys.
+- Fresh `--minimal` apps omit optional `config/*.ts` files and fall back to framework defaults; run `buddy config:publish <name>` to materialize an app-safe copy before customizing.
+- `config/code-style.ts` replaced `config/lint.ts` (see `stacks-lint`).
+- `complianceProfile()` throws on unknown profile names instead of treating them as unset; explicit app settings (`false` and `0` included) override `complianceDefault(...)`.
+- Never cache `useRequestEvent()` or request-scoped config snapshots in module globals; they belong strictly to the active request scope.
+- Editing a live `config.*` object at runtime does not persist changes back to `config/*.ts`.
+
 ## Sources and verification
 
 Public contract: `storage/framework/core/config/src/index.ts`,
@@ -167,4 +180,5 @@ Retained tests are under `core/config/tests/`; driver readiness also has
 
 ## Related Skills
 
-- [stacks-configuration](../stacks-configuration/SKILL.md) - `bunfig.toml` preload order, `tsconfig`/`tsgo` chain, and project bootstrap.
+- `stacks-configuration` - `bunfig.toml` preload order, `tsconfig`/`tsgo` chain, and project bootstrap.
+- `stacks-settings` - mutable runtime application settings (`@stacksjs/settings`) with validation, AES-GCM encryption, caching, tenant scoping, and audit events.

@@ -1,8 +1,10 @@
 import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
+import { tableExists } from '@stacksjs/database/runtime'
 import { Batch } from '@stacksjs/queue'
 import { response } from '@stacksjs/router'
 import { dashboardOperationalError, requireDashboardAdmin } from '../dashboard-response'
+import { batchStore } from './batch-store'
 
 function readBatchId(request: RequestInstance): string {
   const fromGetParam = typeof request.getParam === 'function' ? request.getParam('id') : undefined
@@ -26,6 +28,10 @@ export default new Action({
       return response.json({ success: false, message: 'Batch id is required.' }, { status: 422 })
 
     try {
+      const usesRedis = batchStore() === 'redis'
+      if (!usesRedis && !(await tableExists('job_batches')))
+        return response.json({ success: false, message: `Batch ${id} was not found.` }, { status: 404 })
+
       const batch = await Batch.find(id)
       const record = batch ? await batch.fresh() : null
       if (!batch || !record)

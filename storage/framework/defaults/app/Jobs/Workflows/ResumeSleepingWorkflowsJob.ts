@@ -1,22 +1,13 @@
 import type { WorkflowDefinition, WorkflowRegistry, WorkflowStore } from '@stacksjs/queue'
 import { log } from '@stacksjs/logging'
 import { Job, Workflow } from '@stacksjs/queue'
-
-function isMissingTableError(err: unknown): boolean {
-  const e = err as { message?: string, code?: string } | null
-  const msg = String(e?.message ?? err ?? '').toLowerCase()
-  return e?.code === '42P01'
-    || e?.code === 'ER_NO_SUCH_TABLE'
-    || msg.includes('no such table')
-    || msg.includes("doesn't exist")
-    || /relation "[^"]*" does not exist/i.test(msg)
-}
+import { missingJobTable } from '../Support'
 
 const defaultWorkflowRegistry = new Map<string, WorkflowDefinition<any, any>>()
 
 /**
  * Register a durable workflow definition so `ResumeSleepingWorkflowsJob` can
- * automatically resume sleeping executions when their `wakeAt` timer fires.
+ * automatically resume executions that are due, or whose process stopped.
  */
 export function registerScheduledWorkflow(workflow: WorkflowDefinition<any, any>): void {
   defaultWorkflowRegistry.set(workflow.name, workflow)
@@ -34,14 +25,15 @@ export interface ResumeSleepingWorkflowsJobPayload {
 }
 
 /**
- * Resume all durable workflows in `'sleeping'` status whose `wakeAt <= now`.
+ * Resume durable workflows whose sleep is over, whose signal arrived or timed
+ * out, or whose process stopped before they finished.
  *
  * Cleanly no-ops when the `workflow_executions` / `workflow_steps` tables have
  * not been migrated yet.
  */
 export default new Job({
   name: 'Workflows/ResumeSleepingWorkflowsJob',
-  description: 'Resume durable workflows whose sleep timers are due',
+  description: 'Resume durable workflows that are due or were interrupted',
   queue: 'default',
   tries: 2,
   backoff: [30],
@@ -49,19 +41,19 @@ export default new Job({
   async handle(payload?: ResumeSleepingWorkflowsJobPayload) {
     const registry = payload?.registry ?? defaultWorkflowRegistry
     try {
-      const resumed = await Workflow.resumeDueSleeping(registry, {
+      const resumed = await Workflow.resumeDue(registry, {
         ...(payload?.store ? { store: payload.store } : {}),
         ...(payload?.now !== undefined ? { now: payload.now } : {}),
       })
       if (resumed.length > 0)
-        log.info(`[workflows] resumed ${resumed.length} due sleeping workflow(s)`)
+        log.info(`[workflows] resumed ${resumed.length} workflow(s)`)
       return {
         resumed: resumed.length,
         executions: resumed,
       }
     }
     catch (err) {
-      if (isMissingTableError(err)) {
+      if (missingJobTable(err, 'workflow_executions', 'workflow_steps')) {
         log.debug('[workflows] ResumeSleepingWorkflowsJob skipped: workflow tables not migrated yet')
         return { resumed: 0, executions: [], skipped: true }
       }

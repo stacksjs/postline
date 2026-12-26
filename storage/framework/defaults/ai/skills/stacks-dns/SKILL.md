@@ -1,6 +1,6 @@
 ---
 name: stacks-dns
-description: Use for DNS management - Route53 hosted zones, domain records, nameservers, and DNS config. Covers @stacksjs/dns, @stacksjs/dnsx, and config/dns.ts.
+description: Use for DNS management - Route53 hosted zones, records, nameservers. Covers config/dns.ts.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -88,6 +88,13 @@ writeNameserversToConfig changes config/dns.ts. addDomain delegates to the nativ
 application action. Normalization, idempotent zone lookup and provider API errors
 are defined by their implementations; use real results instead of assuming
 await means a record was published.
+
+## Gotchas
+
+- `config/dns.ts` uses typed record fields (`address` for A/AAAA, `target` for CNAME, `content` for TXT, `mailServer`/`priority` for MX) rather than a generic `value` field.
+- Declaration sync (`buddy deploy`) is strictly additive and never deletes existing provider records; conflicts are reported instead of silently overwritten.
+- Route53 zone helpers in `@stacksjs/dns` return `Result` values; inspect `result.isOk` rather than assuming `await` means publication succeeded.
+- `@stacksjs/dns` does not re-export `dnsx`; use the exported planner/driver APIs or `node:dns/promises`.
 
 ## Boundaries and evidence
 

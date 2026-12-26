@@ -1,6 +1,6 @@
 ---
 name: stacks-events
-description: Use for events and listeners - dispatching, app/Events.ts, app/Listeners/, model events, wildcards, Console.ts listeners. Covers @stacksjs/events.
+description: Use for events/listeners - dispatch, app/Events.ts, app/Listeners/, model events, wildcards.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -108,6 +108,13 @@ removes by identity; `off(name)` clears that bucket.
 without creating another bus. Read their prefix composition in the source
 before combining them with an application's named events.
 
+## Gotchas
+
+- The application event bus is in-process only (shared across copies via a global symbol); use `stacks-queue` or `stacks-realtime` for cross-process or multi-worker delivery.
+- Model `before` hooks (`saving`, `creating`, `updating`, `deleting`) receive the model object (row under `.attributes`) and cancel the write only when returning strictly `false`; `after` hooks receive the row.
+- Adding a new listener under `app/Listeners/` or `app/Events.ts` requires a process restart because `registerAppListeners()` runs at boot.
+- `listenerCount(name)` counts only the exact event bucket, not wildcard/glob matches.
+
 ## Source and verification
 
 - Public API and async behavior: `storage/framework/core/events/src/index.ts`.
@@ -118,4 +125,4 @@ before combining them with an application's named events.
 
 ## Related Skills
 
-- [stacks-listeners](../stacks-listeners/SKILL.md) - listener classes under `app/Listeners/` and `Console.ts`.
+- `stacks-listeners` - listener classes under `app/Listeners/` and `Console.ts`.

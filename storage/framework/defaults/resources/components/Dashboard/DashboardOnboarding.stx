@@ -109,18 +109,18 @@ onMount(async () => {
     <div :if="step().id === 'theme'" class="onboarding-step onboarding-step-theme">
       <DashboardOnboardingTheme />
     </div>
-    <div :if="step().id === 'your-app'" class="onboarding-step">
+    <div :if="step().id === 'your-app'" class="onboarding-step onboarding-step-app">
       <DashboardOnboardingApp />
     </div>
     <div :if="step().id === 'devices' && devices()?.mode === 'local'" class="onboarding-step">
       <dl class="grid gap-5">
         <div>
           <dt class="font-semibold">Desktop window</dt>
-          <dd><p>Open the dashboard in its own window and switch to it from your Dock.</p><code>buddy dev:dashboard</code></dd>
+          <dd><p>Open the admin panel in its own window and switch to it from your Dock.</p><code>buddy dev:admin</code></dd>
         </div>
         <div>
           <dt class="font-semibold">Menu bar</dt>
-          <dd><p>Keep the dashboard within reach from the menu bar.</p><code>buddy dev:tray</code></dd>
+          <dd><p>Keep the admin panel within reach from the menu bar.</p><code>buddy dev:tray</code></dd>
         </div>
       </dl>
     </div>
@@ -132,7 +132,7 @@ onMount(async () => {
     <div :if="finished()" class="onboarding-step">
       <p>Use these shortcuts to get around the dashboard.</p>
       <dl class="onboarding-shortcuts">
-        <div :for="shortcut in DASHBOARD_ONBOARDING_SHORTCUTS">
+        <div :for="shortcut in DASHBOARD_ONBOARDING_SHORTCUTS" :key="shortcut.label">
           <dt :text="shortcut.description"></dt>
           <dd><kbd :text="shortcut.label"></kbd></dd>
         </div>
@@ -144,7 +144,7 @@ onMount(async () => {
       <button type="button" class="onboarding-secondary" :disabled="leaving()" @click="exit('skipped')">Skip</button>
     </div>
     <ol class="flex gap-2 onboarding-steps" aria-label="Onboarding progress">
-      <li :for="(item, index) in steps()" :aria-current="current() === index ? 'step' : null"><span class="sr-only" :text="item.title"></span></li>
+      <li :for="(item, index) in steps()" :key="item.id" :aria-current="current() === index ? 'step' : null"><span class="sr-only" :text="item.title"></span></li>
     </ol>
     <p class="sr-only" role="status" data-onboarding-progress :text="`${step().title}, step ${current() + 1} of ${steps().length}`"></p>
   </section>
@@ -167,6 +167,7 @@ onMount(async () => {
 .onboarding-title:focus { outline: none; }
 .onboarding-title-secondary { display: block; color: var(--dashboard-muted, light-dark(#52525b, #a1a1aa)); font-weight: 450; }
 .onboarding-step { margin-top: 23px; max-width: 28rem; min-height: 5rem; }
+.onboarding-step-app { block-size: clamp(5rem, 45vh, 28rem); }
 .onboarding-step p { color: var(--dashboard-muted, light-dark(#52525b, #a1a1aa)); font-size: 1rem; line-height: 1.6; }
 .onboarding-actions { margin-top: 24px; }
 .onboarding-primary, .onboarding-secondary { min-height: 44px; border-radius: 999px; padding: 0 17px; font-weight: 600; }

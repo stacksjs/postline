@@ -1,11 +1,13 @@
 import { Auth } from '@stacksjs/auth/authentication'
 import { authCookieName } from '@stacksjs/auth/cookie'
 import { refuseUntilEnrolled } from '@stacksjs/auth/mfa'
+import { refuseUntilPasswordChanged } from '@stacksjs/auth/password-change'
 import {
   clearRememberCookie,
   extractRememberCookie,
   getDefaultRememberTokenStore,
   REMEMBER_COOKIE_NAME,
+  REMEMBER_ROTATION_GRACE_SECONDS,
   verifyRememberCookie,
 } from '@stacksjs/auth/remember-me'
 import { sessionUser } from '@stacksjs/auth/session-auth'
@@ -44,11 +46,17 @@ async function stampTokenUser(request: any, token: string): Promise<void> {
 
 function setResponseCookie(request: any, setCookieHeader: string): void {
   const existing = request._responseHeaders && typeof request._responseHeaders === 'object'
-    ? request._responseHeaders as Record<string, string>
+    ? request._responseHeaders as Record<string, string | string[]>
     : {}
+  const prev = existing['Set-Cookie']
+  const nextCookies = Array.isArray(prev)
+    ? [...prev, setCookieHeader]
+    : typeof prev === 'string'
+      ? [prev, setCookieHeader]
+      : [setCookieHeader]
   request._responseHeaders = {
     ...existing,
-    'Set-Cookie': setCookieHeader,
+    'Set-Cookie': nextCookies,
   }
 }
 
@@ -59,7 +67,7 @@ async function authenticateViaRememberMe(request: any): Promise<boolean> {
     return false
 
   const store = getDefaultRememberTokenStore()
-  const verified = await verifyRememberCookie(rawRememberCookie, store, { rotate: true })
+  const verified = await verifyRememberCookie(rawRememberCookie, store, { graceSeconds: REMEMBER_ROTATION_GRACE_SECONDS })
   if (!verified.valid || verified.userId === undefined) {
     setResponseCookie(request, clearRememberCookie())
     throw new HttpError(401, 'Unauthorized. Invalid or expired remember token.')
@@ -135,7 +143,10 @@ export default new Middleware({
 
   async handle(request) {
     await authenticate(request)
-    // Signed in. An account that must have a second factor and has none gets
+    // Signed in. An account that must choose a new password gets no further
+    // than the routes marked `auth:changing-password`.
+    await refuseUntilPasswordChanged(request as never, (request as any)._authenticatedUser)
+    // An account that must have a second factor and has none gets
     // no further than the routes marked `auth:enrolling` (stacksjs/stacks#3601).
     await refuseUntilEnrolled(request as never, (request as any)._authenticatedUser)
   },

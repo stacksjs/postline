@@ -1,6 +1,6 @@
 ---
 name: stacks-error-handling
-description: Use for Result (Ok/Err), handleError, dev/prod error pages, ModelNotFoundException, HTTP error mapping, and error logs. Covers @stacksjs/error-handling and config/errors.ts.
+description: Use for Result (Ok/Err), handleError, error pages, ModelNotFoundException, HTTP mapping.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -74,6 +74,14 @@ failure and deduplicates by Error object identity, not message text.
 flushErrorReporters drains buffers. Configured monitoring reporters and BugHQ
 use the shared environment gate; see stacks-env and config/monitoring.ts.
 The logging report() chokepoint filters ordinary 4xx from incident reporting.
+
+## Gotchas
+
+- `result.isOk` and `result.isErr` are boolean properties, not methods (`if (result.isOk)`, never `result.isOk()`).
+- `fromPromise` returns `Promise<Result<T, E>>`; always `await` before narrowing.
+- `renderProductionErrorPage(status)` is synchronous and takes only a status code, whereas `renderHttpError` / `renderErrorPage` are async.
+- Never pass `shouldExit: true` inside an HTTP action; return or throw an `HttpError` and let the router render it.
+- Call `await flushErrorReporters()` before explicit process exit so buffered BugHQ/database error reports drain.
 
 ## Evidence
 

@@ -14,7 +14,7 @@ import Rotate from './WebhookEndpointRotateAction'
 import Store from './WebhookEndpointStoreAction'
 import Test from './WebhookEndpointTestAction'
 import Update from './WebhookEndpointUpdateAction'
-import { eventList, serializeWebhookEndpointRow, webhookErrorResponse } from './webhook-records'
+import { eventList, serializeWebhookEndpointRow, webhookErrorResponse, webhookId } from './webhook-records'
 
 function request(input: Record<string, unknown> = {}, params: Record<string, string> = {}): RequestInstance {
   return {
@@ -123,4 +123,31 @@ describe('webhook records', () => {
     expect(webhookErrorResponse(new WebhookError('x', 'too-large'), 'm', 'a').status).toBe(413)
     expect(webhookErrorResponse(new WebhookError('x', 'invalid'), 'm', 'a').status).toBe(422)
   })
+})
+
+it('rejects an incomplete webhook edit before applying any status or event changes', async () => {
+  const id = '00000000-0000-0000-0000-000000000000'
+  for (const edit of [
+    { status: 'disabled', events: '' },
+    { status: 'disabled', url: '  ' },
+    { status: ' ', events: '*' },
+    { status: 'disabled', events: [null] },
+  ]) {
+    expect((await body(await Update.handle(request(edit, { id })))).status).toBe(422)
+  }
+})
+
+it('preserves the original disable reason when an edit repeats the current status', async () => {
+  const { endpoint } = await createWebhookEndpoint({ type: 'Team', id: 7 }, { url: 'http://127.0.0.1:9/hook', events: ['*'] })
+  const params = { id: endpoint.id }
+  await Update.handle(request({ status: 'disabled', reason: 'Maintenance' }, params))
+  const result = await body(await Update.handle(request({ status: 'disabled', events: ['batch.completed'] }, params)))
+  expect(result.json.endpoint).toMatchObject({ disabled_reason: 'Maintenance', events: ['batch.completed'] })
+})
+
+it('requires a complete UUID when selecting a webhook endpoint or delivery', () => {
+  expect(webhookId(request({}, { id: '-'.repeat(36) }))).toBeNull()
+  expect(webhookId(request({}, { id: 'a'.repeat(36) }))).toBeNull()
+  const id = '00000000-0000-0000-0000-000000000000'
+  expect(webhookId(request({}, { id }))).toBe(id)
 })

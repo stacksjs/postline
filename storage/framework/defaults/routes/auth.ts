@@ -148,15 +148,18 @@ route.group({ prefix: '/auth' }, () => {
 })
 
 // Who is signed in, and signing out: reachable by an account that still has
-// to enroll a second factor, so the enrollment page can say who it is for and
-// offer a way out (stacksjs/stacks#3601).
-route.get('/me', 'Actions/Auth/AuthUserAction').middleware('auth:enrolling')
+// to enroll a second factor or to choose a new password, so that page can say
+// who it is for and offer a way out (stacksjs/stacks#3601).
+// `auth:changing-password` lets both through.
+route.get('/me', 'Actions/Auth/AuthUserAction').middleware('auth:changing-password')
+// Changing the password: the way out for an account that must.
+route.put('/me/password', 'Actions/Account/UpdatePasswordAction').middleware('auth:changing-password').rateLimit(5, 'minute')
 // Signing out revokes tokens and writes a row per session, so it is limited
 // like every other auth route; no person signs out thirty times a minute.
-route.post('/logout', 'Actions/Auth/LogoutAction').middleware('auth:enrolling').rateLimit(30, 'minute')
+route.post('/logout', 'Actions/Auth/LogoutAction').middleware('auth:changing-password').rateLimit(30, 'minute')
 // Sign out everywhere: revoke every access/refresh token AND destroy
 // every session for the authenticated user (stacksjs/stacks#1957).
-route.post('/logout-all', 'Actions/Auth/LogoutAllAction').middleware('auth:enrolling').rateLimit(10, 'minute')
+route.post('/logout-all', 'Actions/Auth/LogoutAllAction').middleware('auth:changing-password').rateLimit(10, 'minute')
 
 route.group({ middleware: 'auth' }, () => {
   route.get('/referrals', 'Actions/Auth/ReferralSummaryAction').rateLimit(60, 'minute')
@@ -164,14 +167,16 @@ route.group({ middleware: 'auth' }, () => {
   // The caller's own personal data as a JSON download (GDPR access and
   // portability, stacksjs/stacks#365). Reads every table the user touches,
   // so it is held to a few an hour; each one is recorded in gdpr_requests.
-  route.get('/me/data-export', 'Actions/Auth/DataExportAction').rateLimit(3, 'hour')
+  // `throttle` rather than `.rateLimit()`: it runs after `auth`, so the hour's
+  // three are each person's own, not shared by everyone behind one address or
+  // spent by signed-out requests, a StatusHQ route check's included.
+  route.get('/me/data-export', 'Actions/Auth/DataExportAction').middleware('throttle:3,1h')
   route.delete('/api/me', 'Actions/Auth/DeleteAccountAction').rateLimit(5, 'minute')
 
   // Account settings: the signed-in person's own name, password, email
   // address, sessions and connected provider accounts. A scoped token is
   // refused by each action; changes are filed in the activity feed.
   route.patch('/me', 'Actions/Account/UpdateProfileAction').rateLimit(20, 'minute')
-  route.put('/me/password', 'Actions/Account/UpdatePasswordAction').rateLimit(5, 'minute')
   route.post('/me/email', 'Actions/Account/RequestEmailChangeAction').rateLimit(3, 'minute')
   route.get('/me/sessions', 'Actions/Account/ListSessionsAction').rateLimit(60, 'minute')
   route.delete('/me/sessions/{id}', 'Actions/Account/RevokeSessionAction').rateLimit(30, 'minute')
@@ -194,6 +199,9 @@ route.group({ prefix: '/password' }, () => {
   route.post('/verify-token', 'Actions/Password/VerifyResetTokenAction').rateLimit(10, 'minute')
 })
 
+// Where `password.confirm` sends a signed-in person to type their password again.
+route.post('/confirm-password', 'Actions/Password/ConfirmPasswordAction').middleware('auth').rateLimit(5, 'minute')
+
 // Discoverable passkeys: canonical JSON ceremonies, independent concurrent browser attempts.
 // Public flows carry a one-use ceremony capability; enrollment and removal also require auth/CSRF.
 route.post('/auth/passkeys/authentication/options', 'Actions/Auth/PasskeyAuthenticationOptionsAction').skipCsrf().rateLimit(10, 'minute')
@@ -208,5 +216,5 @@ route.delete('/auth/passkeys/{id}', 'Actions/Auth/PasskeyDestroyAction').middlew
 // Impersonation (support-view) status and termination endpoints for `<ImpersonationBanner />`.
 // Reachable while the account being viewed has a second factor to enroll, or
 // support could not stop viewing it.
-route.get('/api/auth/impersonation/status', 'Actions/Auth/ImpersonationStatusAction').middleware('auth:enrolling')
-route.post('/api/auth/impersonation/stop', 'Actions/Auth/StopImpersonationAction').middleware('auth:enrolling').rateLimit(10, 'minute')
+route.get('/api/auth/impersonation/status', 'Actions/Auth/ImpersonationStatusAction').middleware('auth:changing-password')
+route.post('/api/auth/impersonation/stop', 'Actions/Auth/StopImpersonationAction').middleware('auth:changing-password').rateLimit(10, 'minute')

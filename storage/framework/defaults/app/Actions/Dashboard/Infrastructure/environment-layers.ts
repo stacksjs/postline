@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { activeEnvName, declaredEnvPublicKey, encryptValue, environmentFiles, envHasCiphertext, parse, resolvePrivateKey } from '@stacksjs/env'
 import { projectPath } from '@stacksjs/path'
-import { applyEnvironmentEntries, atomicWrite, environmentBackupPath, parseEnvironmentEntries, validateEnvironmentFile } from './environment-file'
+import { applyEnvironmentEntries, atomicWrite, environmentBackupPath, parseEnvironmentEntries, validateEnvironmentFile, withEnvironmentLock } from './environment-file'
 import type { EnvironmentFileIssue } from './environment-file'
 
 /**
@@ -101,7 +101,7 @@ export async function readEnvironmentLayers(options: EnvironmentLayersOptions = 
   for (const layer of layers) {
     const { parsed, skippedEncrypted } = parse(layer.content, {
       privateKey,
-      processEnv: process.env as Record<string, string>,
+      processEnv: { ...process.env, ...entries } as Record<string, string>,
     })
     for (const [key, value] of Object.entries(parsed)) {
       entries[key] = value
@@ -130,6 +130,14 @@ export function environmentLayerIssues(layers: EnvironmentLayers): Array<Environ
  * replaced atomically, after its old content is kept as its backup.
  */
 export async function updateEnvironmentLayers(
+  updates: Record<string, string>,
+  revision: string,
+  options: EnvironmentLayersOptions & { secrets?: readonly string[] } = {},
+): Promise<{ layers?: EnvironmentLayers, conflict?: true, issues?: EnvironmentLayersIssue[] }> {
+  return withEnvironmentLock(options.cwd ?? projectPath(), () => saveLayers(updates, revision, options))
+}
+
+async function saveLayers(
   updates: Record<string, string>,
   revision: string,
   options: EnvironmentLayersOptions & { secrets?: readonly string[] } = {},
@@ -182,11 +190,13 @@ export async function updateEnvironmentLayers(
   if (issues.length)
     return { issues }
 
-  for (const { file, before, after } of rewritten) {
+  const changed = rewritten.filter(({ before, after }) => before !== after)
+  for (const { file, before } of changed) {
     if (before !== undefined)
       await atomicWrite(backupPathFor(file), before)
-    await atomicWrite(join(cwd, file), after)
   }
+  for (const { file, after } of changed)
+    await atomicWrite(join(cwd, file), after)
 
   return { layers: await readEnvironmentLayers(options) }
 }

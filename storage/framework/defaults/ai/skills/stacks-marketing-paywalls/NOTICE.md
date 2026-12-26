@@ -1,7 +1,7 @@
 # Source and license
 
 Adapted from [coreyhaines31/marketingskills](https://github.com/coreyhaines31/marketingskills),
-revision [68882ca594fc09dccb6385118df4b06ded66a26e](https://github.com/coreyhaines31/marketingskills/tree/68882ca594fc09dccb6385118df4b06ded66a26e),
+revision [52e78c716af775e50b80f72025413872aa0b09b5](https://github.com/coreyhaines31/marketingskills/tree/52e78c716af775e50b80f72025413872aa0b09b5),
 upstream skill `paywalls`, version 2.1.5.
 The original MIT copyright and permission notice is in [LICENSE](LICENSE).
 

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 import { existsSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -19,6 +19,10 @@ const { acquireDbConfigLock, db, ensureDatabaseConfigLoaded, initializeDbConfig,
 const { config } = await import('@stacksjs/config')
 const { makeHash } = await import('@stacksjs/security')
 const { HttpError } = await import('@stacksjs/error-handling')
+const { default: AcceptInvitationAction } = await import('./AcceptInvitationAction')
+const { hashInvitationToken } = await import('../Dashboard/Teams/team-records')
+const { default: LeaveTeamAction } = await import('./LeaveTeamAction')
+const { default: SwitchTeamAction } = await import('./SwitchTeamAction')
 const { default: ListTeamsAction } = await import('./ListTeamsAction')
 const { default: UpdateTeamAction, teamName } = await import('./UpdateTeamAction')
 const { default: DeleteTeamAction } = await import('./DeleteTeamAction')
@@ -43,7 +47,7 @@ function request(userId: number | undefined, teamId: number, body: Record<string
     url: 'http://localhost/',
   }
 }
-const run = async (action: { handle: (r: any) => Promise<unknown> }, r: any): Promise<{ status: number, body: any }> => {
+const run = async (action: { handle: (r: any) => unknown }, r: any): Promise<{ status: number, body: any }> => {
   const result = await action.handle(r)
   if (result instanceof Response)
     return { status: result.status, body: await result.json() }
@@ -80,7 +84,7 @@ beforeAll(async () => {
     throw new Error(`auth tables failed to migrate: ${migrated.error}`)
   await db.unsafe('CREATE TABLE teams (id INTEGER PRIMARY KEY, name TEXT, member_count INTEGER, updated_at TEXT)').execute()
   await db.unsafe('CREATE TABLE team_members (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT, team_id INTEGER, user_id INTEGER, role TEXT, status TEXT, created_at TEXT, updated_at TEXT)').execute()
-  await db.unsafe('CREATE TABLE team_invitations (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT, team_id INTEGER, email TEXT, role TEXT, token_hash TEXT, pending_key TEXT, invited_by_user_id INTEGER, status TEXT, delivery_status TEXT, expires_at TEXT, created_at TEXT, updated_at TEXT)').execute()
+  await db.unsafe('CREATE TABLE team_invitations (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT, team_id INTEGER, email TEXT, role TEXT, token_hash TEXT, pending_key TEXT, invited_by_user_id INTEGER, status TEXT, delivery_status TEXT, accepted_by_user_id INTEGER, accepted_at TEXT, expires_at TEXT, created_at TEXT, updated_at TEXT)').execute()
   await db.unsafe('CREATE TABLE activities (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, description TEXT, subject_type TEXT, subject_id INTEGER, properties TEXT, causer TEXT, user_id INTEGER, ip_address TEXT, team_id INTEGER, request_id TEXT, changes TEXT, created_at TEXT, updated_at TEXT)').execute()
   await db.unsafe('CREATE TABLE campaigns (id INTEGER PRIMARY KEY, team_id INTEGER REFERENCES teams(id))').execute()
   await db.unsafe('CREATE TABLE campaign_sends (id INTEGER PRIMARY KEY, campaign_id INTEGER REFERENCES campaigns(id))').execute()
@@ -112,6 +116,27 @@ afterAll(() => {
 })
 
 describe('the team list', () => {
+  test('a removed team cannot stay current when an old membership remains', async () => {
+    await db.unsafe('DELETE FROM teams WHERE id = 2').execute()
+    const listed = await run(ListTeamsAction, request(VIEWER, 0, {}, 2))
+    expect(listed.body).toEqual({ current: 1, data: [{ id: 1, name: 'Maps', role: 'viewer', current: true }] })
+  })
+
+  test('the switcher accepts only decimal team identifiers', async () => {
+    for (const id of ['0x1', '1e0', '1.0']) {
+      const result = await run(SwitchTeamAction, { ...request(VIEWER, 1), getParam: () => id })
+      expect(result.status).toBe(404)
+    }
+    expect((await run(SwitchTeamAction, request(VIEWER, 1))).status).toBe(200)
+  })
+
+  test('teams with identical names keep a consistent order by ID', async () => {
+    await db.unsafe("INSERT INTO teams (id, name) VALUES (4, 'Atlas'), (3, 'Atlas')").execute()
+    await db.unsafe("INSERT INTO team_members (team_id, user_id, role, status) VALUES (4, 3, 'viewer', 'active'), (3, 3, 'viewer', 'active')").execute()
+    const listed = await run(ListTeamsAction, request(VIEWER, 0))
+    expect(listed.body.data.map((row: { id: number }) => row.id)).toEqual([2, 3, 4, 1])
+  })
+
   test('lists the user\'s teams by name with their role, and marks the current one', async () => {
     const listed = await run(ListTeamsAction, request(VIEWER, 0))
     expect(listed.body.data).toEqual([
@@ -126,6 +151,30 @@ describe('the team list', () => {
 })
 
 describe('renaming a team', () => {
+  test('a skipped rename reports a conflict without a false activity entry', async () => {
+    await db.unsafe('CREATE TRIGGER skip_rename BEFORE UPDATE ON teams BEGIN SELECT RAISE(IGNORE); END').execute()
+    try {
+      expect((await run(UpdateTeamAction, request(ADMIN, 1, { name: 'Maps HQ' }))).status).toBe(409)
+      expect(await count('SELECT COUNT(*) AS n FROM activities')).toBe(0)
+      expect((await run(UpdateTeamAction, request(ADMIN, 1, { name: 'Maps' }))).status).toBe(200)
+    }
+    finally {
+      await db.unsafe('DROP TRIGGER skip_rename').execute()
+    }
+  })
+
+  test('a rewritten rename restores the original name and emits no activity', async () => {
+    await db.unsafe("CREATE TRIGGER rewrite_name AFTER UPDATE OF name ON teams WHEN NEW.name = 'Maps HQ' BEGIN UPDATE teams SET name = 'Maps X' WHERE id = NEW.id; END").execute()
+    try {
+      expect((await run(UpdateTeamAction, request(ADMIN, 1, { name: 'Maps HQ' }))).status).toBe(409)
+      expect(await count("SELECT COUNT(*) AS n FROM teams WHERE id = 1 AND name = 'Maps'")).toBe(1)
+      expect(await count('SELECT COUNT(*) AS n FROM activities')).toBe(0)
+    }
+    finally {
+      await db.unsafe('DROP TRIGGER rewrite_name').execute()
+    }
+  })
+
   test('a manager renames it and the change is filed', async () => {
     const renamed = await run(UpdateTeamAction, request(ADMIN, 1, { name: '  Maps   HQ ' }))
     expect(renamed).toEqual({ status: 200, body: { id: 1, name: 'Maps HQ' } })
@@ -145,6 +194,67 @@ describe('renaming a team', () => {
 
 describe('deleting a team', () => {
   const confirm = { name: 'Maps', password: 'correct horse battery' }
+
+  test('a rename during the delete hook invalidates the typed name', async () => {
+    const hook = auth.teams.beforeDelete
+    try {
+      auth.teams.beforeDelete = () => db.unsafe("UPDATE teams SET name = 'Maps HQ' WHERE id = 1").execute()
+      const result = await run(DeleteTeamAction, request(OWNER, 1, confirm))
+      expect(result.status).toBe(409)
+      expect(await count('SELECT COUNT(*) AS n FROM team_members WHERE team_id = 1')).toBe(3)
+    }
+    finally {
+      auth.teams.beforeDelete = hook
+    }
+  })
+
+  for (const table of ['team_invitations', 'team_members']) {
+    test(`a skipped ${table} cleanup keeps the team intact`, async () => {
+      await db.unsafe(`CREATE TRIGGER skip_cleanup BEFORE DELETE ON ${table} BEGIN SELECT RAISE(IGNORE); END`).execute()
+      try {
+        expect((await run(DeleteTeamAction, request(OWNER, 1, confirm))).status).toBe(409)
+        expect(await count('SELECT COUNT(*) AS n FROM teams WHERE id = 1')).toBe(1)
+        expect(await count('SELECT COUNT(*) AS n FROM team_members WHERE team_id = 1')).toBe(3)
+        expect(await count('SELECT COUNT(*) AS n FROM team_invitations WHERE team_id = 1')).toBe(1)
+        expect(await count('SELECT COUNT(*) AS n FROM activities')).toBe(0)
+      }
+      finally {
+        await db.unsafe('DROP TRIGGER skip_cleanup').execute()
+      }
+    })
+  }
+
+  test('a skipped deletion rolls back the membership and invitation cleanup', async () => {
+    await db.unsafe('CREATE TRIGGER skip_delete BEFORE DELETE ON teams BEGIN SELECT RAISE(IGNORE); END').execute()
+    try {
+      expect((await run(DeleteTeamAction, request(OWNER, 1, confirm))).status).toBe(409)
+      expect(await count('SELECT COUNT(*) AS n FROM team_members WHERE team_id = 1')).toBe(3)
+      expect(await count('SELECT COUNT(*) AS n FROM team_invitations WHERE team_id = 1')).toBe(1)
+      expect(await count('SELECT COUNT(*) AS n FROM activities')).toBe(0)
+    }
+    finally {
+      await db.unsafe('DROP TRIGGER skip_delete').execute()
+    }
+  })
+
+  test('ownership transferred during the delete hook preserves the new owner’s team', async () => {
+    const hook = auth.teams.beforeDelete
+    try {
+      auth.teams.beforeDelete = () => db.unsafe("UPDATE team_members SET role = CASE user_id WHEN 2 THEN 'owner' ELSE 'admin' END WHERE team_id = 1 AND user_id IN (1, 2)").execute()
+      expect((await run(DeleteTeamAction, request(OWNER, 1, confirm))).status).toBe(409)
+      expect(await count("SELECT COUNT(*) AS n FROM team_members WHERE team_id = 1 AND role = 'owner' AND user_id = 2")).toBe(1)
+    }
+    finally {
+      auth.teams.beforeDelete = hook
+    }
+  })
+
+  test('deleting a different team preserves the pinned workspace', async () => {
+    await db.unsafe("INSERT INTO team_members (team_id, user_id, role, status) VALUES (2, 1, 'viewer', 'active')").execute()
+    const result = await DeleteTeamAction.handle(request(OWNER, 1, confirm, 2)) as Response
+    expect(result.status).toBe(200)
+    expect(result.headers.get('set-cookie')).toBeNull()
+  })
 
   test('only the owner, with their password and the name typed back', async () => {
     expect((await run(DeleteTeamAction, request(ADMIN, 1, confirm))).status).toBe(403)
@@ -199,4 +309,87 @@ describe('deleting a team', () => {
     // Memberships are removed before the check, and come back with the rollback.
     expect(await count('SELECT COUNT(*) AS n FROM team_members WHERE team_id = 1')).toBe(3)
   })
+})
+
+describe('joining and leaving teams', () => {
+  async function accept() {
+    await db.unsafe("UPDATE team_invitations SET email = 'owner@example.com', team_id = 2, expires_at = '2099-01-01 00:00:00', token_hash = ?", [hashInvitationToken('invitation')]).execute()
+    const user = spyOn(await import('@stacksjs/auth'), 'resolveAuthenticatedUser').mockResolvedValue({ id: OWNER } as never)
+    try {
+      return await run(AcceptInvitationAction, { ...request(OWNER, 2), getParam: () => 'invitation' })
+    }
+    finally {
+      user.mockRestore()
+    }
+  }
+
+  test('an invitation that stays pending cannot create a membership', async () => {
+    await db.unsafe("CREATE TRIGGER undo_accept AFTER UPDATE OF status ON team_invitations WHEN NEW.status = 'accepted' BEGIN UPDATE team_invitations SET status = 'pending' WHERE id = NEW.id; END").execute()
+    try {
+      expect((await accept()).status).toBe(409)
+      expect(await count('SELECT COUNT(*) AS n FROM team_members WHERE team_id = 2')).toBe(1)
+      expect(await count('SELECT COUNT(*) AS n FROM team_invitations WHERE accepted_at IS NULL')).toBe(1)
+    }
+    finally {
+      await db.unsafe('DROP TRIGGER undo_accept').execute()
+    }
+  })
+
+  test('a skipped membership insert leaves the invitation available for retry', async () => {
+    await db.unsafe('CREATE TRIGGER skip_join BEFORE INSERT ON team_members BEGIN SELECT RAISE(IGNORE); END').execute()
+    try {
+      expect((await accept()).status).toBe(409)
+      expect(await count("SELECT COUNT(*) AS n FROM team_invitations WHERE status = 'pending'")).toBe(1)
+      expect(await count('SELECT COUNT(*) AS n FROM activities')).toBe(0)
+    }
+    finally {
+      await db.unsafe('DROP TRIGGER skip_join').execute()
+    }
+
+    const { listen, off } = await import('@stacksjs/events')
+    const heard: unknown[] = []
+    const hear = (event: unknown): void => { heard.push(event) }
+    listen('team:invitation-accepted', hear)
+
+    try {
+      expect((await accept()).body).toEqual({ accepted: true, teamId: 2, alreadyMember: false })
+    }
+    finally {
+      off('team:invitation-accepted', hear)
+    }
+
+    expect(await count('SELECT member_count AS n FROM teams WHERE id = 2')).toBe(2)
+    // Announced once, after the join committed; the refused attempts above announced nothing.
+    expect(heard).toEqual([expect.objectContaining({ teamId: 2, userId: OWNER, email: 'owner@example.com' })])
+  })
+
+  test('a suspended membership is not reported as an active join', async () => {
+    await db.unsafe("INSERT INTO team_members (team_id, user_id, role, status) VALUES (2, 1, 'viewer', 'suspended')").execute()
+    expect((await accept()).status).toBe(409)
+    expect(await count("SELECT COUNT(*) AS n FROM team_invitations WHERE status = 'pending'")).toBe(1)
+    expect(await count("SELECT COUNT(*) AS n FROM team_members WHERE status = 'suspended'")).toBe(1)
+  })
+
+  test('an invitation for a removed team cannot create an orphan membership', async () => {
+    await db.unsafe('DELETE FROM teams WHERE id = 2').execute()
+    expect((await accept()).status).toBe(409)
+    expect(await count('SELECT COUNT(*) AS n FROM team_members WHERE user_id = 1 AND team_id = 2')).toBe(0)
+    expect(await count("SELECT COUNT(*) AS n FROM team_invitations WHERE status = 'pending'")).toBe(1)
+  })
+
+  for (const change of ['join', 'leave']) {
+    test(`a skipped member count update rolls back the ${change}`, async () => {
+      await db.unsafe('CREATE TRIGGER skip_count BEFORE UPDATE OF member_count ON teams BEGIN SELECT RAISE(IGNORE); END').execute()
+      try {
+        const result = change === 'join' ? await accept() : await run(LeaveTeamAction, request(ADMIN, 1))
+        expect(result.status).toBe(409)
+        expect(await count('SELECT COUNT(*) AS n FROM team_members')).toBe(4)
+        expect(await count("SELECT COUNT(*) AS n FROM team_invitations WHERE status = 'pending'")).toBe(1)
+        expect(await count('SELECT COUNT(*) AS n FROM activities')).toBe(0)
+      }
+      finally {
+        await db.unsafe('DROP TRIGGER skip_count').execute()
+      }
+    })
+  }
 })

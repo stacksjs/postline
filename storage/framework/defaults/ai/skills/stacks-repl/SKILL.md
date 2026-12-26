@@ -1,6 +1,6 @@
 ---
 name: stacks-repl
-description: Use for interactive TypeScript REPL and tinker sessions. Covers @stacksjs/repl and @stacksjs/tinker.
+description: Use for interactive TypeScript REPL and tinker sessions. Covers @stacksjs/tinker.
 disable-model-invocation: true
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
@@ -216,3 +216,4 @@ what a relation graph and a completion list are built from.
 
 Source: `storage/framework/core/tinker/src/{index,session,settle,magic,serialize,protocol}.ts`
 and `core/repl/src/index.ts`. Tests: `core/tinker/tests/{session,settle,magic}.test.ts`.
+Companion package skill: `stacks-tinker` (`@stacksjs/tinker`).

@@ -3,6 +3,7 @@ import { Action } from '@stacksjs/actions/runtime'
 import { db, getDatabaseDialect, sqlHelpers } from '@stacksjs/database/runtime'
 import { logActivity } from '@stacksjs/orm'
 import { response } from '@stacksjs/router'
+import { announceTeamEvent, resolveTeamEventActorId } from '../../Teams/team-events'
 import { teamOperationalError } from '../../Teams/team-response'
 import { syncTeamMemberCount } from './team-member-count'
 import { normalizeInvitationRole, parsePositiveId, sqlTimestamp } from './team-records'
@@ -25,6 +26,7 @@ export default new Action({
       return response.json({ message: 'Invalid team or member id.' }, 400)
 
     const input = request.all()
+    const changedBy = await resolveTeamEventActorId(request)
     // What the member was, for the feed row written once the change commits.
     let before: { userId: number, role: string, status: string } | null = null
     try {
@@ -89,6 +91,27 @@ export default new Action({
 
         await syncTeamMemberCount(teamId, trx)
         before = { userId: Number(member.user_id), role: String(member.role), status: String(member.status) }
+        const roleChanged = before.role !== role
+        const statusChanged = before.status !== status
+        if (roleChanged || statusChanged) {
+          announceTeamEvent('team:member-updated', {
+            teamId,
+            memberId,
+            userId: before.userId,
+            role: roleChanged ? { from: before.role, to: role } : null,
+            status: statusChanged ? { from: before.status, to: status } : null,
+            by: changedBy,
+          })
+        }
+        if (roleChanged) {
+          announceTeamEvent('team:member-role-changed', {
+            teamId,
+            userId: before.userId,
+            from: before.role,
+            to: role,
+            changedBy,
+          })
+        }
         return { member: { id: memberId, role, status } }
       })
       if (!(outcome instanceof Response) && before) {

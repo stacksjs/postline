@@ -56,14 +56,43 @@ const title = derived(() => record() ? modelRecordTitle(record()!) : '')
 const related = state<ModelRelatedPanel[]>([])
 const relatedError = state('')
 const failedImages = state<Record<string, boolean>>({})
+const loadedImages = state<Record<string, boolean>>({})
+const recordContent = useRef<HTMLElement>('recordContent')
 let loadSeq = 0
 let relatedSeq = 0
 
+function markImageLoaded(href: string): void {
+  if (!href || loadedImages()[href])
+    return
+  loadedImages.set({ ...loadedImages(), [href]: true })
+}
+
 function markImageFailed(href: string): void {
+  if (!href || failedImages()[href])
+    return
   failedImages.set({ ...failedImages(), [href]: true })
 }
 // The records this one points at come named with it; one that is gone reads "Team #3".
 const sections = derived(() => record() ? modelRecordSections(record()!) : [])
+
+// Catch images that already settled synchronously before their listeners attached.
+effect(() => {
+  void sections()
+  void nextTick(() => {
+    const container = recordContent.current
+    if (!container)
+      return
+    for (const img of container.querySelectorAll<HTMLImageElement>('img[data-record-image]')) {
+      const href = img.getAttribute('data-record-image') || ''
+      if (!href || !img.complete)
+        continue
+      if (img.naturalWidth === 0)
+        markImageFailed(href)
+      else
+        markImageLoaded(href)
+    }
+  })
+})
 // An anonymized account has nothing left to edit, and deleting it again
 // would only anonymize what already is. The note below says what it is.
 const canEdit = derived(() => Boolean(record()?.writeCapabilities.update) && !record()?.anonymized)
@@ -225,7 +254,7 @@ onDestroy(() => {
 })
 </script>
 
-<div class="flex flex-col gap-6">
+<div ref="recordContent" class="flex flex-col gap-6">
   <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
     <div class="min-w-0">
       <nav aria-label="Breadcrumb" class="flex gap-2 items-center mb-2 text-neutral-500 text-sm dark:text-neutral-400">
@@ -236,7 +265,7 @@ onDestroy(() => {
       <h1 class="font-bold text-3xl text-neutral-900 tracking-tight truncate dark:text-white">View {{ modelName() }}</h1>
     </div>
     <div :if="record()" class="flex flex-wrap gap-2 items-center sm:justify-end">
-      <span :for="action in actions()" class="contents">
+      <span :for="action in actions()" :key="action.name" class="contents">
         <Button variant="outline" :disabled="running() !== ''" @click="startAction(action)">
           <span aria-hidden="true" :class="running() === action.name ? 'h-4 w-4 motion-safe:animate-spin i-hugeicons-loading-03' : modelActionIconClass(action)"></span>
           {{ action.label }}
@@ -266,11 +295,11 @@ onDestroy(() => {
   </div>
 
   <div :if="record()" :class="contentClass()" :aria-busy="loading() ? 'true' : null" data-record-content>
-    <div :for="section in sections()" class="min-w-0">
+    <div :for="section in sections()" :key="section.id" class="min-w-0">
       <Card padding="none">
         <h2 class="px-6 py-4 font-semibold text-base text-neutral-900 dark:text-white border-b border-neutral-200 dark:border-neutral-700">{{ section.title }}</h2>
         <dl :class="section.columns === 2 ? 'grid gap-x-8 gap-y-6 grid-cols-1 sm:grid-cols-2 p-6' : 'flex flex-col gap-6 p-6'">
-          <div :for="detail in section.details" :class="detail.wide ? 'min-w-0 sm:col-span-2' : 'min-w-0'">
+          <div :for="detail in section.details" :key="detail.name" :class="detail.wide ? 'min-w-0 sm:col-span-2' : 'min-w-0'">
             <dt class="font-medium text-neutral-900 text-sm dark:text-white">{{ detail.label }}</dt>
             <dd class="mt-1.5 text-sm">
               <span :if="detail.kind === 'boolean'" class="inline-flex gap-1.5 items-center text-neutral-700 dark:text-neutral-200">
@@ -292,8 +321,9 @@ onDestroy(() => {
                 <span class="truncate">{{ detail.value }}</span>
                 <span aria-hidden="true" class="flex-none h-3.5 w-3.5 i-hugeicons-link-square-02"></span>
               </a>
-              <a :if="detail.kind === 'image' && !failedImages()[detail.href]" :href="detail.href" target="_blank" rel="noopener noreferrer" class="inline-block">
-                <img :src="detail.href" :alt="detail.label" loading="lazy" class="object-contain max-h-40 max-w-full bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 rounded-lg dark:border-neutral-700" @error="markImageFailed(detail.href)" />
+              <a :if="detail.kind === 'image' && !failedImages()[detail.href]" :href="detail.href" target="_blank" rel="noopener noreferrer" class="inline-flex overflow-hidden relative items-center justify-center bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 rounded-lg dark:border-neutral-700" :class="loadedImages()[detail.href] ? '' : 'h-16 w-16'">
+                <span :if="!loadedImages()[detail.href]" aria-hidden="true" class="h-6 w-6 text-neutral-400 dark:text-neutral-500 i-hugeicons-image-01"></span>
+                <img :src="detail.href" :alt="detail.label" loading="lazy" :data-record-image="detail.href" @load="markImageLoaded(detail.href)" @error="markImageFailed(detail.href)" :class="loadedImages()[detail.href] ? 'block object-contain max-h-40 max-w-full' : 'absolute inset-0 h-full w-full opacity-0'" />
               </a>
               <span :if="detail.kind === 'image' && failedImages()[detail.href]" class="inline-flex gap-1.5 items-center text-neutral-500 text-xs dark:text-neutral-400">
                 <span aria-hidden="true" class="h-4 w-4 i-hugeicons-image-not-found-01"></span>

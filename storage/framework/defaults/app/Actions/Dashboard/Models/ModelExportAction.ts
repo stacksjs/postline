@@ -1,6 +1,7 @@
 import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { getDatabaseDialect } from '@stacksjs/database/runtime'
+import { auditsModelReads, recordModelRead } from '@stacksjs/orm'
 import { response as routerResponse } from '@stacksjs/router'
 import { safeGet } from '../../../../resources/functions/dashboard/data'
 import { resolveDashboardModel } from '../../../../resources/functions/dashboard/model-access'
@@ -74,7 +75,8 @@ export function serializeRowsToNdjson(
     const projected: Record<string, unknown> = {}
     for (const col of columns)
       projected[col] = row[col] ?? null
-    return JSON.stringify(projected)
+    // JSON numbers cannot preserve every 64-bit key a driver returns.
+    return JSON.stringify(projected, (_key, value) => typeof value === 'bigint' ? value.toString() : value)
   })
   return `${lines.join('\n')}\n`
 }
@@ -162,6 +164,7 @@ export default new Action({
         return routerResponse.json({ message: narrowed.error }, 422)
 
       let rows: Array<Record<string, unknown>> = []
+      let exportedIds: unknown[] = []
       if (!(q && searchColumns.length === 0)) {
         let chain = applyModelFilters(Model.query() as any, filters, offered.filters).query as any
         if (q && searchColumns.length > 0) {
@@ -179,12 +182,23 @@ export default new Action({
           })
         }
         const fetched = await chain.orderBy(sort, dir).take(limit).get() as Array<Record<string, unknown>>
-        rows = (Array.isArray(fetched) ? fetched : []).map((row) => {
+        const list = Array.isArray(fetched) ? fetched : []
+        exportedIds = list.map(row => safeGet(row, primaryKey, null))
+        rows = list.map((row) => {
           const flat: Record<string, unknown> = {}
           for (const col of columns)
             flat[col] = safeGet(row, col, null)
           return flat
         })
+      }
+
+      if (auditsModelReads(Model)) {
+        try {
+          await recordModelRead(modelName, 'index', exportedIds)
+        }
+        catch (error) {
+          return dashboardOperationalError(error, `${modelName} export could not be audited.`, 'ModelExportAction.readAudit', 503)
+        }
       }
 
       const body = format === 'csv'

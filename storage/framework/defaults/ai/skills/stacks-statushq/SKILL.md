@@ -33,6 +33,8 @@ statushq: {
 
 `buddy hq:connect statushq` writes `STATUSHQ_KEY` and `STATUSHQ_READ_KEY` to `.env` and immediately sends your app's route manifest to `POST /api/v1/routes/sync`. Every `buddy deploy` re-syncs routes automatically once the release is live.
 
+What is synced describes production, not this machine. An API with its own domain in `config/cloud.ts` (a site started with `serve/api`) is asked there for the routes the views server does not forward, and framework routes whose tables production's migrations never create are left out. Check with `./buddy hq:sync --dry-run`.
+
 That re-sync and the heartbeats below run with the deployed app's environment, which is `.env.production` and never `.env`. Connect with `--env production` so the keys are written there too (encrypted when that file encrypts its values):
 
 ```bash
@@ -100,3 +102,9 @@ const monitors = await hq.uptime.monitors()
 - `GET /api/v1/usage`: Monitor allowance (`Authorization: Bearer <STATUSHQ_READ_KEY>`).
 - `POST /api/v1/routes/sync`: Sync the app's route manifest (`Authorization: Bearer <STATUSHQ_KEY>`).
 - `GET/POST /ping/{token}` and `/ping/{token}/{start|fail}`: Cron and job heartbeats.
+
+## Gotchas
+
+- Keep `STATUSHQ_KEY` and `STATUSHQ_READ_KEY` server-only; heartbeat ping tokens should be stored in encrypted env files rather than committed in `app/Scheduler.ts`.
+- Call `POST /api/v1/routes/sync` after adding or removing public routes so uptime monitors stay aligned with your live route manifest.
+- Distinguish `/ping/{token}/start`, `/ping/{token}` (success), and `/ping/{token}/fail` so hung cron jobs alert on timeout rather than silently looking healthy.

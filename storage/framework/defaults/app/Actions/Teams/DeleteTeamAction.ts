@@ -3,7 +3,7 @@ import { Action } from '@stacksjs/actions/runtime'
 import { TEAM_OWNER_ROLE } from '@stacksjs/auth/team-roles'
 import { confirmUserPassword } from '@stacksjs/auth/team-seats'
 import { authenticatedUser } from '@stacksjs/auth/middleware'
-import { clearActiveTeamCookie } from '@stacksjs/auth'
+import { clearActiveTeamCookie, getActiveTeamPreference } from '@stacksjs/auth'
 import { config } from '@stacksjs/config'
 import { db, lockRow, readCommittedTransactionOptions } from '@stacksjs/database/runtime'
 import { HttpError } from '@stacksjs/error-handling'
@@ -11,9 +11,9 @@ import type { StacksEvents } from '@stacksjs/events'
 import { dispatch } from '@stacksjs/events'
 import { logActivity } from '@stacksjs/orm'
 import { response } from '@stacksjs/router'
-import { parsePositiveId } from '../Dashboard/Teams/team-records'
+import { changedRows, parsePositiveId } from '../Dashboard/Teams/team-records'
 import { deleteTeamReferences } from './delete-team-references'
-import { teamOperationalError } from './team-response'
+import { TeamStateConflictError, teamOperationalError } from './team-response'
 
 class TeamReferencesRemain extends Error {
   constructor(readonly tables: string[]) {
@@ -76,20 +76,33 @@ export default new Action({
 
     try {
       await db.transaction(async () => {
-        await lockRow(db, 'teams', { id: teamId })
+        const current = await lockRow(db, 'teams', { id: teamId })
+        if (!current || current.name !== team?.name)
+          throw new TeamStateConflictError('The team changed before it could be deleted. Confirm its name again.')
+        const owner = await lockRow(db, 'team_members', { team_id: teamId, user_id: userId, status: 'active' })
+        if (owner?.role !== TEAM_OWNER_ROLE)
+          throw new TeamStateConflictError('Team ownership changed before the team could be deleted.')
         // The team's own invitations and memberships go first: an app that
         // defines TeamMember or TeamInvitation itself owns those tables, so
         // the reference check below would otherwise count them as blockers.
         // A refusal rolls these back with the rest of the transaction.
-        await db.deleteFrom('team_invitations').where('team_id', '=', teamId).execute()
-        await db.deleteFrom('team_members').where('team_id', '=', teamId).execute()
+        for (const table of ['team_invitations', 'team_members'] as const) {
+          await db.deleteFrom(table).where('team_id', '=', teamId).execute()
+          const leftover = await db.selectFrom(table).where('team_id', '=', teamId).select(['id']).executeTakeFirst()
+          if (leftover)
+            throw new TeamStateConflictError('Team memberships and invitations could not be cleared. No changes were committed.')
+        }
         const remaining = await deleteTeamReferences(teamId)
         if (remaining.length)
           throw new TeamReferencesRemain(remaining)
-        await db.deleteFrom('teams').where('id', '=', teamId).execute()
+        const deleted = await db.deleteFrom('teams').where('id', '=', teamId).executeTakeFirst()
+        if (changedRows(deleted) !== 1)
+          throw new TeamStateConflictError('The team could not be removed. No changes were committed.')
       }, readCommittedTransactionOptions())
     }
     catch (error) {
+      if (error instanceof TeamStateConflictError)
+        return response.json({ message: error.message }, 409)
       if (error instanceof TeamReferencesRemain)
         return Response.json({ message: error.message, tables: error.tables }, { status: 409 })
       return teamOperationalError(error, 'The team could not be deleted.', 'DeleteTeamAction', 500)
@@ -98,6 +111,9 @@ export default new Action({
     await logActivity({ type: 'team.deleted', description: `Deleted the team ${team.name}`, subject: { type: 'Team', id: teamId }, teamId, properties: { name: team.name } })
     // The same event, with the same row, that deleting through the model would send.
     dispatch('team:deleted', team as StacksEvents['team:deleted'])
+    const pinned = getActiveTeamPreference(request as never)
+    if (pinned !== null && pinned !== teamId)
+      return response.json({ deleted: true, teamId })
     const secure = request.headers.get('x-forwarded-proto') === 'https' || request.url.startsWith('https:')
     return response.json({ deleted: true, teamId }, { headers: { 'Set-Cookie': clearActiveTeamCookie({ secure }) } })
   },

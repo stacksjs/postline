@@ -1,6 +1,6 @@
 ---
 name: stacks-grilling
-description: Use when stress-testing a plan, design, or decision before coding via relentless round-and-frontier questioning. Produces shared understanding, never code.
+description: Use when stress-testing a plan, design, or decision before coding via relentless questioning (never code).
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Grep Glob
@@ -64,16 +64,13 @@ than asking:
 - `CONTEXT.md` for the terms already settled.
 - The relevant `stacks-*` skill for how a subsystem actually behaves.
 
-Do not block on the lookup. A running exploration is an unsettled prerequisite,
-so only the questions downstream of it wait. Ask the rest of the frontier now.
-
 The *decisions* are the user's. Put each to them and wait.
 
 ## Done
 
 The session is done when the frontier is empty: every branch of the design tree
-visited, nothing left silently assumed. Do not act on it until the user confirms
-you have reached a shared understanding.
+visited, every fact looked up, nothing left silently assumed. Do not act on it
+until the user confirms you have reached a shared understanding.
 
 ## Do not build
 

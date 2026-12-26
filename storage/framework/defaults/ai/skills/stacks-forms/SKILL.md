@@ -1,6 +1,6 @@
 ---
 name: stacks-forms
-description: Use for persisted forms, conditional fields, uploads, payments, submissions, and CSV exports. Covers @stacksjs/forms and config/forms.ts.
+description: Use for persisted forms, conditional fields, uploads, payments, CSV export.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -13,14 +13,33 @@ from browser useForm state and validation; read stacks-composables for that.
 
 ## Definitions and submissions
 
-createForm(siteId, input) creates or updates a form by its site-scoped handle.
+```ts
+import { createForm, loadFormByHandle, publicDefinition, validateSubmission } from '@stacksjs/forms'
+import { checkSubmissionSpam } from '@stacksjs/forms/spam'
+
+const form = await createForm(siteId, {
+  handle: 'contact',
+  name: 'Contact Us',
+  fields: [
+    { name: 'name', label: 'Name', type: 'text', required: true },
+    { name: 'email', label: 'Email', type: 'email', required: true },
+  ],
+})
+
+const spam = checkSubmissionSpam({ honeypot: body._hp, renderedAtMs: body._renderedMs, names: [body.name] })
+if (!spam) {
+  const checked = validateSubmission(form.fields, body)
+}
+```
+
+`createForm(siteId, input)` creates or updates a form by its site-scoped handle.
 Re-provisioning replaces its field document; it does not merge removed fields.
 Fields declare name, label, type, required status, options, conditions and width.
 PostgreSQL provisioning holds a transaction-owned site lock through the complete
 field-document update. Enclosing transactions keep their isolation and own
 retries of their snapshots. MySQL provisioning must run outside an enclosing
 transaction because its site mutex belongs to the reserved connection.
-loadFormByHandle and loadFormByUuid read definitions; publicDefinition removes
+`loadFormByHandle` and `loadFormByUuid` read definitions; `publicDefinition` removes
 private settings from the public projection.
 
 Use evaluateConditions/visibleFields and validateSubmission rather than
@@ -63,6 +82,18 @@ Enable/install the forms bundle and migrate its models before persistence.
 Read stacks-sites, stacks-storage, stacks-payments and stacks-notifications for
 their actual boundaries. Test hidden/conditional fields, upload ownership,
 duplicate or invalid payments, and a different site's form identifier.
+
+## Multi-step forms and drafts
+
+A form with `steps` is a wizard. `activeFormSteps(form, values)` returns the steps visible for the answers so far, and `validateFormStep(form, stepIndex, values)` checks one. To let someone finish later, `saveFormDraft(store, { formUuid, stepIndex, values, resumeToken?, ttlMs? })` returns `{ draftId, token, expiresAt }`; send the signed token in the link, then `resumeFormDraft(store, token)` returns `{ ok: true, draft }` or `{ ok: false, reason: 'invalid' | 'expired' | 'form_mismatch' | 'not_found' }`. `InMemoryFormDraftStore` loses drafts on restart: implement `FormDraftStore` (`save`, `get`, `delete`) over a table or the cache in production.
+
+## Gotchas
+
+- Re-provisioning via `createForm` replaces the entire field document rather than merging removed fields.
+- MySQL form provisioning must run outside an enclosing transaction because its site mutex lives on the reserved connection.
+- Never trust a client-submitted storage path; verify with `isOwnedUploadPath` and `formUploadPrefix`.
+- Use `.middleware('honeypot:strict')` on web-only signup/contact routes so bots posting without `_hp`/`_renderedMs` cannot bypass the check.
+- `dispatchSubmissionNotifications` currently sends email only (not all six notification channels); verify paid form completion on the server, never via a browser flag.
 
 Source: core/forms/src/{create,definition,conditions,validate,submissions,uploads,
 notifications}.ts. Retained tests: forms.test.ts and uploads.test.ts.

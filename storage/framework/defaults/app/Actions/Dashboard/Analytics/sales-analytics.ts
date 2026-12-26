@@ -1,4 +1,5 @@
-import type { AnalyticsRange } from './request-analytics'
+import type { AnalyticsModelRecord, AnalyticsRange } from './request-analytics'
+import { analyticsIdentifier, analyticsString, analyticsTime } from './analytics-record'
 
 export interface SalesOrderRow {
   id: string
@@ -35,20 +36,22 @@ export interface SalesCategoryRow {
   name: string
 }
 
+export function salesProductRow(product: AnalyticsModelRecord): SalesProductRow {
+  const id = analyticsIdentifier(product.get('id'), 'Product')
+  const categoryId = product.get('category_id')
+  const source = `Product ${id}`
+  return {
+    id,
+    name: analyticsString(product.get('name'), source, 'name'),
+    categoryId: categoryId == null || categoryId === '' ? '' : analyticsIdentifier(categoryId, source, 'category_id'),
+  }
+}
+
 const RANGE_DAYS: Record<AnalyticsRange, number> = {
   day: 1,
   week: 7,
   month: 30,
   year: 365,
-}
-
-function timestamp(value: string): number {
-  if (!value)
-    return Number.NaN
-  const normalized = /^\d{4}-\d{2}-\d{2} \d/.test(value)
-    ? `${value.replace(' ', 'T')}Z`
-    : value
-  return new Date(normalized).getTime()
 }
 
 function normalizeCurrency(value: string): string {
@@ -105,7 +108,7 @@ export function buildSalesAnalytics(
   now = new Date(),
 ) {
   const start = new Date(now.getTime() - RANGE_DAYS[range] * 24 * 60 * 60 * 1000)
-  const inRange = (createdAt: string) => timestamp(createdAt) >= start.getTime() && timestamp(createdAt) <= now.getTime()
+  const inRange = (createdAt: string) => analyticsTime(createdAt) >= start.getTime() && analyticsTime(createdAt) <= now.getTime()
   const orders = allOrders.filter(order => inRange(order.createdAt))
   const payments = allPayments.filter(payment => inRange(payment.createdAt))
 
@@ -150,8 +153,9 @@ export function buildSalesAnalytics(
     paymentMap.set(key, total)
   }
   const totalPaymentTransactions = settledPayments.length
-  const paymentMethods = [...paymentMap.values()]
-    .map(method => ({
+  const paymentMethods = [...paymentMap.entries()]
+    .map(([id, method]) => ({
+      id,
       ...method,
       net: method.amount - method.refunds,
       percentage: percentage(method.transactions, totalPaymentTransactions),
@@ -165,7 +169,7 @@ export function buildSalesAnalytics(
   const activeOrders = orders.filter(order => !isCancelled(order.status))
   const dailyMap = new Map<string, { date: string, currency: string, value: number, orders: number }>()
   for (const order of activeOrders) {
-    const date = new Date(timestamp(order.createdAt)).toISOString().slice(0, 10)
+    const date = new Date(analyticsTime(order.createdAt)).toISOString().slice(0, 10)
     const currency = normalizeCurrency(order.currency)
     const key = `${date}:${currency}`
     const total = dailyMap.get(key) || { date, currency, value: 0, orders: 0 }
@@ -175,7 +179,6 @@ export function buildSalesAnalytics(
   }
   const dailyOrders = [...dailyMap.values()]
     .sort((left, right) => right.date.localeCompare(left.date))
-    .slice(0, 30)
 
   const productMap = new Map(products.map(product => [product.id, product]))
   const categoryMap = new Map(categories.map(category => [category.id, category]))

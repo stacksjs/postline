@@ -127,3 +127,47 @@ describe('environment layers', () => {
     expect(text(location.cwd, '.env')).toBe('MAIL_MAILER=log\n')
   })
 })
+
+test('concurrent saves from one revision have a single winner and retain the original backup', async () => {
+  const options = { ...project({ '.env': 'PORT=80\n' }), env: 'staging', privateKey: null }
+  const { revision } = await readEnvironmentLayers(options)
+  const results = await Promise.all(['8080', '8081'].map(PORT => updateEnvironmentLayers({ PORT }, revision, options)))
+  expect(results.filter(result => result.conflict)).toHaveLength(1)
+  expect(results.find(result => result.layers)?.layers?.entries).toEqual((await readEnvironmentLayers(options)).entries)
+  expect(text(options.cwd, 'runtime/.env.backup')).toBe('PORT=80\n')
+})
+
+test('a failed second backup leaves all settings files untouched', async () => {
+  const location = project({ '.env': 'PORT=80\n', '.env.staging': 'NAME=initial\n' })
+  const options = {
+    ...location,
+    privateKey: null,
+    env: 'staging',
+    backupPathFor: (file: string) => file === '.env' ? location.backupPathFor(file) : join(location.cwd, '.env', 'blocked'),
+  }
+  const { revision } = await readEnvironmentLayers(options)
+  await expect(updateEnvironmentLayers({ PORT: '81', NAME: 'next' }, revision, options)).rejects.toThrow()
+  expect(text(location.cwd, '.env')).toBe('PORT=80\n')
+  expect(text(location.cwd, '.env.staging')).toBe('NAME=initial\n')
+})
+
+test('later files expand values from earlier files and see edits immediately', async () => {
+  const options = {
+    ...project({ '.env': 'DASHBOARD_TEST_DOMAIN=base.test\n', '.env.local': 'URL=https://${DASHBOARD_TEST_DOMAIN}/\n' }),
+    env: 'staging',
+    privateKey: null,
+  }
+  const initial = await readEnvironmentLayers(options)
+  expect(initial.entries.URL).toBe('https://base.test/')
+  const result = await updateEnvironmentLayers({ DASHBOARD_TEST_DOMAIN: 'next.test' }, initial.revision, options)
+  expect(result.layers?.entries.URL).toBe('https://next.test/')
+})
+
+test('editing an exported setting retains its declaration', async () => {
+  const options = { ...project({ '.env': 'export PORT=80\n' }), privateKey: null, env: 'staging' }
+  const initial = await readEnvironmentLayers(options)
+  expect(initial.layers[0]?.raw.PORT).toBe('80')
+  const result = await updateEnvironmentLayers({ PORT: '81' }, initial.revision, options)
+  expect(result.layers?.entries.PORT).toBe('81')
+  expect(text(options.cwd, '.env')).toBe('export PORT=81\n')
+})

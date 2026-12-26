@@ -1,6 +1,6 @@
 ---
 name: stacks-composables
-description: Use for reactive composables in stx - signals, queries, forms, consent, motion, browser APIs, and eager vs demand client delivery. Covers @stacksjs/composables.
+description: Use for stx reactive composables - signals, queries, forms, motion, eager vs demand delivery.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -73,7 +73,7 @@ signal into a module helper expecting a `Ref` is not an implicit conversion.
 | DOM/input | useFocus, useEventListener, onClickOutside, observers, useScroll, useMouse |
 | Timing/watch | useIntervalFn, useTimeoutFn, useTimeoutPoll, watchDebounced, watchPausable |
 | Media/device | useMediaQuery, usePreferredReducedMotion, useGeolocation, useDeviceOrientation |
-| Browser facilities | clipboard, permissions, fullscreen, workers, virtual lists, sharing |
+| Browser facilities | useClipboard (`copy(text)`, `copied` for 1.5s), useDocumentVisibility, usePermission, useFullscreen, useWebWorkerFn, useVirtualList, useShare |
 
 Inspect the barrel and the individual implementation for other exports rather
 than installing a second library for a feature Stacks already has.

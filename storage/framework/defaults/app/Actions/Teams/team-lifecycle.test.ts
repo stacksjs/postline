@@ -31,6 +31,8 @@ const { default: ResendTeamInvitationAction } = await import('./ResendTeamInvita
 const { default: TeamPeopleAction } = await import('./TeamPeopleAction')
 const { teamManagerRoles } = await import('@stacksjs/auth/team-roles')
 
+const { createPersonalTeam } = await import('../../../../core/auth/src/personal-team')
+
 const TEAM = 1
 const OWNER = 1
 const DEV = 2
@@ -78,7 +80,7 @@ beforeAll(async () => {
   const migrated = await migrateAuthTables()
   if (!migrated.success)
     throw new Error(`auth tables failed to migrate: ${migrated.error}`)
-  await db.unsafe('CREATE TABLE teams (id INTEGER PRIMARY KEY, name TEXT, member_count INTEGER, updated_at TEXT)').execute()
+  await db.unsafe('CREATE TABLE teams (id INTEGER PRIMARY KEY, uuid TEXT, name TEXT, member_count INTEGER, status TEXT, created_at TEXT, updated_at TEXT)').execute()
   await db.unsafe(`INSERT INTO teams (id, name, member_count) VALUES (${TEAM}, 'Maps', 3)`).execute()
   await db.unsafe('CREATE TABLE team_members (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT, team_id INTEGER, user_id INTEGER, role TEXT, status TEXT, created_at TEXT, updated_at TEXT)').execute()
   await db.unsafe('CREATE TABLE team_invitations (id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT, team_id INTEGER, email TEXT, role TEXT, token_hash TEXT, pending_key TEXT, invited_by_user_id INTEGER, status TEXT, delivery_status TEXT, delivery_error TEXT, delivered_at TEXT, expires_at TEXT, created_at TEXT, updated_at TEXT)').execute()
@@ -109,6 +111,17 @@ afterAll(() => {
     catch {
       // best effort
     }
+  }
+})
+
+test('personal team creation rolls back if the owner membership is skipped', async () => {
+  await db.unsafe('CREATE TRIGGER skip_membership BEFORE INSERT ON team_members BEGIN SELECT RAISE(IGNORE); END').execute()
+  try {
+    await expect(db.transaction(async trx => createPersonalTeam(trx as unknown as typeof db, DEV, 'Dev', 'dev@example.com'))).rejects.toThrow('owner')
+    expect(await db.unsafe('SELECT name FROM teams').execute()).toEqual([{ name: 'Maps' }])
+  }
+  finally {
+    await db.unsafe('DROP TRIGGER skip_membership').execute()
   }
 })
 
@@ -165,6 +178,26 @@ describe('TransferTeamOwnershipAction', () => {
     expect(res.status).toBe(422)
   })
 
+  test('transfers without inventing an admin role in custom role sets', async () => {
+    const rolesBefore = auth.teams.roles
+    try {
+      auth.teams.roles = ['owner', 'developer', 'viewer']
+      const result = await TransferTeamOwnershipAction.handle(request(OWNER, TEAM, { user_id: DEV, password: 'correct horse battery' }))
+      expect(result).toMatchObject({ transferred: true, previousOwnerRole: 'developer' })
+      expect(await roles()).toEqual({ [OWNER]: 'developer', [DEV]: 'owner', [VIEWER]: 'viewer' })
+    }
+    finally {
+      auth.teams.roles = rolesBefore
+    }
+  })
+
+  test('transferring to an existing co-owner leaves both owners in place', async () => {
+    await db.unsafe(`UPDATE team_members SET role = 'owner' WHERE user_id = ${DEV}`).execute()
+    const result = await TransferTeamOwnershipAction.handle(request(OWNER, TEAM, { user_id: DEV, password: 'correct horse battery' })) as Response
+    expect(result.status).toBe(409)
+    expect(await roles()).toMatchObject({ [OWNER]: 'owner', [DEV]: 'owner' })
+  })
+
   test('hands the team over and leaves exactly one owner, the old one an admin', async () => {
     const result = await TransferTeamOwnershipAction.handle(request(OWNER, TEAM, { user_id: DEV, password: 'correct horse battery' }))
     expect(result).toMatchObject({ transferred: true, ownerId: DEV })
@@ -197,6 +230,12 @@ describe('LeaveTeamAction', () => {
 })
 
 describe('the seat limit', () => {
+  test('pending invitations without usable expiry dates cannot reserve seats', async () => {
+    seats = 4
+    await db.unsafe(`INSERT INTO team_invitations (team_id, status, expires_at) VALUES (${TEAM}, 'pending', NULL), (${TEAM}, 'pending', 'unknown')`).execute()
+    await expect(assertTeamSeatAvailable(TEAM)).resolves.toEqual({ members: 3, pending: 0, used: 3, limit: 4 })
+  })
+
   test('counts active members and pending, unexpired invitations', async () => {
     seats = 5
     await db.unsafe(`INSERT INTO team_invitations (team_id, email, role, status, expires_at) VALUES (${TEAM}, 'a@example.com', 'viewer', 'pending', '2999-01-01 00:00:00'), (${TEAM}, 'b@example.com', 'viewer', 'pending', '2000-01-01 00:00:00'), (${TEAM}, 'c@example.com', 'viewer', 'accepted', '2999-01-01 00:00:00')`).execute()
@@ -353,5 +392,64 @@ describe('managing the team\'s people', () => {
     const rows = await feed(start)
     expect(rows.map(row => row.type)).toEqual(['team.ownership_transferred', 'team.member_left'])
     expect(JSON.parse(rows[0]!.changes!)).toEqual({ owner: { from: OWNER, to: DEV } })
+  })
+})
+
+describe('membership events (stacksjs/stacks#3730)', () => {
+  function on(userId: number | undefined, params: Record<string, number>, body: Record<string, unknown> = {}): any {
+    return { ...request(userId, TEAM, body), getParam: (name: string) => (name in params ? String(params[name]) : undefined) }
+  }
+
+  async function memberId(userId: number): Promise<number> {
+    const [row] = await db.unsafe(`SELECT id FROM team_members WHERE team_id = ${TEAM} AND user_id = ${userId}`).execute() as unknown as Array<{ id: number }>
+    return row!.id
+  }
+
+  /** Run `act` and answer what each team event carried, in order. */
+  async function heard(act: () => Promise<unknown>): Promise<Array<[string, unknown]>> {
+    const { listen, off } = await import('@stacksjs/events')
+    const names = ['team:invitation-accepted', 'team:member-updated', 'team:member-removed', 'team:ownership-transferred'] as const
+    const got: Array<[string, unknown]> = []
+    const hears = names.map(name => [name, (event: unknown) => { got.push([name, event]) }] as const)
+    for (const [name, hear] of hears)
+      listen(name, hear as never)
+
+    try {
+      await act()
+    }
+    finally {
+      for (const [name, hear] of hears)
+        off(name, hear as never)
+    }
+
+    return got
+  }
+
+  test('a role change names the member, both roles and the manager', async () => {
+    const member = await memberId(DEV)
+    expect(await heard(() => UpdateTeamMemberAction.handle(on(OWNER, { id: TEAM, memberId: member }, { role: 'admin' })))).toEqual([
+      ['team:member-updated', { teamId: TEAM, memberId: member, userId: DEV, role: { from: 'developer', to: 'admin' }, status: null, by: OWNER }],
+    ])
+  })
+
+  test('saving a member unchanged, or a refused change, announces nothing', async () => {
+    const member = await memberId(DEV)
+    expect(await heard(() => UpdateTeamMemberAction.handle(on(OWNER, { id: TEAM, memberId: member }, { role: 'developer' })))).toEqual([])
+    expect(await heard(() => UpdateTeamMemberAction.handle(on(VIEWER, { id: TEAM, memberId: member }, { role: 'admin' })))).toEqual([])
+  })
+
+  test('a removal and a departure each say who went and how', async () => {
+    expect(await heard(async () => RemoveTeamMemberAction.handle(on(OWNER, { id: TEAM, memberId: await memberId(VIEWER) })))).toEqual([
+      ['team:member-removed', { teamId: TEAM, userId: VIEWER, role: 'viewer', removedBy: OWNER, left: false, by: OWNER }],
+    ])
+    expect(await heard(() => LeaveTeamAction.handle(request(DEV, TEAM)))).toEqual([
+      ['team:member-removed', { teamId: TEAM, userId: DEV, role: 'developer', removedBy: DEV, left: true, by: DEV }],
+    ])
+  })
+
+  test('a transfer names the old owner, the new one and the role the old one keeps', async () => {
+    expect(await heard(() => TransferTeamOwnershipAction.handle(request(OWNER, TEAM, { user_id: DEV, password: 'correct horse battery' })))).toEqual([
+      ['team:ownership-transferred', { teamId: TEAM, from: OWNER, to: DEV, previousOwnerRole: 'admin' }],
+    ])
   })
 })

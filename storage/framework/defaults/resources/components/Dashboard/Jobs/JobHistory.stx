@@ -1,14 +1,23 @@
 @import('../UI/Button', '../UI/Select', '../UI/ErrorBanner')
 <script client>
 import type { DashboardJob, JobListResponse } from '../../../../functions/jobs'
-import { dashboardApi } from '../../../../functions/dashboard-api'
 import { useServerList } from '../../../../functions/dashboard-list'
-import { retryJob } from '../../../../functions/jobs'
+import { fetchJobs, retryJob } from '../../../../functions/jobs'
 import { pushToast } from '../../../../functions/toasts'
 
 const queues = state<string[]>([])
 const selectedQueue = state('all')
 const selectedStatus = state('all')
+const queueOptions = derived(() => [
+  { value: 'all', label: 'All queues' },
+  ...queues().map(queue => ({ value: queue, label: queue })),
+])
+const statusOptions = [
+  { value: 'all', label: 'All statuses' },
+  { value: 'queued', label: 'Queued' },
+  { value: 'processing', label: 'Processing' },
+  { value: 'failed', label: 'Failed' },
+]
 
 // The server searches, filters and pages across the waiting and failed jobs
 // (stacksjs/stacks#3201); useServerList keeps the request order, paging and
@@ -26,8 +35,8 @@ const {
   load,
   changePage,
 } = useServerList<DashboardJob>({
-  fetch: async (query) => {
-    const data = await dashboardApi<JobListResponse>(`/api/dashboard/jobs?${query}`)
+  fetch: async (query, signal) => {
+    const data = await fetchJobs(query, signal)
     return { ...data, records: data.data }
   },
   filters: () => ({ queue: selectedQueue(), status: selectedStatus() }),
@@ -98,8 +107,8 @@ onMount(() => {
     <div>
       <SearchFilter v-model:searchValue="searchQuery" placeholder="Search job names" ariaLabel="Search jobs" class="w-full" />
     </div>
-    <Select v-model:value="selectedQueue" ariaLabel="Queue" placeholder="" :options="[{ value: 'all', label: 'All queues' }, ...queues().map(queue => ({ value: queue, label: queue }))]" />
-    <Select v-model:value="selectedStatus" ariaLabel="Status" placeholder="" :options="[{ value: 'all', label: 'All statuses' }, { value: 'queued', label: 'Queued' }, { value: 'processing', label: 'Processing' }, { value: 'failed', label: 'Failed' }]" />
+    <Select v-model:value="selectedQueue" ariaLabel="Queue" placeholder="" :options="queueOptions()" />
+    <Select v-model:value="selectedStatus" ariaLabel="Status" placeholder="" :options="statusOptions" />
   </div>
 
   <ErrorBanner :message="loadError()" :loading="isLoading()" @retry="load" />

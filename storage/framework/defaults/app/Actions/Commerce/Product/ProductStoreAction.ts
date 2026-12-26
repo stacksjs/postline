@@ -3,7 +3,8 @@ import { Action } from '@stacksjs/actions/runtime'
 import { products } from '@stacksjs/commerce'
 import { toSnakeCaseKeys } from '@stacksjs/orm'
 import { response } from '@stacksjs/router'
-import { commerceMinorAmountAliasError, commerceMinorAmountError } from '../commerce-action'
+import { commerceMinorAmountError } from '../commerce-action'
+import { normalizeFlag, productInputError } from './product-input'
 
 export default new Action({
   name: 'ProductItem Store',
@@ -12,10 +13,10 @@ export default new Action({
   model: Product,
   async handle(request: RequestInstance) {
     await request.validate()
-    const priceError = commerceMinorAmountError(request, 'price', 'Price', { required: true, min: 1 })
-      ?? commerceMinorAmountAliasError(request, ['inventory_count', 'inventoryCount'], 'Inventory count', { min: 0 })
-    if (priceError)
-      return priceError
+    const error = commerceMinorAmountError(request, 'price', 'Price', { required: true, min: 1 })
+      ?? productInputError(request)
+    if (error)
+      return error
     // The dashboard sends camelCase (`imageUrl`); the table is snake_case, as
     // ProductUpdateAction already accounts for. Without this every product
     // added from the dashboard failed with "no column named imageUrl".
@@ -40,6 +41,10 @@ export default new Action({
       'nutritional_info',
       'nutritionalInfo',
     ]))
+
+    const flagError = normalizeFlag(data, 'is_available')
+    if (flagError)
+      return flagError
 
     const model = await products.items.store(data)
 

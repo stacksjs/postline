@@ -113,8 +113,8 @@ function matchesPrefix(path: string, prefix: string): boolean {
 export function resolveDashboardApiAccessGroup(path: string | undefined): string | undefined {
   if (!path)
     return undefined
-  // Deploy script writes stay strictly admin-only even when deployments are delegated.
-  if (matchesPrefix(path, '/api/dashboard/deployments/script'))
+  // Deploy script writes and rollbacks stay strictly admin-only even when deployments are delegated.
+  if (matchesPrefix(path, '/api/dashboard/deployments/script') || matchesPrefix(path, '/api/dashboard/deployments/rollback'))
     return undefined
   for (const [prefix, group] of DELEGABLE_DASHBOARD_API_GROUPS) {
     if (matchesPrefix(path, prefix))
@@ -435,6 +435,8 @@ route.group({ prefix: '/api/dashboard', apiResponse: true }, () => {
   // regenerated - a better ladder, a model that has improved, an optimization
   // that ran before a preset changed.
   guard(route.post('/files/reprocess', 'Actions/Dashboard/Content/FileReprocessAction').rateLimit(15, 'minute'))
+  guard(route.get('/files/inspect', 'Actions/Dashboard/Content/FileInspectAction'))
+  guard(route.post('/files/transform', 'Actions/Dashboard/Content/FileTransformAction').rateLimit(20, 'minute'))
   guard(route.post('/files/duplicates', 'Actions/Dashboard/Content/FileDuplicateAction').rateLimit(20, 'minute'))
   guard(route.delete('/files', 'Actions/Dashboard/Content/FileDestroyAction'))
 
@@ -753,4 +755,18 @@ route.group({ prefix: '/api/dashboard', apiResponse: true }, () => {
   guard(route.get('/security/quarantine', 'Actions/Dashboard/Security/QuarantineIndexAction').cache({ private: true, noStore: true }))
   guard(route.post('/security/quarantine/{id}/restore', 'Actions/Dashboard/Security/QuarantineRestoreAction').rateLimit(15, 'minute'))
   guard(route.delete('/security/quarantine/{id}', 'Actions/Dashboard/Security/QuarantineDestroyAction'))
+
+  // SOC 2, HIPAA, and GDPR compliance readiness & auditor evidence bundles.
+  // Reuses `buddy compliance:check` and `buddy compliance:evidence` directly so
+  // the Admin Panel and CLI evaluate identical controls.
+  guard(route.get('/security/compliance', 'Actions/Dashboard/Security/ComplianceIndexAction').cache({ private: true, noStore: true }))
+  guard(route.post('/security/compliance/evidence', 'Actions/Dashboard/Security/ComplianceEvidenceAction').rateLimit(6, 'minute'))
+
+  // Visual Page Builder + AI generation linked directly to ./resources/views
+  // and ./resources/components. Kept off DELEGABLE_DASHBOARD_API_GROUPS so
+  // reading/writing repository .stx templates remains strictly admin-only.
+  guard(route.get('/page-builder', 'Actions/Dashboard/Library/PageBuilderIndexAction').cache({ private: true, noStore: true }))
+  guard(route.post('/page-builder/generate', 'Actions/Dashboard/Library/PageBuilderGenerateAction').rateLimit(20, 'minute'))
+  guard(route.post('/page-builder/save', 'Actions/Dashboard/Library/PageBuilderSaveAction').rateLimit(30, 'minute'))
+  guard(route.delete('/page-builder', 'Actions/Dashboard/Library/PageBuilderDeleteAction').rateLimit(20, 'minute'))
 })

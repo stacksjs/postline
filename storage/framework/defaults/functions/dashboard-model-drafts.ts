@@ -103,7 +103,8 @@ export function modelDraftValues(panel: ModelRelatedPanel, drafts: ModelDrafts, 
 
 /** A listed row's values as they are stored, in the form's shape. */
 export function modelDraftStored(panel: ModelRelatedPanel, key: string): ModelFormValues {
-  return modelFormValues(panel.fields ?? [], panel.values?.[key] ?? {})
+  const stored = panel.values?.[key] ?? panel.rows.find(row => String(row.id) === key)
+  return modelFormValues(panel.fields ?? [], stored ?? {})
 }
 
 /** Keep a row's form: a new row added, or a row's values changed, whether it was listed or added here. */
@@ -224,7 +225,11 @@ export async function saveModelRecordWithRelated(
   related: ModelRelatedChanges[],
 ): Promise<{ ok: true } | ModelSaveFailure> {
   try {
-    await dashboardApi(`${modelPath(slug)}/${encodeURIComponent(String(id))}/save`, { method: 'PATCH', body: { fields, related } })
+    const result = await dashboardApi<{ ok: boolean, error?: string, message?: string, errors?: ModelWriteFailure['errors'], at?: ModelSaveLocation }>(
+      `${modelPath(slug)}/${encodeURIComponent(String(id))}/save`, { method: 'PATCH', body: { fields, related } },
+    )
+    if (result?.ok !== true)
+      return { ok: false, error: result?.error || result?.message || 'The save was not confirmed.', errors: result?.errors ?? {}, ...(result?.at && { at: result.at }) }
     return { ok: true }
   }
   catch (reason) {

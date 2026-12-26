@@ -31,7 +31,7 @@ than putting every bounded context into one glossary. Keep definitions about
 domain meaning; specs and ADRs hold implementation decisions. The updated
 glossary-only template is [GLOSSARY-FORMAT.md](GLOSSARY-FORMAT.md).
 
-Most repos have a single context:
+Most repos have a single [bounded context](https://martinfowler.com/bliki/BoundedContext.html), in the DDD sense:
 
 ```
 /
@@ -63,6 +63,12 @@ but you seem to mean Y. Which is it?"
 When a term is vague or overloaded, propose a precise canonical one. "You are
 saying account. Do you mean the Customer or the User? Those are different
 things, and this project already has a `User` model."
+
+### Qualify generic nouns
+
+When a generic noun (action, event, status, type) would mean two things in one
+context, qualify it with the concept that owns it: **Message Action**, not
+**Action**. Across contexts, leave it bare: the context already qualifies it.
 
 ### Discuss concrete scenarios
 

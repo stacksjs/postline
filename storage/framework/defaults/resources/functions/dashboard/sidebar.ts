@@ -5,7 +5,7 @@
  * native STX Sidebar component. Markup, icons, disclosure state, and
  * persistence stay inside the component instead of being serialized as HTML.
  */
-import type { DashboardProviderOptions } from '@stacksjs/types'
+import type { DashboardConfig, DashboardProviderOptions } from '@stacksjs/types'
 import type { ResolvedDashboardToggles } from './toggles'
 import { scopedRequestSnapshot } from '@stacksjs/config'
 import { t } from '@stacksjs/i18n'
@@ -535,8 +535,13 @@ function appNavLabel(fallback: string, key: string | undefined, locale: string |
   if (!key || !locale)
     return fallback
 
-  const label = t(key, undefined, locale)
-  return label && label !== key ? label : fallback
+  try {
+    const label = t(key, undefined, locale)
+    return label && label !== key ? label : fallback
+  }
+  catch {
+    return fallback
+  }
 }
 
 function mapAppNavItem(item: AppNavItem, locale: string | undefined, fallbackId: string): NavItem {
@@ -558,12 +563,21 @@ function mapAppNavItem(item: AppNavItem, locale: string | undefined, fallbackId:
  * per section, with all toggle and model logic applied.
  */
 export function buildNavSections(
-  discoveredModels: DiscoveredModel[] = [],
+  models: DiscoveredModel[] = [],
   toggles: DashboardSectionToggles = DEFAULT_TOGGLES,
   appNav: AppNavSection[] = [],
+  modelRoles: string[] = [],
 ): Array<[string, string, NavItem[]]> {
   const sections: Array<[string, string, NavItem[]]> = []
   const locale = scopedRequestSnapshot()?.locale ?? undefined
+
+  // Discovered rows in every section open the same /models route group.
+  // Keep explicit model restrictions and leave the shared manifest untouched.
+  const discoveredModels = modelRoles.length
+    ? models.map(model => model.dashboard?.roles?.length
+        ? model
+        : { ...model, dashboard: { ...model.dashboard, roles: modelRoles } })
+    : models
 
   // Application sections come first. An app that declares its own pages is
   // saying those are the product; the framework's operational surfaces
@@ -585,6 +599,8 @@ export function buildNavSections(
   // source directory.
   if (toggles.library) {
     sections.push(['library', 'library', [
+      { to: '/library/page-builder', icon: 'paintbrush', text: 'Page Builder', roles: ['admin', 'dev'] },
+      { to: '/library/media', icon: 'media', text: 'MediaHQ' },
       { to: '/library/components', icon: 'layout-table-01', text: 'Components' },
       { to: '/functions', icon: 'function', text: 'Functions' },
       { to: '/releases', icon: 'list-number', text: 'Releases' },
@@ -596,7 +612,7 @@ export function buildNavSections(
   if (toggles.content) {
     sections.push(['content', 'content', [
       { to: '/content/dashboard', icon: 'dashboard', text: 'Dashboard' },
-      { to: '/content/files', icon: 'files', text: 'Files' },
+      { to: '/content/files', icon: 'files', text: 'MediaHQ' },
       { to: '/content/blog', icon: 'post', text: 'Blog' },
       { to: '/content/pages', icon: 'file', text: 'Pages' },
       { to: '/content/posts', icon: 'post', text: 'Posts' },
@@ -709,6 +725,7 @@ export function buildNavSections(
       to: dataRows.allModels ? '/models' : '',
       icon: 'table',
       text: 'All Models',
+      ...(modelRoles.length ? { roles: modelRoles } : {}),
       ...(groupedModelChildren.length ? { children: groupedModelChildren, expanded: false } : {}),
     })
   }
@@ -836,17 +853,30 @@ export function buildNavSections(
   }
 
   if (toggles.marketing) {
+    const remainingMarketingItems = categoryNavItems(discoveredModels, 'marketing', new Set([
+      'campaign', 'email-list', 'social-post', 'subscriber-email',
+    ]))
+    const campaignChildren = remainingMarketingItems.filter(item => modelStem(item) === 'campaign')
+    const nonCampaignMarketingItems = remainingMarketingItems.filter(item => modelStem(item) !== 'campaign')
+
     sections.push(['marketing', 'marketing', [
       { to: '/marketing/lists', icon: 'list-settings', text: 'Lists' },
       { to: '/marketing/social-posts', icon: 'clock', text: 'Social Posts' },
-      { to: '/marketing/campaigns', icon: 'rocket', text: 'Campaigns' },
+      campaignChildren.length > 0
+        ? {
+            id: 'marketing-campaigns',
+            to: '/marketing/campaigns',
+            icon: 'rocket',
+            text: 'Campaigns',
+            expanded: false,
+            children: campaignChildren,
+          }
+        : { to: '/marketing/campaigns', icon: 'rocket', text: 'Campaigns' },
       ...(toggles.commerce ? [{ to: '/marketing/abandoned-carts', icon: 'cart', text: 'Abandoned Carts' }] : []),
       // Product reviews are commerce records, so with commerce off this page
       // could only say so (stacksjs/stacks#3186).
       ...(toggles.commerce ? [{ to: '/marketing/reviews', icon: 'star', text: 'Reviews' }] : []),
-      ...groupRelatedModelItems(categoryNavItems(discoveredModels, 'marketing', new Set([
-        'campaign', 'email-list', 'social-post', 'subscriber-email',
-      ])), 'marketing-group'),
+      ...groupRelatedModelItems(nonCampaignMarketingItems, 'marketing-group'),
     ]])
   }
 
@@ -891,6 +921,7 @@ export function buildNavSections(
       { to: '/serverless', icon: 'zap', text: 'Serverless' },
       { to: '/dns', icon: 'globe-search', text: 'DNS' },
       { to: '/management/permissions', icon: 'lock', text: 'Permissions' },
+      { to: '/security/compliance', icon: 'shield', text: 'Compliance', roles: ['admin'] },
       { to: '/security/quarantine', icon: 'lock', text: 'Quarantine', roles: ['admin'] },
       { to: '/mailboxes', icon: 'mailbox', text: 'Mailboxes' },
       { to: '/logs', icon: 'log', text: 'Logs' },
@@ -929,6 +960,9 @@ export function buildNavSections(
  */
 const NAV_ICON_CLASSES: Record<string, string> = {
   'home': 'i-f7-house',
+  'layout-table-01': 'i-f7-square-on-square',
+  'calendar-03': 'i-f7-calendar',
+  'mail-send-02': 'i-f7-paperplane',
   'function': 'i-f7-function',
   'list-number': 'i-f7-list-number',
   'package': 'i-f7-cube-box',
@@ -957,6 +991,7 @@ const NAV_ICON_CLASSES: Record<string, string> = {
   'activity': 'i-f7-waveform',
   'settings': 'i-f7-gear-alt',
   'paintbrush': 'i-f7-paintbrush',
+  'media': 'i-f7-photo-on-rectangle',
   'users': 'i-f7-person-2',
   'user': 'i-f7-person',
   'group': 'i-f7-person-3',
@@ -978,6 +1013,7 @@ const NAV_ICON_CLASSES: Record<string, string> = {
   'puzzle': 'i-f7-square-on-square',
   'sale-tag': 'i-f7-tag',
   'server': 'i-f7-rectangle-stack',
+  'shield': 'i-f7-checkmark-shield',
   'star': 'i-f7-star',
   'truck': 'i-f7-car-fill',
   'zap': 'i-f7-bolt',
@@ -1032,7 +1068,7 @@ export function resolveDashboardIcon(icon: string): string {
 }
 
 /**
- * Read app-declared sections straight from `config/dashboard.ts`.
+ * Read app-declared sections and route access straight from `config/dashboard.ts`.
  *
  * The manifest is the primary source, but it is written by the dashboard dev
  * command - so an app running a published framework older than the `nav` key
@@ -1043,35 +1079,30 @@ export function resolveDashboardIcon(icon: string): string {
  * `require` rather than `import`: this module is called synchronously from STX
  * server-script context, and Bun transpiles the TS config on the way in.
  */
-function loadAppNavFromConfig(configPath = resolve(process.cwd(), 'config/dashboard.ts')): AppNavSection[] {
+function loadSidebarConfig(configPath = resolve(process.cwd(), 'config/dashboard.ts')): DashboardConfig | undefined {
   if (!existsSync(configPath))
-    return []
+    return undefined
 
-  let config: unknown
   try {
     const requireFrom = createRequire(import.meta.url)
     const resolved = requireFrom.resolve(configPath)
     delete requireFrom.cache[resolved]
     const loaded = requireFrom(resolved) as { default?: unknown }
-    config = loaded?.default ?? loaded
+    return (loaded?.default ?? loaded) as DashboardConfig
   }
   catch {
     // An unreadable config is the dashboard's problem elsewhere, not the
     // sidebar's: fall back to the framework sections rather than blanking the
     // whole navigation.
-    return []
+    return undefined
   }
-
-  // Validation deliberately outside the catch - a malformed `nav` is an
-  // authoring mistake and should say so, not silently render nothing.
-  return normalizeManifestNav((config as { nav?: unknown } | undefined)?.nav)
 }
 
 function translateDashboardLabel(fallback: string, key: string, locale: string | undefined): string {
   if (!locale)
     return fallback
   try {
-    const label = t(key, undefined, locale)
+    const label = t(key, undefined, locale, fallback)
     return label && label !== key ? label : fallback
   }
   catch {
@@ -1081,9 +1112,11 @@ function translateDashboardLabel(fallback: string, key: string, locale: string |
 
 export function buildWebSidebarSections(): WebSidebarSection[] {
   const manifest = loadDiscoveredManifest()
-  const appNav = manifest.hasNav ? manifest.nav : (manifest.nav.length > 0 ? manifest.nav : loadAppNavFromConfig())
+  const dashboard = loadSidebarConfig()
+  const appNav = manifest.hasNav || manifest.nav.length ? manifest.nav : normalizeManifestNav(dashboard?.nav)
   const { sections: toggles, schemaModels, ...capabilities } = readDashboardPageAvailability()
-  const sections = filterSchemaNavSections(buildNavSections(manifest.models, toggles, appNav), schemaModels, capabilities, toggles)
+  const nav = buildNavSections(manifest.models, toggles, appNav, dashboard?.access?.['/models'])
+  const sections = filterSchemaNavSections(nav, schemaModels, capabilities, toggles)
   const locale = scopedRequestSnapshot()?.locale ?? undefined
 
   const webItem = (item: NavItem): WebSidebarItem => {

@@ -1,6 +1,6 @@
 ---
 name: stacks-desktop
-description: Use for desktop apps - Craft native windows, menu-bar apps, WKWebView, MapKit, launchers, notarization, auto-updates, App Store. Covers @stacksjs/desktop-build.
+description: Use for desktop apps - Craft windows, menu-bar, WKWebView, notarization, auto-updates. Covers @stacksjs/desktop-build.
 license: MIT
 compatibility: Bun >= 1.3.0, TypeScript
 allowed-tools: Read Edit Write Bash Grep Glob
@@ -118,6 +118,8 @@ Load these reference files only when the task touches their scope:
 - App Store packaging runs on macOS with Xcode command-line tools.
 - The embedded Craft runtime must inherit the parent App Sandbox.
 - A Mac App Distribution identity and Mac Installer Distribution identity serve different signing steps.
+- `buddy desktop:apple` unifies App Store Connect env fallbacks and auto-discovers `AuthKey_*.p8` files.
+- Fixed-port macOS webview agents write a loopback `apiUrl` in `craft-app.json` so native windows always reach the local server cleanly; Dock/menu bar presence and open-at-login are configurable in dashboard/desktop settings.
 - The provisioning profile must match the team ID, bundle ID, and requested entitlements.
 - App Store upload is not notarization. Outside-Store distribution uses Developer ID signing and notarization instead.
 - A Store build number is immutable. Retry upload with the same signed artifact; rebuild with a new number only when the binary changes.
