@@ -250,6 +250,14 @@ export async function bundleForHomeApp(
         path.join(root, 'node_modules/@stacksjs/bun-router/node_modules/ts-rate-limiter'),
       ],
     },
+    {
+      // `@stacksjs/router` loads it with `require`, and the package names only
+      // the `bun` and `import` conditions, so a browser-target build finds none.
+      name: '@stacksjs/pagination',
+      candidates: [
+        path.join(root, 'node_modules/@stacksjs/pagination'),
+      ],
+    },
   ].flatMap(({ name, candidates }) => {
     const dir = candidates.find(candidate => fs.existsSync(path.join(candidate, 'package.json')))
     return dir ? [{ name, dir }] : []
