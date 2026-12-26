@@ -190,7 +190,7 @@ describe('reading a link card from a page', () => {
     const articleOrigin = 'https://93.184.216.34'
     const articleUrl = `${articleOrigin}/launch`
     const calls: Array<{ url: string, method: string, body?: any }> = []
-    let createCount = 0
+    let stored: Record<string, unknown> | undefined
     const realFetch = globalThis.fetch
 
     const resolveSpy = spyOn(blueskyServerMod, 'resolveBlueskyServer').mockResolvedValue(pdsOrigin)
@@ -217,8 +217,8 @@ describe('reading a link card from a page', () => {
       if (url.endsWith('/xrpc/com.atproto.repo.createRecord')) {
         const parsed = await request.json()
         calls.push({ url, method, body: parsed })
-        createCount++
-        if (createCount === 1) {
+        if (!stored) {
+          stored = parsed.record
           return Response.json({ uri: `at://did:plc:indie123/app.bsky.feed.post/${parsed.rkey}`, cid: 'cid-indie-1' })
         }
         return Response.json({ error: 'InvalidSwap', message: 'Record already exists' }, { status: 400 })
@@ -226,7 +226,7 @@ describe('reading a link card from a page', () => {
       if (url.includes('/xrpc/com.atproto.repo.getRecord')) {
         const rkey = new URL(url).searchParams.get('rkey')
         calls.push({ url, method })
-        return Response.json({ uri: `at://did:plc:indie123/app.bsky.feed.post/${rkey}`, cid: 'cid-indie-1', value: { text: `Check out ${articleUrl}` } })
+        return Response.json({ uri: `at://did:plc:indie123/app.bsky.feed.post/${rkey}`, cid: 'cid-indie-1', value: stored })
       }
       throw new Error(`Unexpected PDS request: ${url}`)
     })

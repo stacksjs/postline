@@ -81,6 +81,8 @@ describe('InstagramDriver carousels', () => {
     globalThis.fetch = (async (input: any, init: any = {}) => {
       if (init.method === 'POST') bodies.push(new URLSearchParams(String(init.body)))
       if (String(input).includes('fields=permalink')) return new Response(JSON.stringify({ permalink: 'https://www.instagram.com/p/x' }), { status: 200 })
+      // The driver publishes a container only once Instagram has prepared it.
+      if (String(input).includes('fields=status_code')) return new Response(JSON.stringify({ status_code: 'FINISHED' }), { status: 200 })
       return new Response(JSON.stringify({ id: String(next++) }), { status: 200 })
     }) as typeof fetch
     try {

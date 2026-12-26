@@ -110,6 +110,8 @@ describe('ThreadsDriver images', () => {
     globalThis.fetch = (async (input: any, init: any = {}) => {
       if (init.method === 'POST') bodies.push(new URLSearchParams(String(init.body)))
       if (String(input).includes('fields=permalink')) return new Response(JSON.stringify({ permalink: 'https://www.threads.net/@me/post/x' }), { status: 200 })
+      // The driver publishes a container only once Threads has prepared it.
+      if (String(input).includes('fields=status')) return new Response(JSON.stringify({ status: 'FINISHED' }), { status: 200 })
       return new Response(JSON.stringify({ id: String(next++) }), { status: 200 })
     }) as typeof fetch
   }
