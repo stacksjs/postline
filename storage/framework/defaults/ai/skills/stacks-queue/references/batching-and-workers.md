@@ -39,7 +39,9 @@ const b = await Batch.find(dispatched.id)
 ## Job discovery and backoff config
 
 - `discoverJobs()` scans `app/Jobs/**/*.{ts,js}` (skips `.test.`, `.spec.`, `index`). Helpers: `getJob(name)`, `getScheduledJobs()`, `getAllJobs()`, `executeJob(name, payload)`, singleton `jobRegistry`.
-- `BackoffConfig`: `{ strategy?: 'fixed' | 'exponential' | 'linear', initialDelay?, factor?, maxDelay?, jitter?: { enabled?, factor?, minDelay?, maxDelay? } }`.
+- `backoffConfig`: `{ strategy?: 'fixed' | 'linear' | 'exponential' | 'random', initialDelay?, factor?, maxDelay?, jitter?: { enabled?, factor?, minDelay?, maxDelay? } }`, in milliseconds (`backoff` is in seconds). Every driver computes a retry's delay from it.
+- Precedence: a dispatch's `.backoff()` beats the job file; within one place `backoffConfig` beats `backoff`. `maxDelay` (default 12 hours) caps the wait after jitter. `jitter: { enabled: false }` makes waits exact; without a `jitter` block `STACKS_QUEUE_RETRY_JITTER` (0.2) applies.
+- Database and SQS wait whole seconds, rounded up. Redis stores the waits with the job at dispatch, and `RedisQueue.requeue()` carries on with the schedule.
 
 ## Running one job directly
 
@@ -58,7 +60,8 @@ await stopProcessor()
 
 - **Database worker:** polls `jobs` every 1s, refreshes distinct queues every 10s, claims atomically via `SELECT` + `UPDATE ... WHERE reserved_at IS NULL`, deletes on success, retries with `available_at = now + backoff`, or moves to `failed_jobs` once attempts reach `tries`. Records Linux process incarnation ownership (`captureProcessLeaseOwner()` / `processLeaseOwnerStatus()`) so dead local worker leases recover early before TTL.
 - **Redis worker:** wraps `bun-queue` (`RedisQueue.process(concurrency, handler)`); handler throws on failure for built-in retries.
-- **CLI flags:** `buddy queue:work --connection <name> --queue <name> --max-jobs N --max-time S --memory MB` (exits 0 when a bound is reached for supervisor restart). `queue:clear` and `queue:flush` require `--force` and preserve unrelated queues.
+- **Pausing:** `pauseQueue(name, seconds = 300)` / `resumeQueue(name)`, `buddy queue:pause --queue=<name> [--for=seconds]` / `queue:resume`, and the circuit breaker stop every worker (database, Redis, SQS, memory) from taking new jobs of that queue; running jobs finish. State is in `queue_circuit_state` in the app's database, by queue name, for every connection; without the table nothing pauses. The breaker counts jobs that succeed and jobs that fail for good on each driver. `RedisQueue.pause()` is a separate bun-queue flag: a queue runs only when neither pause is set, and neither resume lifts the other.
+- **CLI flags:** `buddy queue:work --connection <name> --queue <name> --max-jobs N --max-time S --memory MB` (exits 0 when a bound is reached for supervisor restart). `--stop-when-empty` exits 0 once no job is due, waiting for a retry, or running in that worker: use it for scripts and CI, not under a supervisor. `queue:clear` and `queue:flush` require `--force` and preserve unrelated queues.
 
 ## Queue-level scheduler and `config/queue.ts`
 

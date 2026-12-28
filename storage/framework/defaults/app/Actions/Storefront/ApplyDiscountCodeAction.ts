@@ -2,7 +2,7 @@ import type { DiscountRule } from '@stacksjs/commerce/discounts/engine'
 import type { StorefrontLine } from '../../Storefront/StorefrontPricing'
 import { Action } from '@stacksjs/actions/runtime'
 import { discounts } from '@stacksjs/commerce'
-import { db } from '@stacksjs/database/runtime'
+import { db, sqlDateTime } from '@stacksjs/database/runtime'
 import { refuse } from '@stacksjs/router'
 import { readCartCookie } from '../../Storefront/CartCookie'
 import { DISCOUNT_CODE_MESSAGES } from '../../Storefront/DiscountCodeMessages'
@@ -37,7 +37,7 @@ export default new Action({
     const code = String(request.get('code') ?? '').trim()
 
     if (remove || code === '') {
-      await (db as any).updateTable('carts').set({ discount_code: null }).where('id', '=', cart.id).execute()
+      await (db as any).updateTable('carts').set({ discount_code: null, updated_at: sqlDateTime() }).where('id', '=', cart.id).execute()
       return { ok: true, code: null }
     }
 
@@ -77,8 +77,9 @@ export default new Action({
     try {
       rules = await discounts.fetchRules({ codes: [code] })
     }
-    catch {
-      return refuse('Discount codes are not available right now.', { field: 'code' })
+    catch (error) {
+      console.error(`[ApplyDiscountCodeAction] discounts could not be read: ${error instanceof Error ? error.message : String(error)}`)
+      return refuse('Discount codes are not available right now.', { field: 'code', status: 503 })
     }
 
     const priced = priceStorefront(lines, rules, storefrontCurrency(cart.currency), new Date(), [code], await storefrontTaxRates(db))
@@ -89,7 +90,7 @@ export default new Action({
     // Kept as the store spells it, so the cart shows the code it knows.
     const applied = priced.result.applied.find(a => a.code?.toUpperCase() === code.toUpperCase())
     const stored = applied?.code ?? code
-    await (db as any).updateTable('carts').set({ discount_code: stored }).where('id', '=', cart.id).execute()
+    await (db as any).updateTable('carts').set({ discount_code: stored, updated_at: sqlDateTime() }).where('id', '=', cart.id).execute()
     return { ok: true, code: stored, discount: priced.discount, total: priced.total }
   },
 })

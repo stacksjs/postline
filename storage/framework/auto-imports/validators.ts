@@ -6,14 +6,24 @@
 export const validators = {
   'AnalyticsDays': '../../../app/Validators/AnalyticsDays.ts',
   'BooleanFlag': '../../../app/Validators/BooleanFlag.ts',
+  'CurrencyCode': '@stacksjs/defaults/app/Validators/CurrencyCode.ts',
+  'Domain': '@stacksjs/defaults/app/Validators/Domain.ts',
+  'E164Phone': '@stacksjs/defaults/app/Validators/E164Phone.ts',
   'Exists': '@stacksjs/defaults/app/Validators/Exists.ts',
+  'Handle': '@stacksjs/defaults/app/Validators/Handle.ts',
+  'HexColor': '@stacksjs/defaults/app/Validators/HexColor.ts',
+  'IpAddress': '@stacksjs/defaults/app/Validators/IpAddress.ts',
   'IsoDate': '../../../app/Validators/IsoDate.ts',
+  'MinorUnits': '@stacksjs/defaults/app/Validators/MinorUnits.ts',
   'NetworkAppProvider': '../../../app/Validators/NetworkAppProvider.ts',
   'OptionalPositiveId': '../../../app/Validators/OptionalPositiveId.ts',
   'OwnerDisplayName': '../../../app/Validators/OwnerDisplayName.ts',
   'OwnerEmail': '../../../app/Validators/OwnerEmail.ts',
   'PositiveId': '../../../app/Validators/PositiveId.ts',
+  'SafeUrl': '@stacksjs/defaults/app/Validators/SafeUrl.ts',
+  'Slug': '@stacksjs/defaults/app/Validators/Slug.ts',
   'TimeZone': '../../../app/Validators/TimeZone.ts',
+  'Timezone': '@stacksjs/defaults/app/Validators/Timezone.ts',
   'TrackedLinkCode': '../../../app/Validators/TrackedLinkCode.ts',
   'Unique': '@stacksjs/defaults/app/Validators/Unique.ts',
   'UniqueEmail': '@stacksjs/defaults/app/Validators/UniqueEmail.ts',
@@ -23,14 +33,24 @@ export const validators = {
 export interface ValidatorTypeMap {
   'AnalyticsDays': typeof import('../../../app/Validators/AnalyticsDays.ts')['default']
   'BooleanFlag': typeof import('../../../app/Validators/BooleanFlag.ts')['default']
+  'CurrencyCode': typeof import('@stacksjs/defaults/app/Validators/CurrencyCode.ts')['default']
+  'Domain': typeof import('@stacksjs/defaults/app/Validators/Domain.ts')['default']
+  'E164Phone': typeof import('@stacksjs/defaults/app/Validators/E164Phone.ts')['default']
   'Exists': typeof import('@stacksjs/defaults/app/Validators/Exists.ts')['default']
+  'Handle': typeof import('@stacksjs/defaults/app/Validators/Handle.ts')['default']
+  'HexColor': typeof import('@stacksjs/defaults/app/Validators/HexColor.ts')['default']
+  'IpAddress': typeof import('@stacksjs/defaults/app/Validators/IpAddress.ts')['default']
   'IsoDate': typeof import('../../../app/Validators/IsoDate.ts')['default']
+  'MinorUnits': typeof import('@stacksjs/defaults/app/Validators/MinorUnits.ts')['default']
   'NetworkAppProvider': typeof import('../../../app/Validators/NetworkAppProvider.ts')['default']
   'OptionalPositiveId': typeof import('../../../app/Validators/OptionalPositiveId.ts')['default']
   'OwnerDisplayName': typeof import('../../../app/Validators/OwnerDisplayName.ts')['default']
   'OwnerEmail': typeof import('../../../app/Validators/OwnerEmail.ts')['default']
   'PositiveId': typeof import('../../../app/Validators/PositiveId.ts')['default']
+  'SafeUrl': typeof import('@stacksjs/defaults/app/Validators/SafeUrl.ts')['default']
+  'Slug': typeof import('@stacksjs/defaults/app/Validators/Slug.ts')['default']
   'TimeZone': typeof import('../../../app/Validators/TimeZone.ts')['default']
+  'Timezone': typeof import('@stacksjs/defaults/app/Validators/Timezone.ts')['default']
   'TrackedLinkCode': typeof import('../../../app/Validators/TrackedLinkCode.ts')['default']
   'Unique': typeof import('@stacksjs/defaults/app/Validators/Unique.ts')['default']
   'UniqueEmail': typeof import('@stacksjs/defaults/app/Validators/UniqueEmail.ts')['default']

@@ -26,6 +26,34 @@ export function missingJobTable(error: unknown, ...tables: string[]): boolean {
   return e?.code === '42P01' || e?.errno === '42P01' || e?.code === 'ER_NO_SUCH_TABLE' || e?.errno === 1146
 }
 
+/**
+ * Whether every table is migrated. Asked before a sweep that most apps have no
+ * tables for: a query on a missing table is logged as an error, and on Postgres
+ * aborts the transaction it is in.
+ */
+export async function jobTablesExist(...tables: string[]): Promise<boolean> {
+  const { tableExists } = await import('@stacksjs/database/runtime')
+  for (const table of tables) {
+    if (!await tableExists(table))
+      return false
+  }
+  return true
+}
+
+/**
+ * One section of the app's config, once it has loaded. Read any earlier, or
+ * after its file failed to load, the framework's default would stand in for
+ * it, and a job that deletes would delete what the app asked to keep.
+ */
+export async function jobConfig<T>(section: string, unknown: string): Promise<T | undefined> {
+  const { awaitConfig, configSource } = await import('@stacksjs/config')
+  const config = await awaitConfig() as unknown as Record<string, unknown>
+  const failure = configSource()?.failed.find(file => file.name === section)
+  if (failure)
+    throw new Error(`config/${section}.ts did not load, so ${unknown} is unknown: ${failure.error}`)
+  return config[section] as T | undefined
+}
+
 /** A fire-and-forget dispatch would acknowledge delivery before listeners settle. */
 export async function deliverJobEvent(topic: string, payload: unknown): Promise<void> {
   const { dispatchAndCollect } = await import('@stacksjs/events')

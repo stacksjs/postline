@@ -35,12 +35,22 @@ await emitQueueEvent('job:completed', { jobId, result, duration })
 ### Event Types
 `'job:added'` | `'job:processing'` | `'job:completed'` | `'job:failed'` | `'job:retrying'` | `'job:stalled'` | `'job:progress'` | `'queue:paused'` | `'queue:resumed'` | `'queue:error'` | `'worker:started'` | `'worker:stopped'` | `'batch:added'` | `'batch:completed'` | `'batch:failed'`
 
+Raised in the process that does the work, by the database, Redis, SQS and memory workers. The sync driver raises only `job:added`.
+
+- `job:failed` is raised for every failed try, then `job:retrying` (`attemptsMade`, `error`, `delay` in seconds) when the job goes back on the queue.
+- `job:stalled`: a job taken back from a dead worker. On SQS only when it is received after its last try; never on memory.
+- `job:progress`: from `setJobProgress()`.
+- `queue:paused` / `queue:resumed`: `pauseQueue()`, `resumeQueue()`, and the circuit breaker, on a change only, in the process that made it: workers that follow a pause raise nothing. `RedisQueue.pause()` / `resume()` raise them on every call.
+- `queue:error`: a worker cannot reach its queue, at most once a minute for each queue.
+- `worker:started` / `worker:stopped`: with `workerId`.
+- `batch:completed` or `batch:failed`: once, for how the batch ended.
+
 ### QueueEventPayload
 ```typescript
 interface QueueEventPayload {
   jobId?: string, queueName?: string, jobName?: string, data?: any,
   result?: any, error?: Error, progress?: number, timestamp: number,
-  attemptsMade?: number, duration?: number
+  attemptsMade?: number, duration?: number, delay?: number, workerId?: string
 }
 ```
 
@@ -127,7 +137,7 @@ const result = await checkQueueHealth({
 - Queries `jobs` and `failed_jobs` tables directly
 - Groups by queue name, calculates pending/processing/delayed/failed counts
 - Oldest job age calculated from `created_at`
-- Error rate = totalFailed / totalJobs
+- Error rate = failed / (completed + failed) of the jobs this process ran; `null` where it ran none
 - Worker statuses from `getWorkerTracker().getAll()`
 - Metrics from `getGlobalMetrics()`
 - Returns real `TrackedWorker` data even if DB query fails
@@ -225,7 +235,7 @@ await queue.getJob(jobId)
 await queue.getJobs('waiting' | 'active' | 'completed' | 'failed' | 'delayed')
 await queue.getJobCounts()              // { waiting, active, completed, failed, delayed }
 await queue.removeJob(jobId)
-await queue.pause() / queue.resume()
+await queue.pause() / queue.resume()    // bun-queue's own flag in Redis, apart from pauseQueue()
 await queue.empty() / queue.close()
 await queue.getMetrics()
 await queue.ping()                      // health check

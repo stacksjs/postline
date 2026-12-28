@@ -156,12 +156,13 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `auto-imports/models.ts` + ORM proxies | `TeamMember`, `ThreadPublishClaim`, `TimelineItem`, `TimelinePreference`, `TrackedLink`, `Transaction` |
 | `auto-imports/models.ts` + ORM proxies | `TwitterBrowserDispatch`, `TwitterBrowserSession`, `TwitterReadUsage`, `UsageEvent`, `User`, `WaitlistProduct` |
 | `auto-imports/models.ts` + ORM proxies | `WaitlistRestaurant`, `Websocket` |
-| `auto-imports/jobs.ts` | `AutoDeletePosts`, `BackupWorkspace`, `DeliverPostWebhooks`, `DeliverWebhookJob`, `DispatchAbandonedCartRecoveryJob`, `ExampleJob` |
-| `auto-imports/jobs.ts` | `ExampleTwoJob`, `GenerateStoragePreviewJob`, `ImportDraftFeeds`, `Inspire`, `KeepTokensAlive`, `OptimizeStorageImageJob` |
-| `auto-imports/jobs.ts` | `PruneAnalyticsEventsJob`, `PruneLocalData`, `PruneModelsJob`, `PruneQuarantinedFilesJob`, `PruneQueryLogsJob` |
-| `auto-imports/jobs.ts` | `PruneRetainedDataJob`, `PublishScheduledPagesJob`, `PublishScheduledPosts`, `PurgeCdnJob`, `RelayOutboxJob` |
-| `auto-imports/jobs.ts` | `ReleaseExpiredHoldsJob`, `ResumeSleepingWorkflowsJob`, `RollupDailyAnalyticsJob`, `ScanKeywordMonitors`, `ScanStagedUploadJob` |
-| `auto-imports/jobs.ts` | `ScanStorageFileJob`, `SendCampaignJob`, `SendEmailJob`, `SendNotificationJob`, `SendPasswordResetEmailJob`, `SyncDirectMessages` |
+| `auto-imports/jobs.ts` | `AutoDeletePosts`, `BackupWorkspace`, `CleanupAbandonedCartsJob`, `DeliverPostWebhooks`, `DeliverWebhookJob` |
+| `auto-imports/jobs.ts` | `DispatchAbandonedCartRecoveryJob`, `ExampleJob`, `ExampleTwoJob`, `GenerateStoragePreviewJob`, `ImportDraftFeeds`, `Inspire` |
+| `auto-imports/jobs.ts` | `KeepTokensAlive`, `OptimizeStorageImageJob`, `PruneAnalyticsEventsJob`, `PruneLocalData`, `PruneModelsJob` |
+| `auto-imports/jobs.ts` | `PruneQuarantinedFilesJob`, `PruneQueryLogsJob`, `PruneRetainedDataJob`, `PublishScheduledPagesJob`, `PublishScheduledPosts` |
+| `auto-imports/jobs.ts` | `PurgeCdnJob`, `RelayOutboxJob`, `ReleaseExpiredHoldsJob`, `ReleaseStaleUpsellsJob`, `ResumeSleepingWorkflowsJob` |
+| `auto-imports/jobs.ts` | `RetryUnconfirmedRefundsJob`, `RollupDailyAnalyticsJob`, `ScanKeywordMonitors`, `ScanStagedUploadJob`, `ScanStorageFileJob` |
+| `auto-imports/jobs.ts` | `SendCampaignJob`, `SendEmailJob`, `SendMagicLinkJob`, `SendNotificationJob`, `SendPasswordResetEmailJob`, `SyncDirectMessages` |
 | `auto-imports/jobs.ts` | `SyncEngagementMetrics`, `SyncFollowedBlogs`, `SyncSearchIndexJob`, `TagStorageMediaJob`, `TranscodeStorageVideoJob` |
 | `auto-imports/controllers.ts` | `ComingSoonController`, `QueryController` |
 
@@ -180,13 +181,13 @@ read stacks-composables/BROWSER.md for signatures before using them.
 `batch`, `cachedQuery`, `clearServerData`, `computed`, `configureFetch`, `defineStore`, `derived`, `drawer`, `effect`, `flushKeptState`, `forgetKeptState`
 `goBack`, `goForward`, `inject`, `invalidateRoute`, `isDerived`, `isSignal`, `keptState`, `memo`, `modal`, `navigate`, `nextTick`, `onBeforeMount`
 `onBeforeUnmount`, `onDestroy`, `onMount`, `onMounted`, `onUnmounted`, `peek`, `provide`, `reactive`, `ref`, `refDebounced`, `refresh`, `registerStoresClient`
-`reportError`, `setKeptScope`, `setRouteParams`, `sharedRequest`, `state`, `stx`, `stxAlert`, `stxConfirm`, `toRaw`, `toast`, `untrack`, `useAsync`
-`useAsyncData`, `useBroadcastStream`, `useClickOutside`, `useColorMode`, `useCookie`, `useCounter`, `useDark`, `useDebounce`, `useDebounceFn`
-`useDebouncedValue`, `useDocumentVisibility`, `useEventListener`, `useEventSource`, `useFetch`, `useFocus`, `useHead`, `useId`, `useInterval`, `useLocalStorage`
-`useMediaQuery`, `useModel`, `useMutation`, `useNativeDesktop`, `useOptimistic`, `usePreferences`, `usePreferredContrast`, `usePreferredDark`
-`usePreferredLight`, `usePreferredReducedMotion`, `useQuery`, `useReactiveProp`, `useRef`, `useRoute`, `useRouteParam`, `useRouteParams`, `useScrollLock`
-`useSearchParams`, `useSeoMeta`, `useSessionStorage`, `useSlots`, `useStore`, `useStream`, `useThrottle`, `useThrottleFn`, `useTimeout`, `useTimeoutFn`
-`useToast`, `useToggle`, `useWebSocket`, `watch`, `watchEffect`, `watchMultiple`
+`setKeptScope`, `setRouteParams`, `sharedRequest`, `state`, `stx`, `stxAlert`, `stxConfirm`, `toRaw`, `toast`, `untrack`, `useAsync`, `useAsyncData`
+`useBroadcastStream`, `useClickOutside`, `useColorMode`, `useCookie`, `useCounter`, `useDark`, `useDebounce`, `useDebounceFn`, `useDebouncedValue`
+`useDocumentVisibility`, `useEventListener`, `useEventSource`, `useFetch`, `useFocus`, `useHead`, `useId`, `useInterval`, `useLocalStorage`, `useMediaQuery`
+`useModel`, `useMutation`, `useNativeDesktop`, `useOptimistic`, `usePreferences`, `usePreferredContrast`, `usePreferredDark`, `usePreferredLight`
+`usePreferredReducedMotion`, `useQuery`, `useReactiveProp`, `useRef`, `useRoute`, `useRouteParam`, `useRouteParams`, `useScrollLock`, `useSearchParams`
+`useSeoMeta`, `useSessionStorage`, `useSlots`, `useStore`, `useStream`, `useThrottle`, `useThrottleFn`, `useTimeout`, `useTimeoutFn`, `useToast`, `useToggle`
+`useWebSocket`, `watch`, `watchEffect`, `watchMultiple`
 
 ### Compiler macros
 

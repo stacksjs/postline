@@ -1098,8 +1098,8 @@ export function createClient(config: ClientConfig) {
   /**
    * GET /api/postline/reddit/meta
    */
-  getPostlineRedditMeta(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/postline/reddit/meta", {}, [], null, "application/json", [], options)
+  getPostlineRedditMeta(input?: { "identity_id"?: string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/postline/reddit/meta", input ?? {}, [{"name":"identity_id","in":"query","required":false}], null, "application/json", [], options)
   },
 
   /**
