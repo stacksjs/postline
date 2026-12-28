@@ -1,14 +1,14 @@
 # Build Postline for iPhone
 
-The iPhone app opens Postline's responsive workspace in a Craft window. Your
-workspace server stores drafts and connections, runs the scheduler, and sends
-posts while the app is closed.
+The iPhone app opens Postline's responsive workspace in a Craft window (iOS 17.0
+or later). Your workspace server stores drafts and connections, runs the
+scheduler, and sends posts while the app is closed.
 
 ## Run it in Xcode
 
 Follow the [source setup steps](../README.md#getting-started) on a Mac with
-Xcode and an iOS simulator runtime. From the project directory, use Buddy to
-install the iOS build tools and generate the Xcode project.
+Xcode and an iOS 17+ simulator runtime. From the project directory, use Buddy
+to install the iOS build tools and generate the Xcode project.
 
 ```bash
 ./buddy setup:ios
@@ -17,17 +17,14 @@ open storage/framework/mobile/ios/Postline.xcodeproj
 ```
 
 Select the Postline scheme and an iPhone simulator, then choose **Product >
-Run**. The app opens the Composer at the configured workspace and asks you to
-sign in if needed.
+Run**.
 
-## Use your own workspace
+## Connect to your workspace
 
-Deploy Postline using the [self-hosting guide](self-hosting.md). Set
-`APP_DOMAIN` to your workspace hostname when generating the iPhone project.
-The phone needs to reach that host over HTTPS.
+Deploy Postline using the [self-hosting guide](self-hosting.md). On first
+launch, the iPhone app prompts for your workspace HTTPS address (for example,
+`https://postline.example.org`), verifies `/api/postline/workspace/connection`,
+and opens Composer in isolated WebKit storage for that host.
 
-```bash
-APP_DOMAIN=postline.example.org ./buddy build:ios
-```
-
-Rebuild the app in Xcode after changing the hostname.
+Your chosen workspace persists across relaunches, and you can switch to another
+workspace inside the app without rebuilding in Xcode.

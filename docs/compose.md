@@ -12,7 +12,29 @@ Open **Saved text** in Composer to create, edit, or delete a snippet, post templ
 
 ## Threads
 
-Select **Thread** and add one segment for each post. Check the limits while editing each segment. Thread-capable networks publish subsequent segments as replies. The composer identifies channels that can only receive the first segment. Variants are available in Single mode. In a thread, each segment uses the shared text.
+When at least one thread-capable channel is selected, choose **Thread** and add
+one segment for each post. Check the limits while editing each segment.
+Thread-capable networks publish subsequent segments as replies. The composer
+identifies channels that can only receive the first segment, and hides the
+thread switch when only single-post channels (such as Blog) are selected.
+Variants are available in Single mode. In a thread, each segment uses the
+shared text.
+
+## Long-form writing, Live preview, and channel options
+
+Selecting **Blog** or **The Open Times** opens the long-form editor with a post
+title field, formatting toolbar (headings, bold, italic, quotes, lists, links),
+and **Font family** / **Font size** controls. Open **Live preview** to inspect
+both the rendered article and per-network social cards side by side, or open a
+temporary live preview link in your browser.
+
+- **The Open Times options:** Set free or paid access, add comma-separated
+  tags, and opt in to email subscriber delivery. See
+  [The Open Times](./networks/opentimes.md).
+- **Reddit options:** Choose a subreddit (`r/name`) or post to your own profile
+  (`u/username`), switch between a text or link post, choose a required
+  subreddit flair, and mark posts as NSFW or spoiler. See
+  [Reddit](./networks/reddit.md).
 
 ## Images, video and link cards
 
@@ -39,6 +61,6 @@ The extension reads the current tab when you open its popup. The link stays in t
 
 ## Draft, schedule, or publish
 
-- Choose **Draft** and save to put a post in **Queue > Drafts**. The composer also keeps an in-progress draft in the current browser or Mac app.
+- Choose **Draft** and save to put a post in **Queue > Drafts**. The composer also auto-saves your in-progress draft locally in the current browser or Mac app and shows a minimal `Last saved` status in the footer.
 - Open **Schedule post**, pick a date and time in the workspace's time zone, then choose **Schedule**. [How scheduling works](./planning.md).
 - Choose **Publish** to send immediately. The Queue shows the result for each selected account.

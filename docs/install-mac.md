@@ -29,17 +29,18 @@ For a browser-based installation, follow [Running Postline on a server](./self-h
 The app opens on the composer. Connect a network next:
 [Connecting networks](./networks/index.md).
 
-The bundled ClamAV scanner needs an internet connection on its first launch
-to download signed malware definitions. Postline can open the workspace
-during that download and accepts attachments once the scanner is ready.
-Subsequent launches reuse the saved definitions and update them in the
-background. Postline refuses attachments while the scanner is unavailable.
+The bundled malware scanner (`zav`, compatible with ClamAV signatures) needs an
+internet connection on its first launch to download malware definitions.
+Postline can open the workspace during that download and accepts attachments
+once the scanner is ready. Subsequent launches reuse the saved definitions and
+update them in the background. Postline refuses attachments while the scanner is
+unavailable.
 
 ## Where your data lives
 
 The database, queued images, and blog posts are in
 `~/Library/Application Support/Postline`. The login Keychain holds the key
-that encrypts your network tokens. Open **Settings > General > Troubleshooting >
+that encrypts your network tokens. Open **Settings > About > Troubleshooting >
 Show in Finder** to find `~/Library/Logs/Postline.log`.
 
 Back up that folder and the matching Keychain entry to keep your workspace

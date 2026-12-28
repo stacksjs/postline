@@ -24,7 +24,7 @@ The log is `~/Library/Logs/Postline.log`.
 | File | What it does |
 |---|---|
 | `config/desktop.ts` | The `webview` app: name, bundle id, window, where the agent and the views are |
-| `app/Desktop/Agent.ts` | Redirects the window to Composer and starts the recurring jobs |
+| `app/Desktop/Agent.ts` | Redirects the window to Composer, serves local `/blog` previews and bundled scripts, and starts recurring jobs |
 | `app/Desktop/Prepare.ts` | Loads the workspace key and sets the working directory and environment during startup |
 | `app/Desktop/keychain.ts` | Loads or creates the workspace key in the login Keychain and migrates the legacy key file after a successful upgrade |
 | `app/Desktop/schedule.ts` | Runs the recurring jobs on timers while the app is open |
@@ -45,16 +45,16 @@ the launcher's session check.
 
 ## Build and run
 
-Use CMake, Ninja, and the Rust toolchain on the build machine. CI pins Rust
-1.98.1. The build verifies the scanner source archives and compiles them
-for the app’s macOS deployment target.
+The desktop build downloads and verifies pinned prebuilt binaries for the slim
+`home-app` runtime, the Craft WebView runtime, and the `zav` malware scanner
+(checking SHA-256 hashes and the macOS deployment target) before signing the
+app bundle.
 
 ```bash
 bun scripts/build-desktop-release.ts
 ```
 
-This builds the pinned Craft and ClamAV runtimes into the app and uses an
-ad-hoc signature for local builds by default.
+Local builds use an ad-hoc signature by default.
 
 For a Spanish build, run `POSTLINE_WORKSPACE_LOCALE=es bun scripts/build-desktop-release.ts`.
 The app bundles the chosen language for its workspace pages and local API.
@@ -66,7 +66,7 @@ open storage/framework/desktop/webview/darwin-arm64/Postline.app
 `./buddy dev:desktop` runs the same agent from source, with the views rendered
 live.
 
-After building the app, check its compiled agent with the bundled ClamAV scanner:
+After building the app, check its compiled agent with the bundled `zav` scanner:
 
 ```bash
 bun scripts/desktop-check.ts
@@ -91,7 +91,11 @@ Open **Notifications** and choose **Allow notifications** to enable macOS
 alerts. This pane shows the current permission and whether email alerts and
 the alert webhook are configured. **Open Activity** takes you to the alerts
 in the workspace window.
-Open **About** for the installed version, updates, and the log in Finder.
+Open **Permissions** to manage macOS notifications, Login Items approval,
+System Settings shortcuts, Finder reveal or drag-out for `Postline.app`, and
+app relaunch.
+Open **About** for the installed version, updates, and **Troubleshooting > Show
+in Finder** for the log.
 
 For a network that accepts a loopback OAuth callback, copy the address in
 **Channels > Your network apps** into that app's developer console. Postline
