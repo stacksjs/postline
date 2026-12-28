@@ -61,6 +61,65 @@ describe('OpenTimesDriver URL validation & error classification', () => {
       })
     }
   })
+  test('OpenTimesDriver rejects unsafe remote URLs, paths, and delimiter-injecting slugs from a compromised server', async () => {
+    const driver = new OpenTimesDriver({
+      allowLocal: false,
+      fetcher: (async (input: string | URL | Request) => {
+        const url = String(input)
+        if (url.endsWith('/api/v1/publication')) {
+          return Response.json({
+            ok: true,
+            data: {
+              publication: {
+                id: 1,
+                name: 'Hostile Pub',
+                slug: 'bad|slug',
+                tagline: null,
+                domain: null,
+                siteUrl: 'https://news.example.org',
+                publicUrl: 'javascript:alert(1)',
+                listed: true,
+              },
+            },
+          })
+        }
+        if (url.endsWith('/api/v1/media')) {
+          return Response.json({
+            ok: true,
+            data: { filename: 'x.png', url: 'javascript:alert(1)', path: '//evil.example/x.png', mimeType: 'image/png' },
+          })
+        }
+        if (url.endsWith('/api/v1/posts')) {
+          return Response.json({
+            ok: true,
+            data: {
+              post: {
+                id: 77,
+                uuid: 'u-77',
+                title: 'Hello',
+                slug: 'hello',
+                status: 'published',
+                access: 'free',
+                path: '//evil.example/phish',
+                url: 'javascript:alert(1)',
+                publishedAt: '2026-12-28 00:00:00',
+              },
+            },
+          })
+        }
+        return Response.json({ ok: false, error: 'Not found' }, { status: 404 })
+      }) as unknown as typeof fetch,
+    })
+
+    const creds = { siteUrl: 'https://news.example.org', accessToken: TOKEN_PRIMARY }
+    await expect(driver.verifyPublication(creds)).rejects.toThrow('invalid publication slug')
+    await expect(driver.uploadMedia(creds, { bytes: new Uint8Array(tinyPng), mimeType: 'image/png' }))
+      .rejects.toThrow('valid image URL')
+
+    const created = await driver.createPost(creds, { title: 'Hello', body: 'World' })
+    expect(created.url).toBeNull()
+    expect(created.path).toBe('/')
+  })
 })
 
 describe('OpenTimesService standalone channel & BlogService lifecycle', () => {

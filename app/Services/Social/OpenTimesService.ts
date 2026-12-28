@@ -11,7 +11,13 @@ import { excerptFromBlogMarkdown } from '../../Support/Social/blog-markdown'
 import { exceedsLimit } from '../../Support/Social/count-text'
 import { connectionError } from '../../Support/Social/network-errors'
 import { classifyFailure } from '../../Support/Social/retry'
-import { normalizeOpenTimesSiteUrl, OpenTimesApiError, OpenTimesDriver } from './Drivers/OpenTimesDriver'
+import {
+  normalizeOpenTimesSiteUrl,
+  OpenTimesApiError,
+  OpenTimesDriver,
+  sanitizeOpenTimesRemotePath,
+  sanitizeOpenTimesRemoteUrl,
+} from './Drivers/OpenTimesDriver'
 import { findIdentityRow, listIdentityRows, markIdentityExpired, revokeIdentityRow, unavailableAccountError, upsertIdentityRow } from './identities'
 import { ensureAccount, now, uuid } from './support'
 
@@ -395,7 +401,10 @@ export class OpenTimesService {
       const uploadedMarkdown: string[] = []
       for (const item of content?.media ?? []) {
         if (!item.bytes?.length) {
-          if (item.url && !firstImageUrl) firstImageUrl = item.url
+          if (item.url && !firstImageUrl) {
+            const safeExternal = sanitizeOpenTimesRemoteUrl(item.url) || sanitizeOpenTimesRemotePath(item.url)
+            if (safeExternal) firstImageUrl = safeExternal
+          }
           continue
         }
         const uploaded = await this.driver.uploadMedia(creds, {
@@ -403,7 +412,9 @@ export class OpenTimesService {
           mimeType: item.mimeType || 'image/png',
           altText: item.altText || undefined,
         })
-        const remoteRef = uploaded.path || uploaded.url
+        const remoteRef = sanitizeOpenTimesRemotePath(uploaded.path) || sanitizeOpenTimesRemoteUrl(uploaded.url)
+        if (!remoteRef)
+          throw new OpenTimesApiError('The Open Times returned an invalid image URL.', 502)
         if (!firstImageUrl) firstImageUrl = remoteRef
         const safeAlt = String(item.altText || '').replace(/[\r\n]+/g, ' ').replaceAll('[', '\\[').replaceAll(']', '\\]').trim()
         uploadedMarkdown.push(`![${safeAlt}](${remoteRef})`)
@@ -429,7 +440,8 @@ export class OpenTimesService {
       }, { idempotencyKey })
 
       const publishedAt = now()
-      const remoteUrl = remote.url || `${creds.siteUrl}${remote.path}`
+      const safeRemotePath = sanitizeOpenTimesRemotePath(remote.path) ?? '/'
+      const remoteUrl = sanitizeOpenTimesRemoteUrl(remote.url) || `${creds.siteUrl}${safeRemotePath}`
       const accountId = await ensureAccount()
 
       await database.transaction((tx: typeof database) => {

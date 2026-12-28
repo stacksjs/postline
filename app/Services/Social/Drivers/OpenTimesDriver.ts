@@ -4,6 +4,7 @@ import { UserFacingError } from '../../../Support/Http/user-error'
 import { workspaceText } from '../../../Support/Localization/workspace'
 
 const DEFAULT_TIMEOUT_MS = 20_000
+const MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
 export interface OpenTimesCredentials {
   siteUrl: string
@@ -125,6 +126,73 @@ export function normalizeOpenTimesSiteUrl(raw: string, options: { allowLocal?: b
   return parsed.origin
 }
 
+export function sanitizeOpenTimesRemoteUrl(
+  raw: unknown,
+  options: { allowLocal?: boolean } = {},
+): string | null {
+  const value = String(raw ?? '').trim()
+  if (!value || /[\s\0|]/.test(value)) return null
+  const allowLocal = options.allowLocal ?? allowLocalOpenTimesUrls()
+  let parsed: URL
+  try {
+    parsed = new URL(value)
+  }
+  catch {
+    return null
+  }
+  if (parsed.username || parsed.password) return null
+  const loopback = isLoopbackHost(parsed.hostname)
+  if (loopback) {
+    if (!allowLocal) return null
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
+  }
+  else {
+    if (parsed.protocol !== 'https:') return null
+  }
+  return value
+}
+
+export function sanitizeOpenTimesRemotePath(raw: unknown): string | null {
+  const value = String(raw ?? '').trim()
+  if (!value || !value.startsWith('/') || value.startsWith('//') || /[\s\0\\<>'"()|]/.test(value))
+    return null
+  return value
+}
+
+async function readCappedText(response: Response, maxBytes: number): Promise<string> {
+  const reader = response.body?.getReader()
+  if (!reader)
+    return (await response.text().catch(() => '')).slice(0, maxBytes)
+
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (total + value.byteLength > maxBytes) {
+        chunks.push(value.subarray(0, maxBytes - total))
+        total = maxBytes
+        await reader.cancel().catch(() => {})
+        break
+      }
+      chunks.push(value)
+      total += value.byteLength
+    }
+  }
+  catch {
+    return ''
+  }
+
+  const merged = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    merged.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return new TextDecoder().decode(merged)
+}
+
 function errorMessageForStatus(status: number, serverMessage?: string): string {
   const raw = String(serverMessage || '').trim()
   const clean = raw && raw.length <= 300 && !/[{}<>]|\n\s+at /.test(raw) ? raw : ''
@@ -239,7 +307,7 @@ export class OpenTimesDriver {
       clearTimeout(timer)
     }
 
-    const rawBody = await res.text().catch(() => '')
+    const rawBody = await readCappedText(res, MAX_RESPONSE_BYTES)
     let payload: { ok?: boolean, data?: T, error?: string } = {}
     if (rawBody) {
       try {
@@ -259,17 +327,28 @@ export class OpenTimesDriver {
   }
 
   async verifyPublication(creds: OpenTimesCredentials): Promise<OpenTimesPublicationInfo> {
+    const allowLocal = this.allowLocal ?? allowLocalOpenTimesUrls()
+    const origin = normalizeOpenTimesSiteUrl(creds.siteUrl, { allowLocal })
     const data = await this.send<{ publication?: OpenTimesPublicationInfo }>(creds, 'GET', '/api/v1/publication')
     const pub = data?.publication
     if (!pub || !pub.slug || !pub.name)
       throw new OpenTimesApiError('Unexpected response from The Open Times publication endpoint.', 502)
-    return pub
+    const slug = String(pub.slug).trim()
+    if (!slug || /[\s\0|]/.test(slug))
+      throw new OpenTimesApiError('The Open Times returned an invalid publication slug.', 502)
+    return {
+      ...pub,
+      slug,
+      siteUrl: sanitizeOpenTimesRemoteUrl(pub.siteUrl, { allowLocal }) || origin,
+      publicUrl: sanitizeOpenTimesRemoteUrl(pub.publicUrl, { allowLocal }) || origin,
+    }
   }
 
   async uploadMedia(
     creds: OpenTimesCredentials,
     input: { bytes: Uint8Array, mimeType: string, filename?: string, altText?: string },
   ): Promise<OpenTimesUploadedMedia> {
+    const allowLocal = this.allowLocal ?? allowLocalOpenTimesUrls()
     const ext = input.mimeType.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'png'
     const filename = input.filename || `image.${ext}`
     const form = new FormData()
@@ -277,9 +356,14 @@ export class OpenTimesDriver {
     if (input.altText) form.set('alt_text', input.altText)
 
     const data = await this.send<OpenTimesUploadedMedia>(creds, 'POST', '/api/v1/media', { formData: form })
-    if (!data?.url)
-      throw new OpenTimesApiError('The Open Times did not return an image URL.', 502)
-    return data
+    const safeUrl = sanitizeOpenTimesRemoteUrl(data?.url, { allowLocal })
+    if (!safeUrl)
+      throw new OpenTimesApiError('The Open Times did not return a valid image URL.', 502)
+    return {
+      ...data,
+      url: safeUrl,
+      path: sanitizeOpenTimesRemotePath(data.path) ?? '',
+    }
   }
 
   async createPost(
@@ -287,13 +371,18 @@ export class OpenTimesDriver {
     input: OpenTimesPostPayload,
     options: { idempotencyKey?: string } = {},
   ): Promise<OpenTimesRemotePost> {
+    const allowLocal = this.allowLocal ?? allowLocalOpenTimesUrls()
     const data = await this.send<{ post?: OpenTimesRemotePost }>(creds, 'POST', '/api/v1/posts', {
       json: input,
       idempotencyKey: options.idempotencyKey,
     })
     if (!data?.post?.id)
       throw new OpenTimesApiError('The Open Times did not return a created post.', 502)
-    return data.post
+    return {
+      ...data.post,
+      path: sanitizeOpenTimesRemotePath(data.post.path) ?? '/',
+      url: sanitizeOpenTimesRemoteUrl(data.post.url, { allowLocal }),
+    }
   }
 
   async updatePost(
@@ -301,13 +390,18 @@ export class OpenTimesDriver {
     remotePostId: string | number,
     input: Partial<OpenTimesPostPayload>,
   ): Promise<OpenTimesRemotePost> {
+    const allowLocal = this.allowLocal ?? allowLocalOpenTimesUrls()
     const id = encodeURIComponent(String(remotePostId))
     const data = await this.send<{ post?: OpenTimesRemotePost }>(creds, 'PATCH', `/api/v1/posts/${id}`, {
       json: input,
     })
     if (!data?.post?.id)
       throw new OpenTimesApiError('The Open Times did not return the updated post.', 502)
-    return data.post
+    return {
+      ...data.post,
+      path: sanitizeOpenTimesRemotePath(data.post.path) ?? '/',
+      url: sanitizeOpenTimesRemoteUrl(data.post.url, { allowLocal }),
+    }
   }
 
   async deletePost(creds: OpenTimesCredentials, remotePostId: string | number): Promise<{ deleted: boolean }> {

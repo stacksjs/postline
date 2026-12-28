@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer'
 import process from 'node:process'
 import type { AuthoredPost, AuthoredPostPage, RemotePostRef, SocialIdentityCredentials } from '../../../Support/Social/types'
+import { assertPublicHttpUrl, UnsafeUrlError } from '../../../Support/Http/safe-fetch'
 import { blogArticle } from '../../../Support/Social/blog-article'
 import { stripBlogFontMarkers } from '../../../Support/Social/blog-markdown'
 
@@ -12,10 +13,12 @@ const REDDIT_AUTH_URL = 'https://www.reddit.com/api/v1/authorize'
 const REDDIT_TOKEN_URL = 'https://www.reddit.com/api/v1/access_token'
 const REDDIT_API_ORIGIN = 'https://oauth.reddit.com'
 const DEFAULT_TIMEOUT_MS = 20_000
+const MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 const DEFAULT_USER_AGENT = 'desktop:org.stacksjs.postline:v0.3.3 (by /u/postline)'
 
 const SUBREDDIT_NAME = /^[A-Za-z0-9][A-Za-z0-9_]{1,20}$/
 const PROFILE_TARGET = /^u_[A-Za-z0-9_-]{3,20}$/
+const REDDIT_ASSET_ID = /^[A-Za-z0-9_-]{1,128}$/
 
 export class RedditApiError extends Error {
   readonly status: number
@@ -165,8 +168,63 @@ function extractRedditJsonError(payload: any): { code?: string, message?: string
   return null
 }
 
+function sanitizeRedditHttpUrl(raw: unknown): string | null {
+  const value = String(raw ?? '').trim()
+  if (!value || /[\s\0]/.test(value)) return null
+  try {
+    const parsed = new URL(value)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
+    if (parsed.username || parsed.password) return null
+    return value
+  }
+  catch {
+    return null
+  }
+}
+
+function sanitizeRedditPermalink(raw: unknown): string | null {
+  const value = String(raw ?? '').trim()
+  if (!value || !value.startsWith('/') || value.startsWith('//') || /[\s\0\\]/.test(value)) return null
+  return value
+}
+
+async function readCappedText(response: Response, maxBytes: number): Promise<string> {
+  const reader = response.body?.getReader()
+  if (!reader)
+    return (await response.text().catch(() => '')).slice(0, maxBytes)
+
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (total + value.byteLength > maxBytes) {
+        chunks.push(value.subarray(0, maxBytes - total))
+        total = maxBytes
+        await reader.cancel().catch(() => {})
+        break
+      }
+      chunks.push(value)
+      total += value.byteLength
+    }
+  }
+  catch {
+    return ''
+  }
+
+  const merged = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    merged.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return new TextDecoder().decode(merged)
+}
+
 function humanizeRedditError(code: string | undefined, message: string | undefined, status: number): string {
-  const clean = String(message || '').trim()
+  const raw = String(message || '').trim()
+  const clean = raw && raw.length <= 300 && !/[{}<>]|\n\s+at /.test(raw) ? raw : ''
   switch (code) {
     case 'SUBREDDIT_NOEXIST':
       return 'That subreddit does not exist on Reddit.'
@@ -225,7 +283,7 @@ export class RedditDriver {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(new Error('Reddit request timed out.')), this.timeoutMs)
     try {
-      return await this.fetcher(url, { ...init, signal: controller.signal })
+      return await this.fetcher(url, { ...init, redirect: 'error', signal: controller.signal })
     }
     finally {
       clearTimeout(timer)
@@ -238,7 +296,7 @@ export class RedditDriver {
     if (!headers.has('Accept')) headers.set('Accept', 'application/json')
 
     const res = await this.fetchWithTimeout(url, { ...init, headers })
-    const rawBody = await res.text().catch(() => '')
+    const rawBody = await readCappedText(res, MAX_RESPONSE_BYTES)
     let payload: any = {}
     if (rawBody) {
       try {
@@ -435,15 +493,35 @@ export class RedditDriver {
     const rawAction = lease?.args?.action
     const fields = lease?.args?.fields
     const assetId = lease?.asset?.asset_id
-    if (!rawAction || !Array.isArray(fields) || !assetId)
+    if (!rawAction || !Array.isArray(fields) || !assetId || !REDDIT_ASSET_ID.test(assetId))
       throw new RedditApiError('Reddit did not return a valid media upload lease.', 502)
 
     const uploadUrl = rawAction.startsWith('//') ? `https:${rawAction}` : rawAction
+    let parsedUploadUrl: URL
+    try {
+      parsedUploadUrl = new URL(uploadUrl)
+    }
+    catch {
+      throw new RedditApiError('Reddit returned an invalid media upload URL.', 502)
+    }
+    if (parsedUploadUrl.protocol !== 'https:' || parsedUploadUrl.username || parsedUploadUrl.password)
+      throw new RedditApiError('Reddit returned an unsafe media upload URL.', 502)
+    if (this.fetcher === fetch) {
+      try {
+        await assertPublicHttpUrl(parsedUploadUrl.toString())
+      }
+      catch (error) {
+        if (error instanceof UnsafeUrlError)
+          throw new RedditApiError('Reddit returned an unsafe media upload URL.', 502)
+        throw error
+      }
+    }
+
     const form = new FormData()
     for (const field of fields) form.append(field.name, field.value)
     form.append('file', new File([Uint8Array.from(input.bytes)], filename, { type: input.mimeType || 'image/png' }))
 
-    const uploadRes = await this.fetchWithTimeout(uploadUrl, {
+    const uploadRes = await this.fetchWithTimeout(parsedUploadUrl.toString(), {
       method: 'POST',
       body: form,
     })
@@ -495,8 +573,11 @@ export class RedditDriver {
     if (redditOpts.kind === 'link' || (!firstMedia && linkUrl)) {
       if (!linkUrl)
         throw new RedditApiError('Enter a destination URL for a Reddit link post.', 422)
+      const safeLinkUrl = sanitizeRedditHttpUrl(linkUrl)
+      if (!safeLinkUrl)
+        throw new RedditApiError('Enter a valid http or https URL for a Reddit link post.', 422)
       params.set('kind', 'link')
-      params.set('url', linkUrl)
+      params.set('url', safeLinkUrl)
     }
     else if (firstMedia?.bytes?.length) {
       const uploaded = await this.uploadImage(accessToken, {
@@ -508,8 +589,11 @@ export class RedditDriver {
       if (cleanBody) params.set('text', cleanBody)
     }
     else if (firstMedia?.url) {
+      const safeMediaUrl = sanitizeRedditHttpUrl(firstMedia.url)
+      if (!safeMediaUrl)
+        throw new RedditApiError('Enter a valid http or https image URL for Reddit.', 422)
       params.set('kind', 'link')
-      params.set('url', firstMedia.url)
+      params.set('url', safeMediaUrl)
     }
     else {
       params.set('kind', 'self')
@@ -532,7 +616,8 @@ export class RedditDriver {
     if (!fullname)
       throw new RedditApiError('Reddit did not return the created post ID.', 502)
 
-    const permalink = data?.url || `https://www.reddit.com/comments/${fullname.replace(/^t3_/, '')}`
+    const fallbackUrl = `https://www.reddit.com/comments/${encodeURIComponent(fullname.replace(/^t3_/, ''))}`
+    const permalink = sanitizeRedditHttpUrl(data?.url) || fallbackUrl
     return {
       provider: 'reddit',
       uri: fullname,
@@ -597,15 +682,18 @@ export class RedditDriver {
     const posts: AuthoredPost[] = (data?.data?.children ?? [])
       .map(child => child.data)
       .filter((item): item is NonNullable<typeof item> => Boolean(item?.name || item?.id))
-      .map(item => ({
-        uri: item.name || redditFullname(item.id!),
-        cid: item.id,
-        text: [item.title, item.selftext].filter(Boolean).join('\n\n'),
-        postedAt: typeof item.created_utc === 'number'
-          ? new Date(item.created_utc * 1000).toISOString()
-          : new Date().toISOString(),
-        url: item.permalink ? `https://www.reddit.com${item.permalink}` : undefined,
-      }))
+      .map((item) => {
+        const safePath = sanitizeRedditPermalink(item.permalink)
+        return {
+          uri: item.name || redditFullname(item.id!),
+          cid: item.id,
+          text: [item.title, item.selftext].filter(Boolean).join('\n\n'),
+          postedAt: typeof item.created_utc === 'number'
+            ? new Date(item.created_utc * 1000).toISOString()
+            : new Date().toISOString(),
+          url: safePath ? `https://www.reddit.com${safePath}` : undefined,
+        }
+      })
 
     return {
       posts,

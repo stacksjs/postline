@@ -382,6 +382,73 @@ describe('RedditDriver HTTP protocol', () => {
     await driver.deletePost({ handle: 'matcha_dev', accessToken: 'tok' }, { uri: 'abc1' })
     expect(deleted).toEqual(['t3_abc1'])
   })
+
+  test('enforces redirect: error, rejects unsafe upload leases and URLs, and sanitizes remote errors', async () => {
+    const seenRedirects: Array<RequestRedirect | undefined> = []
+    let leaseAction = 'http://169.254.169.254/latest/meta-data/'
+    let leaseAssetId = 'asset99'
+    const driver = new RedditDriver({
+      fetcher: (async (input: string | URL | Request, init?: RequestInit) => {
+        seenRedirects.push(init?.redirect)
+        const url = String(input)
+        if (url.endsWith('/api/media/asset.json')) {
+          return Response.json({
+            args: { action: leaseAction, fields: [{ name: 'key', value: 'uploads/a.png' }] },
+            asset: { asset_id: leaseAssetId },
+          })
+        }
+        if (url.endsWith('/api/submit')) {
+          return Response.json({
+            json: {
+              errors: [],
+              data: { id: 'safe42', name: 't3_safe42', url: 'javascript:alert(1)' },
+            },
+          })
+        }
+        if (url.endsWith('/api/v1/me')) {
+          return Response.json({ message: '<html><body>Internal trace\n at secret.ts:1</body></html>' }, { status: 500 })
+        }
+        return new Response('Not found', { status: 404 })
+      }) as unknown as typeof fetch,
+    })
+
+    // Non-HTTPS media upload lease is rejected before bytes leave the host
+    await expect(driver.uploadImage('tok', { bytes: tinyPng, mimeType: 'image/png' }))
+      .rejects.toThrow('unsafe media upload URL')
+    expect(seenRedirects.every(mode => mode === 'error')).toBe(true)
+
+    // Embedded credentials in upload lease are rejected
+    leaseAction = 'https://user:pass@reddit-uploaded-media.s3.amazonaws.com/'
+    await expect(driver.uploadImage('tok', { bytes: tinyPng, mimeType: 'image/png' }))
+      .rejects.toThrow('unsafe media upload URL')
+
+    // Path traversal in asset_id is rejected
+    leaseAction = 'https://reddit-uploaded-media.s3.amazonaws.com/'
+    leaseAssetId = '../evil'
+    await expect(driver.uploadImage('tok', { bytes: tinyPng, mimeType: 'image/png' }))
+      .rejects.toThrow('valid media upload lease')
+
+    // javascript: link or media URLs are rejected before calling Reddit
+    await expect(driver.publish(
+      { handle: 'matcha_dev', accessToken: 'tok' },
+      { title: 'Bad link', text: '', reddit: { subreddit: 'typescript', kind: 'link', url: 'javascript:alert(1)' } },
+    )).rejects.toThrow('valid http or https URL')
+
+    await expect(driver.publish(
+      { handle: 'matcha_dev', accessToken: 'tok' },
+      { title: 'Bad image', text: '', media: [{ url: 'javascript:alert(1)' }], reddit: { subreddit: 'typescript' } },
+    )).rejects.toThrow('valid http or https image URL')
+
+    // Compromised remote url in /api/submit falls back to canonical reddit.com permalink
+    const published = await driver.publish(
+      { handle: 'matcha_dev', accessToken: 'tok' },
+      { title: 'Safe fallback', text: 'Body', reddit: { subreddit: 'typescript' } },
+    )
+    expect(published.url).toBe('https://www.reddit.com/comments/safe42')
+
+    // Raw HTML/stack payloads from Reddit are never surfaced to users
+    await expect(driver.resolveAccount('tok')).rejects.toThrow('Reddit returned a server error. Try again shortly.')
+  })
 })
 
 describe('RedditService persistence, refresh, publishing, purge, and metrics', () => {
