@@ -41,6 +41,6 @@
     "prepublishOnly": "bun run build"
   },
   "devDependencies": {
-    "stacks": "^0.76.10"
+    "stacks": "^0.76.20"
   }
 }
