@@ -285,7 +285,7 @@ describe('Open Times connection hardening', () => {
     pubName = 'Channel Connect Journal'
     pubPublicUrl = ''
     await openTimes.disconnect()
-    await db.deleteFrom('social_identities').where('provider', '=', 'opentimes').where('external_id', 'like', `%|${slug}|%`).execute()
+    await db.deleteFrom('social_identities').where('social_identities.provider', '=', 'opentimes').where('social_identities.external_id', 'like', `%|${slug}|%`).execute()
   })
 
   afterAll(() => {

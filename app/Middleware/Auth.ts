@@ -23,7 +23,7 @@ import { workspaceAutomationText } from '../Support/Localization/workspace'
  *
  * Reviewed against the framework default; re-review when this fingerprint
  * stops matching (the framework warns at boot).
- * stacks-reviewed-default: e7f3e7bb88eda0ea
+ * stacks-reviewed-default: 9ce1ba9ea041ca8d
  */
 function authorizationHeader(request: any): string | null {
   const header
