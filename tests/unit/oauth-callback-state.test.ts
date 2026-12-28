@@ -4,6 +4,7 @@ import type { NetworkOAuthExchangeOptions } from '../../app/Support/Social/netwo
 import { describe, expect, mock, spyOn, test } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { oauthFlowDigest } from '@stacksjs/socials'
+import desktopConfig from '../../config/desktop'
 import { APP_NETWORKS } from '../../app/Services/NetworkAppService'
 import { ThreadsDriver } from '../../app/Services/Social/Drivers/ThreadsDriver'
 import { threads } from '../../app/Services/Social/ThreadsService'
@@ -169,5 +170,11 @@ describe('network OAuth flow state', () => {
     const reply = await finishNetworkConsent(request({ state, code: 'test-code' }, cookie), 'twitter', exchange)
     expect(reply.headers.get('Location')).toBe('/settings?pane=channels&twitter=tested')
     expect(exchange).toHaveBeenCalledWith('test-code', { codeVerifier: 'test-verifier', testOnly: true }, 7)
+  })
+
+  test('desktop agent publicPaths exposes every OAuth network callback for system-browser sign-in', () => {
+    const publicPaths = desktopConfig.webview.agent.publicPaths ?? []
+    for (const provider of APP_NETWORKS)
+      expect(publicPaths).toContain(`/api/postline/${provider}/callback`)
   })
 })

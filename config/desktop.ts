@@ -69,6 +69,7 @@ export default {
         '/api/postline/linkedin/callback',
         '/api/postline/instagram/callback',
         '/api/postline/threads/callback',
+        '/api/postline/reddit/callback',
       ],
       database: { filename: 'postline.sqlite' },
       config: true,
