@@ -1,3 +1,4 @@
+import process from 'node:process'
 import { describe, expect, test } from 'bun:test'
 import { featureTest } from '@stacksjs/testing'
 import {
@@ -51,6 +52,7 @@ describe('HTTP action validation pipeline with custom validators', () => {
       { path: '/api/postline/analytics?days=14', method: 'GET', error: workspaceAnalyticsText.invalidRange },
       { path: '/api/postline/queue?calendar_from=2026-02-30&calendar_to=2026-03-05', method: 'GET', error: workspaceQueueErrors.calendarRange },
       { path: '/api/postline/setup/post-status?id=abc', method: 'GET', error: workspaceSetupErrors.invalidPostId },
+      { path: '/api/postline/reddit/meta?identity_id=abc', method: 'GET', error: 'A valid Reddit account ID is required.' },
     ]
 
     for (const entry of cases) {
@@ -91,5 +93,34 @@ describe('HTTP action validation pipeline with custom validators', () => {
 
     const badId = await authedPost('/api/postline/alerts/read', { id: 'not-a-number' })
     expect(badId.status).toBe(422)
+  })
+
+  test('DesktopPermissionsAction stays 404 off the Mac agent and strictly validates action and pane', async () => {
+    const previous = process.env.POSTLINE_DESKTOP_AGENT
+    delete process.env.POSTLINE_DESKTOP_AGENT
+    try {
+      const hidden = await authedPost('/api/postline/desktop/permissions', { action: 'app-info' })
+      expect(hidden.status).toBe(404)
+
+      if (process.platform === 'darwin') {
+        process.env.POSTLINE_DESKTOP_AGENT = '1'
+        const info = await authedPost('/api/postline/desktop/permissions', { action: 'app-info' })
+        expect(info.status).toBe(200)
+        expect(info.headers.get('cache-control')).toBe('no-store')
+
+        const badAction = await authedPost('/api/postline/desktop/permissions', { action: 'exec' })
+        expect(badAction.status).toBe(400)
+
+        const badPane = await authedPost('/api/postline/desktop/permissions', {
+          action: 'open-settings',
+          pane: 'javascript:alert(1)',
+        })
+        expect(badPane.status).toBe(422)
+      }
+    }
+    finally {
+      if (previous === undefined) delete process.env.POSTLINE_DESKTOP_AGENT
+      else process.env.POSTLINE_DESKTOP_AGENT = previous
+    }
   })
 })

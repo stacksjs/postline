@@ -1,19 +1,22 @@
-import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { reddit } from '../../Services/Social/RedditService'
-import { actionFailure } from '../../Support/Http/action-error'
+import { actionFailure, postlineValidationResponse } from '../../Support/Http/action-error'
 
 export default new Action({
   name: 'Postline Reddit Metadata',
   description: 'Return subscribed subreddits or available post flairs for a subreddit.',
   method: 'GET',
+  validations: {
+    identity_id: { validator: 'OptionalPositiveId', message: 'A valid Reddit account ID is required.' },
+  },
+  validationResponse: postlineValidationResponse,
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
     try {
+      const validated = request.getValidated() as { identity_id?: number }
       const subreddit = String(request.get('subreddit') ?? '').trim()
-      const rawIdentity = Number(request.get('identity_id') ?? 0)
-      const identityId = Number.isSafeInteger(rawIdentity) && rawIdentity > 0 ? rawIdentity : undefined
+      const identityId = validated.identity_id
 
       if (subreddit) {
         const flairs = await reddit.listFlairs(subreddit, identityId)
