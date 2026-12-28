@@ -135,7 +135,7 @@ export const heroScene = {
     { kind: 'ready', prefix: 'OK', text: 'Scheduler live · 5m scan', delayMs: 740 },
     { kind: 'hmr', prefix: 'PUB', text: 'bsky.app/post/3k9m 200', delayMs: 1480 },
     { kind: 'url', prefix: 'PUB', text: 'theopentimes.org/p/v03', delayMs: 1960 },
-    { kind: 'ok', prefix: 'SYNC', text: 'Metrics & inbox refreshed', delayMs: 2480 },
+    { kind: 'ok', prefix: 'SYNC', text: 'Metrics & inbox synced', delayMs: 2480 },
   ] satisfies HeroTerminalLine[],
   deployPane: [
     { kind: 'cmd', prefix: '$', text: 'sqlite3 postline.sqlite', delayMs: 560 },

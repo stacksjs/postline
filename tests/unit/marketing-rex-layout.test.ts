@@ -73,6 +73,24 @@ describe('Rex-style home scene data and template contracts', () => {
     expect(corePillars).toHaveLength(8)
   })
 
+  test('keeps hero desktop lines within 44 chars left and 28 chars right so panes never clip', () => {
+    for (const event of heroScene.agentEvents) {
+      if (event.text)
+        expect(event.text.length).toBeLessThanOrEqual(44)
+      if (event.detail) {
+        const rendered = event.label ? `${event.label}(${event.detail})` : event.detail
+        expect(rendered.length).toBeLessThanOrEqual(44)
+      }
+      for (const row of event.diff ?? [])
+        expect(row.code.length).toBeLessThanOrEqual(44)
+    }
+
+    for (const line of [...heroScene.devPane, ...heroScene.deployPane]) {
+      const rendered = line.prefix ? `${line.prefix} ${line.text}` : line.text
+      expect(rendered.length).toBeLessThanOrEqual(28)
+    }
+  })
+
   test('contains zero em-dashes or en-dashes in user-visible home copy and template', () => {
     const visibleStrings = [
       ...heroScene.agentEvents.flatMap(event => [event.text ?? '', event.label ?? '', event.detail ?? '']),
