@@ -23,15 +23,24 @@ import { workspaceAutomationText } from '../Support/Localization/workspace'
  *
  * Reviewed against the framework default; re-review when this fingerprint
  * stops matching (the framework warns at boot).
- * stacks-reviewed-default: 6e75ab9330eaaf52
+ * stacks-reviewed-default: e7f3e7bb88eda0ea
  */
+function authorizationHeader(request: any): string | null {
+  const header
+    = (typeof request.header === 'function' && request.header('authorization'))
+      || request.headers?.get?.('authorization')
+  return typeof header === 'string' ? header : null
+}
+
 export default new Middleware({
   name: 'Auth',
   priority: 1,
 
   async handle(request) {
-    const bearer = parseBearerToken(request.headers.get('authorization'))
-    if (!bearer && allowsNativeAppWithoutLogin()) {
+    const authHeader = authorizationHeader(request)
+    const hasBearerHeader = Boolean(authHeader && /^\s*bearer\b/i.test(authHeader))
+    const bearer = authHeader ? parseBearerToken(authHeader) : null
+    if (!hasBearerHeader && allowsNativeAppWithoutLogin()) {
       log.debug('[middleware:auth] Desktop agent process: no sign-in')
       return
     }

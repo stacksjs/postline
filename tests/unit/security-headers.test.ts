@@ -1,5 +1,17 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import process from 'node:process'
 import { describe, expect, test } from 'bun:test'
-import { applyViewSecurityHeaders, resolveViewSecurityRules } from '@stacksjs/server'
+import { appPath } from '@stacksjs/path'
+import {
+  applyViewSecurityHeaders,
+  findShadowedSecurityDefaults,
+  frameworkDefaultsDir,
+  resolveViewSecurityRules,
+} from '@stacksjs/server'
+import agent from '../../app/Desktop/Agent'
+import AuthMiddleware from '../../app/Middleware/Auth'
 import serverConfig from '../../config/server'
 
 describe('page security headers', () => {
@@ -32,5 +44,57 @@ describe('page security headers', () => {
 
     const html = await first.text()
     expect(html).toContain(`nonce="${firstNonce}"`)
+  })
+
+  test('app/ security overrides stay reviewed against framework defaults', () => {
+    const defaultsDir = frameworkDefaultsDir('app')
+    expect(defaultsDir).toBeTruthy()
+    expect(findShadowedSecurityDefaults(appPath(), defaultsDir!)).toEqual([])
+  })
+
+  test('Auth middleware rejects malformed Bearer headers instead of falling back to desktop agent bypass', async () => {
+    const previous = process.env.POSTLINE_DESKTOP_AGENT
+    process.env.POSTLINE_DESKTOP_AGENT = '1'
+    try {
+      const malformed = new Request('http://127.0.0.1/api/postline/queue', {
+        headers: { Authorization: 'bearer   ' },
+      })
+      await expect(AuthMiddleware.handle(malformed as never)).rejects.toThrow('Unauthorized. Invalid bearer token.')
+    }
+    finally {
+      if (previous === undefined) delete process.env.POSTLINE_DESKTOP_AGENT
+      else process.env.POSTLINE_DESKTOP_AGENT = previous
+    }
+  })
+
+  test('Desktop agent enforces directory containment and nosniff on /assets/scripts/*', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'postline-agent-sec-'))
+    const outside = join(dir, 'outside.js')
+    const webRoot = join(dir, 'web')
+    mkdirSync(join(webRoot, 'assets', 'scripts'), { recursive: true })
+    writeFileSync(outside, 'secret()')
+    writeFileSync(join(webRoot, 'assets', 'scripts', 'ok.js'), 'console.log("ok")')
+    writeFileSync(join(webRoot, 'web-manifest.json'), JSON.stringify({
+      '/assets/scripts/ok.js': 'assets/scripts/ok.js',
+      '/assets/scripts/escape.js': '../outside.js',
+    }))
+
+    const previous = process.env.POSTLINE_WEB_ROOT
+    process.env.POSTLINE_WEB_ROOT = webRoot
+    try {
+      const ok = await agent.fetch(new Request('http://127.0.0.1/assets/scripts/ok.js'))
+      expect(ok?.status).toBe(200)
+      expect(ok?.headers.get('x-content-type-options')).toBe('nosniff')
+      expect(ok?.headers.get('cache-control')).toBe('no-store')
+      expect(await ok?.text()).toBe('console.log("ok")')
+
+      const escaped = await agent.fetch(new Request('http://127.0.0.1/assets/scripts/escape.js'))
+      expect(escaped).toBeUndefined()
+    }
+    finally {
+      if (previous === undefined) delete process.env.POSTLINE_WEB_ROOT
+      else process.env.POSTLINE_WEB_ROOT = previous
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

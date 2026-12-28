@@ -12,7 +12,8 @@ import { workspaceArchive } from '../../app/Services/WorkspaceArchiveService'
 import { workspaceBlogErrors, workspaceLocale } from '../../app/Support/Localization/workspace'
 import { readBlogAttachments } from '../../app/Support/Social/blog-attachments'
 import { blogArticle, plainMarkdownTitle } from '../../app/Support/Social/blog-article'
-import { excerptFromBlogMarkdown, plainTextFromBlogMarkdown } from '../../app/Support/Social/blog-markdown'
+import { renderSafeMarkdown } from '@stacksjs/cms/markdown'
+import { excerptFromBlogMarkdown, expandBlogTypography, plainTextFromBlogMarkdown } from '../../app/Support/Social/blog-markdown'
 import { composerPreviewCards } from '../../resources/assets/scripts/composer-previews'
 import { referencedMediaFiles } from '../../app/Support/Social/stored-content'
 import { buildMediaUrl, MEDIA_DIR } from '../../app/Support/Social/uploads'
@@ -393,5 +394,21 @@ describe('the blog', () => {
     finally {
       await blog.remove(id)
     }
+  })
+
+  test('typography markers inside HTML attributes never break out of quoted attributes', () => {
+    const imgHtml = expandBlogTypography(renderSafeMarkdown('![{size:24}x{/size} onerror=alert(1)](https://example.com/a.png)'))
+    expect(imgHtml).toContain('alt="{size:24}x{/size} onerror=alert(1)"')
+    expect(imgHtml).not.toContain('<span')
+
+    const linkHtml = expandBlogTypography(renderSafeMarkdown('[click](https://example.com "{font:serif}x{/font} onmouseover=alert(1)")'))
+    expect(linkHtml).toContain('title="{font:serif}x{/font} onmouseover=alert(1)"')
+    expect(linkHtml).not.toContain('<span')
+
+    const nested = expandBlogTypography(renderSafeMarkdown('{size:24}![{size:30}nested{/size}](https://example.com/a.png) **bold**{/size}'))
+    expect(nested).toContain('<span class="text-2xl"><img src="https://example.com/a.png" alt="{size:30}nested{/size}" /> <strong>bold</strong></span>')
+
+    const closingInAlt = expandBlogTypography(renderSafeMarkdown('{size:24}![{/size}](https://example.com/a.png) after{/size}'))
+    expect(closingInAlt).toContain('<span class="text-2xl"><img src="https://example.com/a.png" alt="{/size}" /> after</span>')
   })
 })

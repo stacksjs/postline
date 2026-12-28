@@ -1,7 +1,7 @@
 import type { WebviewAgentModule } from '@stacksjs/desktop-build'
 import type { Schedule } from './schedule'
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import process from 'node:process'
 import { channelsPath } from '../Support/settings-paths'
 import { startWorkspaceScanner, stopWorkspaceScanner } from './malware-scanner'
@@ -10,27 +10,35 @@ import { finishWorkspacePreparation } from './Prepare'
 let schedule: Schedule | undefined
 let backgroundBoot: Promise<void> | undefined
 let stopping = false
-let webScriptFiles: Record<string, string> | null = null
+let cachedWebRoot: string | null = null
+let webScriptFiles: Map<string, string> | null = null
 
 function resolveDesktopScriptFile(pathname: string): string | null {
   const webRoot = process.env.POSTLINE_WEB_ROOT
   if (!webRoot || !pathname.startsWith('/assets/scripts/')) return null
-  if (!webScriptFiles) {
-    const manifestPath = join(webRoot, 'web-manifest.json')
+  const normalizedRoot = resolve(webRoot)
+  if (!webScriptFiles || cachedWebRoot !== normalizedRoot) {
+    const manifestPath = join(normalizedRoot, 'web-manifest.json')
     if (!existsSync(manifestPath)) return null
     try {
-      const raw = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, string>
-      webScriptFiles = {}
+      const raw = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, unknown>
+      const files = new Map<string, string>()
+      const rootPrefix = normalizedRoot.endsWith(sep) ? normalizedRoot : `${normalizedRoot}${sep}`
       for (const [urlPath, relPath] of Object.entries(raw)) {
-        if (urlPath.startsWith('/assets/scripts/'))
-          webScriptFiles[urlPath] = join(webRoot, ...String(relPath).split('/'))
+        if (!urlPath.startsWith('/assets/scripts/') || typeof relPath !== 'string' || !relPath || relPath.includes('\0'))
+          continue
+        const candidate = resolve(normalizedRoot, ...relPath.split('/'))
+        if (!candidate.startsWith(rootPrefix)) continue
+        files.set(urlPath, candidate)
       }
+      cachedWebRoot = normalizedRoot
+      webScriptFiles = files
     }
     catch {
       return null
     }
   }
-  const file = webScriptFiles[pathname]
+  const file = webScriptFiles.get(pathname)
   return file && existsSync(file) ? file : null
 }
 
@@ -107,6 +115,7 @@ export default {
           headers: {
             'Content-Type': 'text/javascript; charset=utf-8',
             'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
           },
         })
       }

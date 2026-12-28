@@ -114,15 +114,49 @@ export function excerptFromBlogMarkdown(markdown: string, maxLength = 280): stri
     .slice(0, maxLength)
 }
 
+const BLOCK_CLOSING_TAG_RE = /^<\/(?:p|li|h[1-6]|blockquote|div|pre|ul|ol|table|tr|td|th)>$/i
+
 /**
- * Expand inline `{size:N}...{/size}` spans in rendered Markdown HTML into
- * `<span class="text-*">...</span>` outside `<code>` and `<pre>` blocks.
+ * Run a typography span expander across rendered HTML outside `<pre>`, `<code>`,
+ * and all HTML tag internals (such as `alt="..."` or `title="..."` attributes)
+ * so `{size:...}` / `{font:...}` inside attribute text can never emit a
+ * `<span class="...">` and break out of a quoted HTML attribute.
  */
-export function expandBlogFontSizes(html: string): string {
-  if (!html.includes('{size:')) return html
+function expandTypographyOutsideHtmlTags(
+  html: string,
+  needle: string,
+  expandSegment: (segment: string) => string,
+): string {
+  if (!html.includes(needle)) return html
   const segments = html.split(/(<pre\b[\s\S]*?<\/pre>|<code\b[\s\S]*?<\/code>)/gi)
   return segments.map((segment, index) => {
-    if (index % 2 === 1) return segment
+    if (index % 2 === 1 || !segment.includes(needle)) return segment
+
+    // Pick a placeholder prefix guaranteed absent from the segment.
+    let sentinel = '\uE000POSTLINE_TAG_'
+    while (segment.includes(sentinel)) sentinel += '_'
+
+    const stashedTags: string[] = []
+    const masked = segment.replace(/<[^>]+>/g, (tag) => {
+      if (BLOCK_CLOSING_TAG_RE.test(tag)) return tag
+      const id = stashedTags.length
+      stashedTags.push(tag)
+      return `${sentinel}${id}\uE001`
+    })
+
+    const expanded = expandSegment(masked)
+    if (!stashedTags.length) return expanded
+    const restoreRe = new RegExp(`${sentinel}(\\d+)\\uE001`, 'g')
+    return expanded.replace(restoreRe, (_match, rawIndex: string) => stashedTags[Number(rawIndex)] ?? '')
+  }).join('')
+}
+
+/**
+ * Expand inline `{size:N}...{/size}` spans in rendered Markdown HTML into
+ * `<span class="text-*">...</span>` outside `<code>`, `<pre>`, and HTML tags.
+ */
+export function expandBlogFontSizes(html: string): string {
+  return expandTypographyOutsideHtmlTags(html, '{size:', (segment) => {
     let current = segment
     let previous = ''
     while (current !== previous) {
@@ -135,18 +169,15 @@ export function expandBlogFontSizes(html: string): string {
       })
     }
     return current
-  }).join('')
+  })
 }
 
 /**
  * Expand inline `{font:id}...{/font}` spans in rendered Markdown HTML into
- * `<span class="font-blog-*">...</span>` outside `<code>` and `<pre>` blocks.
+ * `<span class="font-blog-*">...</span>` outside `<code>`, `<pre>`, and HTML tags.
  */
 export function expandBlogFontFamilies(html: string): string {
-  if (!html.includes('{font:')) return html
-  const segments = html.split(/(<pre\b[\s\S]*?<\/pre>|<code\b[\s\S]*?<\/code>)/gi)
-  return segments.map((segment, index) => {
-    if (index % 2 === 1) return segment
+  return expandTypographyOutsideHtmlTags(html, '{font:', (segment) => {
     let current = segment
     let previous = ''
     while (current !== previous) {
@@ -159,7 +190,7 @@ export function expandBlogFontFamilies(html: string): string {
       })
     }
     return current
-  }).join('')
+  })
 }
 
 /**
