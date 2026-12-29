@@ -32,6 +32,7 @@ export interface IdentityLike {
   instagram_comments_access_token?: string | null
   /** SQLite stores the flag as 0 or 1. */
   is_default?: boolean | number | null
+  threads_delete_consent?: boolean | number | null
   refresh_token?: string | null
   token_expires_at?: string | null
 }
@@ -147,6 +148,8 @@ export interface PublicAccount {
   transport?: 'browser'
   /** LinkedIn company Pages carry `'organization'`; personal profiles omit it. */
   accountKind?: 'organization'
+  /** Threads only: true when the active sign-in requested `threads_delete` (#291). */
+  threadsDeleteConsent?: boolean
   /** True for the account a bare network target publishes through. */
   isDefault: boolean
   /** Mastodon only: the instance base URL. */
@@ -175,6 +178,7 @@ export function toPublicAccount(row: IdentityLike, options: { isDefault?: boolea
     ...(row.provider === 'mastodon' ? { instance: row.external_id || null } : {}),
     ...(row.provider === 'opentimes' ? { instance: String(row.external_id || '').split('|')[0] || null } : {}),
     ...(row.provider === 'linkedin' && String(row.external_id || '').startsWith('urn:li:organization:') ? { accountKind: 'organization' as const } : {}),
+    ...(row.provider === 'threads' ? { threadsDeleteConsent: connected && Boolean(Number(row.threads_delete_consent ?? 0)) } : {}),
     ...(connected ? tokenLifetime(row) : { expiresAt: null, renewal: 'none' as const, expiresSoon: false }),
     avatar: null,
   }

@@ -71,15 +71,43 @@ function sanitizeLogFragment(value: string, maxLength: number): string {
   return value.replace(/[\x00-\x1F\x7F]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLength)
 }
 
+const OPTIONAL_SCOPE_HINT = /(?:delete|insights|comments|organization|dm\.)/
+
+function extractScopeTokens(text: string): string[] {
+  return (text.match(/[a-z0-9_.:-]{1,64}/gi) ?? [])
+    .map(token => token.toLowerCase().replace(/^[.:-]+|[.:-]+$/g, ''))
+    .filter(Boolean)
+}
+
+function findRejectedScope(provider: AppNetwork, description: string, requestedScopes?: readonly string[]): string | undefined {
+  const allowed = PROVIDER_OAUTH_SCOPES[provider]
+  const requested = new Set((requestedScopes ?? []).map(scope => scope.toLowerCase()))
+  const known = (token: string): boolean => allowed.has(token) || requested.has(token)
+  const pickBest = (matches: string[]): string | undefined =>
+    matches.find(token => requested.has(token) && OPTIONAL_SCOPE_HINT.test(token))
+    ?? matches.find(token => OPTIONAL_SCOPE_HINT.test(token))
+    ?? matches.find(token => requested.has(token))
+    ?? matches[0]
+
+  // Match explicit "scope <name>" or Meta-style "Invalid Scopes: a, b" lists first.
+  const listed = description.match(/\bscopes?[\s:]+["']?([a-z0-9_.:-]+(?:\s*,\s*["']?[a-z0-9_.:-]+["']?)*)/i)?.[1]
+  if (listed) {
+    const matched = [...new Set(extractScopeTokens(listed).filter(known))]
+    if (matched.length > 0) return pickBest(matched)
+  }
+
+  // Fallback for provider messages that name a structured scope identifier
+  // (containing `_`, `.`, or `:`) without the word "scope", avoiding false
+  // positives on ordinary English words like "email" or "profile".
+  const matched = [...new Set(extractScopeTokens(description).filter(token => /[_.:]/.test(token) && known(token)))]
+  return matched.length > 0 ? pickBest(matched) : undefined
+}
+
 function explainOAuthCallbackError(provider: AppNetwork, error: string, description: string, requestedScopes?: readonly string[]): string {
   const code = error.trim().toLowerCase()
   const network = providerLabel(provider)
   if (SCOPE_ERRORS.has(code)) {
-    const candidate = description.match(/scope\s+["']?([a-z0-9_.:-]{1,64})["']?/i)?.[1]?.toLowerCase()
-    const allowed = PROVIDER_OAUTH_SCOPES[provider]
-    const scope = candidate && (allowed.has(candidate) || requestedScopes?.some(s => s.toLowerCase() === candidate))
-      ? candidate
-      : undefined
+    const scope = findRejectedScope(provider, description, requestedScopes)
     return scope
       ? workspaceText('workspace.networkConsent.unauthorizedScopeNamed', { network, scope })
       : workspaceText('workspace.networkConsent.unauthorizedScope', { network })

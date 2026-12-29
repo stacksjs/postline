@@ -12,6 +12,7 @@ export interface AccountStatus {
   canPublish: boolean
   transport?: 'browser'
   accountKind?: 'organization'
+  threadsDeleteConsent?: boolean
   /** The account a bare network target (`bluesky`) publishes through. */
   isDefault: boolean
   instance?: string | null

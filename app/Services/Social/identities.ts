@@ -339,9 +339,10 @@ export async function revokeIdentityRow(provider: string, identityId: number): P
     insights_access_token: null,
     instagram_comments_access_token: null,
     token_expires_at: null,
+    threads_delete_consent: false,
   }).where('id', '=', row.id).execute()
 
-  return { ...row, auth_status: 'revoked', access_token: null, refresh_token: null, insights_access_token: null, instagram_comments_access_token: null }
+  return { ...row, auth_status: 'revoked', access_token: null, refresh_token: null, insights_access_token: null, instagram_comments_access_token: null, threads_delete_consent: false }
 }
 
 /**
