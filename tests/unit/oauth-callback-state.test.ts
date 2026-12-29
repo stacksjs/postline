@@ -96,6 +96,32 @@ describe('network OAuth flow state', () => {
     expect(exchange).not.toHaveBeenCalled()
   })
 
+  test('explains rejected OAuth scopes and app configuration errors without exposing raw provider copy', async () => {
+    const first = await start('linkedin')
+    const exchange = mock(async () => {})
+    const scopeReply = await finishNetworkConsent(request({
+      state: first.state,
+      error: 'unauthorized_scope_error',
+      error_description: 'Scope "w_member_social" is not authorized for your application',
+    }, first.cookie), 'linkedin', exchange)
+    const scopeDest = new URL(scopeReply.headers.get('Location')!, 'https://postline.example')
+    expect(scopeDest.searchParams.get('linkedin')).toBe('error')
+    expect(scopeDest.searchParams.get('message')).toContain('LinkedIn')
+    expect(scopeDest.searchParams.get('message')).toContain('w_member_social')
+
+    const second = await start('linkedin')
+    const configReply = await finishNetworkConsent(request({
+      state: second.state,
+      error: 'invalid_request',
+      error_description: 'raw internal detail',
+    }, second.cookie), 'linkedin', exchange)
+    const configDest = new URL(configReply.headers.get('Location')!, 'https://postline.example')
+    expect(configDest.searchParams.get('linkedin')).toBe('error')
+    expect(configDest.searchParams.get('message')).toContain('LinkedIn')
+    expect(configDest.searchParams.get('message')).not.toContain('raw internal detail')
+    expect(exchange).not.toHaveBeenCalled()
+  })
+
   test('reports an incomplete response from the provider before attempting an exchange', async () => {
     const { state, cookie } = await start('linkedin')
     const exchange = mock(async () => {})

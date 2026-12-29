@@ -1,14 +1,33 @@
 import type { RequestInstance } from '@stacksjs/types'
 import type { AppNetwork } from '../../Services/NetworkAppService'
 import type { NetworkAuthorization } from './native-network-consent'
+import { log } from '@stacksjs/logging'
 import { response } from '@stacksjs/router'
 import { clearOAuthFlowCookie, consumeOAuthFlow, issueOAuthFlow, readOAuthFlowCookie } from '@stacksjs/socials'
+import { providerLabel } from '../../../resources/functions/networks'
 import { allowsNativeAppWithoutLogin } from '../Auth/native'
 import { publicMessage } from '../Http/action-error'
-import { workspaceNetworkConsentText as copy } from '../Localization/workspace'
+import { workspaceNetworkConsentText as copy, workspaceText } from '../Localization/workspace'
 import { channelsPath } from '../settings-paths'
 import { finishNativeNetworkConsent, nativeConsentIsActive, nativeNetworkConsentPage, NETWORK_CONSENT_TTL_MS, networkConsentPurpose } from './native-network-consent'
 import { connectionError } from './network-errors'
+
+const SCOPE_ERRORS = new Set(['unauthorized_scope_error', 'invalid_scope', 'invalid_scope_error'])
+const CONFIG_ERRORS = new Set(['invalid_client', 'unauthorized_client', 'invalid_redirect_uri', 'invalid_request'])
+
+function explainOAuthCallbackError(provider: AppNetwork, error: string, description: string): string {
+  const code = error.trim().toLowerCase()
+  const network = providerLabel(provider)
+  if (SCOPE_ERRORS.has(code)) {
+    const scope = description.match(/scope\s+["']?([a-z0-9_.:-]{1,64})["']?/i)?.[1]
+    return scope
+      ? workspaceText('workspace.networkConsent.unauthorizedScopeNamed', { network, scope })
+      : workspaceText('workspace.networkConsent.unauthorizedScope', { network })
+  }
+  if (CONFIG_ERRORS.has(code))
+    return workspaceText('workspace.networkConsent.appConfigRejected', { network })
+  return copy.denied
+}
 
 export interface NetworkOAuthExchangeOptions {
   codeVerifier?: string
@@ -96,8 +115,11 @@ export async function finishNetworkConsent(
         nativeConsentId = id
       }
       const code = String(request.get('code') || '')
-      if (request.get('error')) {
-        result = networkResult(provider, 'error', copy.denied)
+      const oauthError = String(request.get('error') || '').trim()
+      if (oauthError) {
+        const oauthDescription = String(request.get('error_description') || '').trim()
+        log.warn(`[postline] ${provider} oauth callback error: ${oauthError}${oauthDescription ? ` (${oauthDescription})` : ''}`)
+        result = networkResult(provider, 'error', explainOAuthCallbackError(provider, oauthError, oauthDescription))
       }
       else if (!code) {
         result = networkResult(provider, 'error', copy.missingCode)
