@@ -190,4 +190,128 @@ describe('home-app desktop bundler', () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  test('bundleForHomeApp preserves named ESM imports from pruned packages and keeps @stacksjs/ts-validation real', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'postline-bundle-pruned-esm-'))
+    try {
+      const validationEntry = Bun.resolveSync('@stacksjs/validation', process.cwd())
+      const entry = join(dir, 'entry.ts')
+      writeFileSync(entry, [
+        'import { compile } from "@stacksjs/stx"',
+        `import { schema } from ${JSON.stringify(validationEntry)}`,
+        'const wrapped = new Proxy(compile, { get(target, prop, receiver) { return Reflect.get(target, prop, receiver) } })',
+        'const requiredUuid = schema.string().required()',
+        'globalThis.__prunedEsmResult = {',
+        '  prunedType: typeof compile,',
+        '  prunedCallType: typeof wrapped.render(),',
+        '  validationOk: requiredUuid.validate("abc").valid,',
+        '  validationMissing: requiredUuid.validate("").valid,',
+        '}',
+      ].join('\n'))
+
+      const bundled = await bundleForHomeApp(entry, join(dir, 'app'), { minify: true })
+      const prevRequire = (globalThis as Record<string, unknown>).__zigjs_require
+      ;(globalThis as Record<string, unknown>).__zigjs_require = (id: string) => require(id)
+      try {
+        // eslint-disable-next-line no-new-func
+        await new Function(bundled)()
+        await new Promise(resolve => setTimeout(resolve, 20))
+        const result = (globalThis as Record<string, unknown>).__prunedEsmResult as Record<string, unknown>
+        expect(result).toEqual({
+          prunedType: 'function',
+          prunedCallType: 'object',
+          validationOk: true,
+          validationMissing: false,
+        })
+      }
+      finally {
+        delete (globalThis as Record<string, unknown>).__prunedEsmResult
+        if (prevRequire === undefined) delete (globalThis as Record<string, unknown>).__zigjs_require
+        else (globalThis as Record<string, unknown>).__zigjs_require = prevRequire
+      }
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('bundleForHomeApp supplies brotli stubs when runtime node:zlib omits them', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'postline-bundle-zlib-'))
+    try {
+      const entry = join(dir, 'entry.ts')
+      writeFileSync(entry, [
+        'import { promisify } from "node:util"',
+        'import { brotliCompress, brotliDecompress, constants, gzip } from "node:zlib"',
+        'const compressAsync = promisify(brotliCompress)',
+        'const decompressAsync = promisify(brotliDecompress)',
+        'globalThis.__zlibShimResult = {',
+        '  hasCompress: typeof compressAsync === "function",',
+        '  hasDecompress: typeof decompressAsync === "function",',
+        '  hasGzip: typeof gzip === "function",',
+        '  quality: constants.BROTLI_PARAM_QUALITY,',
+        '}',
+      ].join('\n'))
+
+      const bundled = await bundleForHomeApp(entry, join(dir, 'app'), { minify: true })
+      const prevRequire = (globalThis as Record<string, unknown>).__zigjs_require
+      ;(globalThis as Record<string, unknown>).__zigjs_require = (id: string) => {
+        if (id === 'node:zlib') return { gzip: () => {}, constants: {} }
+        return require(id)
+      }
+      try {
+        // eslint-disable-next-line no-new-func
+        await new Function(bundled)()
+        await new Promise(resolve => setTimeout(resolve, 20))
+        expect((globalThis as Record<string, unknown>).__zlibShimResult).toEqual({
+          hasCompress: true,
+          hasDecompress: true,
+          hasGzip: true,
+          quality: 1,
+        })
+      }
+      finally {
+        delete (globalThis as Record<string, unknown>).__zlibShimResult
+        if (prevRequire === undefined) delete (globalThis as Record<string, unknown>).__zigjs_require
+        else (globalThis as Record<string, unknown>).__zigjs_require = prevRequire
+      }
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('bundleForHomeApp polyfills process.getBuiltinModule when absent from runtime', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'postline-bundle-builtin-mod-'))
+    try {
+      const entry = join(dir, 'entry.ts')
+      writeFileSync(entry, [
+        'import proc from "node:process"',
+        'const cryptoMod = proc.getBuiltinModule("node:crypto")',
+        'globalThis.__builtinModResult = { hasTimingSafeEqual: typeof cryptoMod?.timingSafeEqual === "function" }',
+      ].join('\n'))
+
+      const bundled = await bundleForHomeApp(entry, join(dir, 'app'), { minify: true })
+      const fakeProc: Record<string, unknown> = {}
+      const prevRequire = (globalThis as Record<string, unknown>).__zigjs_require
+      ;(globalThis as Record<string, unknown>).__zigjs_require = (id: string) => {
+        if (id === 'node:process') return fakeProc
+        return require(id)
+      }
+      try {
+        // eslint-disable-next-line no-new-func
+        await new Function(bundled)()
+        await new Promise(resolve => setTimeout(resolve, 20))
+        expect((globalThis as Record<string, unknown>).__builtinModResult).toEqual({ hasTimingSafeEqual: true })
+        expect(typeof fakeProc.getBuiltinModule).toBe('function')
+      }
+      finally {
+        delete (globalThis as Record<string, unknown>).__builtinModResult
+        if (prevRequire === undefined) delete (globalThis as Record<string, unknown>).__zigjs_require
+        else (globalThis as Record<string, unknown>).__zigjs_require = prevRequire
+      }
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })

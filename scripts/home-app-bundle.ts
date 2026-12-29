@@ -47,7 +47,7 @@ const HOME_APP_BUILTIN_FILTER = /^(?:node:|bun$|bun:|fs$|fs\/promises$|path$|pat
  * referenced by Stacks framework barrels but never executed by the local
  * Postline desktop workspace (which serves prerendered views and SQLite data).
  */
-const HOME_APP_PRUNED_PACKAGE_FILTER = /^(?:@stacksjs\/stx(?:\/.*)?|@stacksjs\/ts-cloud(?:\/.*)?|@stacksjs\/ts-validation(?:\/.*)?|@stacksjs\/ts-faker(?:\/.*)?|dynamodb-tooling(?:\/.*)?|@stacksjs\/search-engine(?:\/.*)?|@stacksjs\/notifications(?:\/.*)?|@stacksjs\/realtime(?:\/.*)?|stripe(?:\/.*)?|@stacksjs\/payments(?:\/.*)?|localtunnels(?:\/.*)?|ts-videos(?:\/.*)?|ts-syntax-highlighter(?:\/.*)?|@stacksjs\/bun-queue(?:\/.*)?|@stacksjs\/clapp(?:\/.*)?|@stacksjs\/mail(?:\/.*)?|@stacksjs\/debugbar(?:\/.*)?|@stacksjs\/ts-avif(?:\/.*)?|@stacksjs\/ts-heic(?:\/.*)?|@stacksjs\/ts-bmp(?:\/.*)?|@stacksjs\/ts-svg(?:\/.*)?|ts-qr-codes(?:\/.*)?)$/
+const HOME_APP_PRUNED_PACKAGE_FILTER = /^(?:@stacksjs\/stx(?:\/.*)?|@stacksjs\/ts-cloud(?:\/.*)?|@stacksjs\/ts-faker(?:\/.*)?|dynamodb-tooling(?:\/.*)?|@stacksjs\/search-engine(?:\/.*)?|@stacksjs\/notifications(?:\/.*)?|@stacksjs\/realtime(?:\/.*)?|stripe(?:\/.*)?|@stacksjs\/payments(?:\/.*)?|localtunnels(?:\/.*)?|ts-videos(?:\/.*)?|ts-syntax-highlighter(?:\/.*)?|@stacksjs\/bun-queue(?:\/.*)?|@stacksjs\/clapp(?:\/.*)?|@stacksjs\/mail(?:\/.*)?|@stacksjs\/debugbar(?:\/.*)?|@stacksjs\/ts-avif(?:\/.*)?|@stacksjs\/ts-heic(?:\/.*)?|@stacksjs\/ts-bmp(?:\/.*)?|@stacksjs\/ts-svg(?:\/.*)?|ts-qr-codes(?:\/.*)?)$/
 
 /**
  * Relative imports inside `@stacksjs/storage` pointing to remote/cloud adapters
@@ -97,28 +97,66 @@ const HOME_APP_PACKAGE_SHIM_FILTER = /^(?:hash-wasm|bunfig)$/
 const PRUNED_MODULE_SHIM = [
   'const noop = () => {};',
   'const noopAsync = async () => ({});',
-  'const proxy = new Proxy(function () { return {}; }, {',
+  'const targetFn = function () { return {}; };',
+  'const proxy = new Proxy(targetFn, {',
   '  get(_t, prop) {',
   '    if (prop === "__esModule") return true;',
   '    if (prop === "default") return proxy;',
-  '    if (prop === "then") return undefined;',
+  '    if (prop === "then" || typeof prop === "symbol") return undefined;',
   '    return proxy;',
   '  },',
   '  apply() { return {}; },',
   '  construct() { return {}; },',
   '});',
+  // Bun __toESM copies own properties onto Object.create(Object.getPrototypeOf(mod)).
+  // Inheriting from fallbackProto lets named ESM imports from pruned packages
+  // resolve to `proxy` instead of undefined.
+  'const fallbackProto = new Proxy(Object.create(Function.prototype), {',
+  '  get(target, prop) {',
+  '    if (prop === "__esModule") return true;',
+  '    if (prop === "default") return proxy;',
+  '    if (prop === "then" || typeof prop === "symbol") return undefined;',
+  '    if (prop in Object.prototype) return Reflect.get(target, prop);',
+  '    return proxy;',
+  '  },',
+  '});',
+  'Object.setPrototypeOf(targetFn, fallbackProto);',
+  'targetFn.__esModule = true;',
+  'targetFn.default = proxy;',
+  'targetFn.noop = noop;',
+  'targetFn.noopAsync = noopAsync;',
   'module.exports = proxy;',
-  'module.exports.default = proxy;',
-  'module.exports.noop = noop;',
-  'module.exports.noopAsync = noopAsync;',
+].join('\n')
+
+const ZLIB_BROTLI_SHIM = [
+  'const base = (globalThis.__home_require || globalThis.__zigjs_require)("node:zlib");',
+  'const unsupported = (name) => (...args) => {',
+  '  const cb = args[args.length - 1];',
+  '  const err = new Error(`node:zlib ${name} is not available in this desktop runtime`);',
+  '  if (typeof cb === "function") return cb(err);',
+  '  throw err;',
+  '};',
+  'const constants = Object.assign({ BROTLI_PARAM_QUALITY: 1 }, base.constants || {});',
+  'module.exports = Object.assign({}, base, {',
+  '  constants,',
+  '  brotliCompress: typeof base.brotliCompress === "function" ? base.brotliCompress : unsupported("brotliCompress"),',
+  '  brotliDecompress: typeof base.brotliDecompress === "function" ? base.brotliDecompress : unsupported("brotliDecompress"),',
+  '  brotliCompressSync: typeof base.brotliCompressSync === "function" ? base.brotliCompressSync : unsupported("brotliCompressSync"),',
+  '  brotliDecompressSync: typeof base.brotliDecompressSync === "function" ? base.brotliDecompressSync : unsupported("brotliDecompressSync"),',
+  '});',
 ].join('\n')
 
 /**
  * Optional per-builtin overrides. `home-app` v0.3.4+ provides Node/Bun
  * built-in shims (including OS-native `node:dns`, `Bun.stdout`/`stderr`,
  * timer `.unref()`/`.ref()`, and fallback modules) natively in the runtime.
+ * `node:zlib` in v0.3.4 omits brotli helpers that `@stacksjs/error-handling`
+ * and `@stacksjs/analytics` pass to `util.promisify` at module load.
  */
-export const HOME_APP_SHIMS: Record<string, string> = {}
+export const HOME_APP_SHIMS: Record<string, string> = {
+  'node:zlib': ZLIB_BROTLI_SHIM,
+  'zlib': ZLIB_BROTLI_SHIM,
+}
 
 export function sha256File(filePath: string): string {
   const hash = createHash('sha256')
@@ -216,6 +254,19 @@ function resolveCanonicalPackageFile(pkgDir: string, subpath: string | undefined
   return fs.existsSync(resolved) ? resolved : undefined
 }
 
+const HOME_APP_RUNTIME_PRELUDE = [
+  '(() => {',
+  '  const req = globalThis.__home_require || globalThis.__zigjs_require;',
+  '  if (typeof req !== "function") return;',
+  '  const getBuiltinModule = (id) => { try { return req(id); } catch { return undefined; } };',
+  '  const targets = [globalThis.process];',
+  '  try { const proc = req("node:process"); if (proc && proc !== globalThis.process) targets.push(proc); } catch {}',
+  '  for (const target of targets) {',
+  '    if (target && typeof target.getBuiltinModule !== "function") target.getBuiltinModule = getBuiltinModule;',
+  '  }',
+  '})();',
+].join('')
+
 /**
  * Bundle a TypeScript/JS desktop entrypoint into a single minified JS bundle
  * ready to execute under `home-app` on macOS, Linux, or Windows.
@@ -256,6 +307,15 @@ export async function bundleForHomeApp(
       name: '@stacksjs/pagination',
       candidates: [
         path.join(root, 'node_modules/@stacksjs/pagination'),
+      ],
+    },
+    {
+      // `@stacksjs/validation/dist/messages.js` loads it with `require`, and the
+      // package names only `bun` and `import` conditions.
+      name: '@stacksjs/ts-validation',
+      candidates: [
+        path.join(root, 'node_modules/@stacksjs/ts-validation'),
+        path.join(root, 'node_modules/@stacksjs/validation/node_modules/@stacksjs/ts-validation'),
       ],
     },
   ].flatMap(({ name, candidates }) => {
@@ -336,7 +396,7 @@ export async function bundleForHomeApp(
     .replace(/\bimport\s+([$\w]+)\s+from\s*["'](?:node:)?process["'];?/g, 'const $1=globalThis.process;')
     .replace(/\bimport\.meta\.require\b/g, '(globalThis.__home_require||globalThis.__zigjs_require)')
     .replace(/\bimport\.meta\.resolve\b/g, '(s=>s)')
-  return `(async () => {\n${rawCode}\n})().catch(e => { console.error(e && e.stack ? e.stack : String(e)); process.exit(1); });\n`
+  return `(async () => {\n${HOME_APP_RUNTIME_PRELUDE}\n${rawCode}\n})().catch(e => { console.error(e && e.stack ? e.stack : String(e)); process.exit(1); });\n`
 }
 
 /**
