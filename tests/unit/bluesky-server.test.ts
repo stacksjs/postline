@@ -175,6 +175,22 @@ describe('reading a link card from a page', () => {
     })
   })
 
+  test('drops non-public, credentialed, or unsafe-scheme Open Graph images', () => {
+    const base = new URL('https://www.example.com/post')
+    for (const unsafe of [
+      'javascript:alert(1)',
+      'data:image/svg+xml,<svg onload=alert(1)>',
+      'https://user:pass@www.example.com/card.png',
+      'http://127.0.0.1:49858/api/postline/health',
+      'http://169.254.169.254/latest/meta-data/',
+      'https://10.0.0.5/private.png',
+      'https://metadata.internal/card.png',
+    ]) {
+      const html = `<html><head><meta property="og:title" content="Post"><meta property="og:image" content="${unsafe}"></head></html>`
+      expect(parseLinkPreview(html, base).image).toBeUndefined()
+    }
+  })
+
   test('publishes a link card with thumbnail, language, and deterministic rkey on an independent PDS (#132)', async () => {
     const { db } = await import('@stacksjs/database')
     const security = await import('@stacksjs/security')

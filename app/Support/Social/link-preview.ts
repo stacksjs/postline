@@ -4,6 +4,7 @@
  * The page is fetched through the guarded fetch: the address comes from a
  * person, and must not be able to reach this machine's own network.
  */
+import { outboundUrlProblem } from '@stacksjs/security'
 import { safeFetch, UnsafeUrlError } from '../Http/safe-fetch'
 import { workspaceText } from '../Localization/workspace'
 
@@ -32,7 +33,10 @@ function decodeHtml(value: string): string {
 function absolutize(value: string | undefined, base: URL): string | undefined {
   if (!value) return undefined
   try {
-    return new URL(value, base).toString()
+    const resolved = new URL(value, base)
+    if (resolved.href.length > 2048 || outboundUrlProblem(resolved.href, { allowHttp: true }))
+      return undefined
+    return resolved.href
   }
   catch {
     return undefined
