@@ -105,6 +105,11 @@ function reportAppFeedback(provider: string, text: string, error = false) {
 }
 const guides = {{ networkSetupGuides }}
 const usd = new Intl.NumberFormat(language, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 3 })
+const threadsNeedsCleanupReconnect = derived(() => {
+  const app = networkApps().find(entry => entry.provider === 'threads')
+  if (!app?.configured || !app.threadsCleanup) return false
+  return (bootstrap.data()?.accounts ?? []).some(account => account.provider === 'threads' && account.connected && !account.threadsDeleteConsent)
+})
 const appRows = derived(() => networkApps().map((app) => {
   const guide = guides[app.provider]
   const draft = appDrafts()[app.provider] || {}
@@ -144,6 +149,7 @@ const appRows = derived(() => networkApps().map((app) => {
     directMessages,
     firstComments,
     threadsCleanup,
+    cleanupReconnectNeeded: app.provider === 'threads' && !hasChanges && threadsNeedsCleanupReconnect(),
     secretPlaceholder: app.hasSecret && !app.secretUnreadable ? copy.keepSecret : copy.pasteSecret,
     removable: app.source === 'settings',
     testReady: app.configured && !hasChanges,
@@ -344,6 +350,24 @@ onMount(() => {
                     <input class="mt-0.5" type="checkbox" :checked="app.threadsCleanup" @change="setAppFlag(app.provider, 'threadsCleanup', $event)" data-app-threads-cleanup>
                     <span>{{ channelsText.threadsCleanup }}</span>
                   </label>
+                  <div
+                    class="flex flex-wrap gap-2 items-center justify-between sm:col-span-2 p-2.5 ws-mac-well"
+                    x-show="app.cleanupReconnectNeeded"
+                    data-threads-cleanup-reconnect
+                  >
+                    <span class="flex gap-2 items-center min-w-0 text-body text-xs">
+                      <span class="shrink-0 h-4 w-4 text-warning i-hugeicons-alert-02" aria-hidden="true"></span>
+                      <span>{{ channelsText.threadsCleanupReconnectHint }}</span>
+                    </span>
+                    <Button
+                      appearance="mac"
+                      className="shrink-0"
+                      :disabled="Boolean(appBusy()[app.provider]) || nativeConsentPending()"
+                      @click="startConsent('threads', false)"
+                    >
+                      {{ channelsText.reconnectThreads }}
+                    </Button>
+                  </div>
                   <div class="flex flex-wrap gap-2 items-center sm:col-span-2 pt-1">
                     <p class="m-0 mr-auto text-muted text-xs" :text="app.note"></p>
                     <Button appearance="mac" variant="danger" :show="app.removable" :disabled="Boolean(appBusy()[app.provider])" :loading="appBusy()[app.provider] === 'clear'" @click="changeApp(app.provider, 'clear')">{{ channelsText.remove }}</Button>

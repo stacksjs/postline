@@ -886,6 +886,8 @@
       "paidMessages": "Enable paid X API direct messages. Save this setting and reconnect each account to grant Inbox access.",
       "firstComments": "Publish first comments. Enable the comment permission in your Meta app, then reconnect Instagram.",
       "threadsCleanup": "Request Threads Cleanup permission. Enable threads_delete in your Meta app, then reconnect Threads.",
+      "threadsCleanupReconnectHint": "Reconnect Threads to grant threads_delete on your connected account.",
+      "reconnectThreads": "Reconnect Threads",
       "remove": "Remove",
       "testConnection": "Test connection",
       "save": "Save",
@@ -977,7 +979,8 @@
       "previewNextBatch": "Preview remaining posts",
       "morePostsRemain": "More posts remain beyond this batch. Preview again to continue deleting.",
       "browserBadge": "Browser",
-      "pageBadge": "Page"
+      "pageBadge": "Page",
+      "cleanupReconnectBadge": "Reconnect needed"
     },
     "channelCard": {
       "disconnectTitle": "Disconnect {handle}?",
@@ -986,6 +989,7 @@
       "connected": "Connected",
       "disabled": "Disabled",
       "reconnect": "Reconnect",
+      "reconnectCleanup": "Reconnect for Cleanup",
       "setup": "Setup",
       "builtIn": "Built into Postline",
       "accountCount": "{count} accounts connected",

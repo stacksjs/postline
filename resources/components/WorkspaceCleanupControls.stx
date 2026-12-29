@@ -64,6 +64,12 @@ const connectedPurgeAccounts = derived<AccountStatus[]>(() =>
     account.connected && (PURGEABLE_NETWORKS as readonly string[]).includes(account.provider),
   ),
 )
+const threadsCleanupEnabled = derived(() =>
+  Boolean(bootstrap.data()?.networkApps?.find(app => app.provider === 'threads')?.threadsCleanup),
+)
+function needsCleanupReconnect(account: AccountStatus): boolean {
+  return account.provider === 'threads' && account.connected && (!threadsCleanupEnabled() || !account.threadsDeleteConsent)
+}
 
 effect(() => {
   const accounts = connectedPurgeAccounts()
@@ -419,6 +425,14 @@ async function cancelPurge() {
           <span class="min-w-0 text-ink text-xs truncate" :text="formatHandle(account.provider, account.handle)"></span>
           <Badge size="sm" variant="default" className="shrink-0 ml-auto" :show="account.transport === 'browser'">{{ channelsText.browserBadge }}</Badge>
           <Badge size="sm" variant="default" className="shrink-0 ml-auto" :show="account.accountKind === 'organization'">{{ channelsText.pageBadge }}</Badge>
+          <Badge
+            size="sm"
+            variant="warning"
+            className="shrink-0 ml-auto"
+            :show="needsCleanupReconnect(account)"
+          >
+            {{ channelsText.cleanupReconnectBadge }}
+          </Badge>
         </label>
       </div>
 

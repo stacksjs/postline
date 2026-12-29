@@ -30,6 +30,12 @@ const failed = state(false)
 const name = derived(() => providerLabel(provider()))
 const status = derived(() => bootstrap.data()?.providers.find(item => item.provider === provider()))
 const accounts = derived(() => bootstrap.data()?.accounts.filter(account => account.provider === provider()) ?? [])
+const threadsCleanupEnabled = derived(() =>
+  Boolean(bootstrap.data()?.networkApps?.find(app => app.provider === 'threads')?.threadsCleanup),
+)
+function needsCleanupReconnect(account: { connected?: boolean, threadsDeleteConsent?: boolean }): boolean {
+  return provider() === 'threads' && threadsCleanupEnabled() && Boolean(account.connected) && !account.threadsDeleteConsent
+}
 const disconnectTitle = derived(() => {
   const account = accounts().find(item => item.id === disconnectId())
   return account ? words.t('disconnectTitle', { handle: channelHandle(account.handle) }) : copy.disconnectAccount
@@ -67,7 +73,10 @@ const detail = derived(() => {
   return connected() ? copy.publishReady : words.t('connectToPublish', { network: name() })
 })
 const connectLabel = derived(() => {
-  if (connected()) return manual() ? copy.addOrReconnect : copy.addAccount
+  if (connected()) {
+    if (accounts().some(needsCleanupReconnect)) return words.t('reconnectNetwork', { network: name() })
+    return manual() ? copy.addOrReconnect : copy.addAccount
+  }
   return status()?.handle ? words.t('reconnectNetwork', { network: name() }) : words.t('connectNetwork', { network: name() })
 })
 
@@ -188,8 +197,11 @@ function cancelDisconnect(event: Event) {
               <Badge size="sm" variant="default" :show="account.transport === 'browser'">{{ channelCardText.browserBadge }}</Badge>
               <Badge size="sm" variant="default" :show="account.accountKind === 'organization'">{{ channelCardText.pageBadge }}</Badge>
             </span>
-            <span x-show="!account.connected || account.expiresSoon" data-account-attention>
-              <Badge size="sm" variant="warning">{{ !account.connected ? copy.reconnect : expiryLabel(account.expiresAt) }}</Badge>
+            <span
+              x-show="!account.connected || account.expiresSoon || needsCleanupReconnect(account)"
+              data-account-attention
+            >
+              <Badge size="sm" variant="warning">{{ !account.connected ? copy.reconnect : account.expiresSoon ? expiryLabel(account.expiresAt) : copy.reconnectCleanup }}</Badge>
             </span>
           </div>
           <div class="flex flex-wrap gap-2 items-center justify-end">

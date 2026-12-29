@@ -886,6 +886,8 @@
       "paidMessages": "Habilitar los mensajes directos de pago mediante la API de X. Guarda la configuración y vuelve a conectar cada cuenta para dar acceso a la bandeja de entrada.",
       "firstComments": "Publicar el primer comentario. Habilita el permiso de comentarios en tu aplicación de Meta y vuelve a conectar Instagram.",
       "threadsCleanup": "Solicitar permiso de Limpieza de Threads. Habilita threads_delete en tu aplicación de Meta y vuelve a conectar Threads.",
+      "threadsCleanupReconnectHint": "Vuelve a conectar Threads para conceder threads_delete a tu cuenta conectada.",
+      "reconnectThreads": "Volver a conectar Threads",
       "remove": "Quitar",
       "testConnection": "Probar conexión",
       "save": "Guardar",
@@ -977,7 +979,8 @@
       "previewNextBatch": "Previsualizar publicaciones restantes",
       "morePostsRemain": "Quedan más publicaciones después de este lote. Previsualiza de nuevo para seguir eliminando.",
       "browserBadge": "Navegador",
-      "pageBadge": "Página"
+      "pageBadge": "Página",
+      "cleanupReconnectBadge": "Requiere reconectar"
     },
     "channelCard": {
       "disconnectTitle": "¿Desconectar {handle}?",
@@ -986,6 +989,7 @@
       "connected": "Conectada",
       "disabled": "Desactivado",
       "reconnect": "Volver a conectar",
+      "reconnectCleanup": "Reconectar para Limpieza",
       "setup": "Configurar",
       "builtIn": "Incluido en Postline",
       "accountCount": "{count} cuentas conectadas",
