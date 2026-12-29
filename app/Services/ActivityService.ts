@@ -44,6 +44,15 @@ function toIso(value: unknown): string | null {
   return value ? `${String(value).replace(' ', 'T')}Z` : null
 }
 
+function safeActivityUrl(value: unknown): string | null {
+  const raw = typeof value === 'string' ? value.trim() : ''
+  if (!raw || raw.length > 2048 || /[\s\x00-\x1F\x7F]/.test(raw)) return null
+  const parsed = URL.parse(raw)
+  if (!parsed || (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || parsed.username || parsed.password)
+    return null
+  return parsed.href
+}
+
 function excerptOf(post: any): string {
   const text = String(post?.title && post.title !== String(post?.body || '').slice(0, 80) ? post.title : post?.body || '').replace(/\s+/g, ' ').trim()
   return text.length > 140 ? `${text.slice(0, 139)}…` : text
@@ -79,7 +88,6 @@ export class ActivityService {
     const events = rows.map((row: any): ActivityEvent => {
       const identityId = Number(row.social_identity_id) || null
       const failed = String(row.status) === 'failed'
-      const remote = String(row.remote_uri || '')
       return {
         id: Number(row.id),
         kind: failed ? 'failed' : 'published',
@@ -89,7 +97,7 @@ export class ActivityService {
         target: targetKey({ provider: row.provider, identityId }),
         postId: Number(row.post_id),
         excerpt: excerptOf(postById.get(Number(row.post_id))),
-        url: /^https?:\/\//.test(remote) ? remote : null,
+        url: safeActivityUrl(row.remote_url) ?? safeActivityUrl(row.remote_uri),
         reason: failed ? (publicationFailureText(row.failure_reason) ?? workspaceText('workspace.alerts.noFailureReason')) : null,
         attempts: Number(row.attempts) || 0,
         nextAttemptAt: failed ? toIso(row.next_attempt_at) : null,

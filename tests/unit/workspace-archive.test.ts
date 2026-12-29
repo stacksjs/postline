@@ -389,6 +389,36 @@ describe('workspace archive', () => {
     expect(await database.selectFrom('posts').select(['id']).where('uuid', '=', uuid).executeTakeFirst()).toBeUndefined()
   })
 
+  test('importing an archive sanitizes unsafe target permalink URLs while keeping valid links', async () => {
+    const postUuid = crypto.randomUUID()
+    const badTargetUuid = crypto.randomUUID()
+    const protoRelTargetUuid = crypto.randomUUID()
+    const goodBlogTargetUuid = crypto.randomUUID()
+    const goodWebTargetUuid = crypto.randomUUID()
+
+    await workspaceArchive.import({
+      format: 'postline-workspace',
+      version: 1,
+      posts: [{ uuid: postUuid, title: 'Archived links', body: 'Body', status: 'published', timezone: 'UTC', source: 'composer', created_at: at, updated_at: at }],
+      targets: [
+        { uuid: badTargetUuid, post: postUuid, provider: 'mastodon', status: 'published', remote_url: 'javascript:alert(1)', remote_uri: 'data:text/html,<script>alert(1)</script>', created_at: at, updated_at: at },
+        { uuid: protoRelTargetUuid, post: postUuid, provider: 'linkedin', status: 'published', remote_url: '//evil.example/phish', remote_uri: 'https://user:pass@evil.example/x', created_at: at, updated_at: at },
+        { uuid: goodBlogTargetUuid, post: postUuid, provider: 'blog', status: 'published', remote_url: '/blog/launch-day', remote_uri: '/blog/launch-day', created_at: at, updated_at: at },
+        { uuid: goodWebTargetUuid, post: postUuid, provider: 'bluesky', status: 'published', remote_url: 'https://bsky.app/profile/sam/post/123', remote_uri: 'at://did:plc:sam/app.bsky.feed.post/123', created_at: at, updated_at: at },
+      ],
+    })
+
+    const restored = await database.selectFrom('post_targets').select(['uuid', 'remote_url', 'remote_uri'])
+      .where('uuid', 'in', [badTargetUuid, protoRelTargetUuid, goodBlogTargetUuid, goodWebTargetUuid]).execute()
+    const byUuid = new Map<string, { remote_url: string | null, remote_uri: string | null }>(
+      restored.map((row: any) => [String(row.uuid), { remote_url: row.remote_url ?? null, remote_uri: row.remote_uri ?? null }]),
+    )
+    expect(byUuid.get(badTargetUuid)).toEqual({ remote_url: null, remote_uri: null })
+    expect(byUuid.get(protoRelTargetUuid)).toEqual({ remote_url: null, remote_uri: null })
+    expect(byUuid.get(goodBlogTargetUuid)).toEqual({ remote_url: '/blog/launch-day', remote_uri: '/blog/launch-day' })
+    expect(byUuid.get(goodWebTargetUuid)).toEqual({ remote_url: 'https://bsky.app/profile/sam/post/123', remote_uri: 'at://did:plc:sam/app.bsky.feed.post/123' })
+  })
+
   test('workspace erasure retries Blog file failures and clears archived articles', async () => {
     const suffix = crypto.randomUUID()
     const archived = `archived-${suffix}`

@@ -43,6 +43,22 @@ describe('the activity feed', () => {
     expect(event.url).toBeNull()
   })
 
+  test('drops credentialed, malformed, or unsafe-scheme remote URLs and prefers valid remote_url', async () => {
+    const unsafePostId = await post('unsafe remote link')
+    await send(unsafePostId, 'mastodon', { status: 'published', remote_url: 'https://user:pass@evil.example/post', remote_uri: 'javascript:alert(1)' })
+    const unsafeEvent = (await activity.feed({ limit: 200 })).events.find(entry => entry.postId === unsafePostId)!
+    expect(unsafeEvent.url).toBeNull()
+
+    const validPostId = await post('bluesky permalink')
+    await send(validPostId, 'bluesky', {
+      status: 'published',
+      remote_uri: 'at://did:plc:abc/app.bsky.feed.post/xyz',
+      remote_url: 'https://bsky.app/profile/did:plc:abc/post/xyz',
+    })
+    const validEvent = (await activity.feed({ limit: 200 })).events.find(entry => entry.postId === validPostId)!
+    expect(validEvent.url).toBe('https://bsky.app/profile/did:plc:abc/post/xyz')
+  })
+
   test('filters to failures, and pages without repeating a row', async () => {
     const postId = await post('paged')
     for (let index = 0; index < 5; index++)

@@ -496,11 +496,22 @@ export const errorStateText = workspaceErrorStateText
     })
 
     const liveUrlFor = (uri: string | null | undefined): string => {
-      const value = String(uri || '')
-      if (value.startsWith('/')) return value
+      const value = String(uri || '').trim()
+      if (!value || /[\s\x00-\x1F\x7F]/.test(value)) return ''
+      if (value.startsWith('/')) return !value.startsWith('//') && !value.includes('\\') ? value : ''
       // A stored permalink (Mastodon, and any provider persisting a URL) is
-      // already linkable as-is.
-      if (/^https?:\/\//i.test(value)) return value
+      // already linkable as-is, provided it is clean HTTP(S) without credentials.
+      if (/^https?:\/\//i.test(value)) {
+        try {
+          const parsed = new URL(value)
+          return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && !parsed.username && !parsed.password
+            ? parsed.href
+            : ''
+        }
+        catch {
+          return ''
+        }
+      }
       const match = value.match(/^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/(.+)$/)
       return match ? `https://bsky.app/profile/${encodeURIComponent(match[1])}/post/${encodeURIComponent(match[2])}` : ''
     }

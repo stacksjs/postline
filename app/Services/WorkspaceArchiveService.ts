@@ -123,6 +123,28 @@ function pick(row: Record<string, unknown>, columns: readonly string[]): Record<
   return Object.fromEntries(columns.map(column => [column, row[column] ?? null]))
 }
 
+function safeArchivedTargetUrl(value: unknown): string | null {
+  const raw = typeof value === 'string' ? value.trim() : ''
+  if (!raw || raw.length > 2048 || /[\s\x00-\x1F\x7F]/.test(raw)) return null
+  if (raw.startsWith('/')) {
+    if (raw.startsWith('//') || raw.includes('\\') || raw.length > 512) return null
+    return raw
+  }
+  const parsed = URL.parse(raw)
+  if (!parsed || (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || parsed.username || parsed.password)
+    return null
+  return parsed.href
+}
+
+function safeArchivedRemoteUri(value: unknown): string | null {
+  const raw = typeof value === 'string' ? value.trim() : ''
+  if (!raw || raw.length > 2048 || /[\x00-\x1F\x7F]/.test(raw)) return null
+  if (/^(?:javascript|data|vbscript|file):/i.test(raw) || raw.startsWith('//')) return null
+  if (/^https?:/i.test(raw)) return safeArchivedTargetUrl(raw)
+  if (raw.startsWith('/')) return safeArchivedTargetUrl(raw)
+  return raw
+}
+
 function readTargetAccount(provider: unknown, value: unknown): ArchivedTargetAccount | null {
   if (value == null) return null
   const account = value as Partial<ArchivedTargetAccount>
@@ -409,6 +431,8 @@ export class WorkspaceArchiveService {
         if (!postId) continue
         const identity = target.account ? matchArchivedTargetAccount(identities, target.account) : undefined
         const restored = pick(target, TARGET_COLUMNS)
+        restored.remote_url = safeArchivedTargetUrl(restored.remote_url)
+        restored.remote_uri = safeArchivedRemoteUri(restored.remote_uri)
         if (restored.first_comment_status && restored.first_comment_status !== 'sent') {
           // The original installation may have sent it after the archive was made.
           restored.first_comment_status = 'uncertain'
