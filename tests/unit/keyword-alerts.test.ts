@@ -138,4 +138,56 @@ describe('keyword alerts', () => {
     await keywordMonitoring.scan(id)
     expect((await alertsFor(id)).map(alert => alert.title).sort()).toEqual(titles)
   })
+
+  test('search requests refuse redirects and responses larger than 2 MB', async () => {
+    const monitor = await keywordMonitoring.save(0, { name: 'Bounded search', keywords: ['postline'], providers: ['bluesky'] })
+    const redirects: Array<RequestRedirect | undefined> = []
+
+    globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+      redirects.push(init?.redirect)
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(1_100_000))
+          controller.enqueue(new Uint8Array(1_100_000))
+          controller.close()
+        },
+      })
+      return new Response(stream, { status: 200, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+
+    try {
+      const scan = await keywordMonitoring.scan(monitor.id)
+      expect(redirects).toEqual(['error'])
+      expect(scan.created).toBe(0)
+      expect(scan.errors).toHaveLength(1)
+    }
+    finally {
+      await keywordMonitoring.remove(monitor.id)
+    }
+  })
+
+  test('list sanitizes unsafe stored mention URLs on read', async () => {
+    const monitor = await keywordMonitoring.save(0, { name: 'Sanitize read', keywords: ['postline'], providers: ['mastodon'] })
+    try {
+      await database.insertInto('keyword_mentions').values({
+        uuid: crypto.randomUUID(),
+        keyword_monitor_id: monitor.id,
+        provider: 'mastodon',
+        remote_uri: `unsafe-${crypto.randomUUID()}`,
+        url: 'javascript:alert(1)',
+        author_handle: 'attacker@evil.example',
+        body: 'Postline mention',
+        matched_keywords: '["postline"]',
+        status: 'unread',
+        posted_at: '2026-11-26 12:00:00',
+      }).execute()
+
+      const listed = await keywordMonitoring.list(monitor.id)
+      expect(listed.mentions).toHaveLength(1)
+      expect(listed.mentions[0]!.url).toBe('')
+    }
+    finally {
+      await keywordMonitoring.remove(monitor.id)
+    }
+  })
 })

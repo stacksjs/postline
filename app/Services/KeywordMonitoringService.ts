@@ -1,4 +1,6 @@
+import { isIP } from 'node:net'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
+import { isPrivateAddress, safeFetch, UnsafeUrlError } from '../Support/Http/safe-fetch'
 import { UserFacingError } from '../Support/Http/user-error'
 import { workspaceListeningErrors, workspacePlural, workspaceText, workspaceXBrowserErrors } from '../Support/Localization/workspace'
 import { alerts } from './AlertService'
@@ -23,6 +25,44 @@ type BrowserScanState = 'captured' | 'layout' | 'attention' | 'unavailable'
 // One X navigation per workspace per interval, even across a Mac app restart.
 const BROWSER_SCAN_INTERVAL = 20 * 60_000
 const BROWSER_SCAN_RESULT_WINDOW = 60_000
+const MAX_SEARCH_RESPONSE_BYTES = 2_000_000
+const MAX_MENTION_URL_LENGTH = 1000
+const SEARCH_USER_AGENT = 'Postline/0.1 (+https://github.com/stacksjs/postline)'
+
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i)
+    if (code <= 0x1F || code === 0x7F) return true
+  }
+  return false
+}
+
+export function safeMentionUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const value = raw.trim()
+  if (!value || value.length > MAX_MENTION_URL_LENGTH || hasControlChars(value))
+    return null
+  const parsed = URL.parse(value)
+  if (!parsed || parsed.protocol !== 'https:' || parsed.username || parsed.password)
+    return null
+  return parsed.href
+}
+
+export function safeMastodonOrigin(raw: unknown): URL | null {
+  if (typeof raw !== 'string') return null
+  const value = raw.trim()
+  if (!value || hasControlChars(value)) return null
+  const parsed = URL.parse(value)
+  if (!parsed || parsed.protocol !== 'https:' || parsed.username || parsed.password)
+    return null
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, '')
+  const lower = hostname.toLowerCase()
+  if (!lower || lower === 'localhost' || /\.(?:localhost|local|internal|lan|home|test)$/.test(lower))
+    return null
+  if (isIP(hostname) && isPrivateAddress(hostname))
+    return null
+  return new URL(parsed.origin)
+}
 
 interface MentionCandidate {
   provider: ListeningProvider
@@ -96,7 +136,7 @@ function mentionRow(row: any) {
     monitorId: Number(row.keyword_monitor_id),
     provider: String(row.provider),
     remoteUri: String(row.remote_uri),
-    url: String(row.url),
+    url: safeMentionUrl(row.url) ?? '',
     authorHandle: String(row.author_handle),
     authorName: row.author_name || null,
     body: String(row.body),
@@ -120,14 +160,47 @@ function matchedKeywords(body: string, keywords: string[], mode: MatchMode): str
   return found
 }
 
+async function readBoundedText(response: Response, maxBytes: number): Promise<string> {
+  const reader = response.body?.getReader()
+  if (!reader) {
+    const text = await response.text()
+    if (new TextEncoder().encode(text).byteLength > maxBytes)
+      throw new Error('Search response exceeded maximum size')
+    return text
+  }
+
+  const chunks: Uint8Array[] = []
+  let total = 0
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {})
+      throw new Error('Search response exceeded maximum size')
+    }
+    chunks.push(value)
+  }
+
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return new TextDecoder().decode(bytes)
+}
+
 async function fetchJson(url: URL, init: RequestInit = {}): Promise<any> {
+  if (url.protocol !== 'https:' || url.username || url.password)
+    throw new UnsafeUrlError('Search requests require a credential-free HTTPS URL.')
   const headers = new Headers(init.headers)
   if (!headers.has('accept')) headers.set('accept', 'application/json')
-  if (!headers.has('user-agent')) headers.set('user-agent', 'Postline/0.1 (+https://github.com/stacksjs/postline)')
-  const response = await fetch(url, { ...init, headers, signal: AbortSignal.timeout(12_000) })
-  const text = await response.text()
+  if (!headers.has('user-agent')) headers.set('user-agent', SEARCH_USER_AGENT)
+  const response = await fetch(url, { ...init, headers, redirect: 'error', signal: AbortSignal.timeout(12_000) })
+  const text = await readBoundedText(response, MAX_SEARCH_RESPONSE_BYTES)
   if (!response.ok)
-    throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status, body: text })
+    throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status, body: text.slice(0, 4096) })
 
   let payload: any = {}
   try {
@@ -245,30 +318,57 @@ async function searchTwitter(
   return { candidates, cursor: nextCursor }
 }
 
-async function searchMastodon(keywords: string[], mode: MatchMode): Promise<MentionCandidate[]> {
-  const identity = await findIdentityRow<any>('mastodon', undefined, isUsableIdentity)
-  if (!isUsableIdentity(identity) || !identity?.external_id) throw new UserFacingError(workspaceListeningErrors.connectMastodon)
-
-  const url = new URL('/api/v2/search', String(identity.external_id))
-  url.searchParams.set('q', mode === 'phrase' ? `"${keywords.join(' ')}"` : keywords.join(' '))
-  url.searchParams.set('type', 'statuses')
-  url.searchParams.set('resolve', 'false')
-  url.searchParams.set('limit', '40')
-  const payload = await fetchJson(url, { headers: { authorization: `Bearer ${identity.access_token}` } })
-
-  return (payload.statuses || []).flatMap((post: any) => {
-    const body = stripHtml(String(post.content || ''))
-    if (!post.id || !matchedKeywords(body, keywords, mode).length) return []
+export function mastodonSearchCandidates(statuses: unknown, keywords: string[], mode: MatchMode): MentionCandidate[] {
+  if (!Array.isArray(statuses)) return []
+  return statuses.flatMap((post: any) => {
+    const body = stripHtml(String(post?.content || ''))
+    const url = safeMentionUrl(post?.url || post?.uri)
+    if (!post?.id || !url || !matchedKeywords(body, keywords, mode).length) return []
     return [{
       provider: 'mastodon' as const,
       remoteUri: String(post.id),
-      url: String(post.url || post.uri),
+      url,
       authorHandle: String(post.account?.acct || post.account?.username || 'unknown'),
       authorName: post.account?.display_name || null,
       body,
       postedAt: post.created_at || new Date().toISOString(),
     }]
   })
+}
+
+async function searchMastodon(keywords: string[], mode: MatchMode): Promise<MentionCandidate[]> {
+  const identity = await findIdentityRow<any>('mastodon', undefined, isUsableIdentity)
+  if (!isUsableIdentity(identity) || !identity?.external_id) throw new UserFacingError(workspaceListeningErrors.connectMastodon)
+
+  const origin = safeMastodonOrigin(identity.external_id)
+  if (!origin) throw new UnsafeUrlError('Mastodon search requires a public HTTPS instance.')
+
+  const url = new URL('/api/v2/search', origin)
+  url.searchParams.set('q', mode === 'phrase' ? `"${keywords.join(' ')}"` : keywords.join(' '))
+  url.searchParams.set('type', 'statuses')
+  url.searchParams.set('resolve', 'false')
+  url.searchParams.set('limit', '40')
+  const response = await safeFetch(url.href, {
+    headers: {
+      authorization: `Bearer ${identity.access_token}`,
+      accept: 'application/json',
+      'user-agent': SEARCH_USER_AGENT,
+    },
+    redirect: 'error',
+    timeoutMs: 12_000,
+    maxBytes: MAX_SEARCH_RESPONSE_BYTES,
+  })
+  if (response.truncated) throw new Error('Search response exceeded maximum size')
+  const text = new TextDecoder().decode(response.bytes)
+  if (response.status < 200 || response.status >= 300)
+    throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status, body: text.slice(0, 4096) })
+
+  let payload: any = {}
+  try {
+    payload = text ? JSON.parse(text) : {}
+  }
+  catch {}
+  return mastodonSearchCandidates(payload.statuses, keywords, mode)
 }
 
 function browserMentionCandidates(reports: unknown): MentionCandidate[] {
@@ -547,7 +647,8 @@ export class KeywordMonitoringService {
     let found = 0
     for (const candidate of candidates) {
       const matched = matchedKeywords(candidate.body, keywords, mode)
-      if (!matched.length) continue
+      const url = safeMentionUrl(candidate.url)
+      if (!matched.length || !url) continue
       found++
       const timestamp = now()
       // The unique key also deduplicates concurrent imports and scheduled scans.
@@ -556,11 +657,11 @@ export class KeywordMonitoringService {
           (uuid, keyword_monitor_id, provider, remote_uri, url, author_handle, author_name, body, matched_keywords, status, posted_at, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'unread', ?, ?, ?)
          ON CONFLICT (keyword_monitor_id, provider, remote_uri) DO NOTHING RETURNING id`,
-        [uuid(), monitor.id, candidate.provider, candidate.remoteUri, candidate.url, candidate.authorHandle,
-          candidate.authorName || null, candidate.body.slice(0, 10000), JSON.stringify(matched),
+        [uuid(), monitor.id, candidate.provider, candidate.remoteUri.slice(0, 700), url, candidate.authorHandle.slice(0, 255),
+          candidate.authorName ? String(candidate.authorName).slice(0, 255) : null, candidate.body.slice(0, 10000), JSON.stringify(matched),
           sqliteTimestamp(candidate.postedAt), timestamp, timestamp],
       ).execute()
-      if (inserted.length) fresh.push(candidate)
+      if (inserted.length) fresh.push({ ...candidate, url })
     }
     return { found, fresh }
   }
