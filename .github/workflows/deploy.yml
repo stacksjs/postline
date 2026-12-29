@@ -55,7 +55,7 @@ jobs:
       - name: Set up Bun
         uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
         with:
-          version: 0.11.231
+          version: 0.11.239
           install: 'false'
           packages: bun.sh@1.4.4
 

@@ -136,7 +136,7 @@ jobs:
         id: signing
         uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
         with:
-          version: 0.11.231
+          version: 0.11.239
           install: 'false'
           # Git comes from the runner, not Pantry: Pantry's git 2.53.0 links
           # libexpat.1.13.0.dylib (libexpat 2.9.0) by its full file name, and
@@ -385,7 +385,7 @@ jobs:
       - name: Set up Pantry and Bun
         uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
         with:
-          version: 0.11.231
+          version: 0.11.239
           install: 'false'
           packages: bun.sh@${{ env.BUN_VERSION }}
 
@@ -528,7 +528,7 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
         with:
-          version: 0.11.231
+          version: 0.11.239
           install: 'false'
           # Runner git, for the reason the desktop job gives.
           packages: bun.sh@${{ env.BUN_VERSION }}
@@ -634,7 +634,7 @@ jobs:
       - name: Set up Pantry and Bun
         uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
         with:
-          version: 0.11.231
+          version: 0.11.239
           install: 'false'
           # Runner git, for the reason the desktop job gives.
           packages: bun.sh@${{ env.BUN_VERSION }}
@@ -741,7 +741,7 @@ jobs:
       - name: Set up Pantry and Bun
         uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
         with:
-          version: 0.11.231
+          version: 0.11.239
           install: 'false'
           # Runner git, for the reason the desktop job gives.
           packages: bun.sh@${{ env.BUN_VERSION }}
@@ -838,7 +838,7 @@ jobs:
         # publish records the tag's commit rather than the dispatch's.
         uses: pantry-pm/pantry/packages/action@b72c13973c0c3af03616ecd35df2a1aa54d57e43
         with:
-          version: 0.11.231
+          version: 0.11.239
           install: 'false'
           token: ${{ secrets.PANTRY_TOKEN }}
           release: 'true'
