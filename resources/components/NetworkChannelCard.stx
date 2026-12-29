@@ -201,15 +201,21 @@ function cancelDisconnect(event: Event) {
       </ul>
     </div>
     <div class="grid gap-2">
-      <a class="inline-flex items-center justify-center ws-mac-action" href="/writing" data-stx-link x-show="blog()">{{ channelCardText.openBlog }}</a>
+      <a class="inline-flex gap-1.5 items-center justify-center ws-mac-action" href="/writing" data-stx-link x-show="blog()">
+        <span>{{ channelCardText.openBlog }}</span>
+        <span class="h-3.5 w-3.5 i-hugeicons-arrow-right-01" aria-hidden="true"></span>
+      </a>
       <div class="grid gap-2" x-show="!manual() && !blog()">
         <p class="m-0 text-muted text-xs" x-show="!status()?.oauthConfigured">{{ channelCardText.setUpApp }}</p>
-        <Button appearance="mac" variant="primary" fullWidth="true" className="ws-ch-connect" :disabled="!status()?.oauthConfigured || sending() || authorizing()" :label="connectLabel()" @click="emit('authorize', {})">{{ channelCardText.connect }}</Button>
-        <Button appearance="mac" fullWidth="true" :show="!status()?.oauthConfigured" :label="words.t('setUpAppAction', { network: name() })" @click="emit('configure', {})">{{ channelCardText.setUpAppShort }}</Button>
+        <Button appearance="mac" variant="primary" fullWidth="true" className="ws-ch-connect" rightIcon="<span class='h-3.5 w-3.5 i-hugeicons-square-arrow-up-right-02' aria-hidden='true'></span>" :disabled="!status()?.oauthConfigured || sending() || authorizing()" :label="connectLabel()" @click="emit('authorize', {})">{{ channelCardText.connect }}</Button>
+        <Button appearance="mac" fullWidth="true" leftIcon="<span class='h-3.5 w-3.5 i-hugeicons-link-02' aria-hidden='true'></span>" :show="!status()?.oauthConfigured" :label="words.t('setUpAppAction', { network: name() })" @click="emit('configure', {})">{{ channelCardText.setUpAppShort }}</Button>
         <Button appearance="mac" fullWidth="true" :loading="sending()" :show="status()?.configuredFromEnv" @click="connect()">{{ channelCardText.configuredToken }}</Button>
       </div>
       <details ref="connectDetails" x-show="manual()">
-        <summary ref="connectSummary" class="inline-flex items-center justify-center w-full list-none ws-mac-action cursor-pointer" :text="words.t('manage', { network: name() })"></summary>
+        <summary ref="connectSummary" class="inline-flex gap-1.5 items-center justify-center w-full list-none ws-mac-action cursor-pointer">
+          <span :text="words.t('manage', { network: name() })"></span>
+          <span class="h-3.5 w-3.5 ws-ch-chevron i-hugeicons-arrow-down-01" aria-hidden="true"></span>
+        </summary>
         <ol class="grid gap-1 mb-0 mt-3 pl-5 text-body text-xs" :lang="guide()?.language ?? language">
           <li x-for="step in guide()?.steps ?? []" :key="step" :text="step"></li>
         </ol>
