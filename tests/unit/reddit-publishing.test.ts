@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { Buffer } from 'node:buffer'
 import { db } from '@stacksjs/database'
+import * as security from '@stacksjs/security'
 import { networkApps } from '../../app/Services/NetworkAppService'
 import {
   normalizeRedditSubreddit,
@@ -307,6 +308,55 @@ describe('RedditDriver HTTP protocol', () => {
       expect(error).toBeInstanceOf(RedditApiError)
       expect((error as RedditApiError).status).toBe(429)
       expect((error as RedditApiError).retryAfter).toBe('45')
+    }
+  })
+
+  test('uploadImage rejects private or internal media lease URLs and pins public uploads via fetchPublicUrl', async () => {
+    for (const badAction of ['https://169.254.169.254/upload', 'https://10.0.0.1/upload', 'https://metadata.internal/upload']) {
+      let uploadCalled = false
+      const driver = new RedditDriver({
+        fetcher: (async (input: string | URL | Request) => {
+          const url = String(input)
+          if (url.endsWith('/api/media/asset.json')) {
+            return Response.json({
+              args: { action: badAction, fields: [{ name: 'key', value: 'uploads/a.png' }] },
+              asset: { asset_id: 'asset1' },
+            })
+          }
+          uploadCalled = true
+          return new Response('', { status: 201 })
+        }) as unknown as typeof fetch,
+      })
+      await expect(driver.uploadImage('tok-1', { bytes: tinyPng, mimeType: 'image/png' }))
+        .rejects.toThrow('unsafe media upload URL')
+      expect(uploadCalled).toBe(false)
+    }
+
+    const realFetch = globalThis.fetch
+    const publicCalls: Array<{ url: string, maxRedirects?: number }> = []
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = String(input)
+      if (url.endsWith('/api/media/asset.json')) {
+        return Response.json({
+          args: { action: '//reddit-uploaded-media.s3-accelerate.amazonaws.com', fields: [{ name: 'key', value: 'uploads/a.png' }] },
+          asset: { asset_id: 'asset2' },
+        })
+      }
+      throw new Error(`Unexpected raw fetch to ${url}`)
+    }) as unknown as typeof fetch
+    const publicSpy = spyOn(security, 'fetchPublicUrl').mockImplementation(async (url, _init, options) => {
+      publicCalls.push({ url, maxRedirects: options?.maxRedirects })
+      return new Response('', { status: 201 })
+    })
+    try {
+      const driver = new RedditDriver()
+      const uploaded = await driver.uploadImage('tok-1', { bytes: tinyPng, mimeType: 'image/png' })
+      expect(uploaded.url).toBe('https://i.redd.it/asset2.png')
+      expect(publicCalls).toEqual([{ url: 'https://reddit-uploaded-media.s3-accelerate.amazonaws.com/', maxRedirects: 0 }])
+    }
+    finally {
+      publicSpy.mockRestore()
+      globalThis.fetch = realFetch
     }
   })
 

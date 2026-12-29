@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import process from 'node:process'
+import { fetchPublicUrl, OutboundUrlError, outboundUrlProblem } from '@stacksjs/security'
 import type { AuthoredPost, AuthoredPostPage, RemotePostRef, SocialIdentityCredentials } from '../../../Support/Social/types'
-import { assertPublicHttpUrl, UnsafeUrlError } from '../../../Support/Http/safe-fetch'
 import { blogArticle } from '../../../Support/Social/blog-article'
 import { stripBlogFontMarkers } from '../../../Support/Social/blog-markdown'
 
@@ -504,27 +504,37 @@ export class RedditDriver {
     catch {
       throw new RedditApiError('Reddit returned an invalid media upload URL.', 502)
     }
-    if (parsedUploadUrl.protocol !== 'https:' || parsedUploadUrl.username || parsedUploadUrl.password)
+    if (parsedUploadUrl.protocol !== 'https:' || parsedUploadUrl.username || parsedUploadUrl.password || outboundUrlProblem(parsedUploadUrl.toString()))
       throw new RedditApiError('Reddit returned an unsafe media upload URL.', 502)
-    if (this.fetcher === fetch) {
-      try {
-        await assertPublicHttpUrl(parsedUploadUrl.toString())
-      }
-      catch (error) {
-        if (error instanceof UnsafeUrlError)
-          throw new RedditApiError('Reddit returned an unsafe media upload URL.', 502)
-        throw error
-      }
-    }
 
     const form = new FormData()
     for (const field of fields) form.append(field.name, field.value)
     form.append('file', new File([Uint8Array.from(input.bytes)], filename, { type: input.mimeType || 'image/png' }))
 
-    const uploadRes = await this.fetchWithTimeout(parsedUploadUrl.toString(), {
-      method: 'POST',
-      body: form,
-    })
+    let uploadRes: Response
+    if (this.fetcher === fetch) {
+      try {
+        uploadRes = await fetchPublicUrl(parsedUploadUrl.toString(), {
+          method: 'POST',
+          body: form,
+        }, {
+          maxRedirects: 0,
+          timeoutMs: this.timeoutMs,
+          maxBytes: MAX_RESPONSE_BYTES,
+        })
+      }
+      catch (error) {
+        if (error instanceof OutboundUrlError)
+          throw new RedditApiError('Reddit returned an unsafe media upload URL.', 502)
+        throw error
+      }
+    }
+    else {
+      uploadRes = await this.fetchWithTimeout(parsedUploadUrl.toString(), {
+        method: 'POST',
+        body: form,
+      })
+    }
     if (!uploadRes.ok)
       throw new RedditApiError(`Reddit rejected the uploaded image (${uploadRes.status}).`, uploadRes.status)
 

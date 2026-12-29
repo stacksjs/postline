@@ -1,8 +1,9 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { db } from '@stacksjs/database'
+import * as security from '@stacksjs/security'
 import { accounts } from '../../app/Services/Social/AccountService'
 import { blog } from '../../app/Services/Social/BlogService'
 import { crosspost } from '../../app/Services/Social/CrosspostService'
@@ -10,6 +11,7 @@ import {
   normalizeOpenTimesSiteUrl,
   OpenTimesApiError,
   OpenTimesDriver,
+  sanitizeOpenTimesRemoteUrl,
 } from '../../app/Services/Social/Drivers/OpenTimesDriver'
 import { openTimes } from '../../app/Services/Social/OpenTimesService'
 import { readPostOptions } from '../../app/Support/Social/post-options'
@@ -30,7 +32,53 @@ describe('OpenTimesDriver URL validation & error classification', () => {
     expect(() => normalizeOpenTimesSiteUrl('https://user:pass@theopentimes.org', { allowLocal: false })).toThrow()
     expect(() => normalizeOpenTimesSiteUrl('http://127.0.0.1:3000', { allowLocal: false })).toThrow()
     expect(() => normalizeOpenTimesSiteUrl('http://localhost:3000', { allowLocal: false })).toThrow()
+    expect(() => normalizeOpenTimesSiteUrl('https://10.0.0.1', { allowLocal: false })).toThrow()
+    expect(() => normalizeOpenTimesSiteUrl('https://169.254.169.254', { allowLocal: false })).toThrow()
+    expect(() => normalizeOpenTimesSiteUrl('https://192.168.1.10', { allowLocal: false })).toThrow()
+    expect(() => normalizeOpenTimesSiteUrl('https://[::ffff:127.0.0.1]', { allowLocal: false })).toThrow()
+    expect(() => normalizeOpenTimesSiteUrl('https://metadata.internal', { allowLocal: false })).toThrow()
+    expect(() => normalizeOpenTimesSiteUrl('https://printer.local', { allowLocal: false })).toThrow()
+    expect(() => normalizeOpenTimesSiteUrl('https://sub.localhost', { allowLocal: false })).toThrow()
+    expect(sanitizeOpenTimesRemoteUrl('https://169.254.169.254/latest/meta-data/', { allowLocal: false })).toBeNull()
+    expect(sanitizeOpenTimesRemoteUrl('https://10.0.0.1/post', { allowLocal: false })).toBeNull()
+    expect(sanitizeOpenTimesRemoteUrl('https://metadata.internal/post', { allowLocal: false })).toBeNull()
+    expect(sanitizeOpenTimesRemoteUrl('https://news.example.org/p/launch', { allowLocal: false })).toBe('https://news.example.org/p/launch')
     expect(normalizeOpenTimesSiteUrl('http://127.0.0.1:4123/path', { allowLocal: true })).toBe('http://127.0.0.1:4123')
+  })
+
+  test('OpenTimesDriver routes public origins through fetchPublicUrl with redirects disabled', async () => {
+    const seen: Array<{ url: string, maxRedirects?: number }> = []
+    const fetchSpy = spyOn(security, 'fetchPublicUrl').mockImplementation(async (url, _init, options) => {
+      seen.push({ url, maxRedirects: options?.maxRedirects })
+      return Response.json({
+        ok: true,
+        data: {
+          publication: {
+            id: 1,
+            name: 'Public Press',
+            slug: 'public-press',
+            tagline: null,
+            domain: null,
+            siteUrl: 'https://news.example.org',
+            publicUrl: 'https://news.example.org',
+            listed: true,
+          },
+        },
+      })
+    })
+    try {
+      const driver = new OpenTimesDriver({ allowLocal: false })
+      const pub = await driver.verifyPublication({ siteUrl: 'https://news.example.org', accessToken: TOKEN_PRIMARY })
+      expect(pub.slug).toBe('public-press')
+      expect(seen).toEqual([{ url: 'https://news.example.org/api/v1/publication', maxRedirects: 0 }])
+
+      fetchSpy.mockRejectedValueOnce(new security.OutboundUrlError('Redirected', 'redirects'))
+      await expect(driver.verifyPublication({ siteUrl: 'https://news.example.org', accessToken: TOKEN_PRIMARY }))
+        .rejects.toThrow(/redirect/i)
+    }
+    finally {
+      fetchSpy.mockRestore()
+    }
   })
 
   test('OpenTimesApiError integrates with Postline retry classification', () => {

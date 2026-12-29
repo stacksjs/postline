@@ -1,7 +1,7 @@
 import process from 'node:process'
-import { assertPublicHttpUrl, UnsafeUrlError } from '../../../Support/Http/safe-fetch'
+import { fetchPublicUrl, OutboundUrlError, outboundUrlProblem } from '@stacksjs/security'
 import { UserFacingError } from '../../../Support/Http/user-error'
-import { workspaceText } from '../../../Support/Localization/workspace'
+import { workspaceFetchErrors, workspaceText } from '../../../Support/Localization/workspace'
 
 const DEFAULT_TIMEOUT_MS = 20_000
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -121,6 +121,8 @@ export function normalizeOpenTimesSiteUrl(raw: string, options: { allowLocal?: b
       throw new Error('Open Times site URL must use https://.')
     if (!parsed.hostname.includes('.'))
       throw new Error('That does not look like a valid Open Times site URL.')
+    if (outboundUrlProblem(parsed.origin))
+      throw new Error('Open Times site URL must be a public HTTPS address.')
   }
 
   return parsed.origin
@@ -147,7 +149,7 @@ export function sanitizeOpenTimesRemoteUrl(
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
   }
   else {
-    if (parsed.protocol !== 'https:') return null
+    if (parsed.protocol !== 'https:' || outboundUrlProblem(parsed.origin)) return null
   }
   return value
 }
@@ -220,8 +222,9 @@ export interface OpenTimesDriverOptions {
 /**
  * Typed HTTP client for The Open Times Publishing API (`/api/v1/*`).
  *
- * Uses `redirect: 'error'` and `assertPublicHttpUrl` (for non-loopback targets)
- * so SSRF redirects or private-network addresses are refused before sending
+ * Uses `@stacksjs/security`'s `fetchPublicUrl` (with `maxRedirects: 0`) for
+ * non-loopback targets so DNS resolution is pinned to the verified public IP
+ * and SSRF redirects or private-network addresses are refused before sending
  * the Bearer token.
  */
 export class OpenTimesDriver {
@@ -235,24 +238,6 @@ export class OpenTimesDriver {
     this.allowLocal = options.allowLocal
   }
 
-  private async endpointUrl(siteUrl: string, path: string): Promise<string> {
-    const allowLocal = this.allowLocal ?? allowLocalOpenTimesUrls()
-    const origin = normalizeOpenTimesSiteUrl(siteUrl, { allowLocal })
-    const full = `${origin}${path.startsWith('/') ? path : `/${path}`}`
-    const host = new URL(origin).hostname
-    if (!isLoopbackHost(host) && this.fetcher === fetch) {
-      try {
-        await assertPublicHttpUrl(full)
-      }
-      catch (error) {
-        if (error instanceof UnsafeUrlError)
-          throw new Error(error.message)
-        throw error
-      }
-    }
-    return full
-  }
-
   private async send<T>(
     creds: OpenTimesCredentials,
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
@@ -263,7 +248,10 @@ export class OpenTimesDriver {
     if (!token || !/^[\x21-\x7E]+$/.test(token))
       throw new UserFacingError(workspaceText('workspace.networkErrors.openTimesTokenInvalid'))
 
-    const url = await this.endpointUrl(creds.siteUrl, path)
+    const allowLocal = this.allowLocal ?? allowLocalOpenTimesUrls()
+    const origin = normalizeOpenTimesSiteUrl(creds.siteUrl, { allowLocal })
+    const url = `${origin}${path.startsWith('/') ? path : `/${path}`}`
+    const loopback = isLoopbackHost(new URL(origin).hostname)
     const headers = new Headers({
       Accept: 'application/json',
       Authorization: `Bearer ${token}`,
@@ -280,31 +268,67 @@ export class OpenTimesDriver {
       body = JSON.stringify(options.json)
     }
 
-    const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(new Error('Open Times request timed out.')), this.timeoutMs)
     let res: Response
-    try {
-      res = await this.fetcher(url, {
-        method,
-        headers,
-        body,
-        redirect: 'error',
-        signal: controller.signal,
-      })
+    if (!loopback && this.fetcher === fetch) {
+      try {
+        res = await fetchPublicUrl(url, {
+          method,
+          headers,
+          body,
+        }, {
+          maxRedirects: 0,
+          timeoutMs: this.timeoutMs,
+          maxBytes: MAX_RESPONSE_BYTES,
+        })
+      }
+      catch (error) {
+        if (error instanceof OutboundUrlError) {
+          if (error.reason === 'redirects')
+            throw new UserFacingError(workspaceText('workspace.networkErrors.openTimesRedirected'))
+          if (error.reason === 'too-large')
+            throw new OpenTimesApiError('The Open Times returned a response that was too large.', 502)
+          if (error.reason === 'unresolvable') {
+            throw new UserFacingError(workspaceText('workspace.networkErrors.unreachable', {
+              provider: 'The Open Times',
+              retry: workspaceText('workspace.networkErrors.tryAgain'),
+            }))
+          }
+          throw new UserFacingError(workspaceFetchErrors.publicAddress)
+        }
+        if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
+          throw new UserFacingError(workspaceText('workspace.networkErrors.openTimesTimedOut'))
+        throw new UserFacingError(workspaceText('workspace.networkErrors.unreachable', {
+          provider: 'The Open Times',
+          retry: workspaceText('workspace.networkErrors.tryAgain'),
+        }))
+      }
     }
-    catch (error) {
-      if (controller.signal.aborted)
-        throw new UserFacingError(workspaceText('workspace.networkErrors.openTimesTimedOut'))
-      const msg = error instanceof Error ? error.message : String(error)
-      if (/redirect/i.test(msg))
-        throw new UserFacingError(workspaceText('workspace.networkErrors.openTimesRedirected'))
-      throw new UserFacingError(workspaceText('workspace.networkErrors.unreachable', {
-        provider: 'The Open Times',
-        retry: workspaceText('workspace.networkErrors.tryAgain'),
-      }))
-    }
-    finally {
-      clearTimeout(timer)
+    else {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(new Error('Open Times request timed out.')), this.timeoutMs)
+      try {
+        res = await this.fetcher(url, {
+          method,
+          headers,
+          body,
+          redirect: 'error',
+          signal: controller.signal,
+        })
+      }
+      catch (error) {
+        if (controller.signal.aborted)
+          throw new UserFacingError(workspaceText('workspace.networkErrors.openTimesTimedOut'))
+        const msg = error instanceof Error ? error.message : String(error)
+        if (/redirect/i.test(msg))
+          throw new UserFacingError(workspaceText('workspace.networkErrors.openTimesRedirected'))
+        throw new UserFacingError(workspaceText('workspace.networkErrors.unreachable', {
+          provider: 'The Open Times',
+          retry: workspaceText('workspace.networkErrors.tryAgain'),
+        }))
+      }
+      finally {
+        clearTimeout(timer)
+      }
     }
 
     const rawBody = await readCappedText(res, MAX_RESPONSE_BYTES)
