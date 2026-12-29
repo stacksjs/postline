@@ -35,24 +35,39 @@ export function bootTheme(): void {
   const system = attempt(() => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
   const theme = [requested, saved, system].find(mode => modes.includes(mode)) || 'light'
 
+  const setAttrIfChanged = (
+    element: { getAttribute?: (name: string) => string | null, setAttribute: (name: string, value: string) => void },
+    name: string,
+    value: string,
+  ): void => {
+    if (typeof element.getAttribute !== 'function' || element.getAttribute(name) !== value)
+      element.setAttribute(name, value)
+  }
+
+  const syncDarkClass = (next: string): void => {
+    if (!root.classList || typeof root.classList.toggle !== 'function')
+      return
+    const shouldBeDark = next === 'dark'
+    if (typeof root.classList.contains !== 'function' || root.classList.contains('dark') !== shouldBeDark)
+      root.classList.toggle('dark', shouldBeDark)
+  }
+
   const mark = (current: string | null): void => {
     for (const button of document.querySelectorAll('.theme-toggle button[data-t]'))
-      button.setAttribute('aria-pressed', String(button.getAttribute('data-t') === current))
+      setAttrIfChanged(button, 'aria-pressed', String(button.getAttribute('data-t') === current))
   }
 
   const applyTheme = (next: string): void => {
-    root.setAttribute('data-theme', next)
-    if (root.classList && typeof root.classList.toggle === 'function')
-      root.classList.toggle('dark', next === 'dark')
+    setAttrIfChanged(root, 'data-theme', next)
+    syncDarkClass(next)
     const themeColor = document.querySelector('meta[name="theme-color"]')
     if (themeColor)
-      themeColor.setAttribute('content', next === 'dark' ? '#070709' : '#e9e9ec')
+      setAttrIfChanged(themeColor, 'content', next === 'dark' ? '#070709' : '#e9e9ec')
     mark(next)
   }
 
-  root.setAttribute('data-theme', theme)
-  if (root.classList && typeof root.classList.toggle === 'function')
-    root.classList.toggle('dark', theme === 'dark')
+  setAttrIfChanged(root, 'data-theme', theme)
+  syncDarkClass(theme)
 
   window.postlineTheme = (next: string): void => {
     if (!modes.includes(next))
@@ -99,14 +114,14 @@ export function bootTheme(): void {
     if (!hero)
       return
 
-    root.setAttribute('data-home-nav', 'ready')
-    root.setAttribute('data-home-nav-visible', 'false')
+    setAttrIfChanged(root, 'data-home-nav', 'ready')
+    setAttrIfChanged(root, 'data-home-nav-visible', 'false')
 
     const observer = new IntersectionObserver((entries) => {
       const entry = entries[0]
       if (!entry)
         return
-      root.setAttribute('data-home-nav-visible', entry.isIntersecting ? 'false' : 'true')
+      setAttrIfChanged(root, 'data-home-nav-visible', entry.isIntersecting ? 'false' : 'true')
     }, { threshold: 0.08 })
     observer.observe(hero)
   }

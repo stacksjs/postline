@@ -131,6 +131,11 @@ describe('Rex-style home scene data and template contracts', () => {
     expect(marketingCss).toContain('.diff-row--add')
     expect(marketingCss).toContain('.tok-cmd')
     expect(marketingCss).toContain("html.marketing[data-theme='dark']")
+    expect(marketingCss).toContain('@media (scripting: enabled)')
+    expect(marketingCss).toContain('[data-home-section="intro"]')
+    expect(marketingCss).toContain('.hero-phone-card')
+    expect(homeTemplate).toContain('data-home-section="intro"')
+    expect(homeTemplate).not.toMatch(/class="copy-trigger[^"]*"[^>]*aria-label=/)
   })
 
   test('themeBootScript sets initial theme and toggles home nav visibility via IntersectionObserver', () => {
@@ -180,5 +185,37 @@ describe('Rex-style home scene data and template contracts', () => {
 
     observerCallback?.([{ isIntersecting: true }])
     expect(attributes['data-home-nav-visible']).toBe('false')
+  })
+
+  test('themeBootScript avoids redundant root setAttribute writes when theme is already synced', () => {
+    const body = themeBootScript.slice('<script>'.length, -'</script>'.length)
+    const attributes: Record<string, string> = { 'data-theme': 'light' }
+    const writes: Array<[string, string]> = []
+    const mockDocument = {
+      readyState: 'complete',
+      body: { getAttribute: () => null },
+      documentElement: {
+        setAttribute: (name: string, value: string) => {
+          attributes[name] = value
+          writes.push([name, value])
+        },
+        getAttribute: (name: string) => attributes[name] ?? null,
+      },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+    }
+
+    // eslint-disable-next-line no-new-func
+    new Function('window', 'document', 'location', 'localStorage', 'matchMedia', 'IntersectionObserver', body)(
+      {},
+      mockDocument,
+      { search: '' },
+      { getItem: () => null, setItem: () => {} },
+      () => ({ matches: false }),
+      undefined,
+    )
+
+    expect(writes).toEqual([])
   })
 })

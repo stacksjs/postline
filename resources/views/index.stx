@@ -29,7 +29,7 @@ const { operatingSystem } = desktopRelease
 const composerScreenshot = {
   light: '/images/product/composer-light.webp',
   dark: '/images/product/composer-dark.webp',
-  sizes: '(min-width: 1180px) 620px, (min-width: 640px) calc(100vw - 84px), calc(100vw - 44px)',
+  sizes: '(min-width: 1180px) 620px, (min-width: 640px) calc(100vw - 84px), calc(100vw - 64px)',
 }
 
 const networks = supportedNetworks
@@ -216,7 +216,8 @@ useHead({
             <a class="rex-pill rex-pill--secondary" href="/docs/" data-no-router>Docs</a>
           </div>
 
-          <button type="button" class="copy-trigger hero-install" data-copy="./bootstrap && ./buddy dev" aria-label="Copy setup command: ./bootstrap && ./buddy dev">
+          <button type="button" class="copy-trigger hero-install" data-copy="./bootstrap && ./buddy dev">
+            <span class="sr-only">Copy setup command: </span>
             <span class="home-prompt" aria-hidden="true">$</span>
             <code>./bootstrap &amp;&amp; ./buddy dev</code>
             <span class="copy-state" aria-hidden="true">
@@ -415,7 +416,7 @@ useHead({
     </section>
 
     {{-- Band 2: Full-bleed Intro, Supported Channels Strip, Live Composer Shot & Code Explorer --}}
-    <section class="bento-pane intro-card" aria-labelledby="intro-heading">
+    <section class="bento-pane intro-card" aria-labelledby="intro-heading" data-home-section="intro">
       <div class="intro-copy">
         <div class="inline-lead-group">
           <h2 id="intro-heading" class="inline-lead">One draft, counted against every channel you use, running with your own keys.</h2>
@@ -558,7 +559,8 @@ useHead({
               </div>
 
               <div class="target-commands">
-                <button type="button" class="copy-trigger target-cmd" data-copy="{{ target.command }}" aria-label="Copy command: {{ target.command }}">
+                <button type="button" class="copy-trigger target-cmd" data-copy="{{ target.command }}">
+                  <span class="sr-only">Copy command: </span>
                   <span class="home-prompt" aria-hidden="true">$</span>
                   <code>{!! target.commandHtml !!}</code>
                   <span class="copy-state" aria-hidden="true">
@@ -566,7 +568,8 @@ useHead({
                     <i class="copied-icon i-hugeicons-checkmark-circle-02"></i>
                   </span>
                 </button>
-                <button type="button" class="copy-trigger target-cmd" data-copy="{{ target.buildCommand }}" aria-label="Copy command: {{ target.buildCommand }}">
+                <button type="button" class="copy-trigger target-cmd" data-copy="{{ target.buildCommand }}">
+                  <span class="sr-only">Copy command: </span>
                   <span class="home-prompt" aria-hidden="true">$</span>
                   <code>{!! target.buildHtml !!}</code>
                   <span class="copy-state" aria-hidden="true">
@@ -622,7 +625,8 @@ useHead({
             <p class="inline-lead-muted inline-lead--sm">{{ card.body }}</p>
           </div>
 
-          <button type="button" class="copy-trigger transfer-cmd" data-copy="{{ card.command }}" aria-label="Copy command: {{ card.command }}">
+          <button type="button" class="copy-trigger transfer-cmd" data-copy="{{ card.command }}">
+            <span class="sr-only">Copy command: </span>
             <span class="home-prompt" aria-hidden="true">$</span>
             <code>{!! card.commandHtml !!}</code>
             <span class="copy-state" aria-hidden="true">
@@ -652,7 +656,8 @@ useHead({
                   <span class="dx-step-label">{{ item.title }}</span>
                 </label>
                 <div class="dx-step-code">
-                  <button type="button" class="copy-trigger dx-code-btn" data-copy="{{ item.command }}" aria-label="Copy command: {{ item.command }}">
+                  <button type="button" class="copy-trigger dx-code-btn" data-copy="{{ item.command }}">
+                    <span class="sr-only">Copy command: </span>
                     <span class="home-prompt" aria-hidden="true">$</span>
                     <code>{!! item.commandHtml !!}</code>
                     <span class="copy-state" aria-hidden="true">
@@ -753,7 +758,8 @@ useHead({
             <p class="inline-lead-muted">A hosted scheduler holds permission to post as you on every account you connect. Postline keeps that permission in your own encrypted SQLite database.</p>
           </div>
 
-          <button type="button" class="copy-trigger ship-command" data-copy="./bootstrap && ./buddy dev" aria-label="Copy command: ./bootstrap && ./buddy dev">
+          <button type="button" class="copy-trigger ship-command" data-copy="./bootstrap && ./buddy dev">
+            <span class="sr-only">Copy command: </span>
             <span class="home-prompt" aria-hidden="true">$</span>
             <span>./bootstrap &amp;&amp; ./buddy dev</span>
             <span class="copy-state" aria-hidden="true">
@@ -787,7 +793,8 @@ useHead({
             <p class="inline-lead-muted">Start with one connected channel and grow into threads, long-form articles, RSS draft feeds, and scheduled cleanup without bolt-on services.</p>
           </div>
 
-          <button type="button" class="copy-trigger tail-command" data-copy='./buddy postline:token:create "Release scripts" --days 30' aria-label='Copy command: ./buddy postline:token:create "Release scripts" --days 30'>
+          <button type="button" class="copy-trigger tail-command" data-copy='./buddy postline:token:create "Release scripts" --days 30'>
+            <span class="sr-only">Copy command: </span>
             <span class="home-prompt" aria-hidden="true">$</span>
             <span>./buddy postline:token:create "Release scripts" --days 30</span>
             <span class="copy-state" aria-hidden="true">
@@ -918,7 +925,8 @@ useHead({
       </div>
 
       <div class="cta-lower">
-        <button type="button" class="copy-trigger cta-command" data-copy="git clone https://github.com/stacksjs/postline" aria-label="Copy command: git clone https://github.com/stacksjs/postline">
+        <button type="button" class="copy-trigger cta-command" data-copy="git clone https://github.com/stacksjs/postline">
+          <span class="sr-only">Copy command: </span>
           <span class="home-prompt" aria-hidden="true">$</span>
           <span>git clone https://github.com/stacksjs/postline</span>
           <span class="copy-state" aria-hidden="true">

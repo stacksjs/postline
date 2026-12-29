@@ -56,6 +56,7 @@ html.marketing :where(h1, h2, h3, h4) {
   html.marketing { --font-mono: ui-monospace, 'SF Mono', Menlo, monospace; }
 
   html.marketing [data-home-section],
+  html.marketing .hero-phone-card,
   html.marketing footer {
     content-visibility: auto;
     contain: layout style;
@@ -63,6 +64,8 @@ html.marketing :where(h1, h2, h3, h4) {
   }
 
   html.marketing footer { --home-section-block-size: 56rem; }
+  html.marketing .hero-phone-card { --home-section-block-size: 36rem; }
+  html.marketing [data-home-section="intro"] { --home-section-block-size: 76rem; }
   html.marketing [data-home-section="story"] { --home-section-block-size: 72rem; }
   html.marketing [data-home-section="start"] { --home-section-block-size: 54rem; }
   html.marketing [data-home-section="dx"] { --home-section-block-size: 62rem; }
@@ -339,40 +342,76 @@ html.marketing .theme-toggle button[aria-pressed='true'] {
 }
 
 /* Home Page Canvas + Scroll-Triggered Frosted Header */
-html.marketing body[data-home-bento='true'],
-html.marketing body:has([data-home-bento='true']) {
+html.marketing body[data-home-bento='true'] {
   background: var(--bento-canvas);
 }
 
-html.marketing[data-home-nav='ready'] body[data-home-bento='true'] .site-nav,
-html.marketing[data-home-nav='ready'] body:has([data-home-bento='true']) .site-nav {
+/* Take the home header out of flow on first paint when scripting is enabled
+   so bootTheme() does not trigger a full-document reflow on DOMContentLoaded. */
+@media (scripting: enabled) {
+  html.marketing body[data-home-bento='true'] .site-nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 90;
+    contain: layout style;
+    background: rgba(250, 250, 250, 0.88);
+    border-bottom-color: var(--bento-pane-border);
+    transform: translateY(-105%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.24s ease;
+  }
+
+  html.marketing[data-theme='dark'] body[data-home-bento='true'] .site-nav {
+    background: rgba(11, 11, 13, 0.88);
+  }
+
+  html.marketing body[data-home-bento='true'] .site-nav:focus-within {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+html.marketing[data-home-nav='ready'] body[data-home-bento='true'] .site-nav {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 90;
-  background: rgba(250, 250, 250, 0.82);
+  background: rgba(250, 250, 250, 0.88);
   border-bottom-color: var(--bento-pane-border);
   transform: translateY(-105%);
   opacity: 0;
   pointer-events: none;
-  backdrop-filter: blur(20px) saturate(1.4);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
   transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.24s ease;
 }
 
-html.marketing[data-theme='dark'][data-home-nav='ready'] body[data-home-bento='true'] .site-nav,
-html.marketing[data-theme='dark'][data-home-nav='ready'] body:has([data-home-bento='true']) .site-nav {
-  background: rgba(11, 11, 13, 0.82);
+html.marketing[data-theme='dark'][data-home-nav='ready'] body[data-home-bento='true'] .site-nav {
+  background: rgba(11, 11, 13, 0.88);
 }
 
 html.marketing[data-home-nav='ready'][data-home-nav-visible='true'] body[data-home-bento='true'] .site-nav,
-html.marketing[data-home-nav='ready'] body[data-home-bento='true'] .site-nav:focus-within,
-html.marketing[data-home-nav='ready'][data-home-nav-visible='true'] body:has([data-home-bento='true']) .site-nav,
-html.marketing[data-home-nav='ready'] body:has([data-home-bento='true']) .site-nav:focus-within {
+html.marketing[data-home-nav='ready'] body[data-home-bento='true'] .site-nav:focus-within {
   transform: translateY(0);
   opacity: 1;
   pointer-events: auto;
+}
+
+@media (min-width: 640px) {
+  html.marketing[data-home-nav='ready'][data-home-nav-visible='true'] body[data-home-bento='true'] .site-nav,
+  html.marketing[data-home-nav='ready'] body[data-home-bento='true'] .site-nav:focus-within {
+    background: rgba(250, 250, 250, 0.82);
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  }
+
+  html.marketing[data-theme='dark'][data-home-nav='ready'][data-home-nav-visible='true'] body[data-home-bento='true'] .site-nav,
+  html.marketing[data-theme='dark'][data-home-nav='ready'] body[data-home-bento='true'] .site-nav:focus-within {
+    background: rgba(11, 11, 13, 0.82);
+  }
 }
 
 /* 6px Cinema Bento Shell */
@@ -418,7 +457,6 @@ html.marketing .inline-lead-group {
   font-size: clamp(1.22rem, 1.48vw, 1.52rem);
   line-height: 1.32;
   letter-spacing: -0.02em;
-  text-wrap: pretty;
 }
 
 html.marketing .inline-lead-group .inline-lead,
@@ -442,7 +480,6 @@ html.marketing .inline-lead {
   font-weight: 600;
   line-height: 1.32;
   letter-spacing: -0.02em;
-  text-wrap: pretty;
 }
 
 html.marketing .inline-lead--sm {
@@ -452,7 +489,7 @@ html.marketing .inline-lead--sm {
 
 html.marketing .inline-lead-muted {
   color: var(--bento-muted);
-  font-weight: 430;
+  font-weight: 400;
 }
 
 html.marketing .inline-lead--invert { color: #ffffff; }
@@ -469,7 +506,7 @@ html.marketing .rex-pill {
   border-radius: 999px;
   font-family: var(--font-body);
   font-size: 0.95rem;
-  font-weight: 580;
+  font-weight: 600;
   letter-spacing: -0.015em;
   white-space: nowrap;
   transition: transform 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
@@ -556,7 +593,7 @@ html.marketing .hero-announcement {
   border: 1px solid var(--bento-pane-border);
   color: var(--bento-muted);
   font-size: 0.8rem;
-  font-weight: 520;
+  font-weight: 500;
   transition: background-color 0.16s ease, color 0.16s ease;
 }
 html.marketing .hero-announcement:hover {
@@ -595,12 +632,11 @@ html.marketing .hero-title {
   font-weight: 600;
   line-height: 1.08;
   letter-spacing: -0.036em;
-  text-wrap: balance;
 }
 html.marketing .hero-title span {
   display: block;
   color: var(--bento-muted);
-  font-weight: 450;
+  font-weight: 400;
 }
 
 html.marketing .hero-ctas {
@@ -798,11 +834,11 @@ html.marketing .term-row--prompt { color: #f4f4f5; font-weight: 500; }
 html.marketing .term-caret-prefix { color: #ff8c69; font-weight: 700; }
 html.marketing .term-bullet { width: 6px; height: 6px; border-radius: 999px; background: #86efac; flex: 0 0 auto; align-self: center; }
 html.marketing .term-bullet--soft { background: #ff8c69; }
-html.marketing .term-row--tool strong { color: #f4f4f5; font-weight: 640; }
+html.marketing .term-row--tool strong { color: #f4f4f5; font-weight: 600; }
 html.marketing .term-path { color: #93c5fd; }
 html.marketing .term-dim { color: rgba(214, 224, 245, 0.5); }
 html.marketing .term-row--sub { padding-left: 0.85rem; color: rgba(214, 224, 245, 0.68); }
-html.marketing .term-row--pass { padding-left: 0.85rem; color: #86efac; font-weight: 560; }
+html.marketing .term-row--pass { padding-left: 0.85rem; color: #86efac; font-weight: 600; }
 html.marketing .term-row--note { color: rgba(244, 244, 245, 0.86); margin-top: 0.15rem; }
 html.marketing .term-row--cmd { color: #f4f4f5; }
 html.marketing .term-row--ready { color: #86efac; font-weight: 600; }
@@ -995,7 +1031,7 @@ html.marketing .hero-phone-status {
   justify-content: space-between;
   font-family: var(--font-body);
   font-size: 0.7rem;
-  font-weight: 620;
+  font-weight: 600;
   color: #f4f4f5;
 }
 html.marketing .hero-phone-island { width: 68px; height: 18px; border-radius: 999px; background: #030305; }
@@ -1029,7 +1065,7 @@ html.marketing .phone-event {
   flex-direction: column;
   gap: 0.14rem;
 }
-html.marketing .phone-event strong { font-size: 0.66rem; color: #ff8c69; font-weight: 640; }
+html.marketing .phone-event strong { font-size: 0.66rem; color: #ff8c69; font-weight: 600; }
 html.marketing .phone-event--diff-mini {
   background: rgba(34, 197, 94, 0.14);
   border-color: rgba(134, 239, 172, 0.24);
@@ -1066,7 +1102,7 @@ html.marketing .intro-coda {
   color: var(--bento-ink);
   font-family: var(--font-display);
   font-size: clamp(1.08rem, 1.3vw, 1.3rem);
-  font-weight: 560;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
@@ -1116,7 +1152,7 @@ html.marketing .home-tab {
   border-radius: 999px;
   color: rgba(214, 224, 245, 0.72);
   font-size: 0.78rem;
-  font-weight: 540;
+  font-weight: 500;
   cursor: pointer;
   transition: background-color 0.16s ease, color 0.16s ease;
 }
@@ -1182,7 +1218,7 @@ html.marketing .intro-stat strong {
   color: var(--bento-ink);
   font-family: var(--font-display);
   font-size: clamp(1.65rem, 2.5vw, 2.25rem);
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
@@ -1216,7 +1252,7 @@ html.marketing .target-pill {
   border: 1px solid var(--bento-pane-border);
   color: var(--bento-muted);
   font-size: 0.84rem;
-  font-weight: 560;
+  font-weight: 500;
   cursor: pointer;
   transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
@@ -1382,7 +1418,7 @@ html.marketing .dx-title {
   color: #f4f4f5;
   font-family: var(--font-display);
   font-size: clamp(1.55rem, 2.2vw, 2rem);
-  font-weight: 580;
+  font-weight: 600;
   line-height: 1.16;
   letter-spacing: -0.025em;
   max-width: 24ch;
@@ -1430,7 +1466,7 @@ html.marketing #dx-schedule:checked ~ .dx-layout .dx-step:nth-child(4) .dx-step-
 html.marketing #dx-cleanup:checked ~ .dx-layout .dx-step:nth-child(5) .dx-step-trigger,
 html.marketing #dx-archive:checked ~ .dx-layout .dx-step:nth-child(6) .dx-step-trigger {
   color: #f4f4f5;
-  font-weight: 560;
+  font-weight: 600;
 }
 
 html.marketing #dx-bootstrap:checked ~ .dx-layout .dx-step:nth-child(1) .dx-step-code,
@@ -1482,7 +1518,7 @@ html.marketing .dx-pane-bar {
   font-family: var(--font-mono);
   font-size: 0.74rem;
 }
-html.marketing .dx-pane-title { color: #f4f4f5; font-weight: 560; }
+html.marketing .dx-pane-title { color: #f4f4f5; font-weight: 600; }
 html.marketing .dx-pane-badge { margin-left: auto; color: rgba(214, 224, 245, 0.56); }
 html.marketing .dx-pane-body {
   padding: 1.1rem 1.15rem 1.3rem;
@@ -1499,7 +1535,7 @@ html.marketing .dx-line {
   gap: 0.5rem;
   animation: term-line 260ms cubic-bezier(0.16, 1, 0.3, 1) var(--delay, 0ms) both;
 }
-html.marketing .dx-line--cmd { color: #f4f4f5; font-weight: 560; }
+html.marketing .dx-line--cmd { color: #f4f4f5; font-weight: 600; }
 html.marketing .dx-line--ok { color: #86efac; }
 html.marketing .dx-line--info { color: #93c5fd; }
 html.marketing .dx-line--dim { color: rgba(214, 224, 245, 0.62); }
@@ -1557,7 +1593,7 @@ html.marketing .bento-icon {
   font-size: 1.12rem;
 }
 html.marketing .bento-cell--gradient .bento-icon { background: rgba(255, 255, 255, 0.16); color: #ffffff; }
-html.marketing .bento-cell h3 { margin: 0; color: var(--bento-ink); font-size: 1.06rem; font-weight: 620; letter-spacing: -0.018em; }
+html.marketing .bento-cell h3 { margin: 0; color: var(--bento-ink); font-size: 1.06rem; font-weight: 600; letter-spacing: -0.018em; }
 html.marketing .bento-cell p { margin: 0; color: var(--bento-muted); font-size: 0.88rem; line-height: 1.5; }
 html.marketing .bento-caps { display: flex; flex-wrap: wrap; gap: 0.38rem; margin-top: 0.25rem; }
 html.marketing .bento-caps span {
@@ -1569,7 +1605,7 @@ html.marketing .bento-caps span {
   background: var(--bento-soft);
   color: var(--bento-ink);
   font-size: 0.75rem;
-  font-weight: 520;
+  font-weight: 500;
 }
 html.marketing .bento-cell--gradient .bento-caps span { background: rgba(255, 255, 255, 0.16); color: #ffffff; }
 html.marketing .bento-foot {
@@ -1580,7 +1616,7 @@ html.marketing .bento-foot {
   justify-content: space-between;
   gap: 0.5rem;
   font-size: 0.82rem;
-  font-weight: 560;
+  font-weight: 600;
   color: var(--bento-muted);
 }
 
@@ -1640,7 +1676,7 @@ html.marketing .ship-steps li {
   border: 1px solid rgba(255, 255, 255, 0.16);
 }
 html.marketing .ship-steps li i { color: #86efac; font-size: 0.95rem; }
-html.marketing .ship-steps strong { font-size: 0.86rem; font-weight: 620; color: #ffffff; }
+html.marketing .ship-steps strong { font-size: 0.86rem; font-weight: 600; color: #ffffff; }
 html.marketing .ship-steps span { font-family: var(--font-mono); font-size: 0.74rem; color: rgba(255, 241, 236, 0.84); }
 
 html.marketing .tail-card {
@@ -1723,7 +1759,7 @@ html.marketing .path-chip {
   border: 1px solid var(--bento-pane-border);
   color: var(--bento-ink);
   font-size: 0.84rem;
-  font-weight: 520;
+  font-weight: 500;
   transition: border-color 0.16s ease, color 0.16s ease;
 }
 html.marketing .path-chip:hover { border-color: rgba(var(--bento-accent-rgb), 0.5); color: var(--bento-accent); }
@@ -1739,7 +1775,7 @@ html.marketing .pricing-tier {
   gap: 0.45rem;
 }
 html.marketing .pricing-tier-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
-html.marketing .pricing-tier strong { color: var(--bento-ink); font-size: 1rem; font-weight: 620; }
+html.marketing .pricing-tier strong { color: var(--bento-ink); font-size: 1rem; font-weight: 600; }
 html.marketing .pricing-tier-price { font-family: var(--font-mono); font-size: 0.86rem; font-weight: 600; color: var(--bento-accent); }
 html.marketing .pricing-tier p { margin: 0; color: var(--bento-muted); font-size: 0.85rem; line-height: 1.48; }
 
@@ -1753,9 +1789,9 @@ html.marketing .spotlight-card {
 }
 html.marketing .spotlight-card:hover { border-color: rgba(var(--bento-accent-rgb), 0.5); }
 html.marketing .spotlight-text { display: flex; flex-direction: column; gap: 0.25rem; }
-html.marketing .spotlight-text strong { color: var(--bento-ink); font-size: 1rem; font-weight: 620; }
+html.marketing .spotlight-text strong { color: var(--bento-ink); font-size: 1rem; font-weight: 600; }
 html.marketing .spotlight-text span { color: var(--bento-muted); font-size: 0.9rem; line-height: 1.48; max-width: 68ch; }
-html.marketing .spotlight-cta { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--bento-accent); font-weight: 620; font-size: 0.92rem; white-space: nowrap; }
+html.marketing .spotlight-cta { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--bento-accent); font-weight: 600; font-size: 0.92rem; white-space: nowrap; }
 
 /* ── Band 10: FAQ Bento Card ───────────────────────────────────── */
 html.marketing .faq-card {
@@ -1777,7 +1813,7 @@ html.marketing .faq-item summary {
   cursor: pointer;
 }
 html.marketing .faq-item summary::-webkit-details-marker { display: none; }
-html.marketing .faq-item summary h3 { margin: 0; color: var(--bento-ink); font-size: 1rem; font-weight: 580; letter-spacing: -0.015em; }
+html.marketing .faq-item summary h3 { margin: 0; color: var(--bento-ink); font-size: 1rem; font-weight: 600; letter-spacing: -0.015em; }
 html.marketing .faq-item summary i { color: var(--bento-muted); flex: 0 0 auto; transition: transform 0.2s ease; }
 html.marketing .faq-item[open] summary i { transform: rotate(45deg); color: var(--bento-accent); }
 html.marketing .faq-answer { padding: 0 0 1.2rem; display: flex; flex-direction: column; gap: 0.65rem; }
@@ -1825,7 +1861,7 @@ html.marketing .cta-command {
   cursor: pointer;
 }
 html.marketing .cta-form { width: 100%; max-width: 34rem; justify-self: end; }
-html.marketing .cta-form-lead { margin: 0 0 0.65rem; font-size: 0.88rem; font-weight: 560; color: var(--bento-ink); }
+html.marketing .cta-form-lead { margin: 0 0 0.65rem; font-size: 0.88rem; font-weight: 600; color: var(--bento-ink); }
 
 /* Copy icon state parity */
 html.marketing .copy-state { display: inline-flex; align-items: center; color: rgba(214, 224, 245, 0.6); }
@@ -1873,7 +1909,16 @@ html.marketing .copy-trigger[data-copied='true'] .copied-icon { display: inline-
 }
 
 @media (max-width: 640px) {
-  html.marketing .hero-desktop-card { padding-top: 3.25rem; }
+  html.marketing .hero-desktop-card {
+    padding-top: 3.25rem;
+    contain: layout style;
+  }
+  html.marketing .hero-pause-btn,
+  html.marketing .hero-dock {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  html.marketing .hero-dock { background: rgba(11, 12, 16, 0.72); }
   html.marketing .hero-window-grid { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   html.marketing .hero-pane { font-size: 0.64rem; }
   html.marketing .term-row:not(.term-row--prompt) { flex-wrap: wrap; }
@@ -1902,8 +1947,8 @@ html.marketing .copy-trigger[data-copied='true'] .copied-icon { display: inline-
     clip-path: none !important;
   }
 
-  html.marketing[data-home-nav='ready'] body[data-home-bento='true'] .site-nav,
-  html.marketing[data-home-nav='ready'] body:has([data-home-bento='true']) .site-nav {
+  html.marketing body[data-home-bento='true'] .site-nav,
+  html.marketing[data-home-nav='ready'] body[data-home-bento='true'] .site-nav {
     transition: none;
   }
 
