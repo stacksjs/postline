@@ -278,9 +278,9 @@ function decorateToolbar(toolbarEl: HTMLElement | null): void {
   toolbarEl.querySelector<HTMLElement>('.wysiwyg-popover')
     ?.classList.add('flex', 'items-center', 'gap-1.5', 'p-1.5', 'bg-panel', 'border', 'border-line', 'rounded-lg', 'absolute', 'left-0', 'top-full', 'mt-1.5', 'z-30')
   toolbarEl.querySelector<HTMLSelectElement>('[data-fontfamily-select]')
-    ?.classList.add('h-7', 'px-2', 'text-xs', 'text-ink', 'bg-panel', 'border', 'border-line', 'rounded-md', 'cursor-pointer')
+    ?.classList.add('h-8', 'px-2', 'text-xs', 'text-ink', 'bg-panel', 'border', 'border-line', 'rounded-lg', 'cursor-pointer')
   toolbarEl.querySelector<HTMLSelectElement>('[data-fontsize-select]')
-    ?.classList.add('h-7', 'px-1.5', 'font-mono', 'text-xs', 'text-ink', 'bg-panel', 'border', 'border-line', 'rounded-md', 'cursor-pointer')
+    ?.classList.add('h-8', 'px-2', 'font-mono', 'text-xs', 'text-ink', 'bg-panel', 'border', 'border-line', 'rounded-lg', 'cursor-pointer')
 }
 
 const boundComposers = new WeakSet<HTMLElement>()

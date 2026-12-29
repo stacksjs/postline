@@ -21,7 +21,7 @@ const sheet = (() => {
 /** Every declaration the sheet gives `selector`, from each rule that lists it. */
 function rule(selector: string): string {
   return sheet.split('}')
-    .map(block => block.split('{'))
+    .map(block => block.split('{').slice(-2))
     .filter(([selectors]) => selectors?.split(',').some(item => item.trim() === selector))
     .map(([, body]) => body)
     .join(';')
@@ -70,6 +70,16 @@ describe('Markdown blocks in a published post and its preview', () => {
     expect(rule('.wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active')).toMatch(/background:\s*var\(--accent\)/)
     expect(rule('.wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active')).toMatch(/color:\s*var\(--on-accent\)/)
     expect(rule('.wysiwyg-toolbar .wysiwyg-toolbar-btn.is-active:hover')).toMatch(/background:\s*var\(--accent-hover\)/)
+  })
+
+  test('workspace and toolbar selects suppress native picker icons and center text vertically', () => {
+    const workspaceSelect = rule('[data-postline-shell] select')
+    expect(workspaceSelect).toMatch(/appearance:\s*none/)
+    expect(workspaceSelect).toMatch(/align-items:\s*center/)
+    expect(workspaceSelect).toMatch(/padding-right:\s*2rem\s*!important/)
+    expect(rule('[data-postline-shell] select::picker-icon')).toMatch(/display:\s*none/)
+    expect(rule('button:not(:disabled)')).toMatch(/cursor:\s*pointer\s*!important/)
+    expect(rule('summary')).toMatch(/cursor:\s*pointer\s*!important/)
   })
 
   test('every Blog font-size class renders at its exact pixel size inside .prose', () => {

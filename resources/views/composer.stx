@@ -175,7 +175,7 @@ export const savedTextTitle = workspaceSavedText.title
                   <option value="direct">{{ composerText.mentioned }}</option>
                 </select>
               </label>
-              <input class="flex-1 px-2.5 h-8 min-w-48 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" type="text" maxlength="500" placeholder="{{ composerText.mastodonWarning }}" aria-label="{{ composerText.mastodonWarningLabel }}" x-show="showMastodonOptions()" x-model="mastodonSpoiler" data-mastodon-spoiler>
+              <input class="flex-1 px-2.5 h-8 min-w-64 text-ink text-ui bg-panel border border-field-line outline-none rounded-lg focus:border-info-solid focus:ring-2 focus:ring-info-soft" type="text" maxlength="500" placeholder="{{ composerText.mastodonWarning }}" aria-label="{{ composerText.mastodonWarningLabel }}" x-show="showMastodonOptions()" x-model="mastodonSpoiler" data-mastodon-spoiler>
               <form class="contents" @submit.prevent="markEdited">
                 <details class="w-full text-body text-xs" x-show="showMastodonOptions()">
                   <summary class="font-medium cursor-pointer">{{ composerText.mastodonPollQuote }}</summary>

@@ -258,7 +258,7 @@ const APP_SHELL: string = `
 ${collapsedWorkspaceShell} { --postline-sidebar-width: 0px; }
 [data-workspace-toolbar] { min-height: 44px; padding-inline: 12px; display: grid; position: sticky; top: 0; z-index: 20; gap: 0.5rem; grid-template-columns: minmax(0, 1fr) auto; align-items: center; flex-shrink: 0; background: var(--bg); }
 [data-postline-mobile-nav] { display: grid; position: fixed; bottom: 0; inset-inline: 0; z-index: 50; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; padding-inline: 0.5rem; background: var(--panel); border-top: 1px solid var(--line); }
-.ws-prof { display: flex; gap: 0.375rem; align-items: center; padding-inline: 0.375rem; min-height: 2.25rem; border-radius: 8px; cursor: pointer; }
+.ws-prof { display: flex; gap: 0.375rem; align-items: center; padding-inline: 0.375rem; min-height: 2.25rem; border-radius: 8px; }
 .ws-prof:hover { background: var(--panel-2); }
 .ws-prof-ava, .ws-c-trig { display: grid; place-items: center; }
 .ws-prof-ava { flex-shrink: 0; width: 1.5rem; height: 1.5rem; font-weight: 600; font-size: 0.75rem; color: var(--body); background: var(--panel-3); border-radius: 9999px; }
@@ -437,8 +437,10 @@ const APP_UI: string = `
 
 [data-postline-page] a:active, [data-postline-page] button:active, [data-postline-page] summary:active { transform: translateY(1px); }
 
+button:not(:disabled), summary { cursor: pointer !important; }
 [data-postline-page] input, [data-postline-page] textarea, [data-postline-page] select { border-radius: 10px; }
-[data-postline-shell] select:not([class*="wysiwyg"]) { appearance: none; padding-right: 2rem !important; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+[data-postline-shell] select { appearance: none; align-items: center; padding-right: 2rem !important; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+[data-postline-shell] select::picker-icon { display: none; }
 [data-workspace-profile] summary, .ws-fold > summary { list-style: none; }
 .ws-fold > summary { display: flex; align-items: center; justify-content: space-between; }
 [data-workspace-profile] summary::-webkit-details-marker, .ws-fold > summary::-webkit-details-marker { display: none; }
@@ -451,7 +453,7 @@ const APP_UI: string = `
 .ws-field { padding-inline: 0.75rem; height: 2.25rem; color: var(--ink); font-size: 0.875rem; background: var(--bg); border: 1px solid var(--field-line); outline: none; border-radius: 10px; }
 .ws-field:focus { box-shadow: 0 0 0 2px var(--focus); }
 .ws-seg { display: inline-flex; padding: 2px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
-.ws-seg-btn { padding: 0.25rem 0.625rem; font-weight: 600; font-size: 0.75rem; color: var(--muted); border-radius: 8px; cursor: pointer; }
+.ws-seg-btn { padding: 0.25rem 0.625rem; font-weight: 600; font-size: 0.75rem; color: var(--muted); border-radius: 8px; }
 .ws-seg-btn:hover, .ws-seg-btn[aria-pressed="true"] { color: var(--ink); }
 .ws-seg-btn[aria-pressed="true"] { background: var(--panel); }
 .ws-seg-btn:disabled, .ws-btn-sm:disabled, .ws-btn-xs:disabled { opacity: 0.5; }
@@ -563,7 +565,7 @@ a.ws-c-conn:hover { background: var(--raised); }
 .ws-c-foot { display: flex; flex-direction: column; gap: 0.75rem; align-items: stretch; justify-content: space-between; padding: 0.75rem; border-top: 1px solid var(--line); }
 @media (min-width: 640px) { .ws-c-foot { flex-direction: row; align-items: center; } }
 .ws-c-pub { min-height: 2.25rem; border-radius: 10px 0 0 10px !important; box-shadow: none !important; }
-.ws-c-trig { width: 2.25rem; height: 2.25rem; list-style: none; border-radius: 0 10px 10px 0; cursor: pointer; }
+.ws-c-trig { width: 2.25rem; height: 2.25rem; list-style: none; border-radius: 0 10px 10px 0; }
 .ws-c-trig:hover { background: var(--accent-hover); }
 .ws-c-pop { bottom: 100%; z-index: 30; gap: 0.25rem; margin-bottom: 0.25rem; padding: 0.375rem; color: var(--ink); font-size: 13px; }
 `
@@ -614,7 +616,7 @@ const RICHTEXT: string = `
 .wysiwyg-popover input, .wysiwyg-popover button { height: 1.75rem; padding: 0 0.375rem; font-size: 0.75rem; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.375rem; }
 .wysiwyg-root [hidden] { display: none !important; }
 .wysiwyg-toolbar { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-bottom: 0.625rem; padding: 0.25rem; background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.625rem; user-select: none; }
-.wysiwyg-toolbar .wysiwyg-toolbar-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; min-height: 2rem; padding: 0 0.5rem; color: var(--muted); background: transparent; border: 0; border-radius: 0.4375rem; cursor: pointer; }
+.wysiwyg-toolbar .wysiwyg-toolbar-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; min-height: 2rem; padding: 0 0.5rem; color: var(--muted); background: transparent; border: 0; border-radius: 0.4375rem; }
 .wysiwyg-toolbar .wysiwyg-toolbar-btn:hover { color: var(--ink); background: var(--panel-3); }
 .wysiwyg-surface.is-empty::before { position: absolute; top: 0.5rem; left: 0.75rem; content: attr(data-placeholder); color: var(--muted); white-space: pre; pointer-events: none; }
 ${Object.entries(BLOG_FONT_SIZE_CLASS).map(([size, cls]) => `[data-font-size="${size}"], .prose .${cls} { font-size: ${size}px; }`).join('\n')}
@@ -633,7 +635,6 @@ const SETTINGS_STATUS: string = `
 [data-retention-message] { color: var(--muted); }
 [data-retention-message][data-tone="success"] { color: var(--success); }
 [data-retention-message][data-tone="error"] { color: var(--danger); }
-.stx-settings-tile { aspect-ratio: 1; }
 .stx-settings-tile > span, .stx-settings-search-glyph { width: 14px !important; height: 14px !important; }
 .stx-settings-history { width: 75px !important; }
 .stx-settings-history-button > span { width: 16px !important; height: 16px !important; }
