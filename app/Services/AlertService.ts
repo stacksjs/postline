@@ -15,6 +15,7 @@ import { config } from '@stacksjs/config'
 import { db } from '@stacksjs/database'
 import { mail, template } from '@stacksjs/email'
 import { log } from '@stacksjs/logging'
+import { safeFetch, UnsafeUrlError } from '../Support/Http/safe-fetch'
 import { workspaceLocale, workspaceText } from '../Support/Localization/workspace'
 import { publicationFailureText } from '../Support/Social/publication-failure'
 
@@ -45,8 +46,32 @@ export interface AlertView {
 type Send = (url: string, payload: Record<string, unknown>) => Promise<void>
 type Mailer = (alert: AlertInput) => Promise<void>
 
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i)
+    if (code <= 0x1F || code === 0x7F) return true
+  }
+  return false
+}
+
+export function normalizeAlertWebhookUrl(raw: unknown): string {
+  const value = String(raw || '').trim()
+  if (!value || hasControlChars(value)) return ''
+  const parsed = URL.parse(value)
+  if (!parsed || (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || parsed.username || parsed.password)
+    return ''
+  return parsed.href
+}
+
+export function safeAlertLink(raw: unknown): string | null {
+  const value = String(raw || '').trim()
+  if (!value || value.length > 500 || hasControlChars(value)) return null
+  if (!value.startsWith('/') || value.startsWith('//')) return null
+  return value
+}
+
 function alertWebhookUrl(): string {
-  return String(process.env.POSTLINE_ALERT_WEBHOOK_URL || '').trim()
+  return normalizeAlertWebhookUrl(process.env.POSTLINE_ALERT_WEBHOOK_URL)
 }
 
 /** Whether mail actually leaves: the `log` and `capture` mailers only pretend to send. */
@@ -71,7 +96,8 @@ function appUrl(): string {
 
 export async function renderAlertEmail(alert: Pick<AlertInput, 'title' | 'body' | 'link'>, appName: string) {
   const baseUrl = appUrl()
-  const link = alert.link && baseUrl ? `${baseUrl}${alert.link}` : baseUrl
+  const path = safeAlertLink(alert.link)
+  const link = path && baseUrl ? `${baseUrl}${path}` : baseUrl
   const title = alert.title || workspaceText('workspace.alerts.emailTitle')
   return template('alert', {
     variables: {
@@ -115,14 +141,15 @@ function stamp(): string {
 
 /** POST the alert as JSON. `text` is there so Slack and Discord-style hooks show it as it is. */
 const postJson: Send = async (url, payload) => {
-  const response = await fetch(url, {
+  const response = await safeFetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(5_000),
     redirect: 'error',
+    timeoutMs: 5_000,
+    maxBytes: 0,
   })
-  if (!response.ok) throw new Error(`the webhook answered ${response.status}`)
+  if (response.status < 200 || response.status >= 300) throw new Error(`the webhook answered ${response.status}`)
 }
 
 export class AlertService {
@@ -134,6 +161,8 @@ export class AlertService {
 
   /** Record an alert once and pass it on. Returns false when it was already raised. */
   async raise(input: AlertInput): Promise<boolean> {
+    const link = safeAlertLink(input.link)
+    const normalizedInput: AlertInput = { ...input, link: link ?? undefined }
     try {
       const existing = await database.selectFrom('alerts').select(['id']).where('dedupe_key', '=', input.key).executeTakeFirst()
       if (existing) return false
@@ -143,7 +172,7 @@ export class AlertService {
         kind: input.kind,
         title: input.title.slice(0, 200),
         body: input.body ? input.body.slice(0, 1000) : null,
-        link: input.link || null,
+        link,
         dedupe_key: input.key.slice(0, 190),
         created_at: at,
         updated_at: at,
@@ -158,7 +187,7 @@ export class AlertService {
     }
 
     try {
-      await this.email(input)
+      await this.email(normalizedInput)
     }
     catch (error) {
       log.warn(`[postline] the alert email for "${input.title}" was not sent: ${error instanceof Error ? error.message : String(error)}`)
@@ -167,10 +196,14 @@ export class AlertService {
     const url = this.webhookUrl()
     if (url) {
       try {
-        await this.send(url, { text: input.body ? `${input.title}\n${input.body}` : input.title, kind: input.kind, title: input.title, body: input.body ?? null, link: input.link ?? null })
+        await this.send(url, { text: input.body ? `${input.title}\n${input.body}` : input.title, kind: input.kind, title: input.title, body: input.body ?? null, link })
       }
       catch (error) {
-        log.warn(`[postline] the alert webhook did not take "${input.title}": ${error instanceof Error ? error.message : String(error)}`)
+        // Transport errors can include the webhook URL and secret path. Keep them out of logs.
+        const detail = error instanceof UnsafeUrlError || (error instanceof Error && /^the webhook answered \d+$/.test(error.message))
+          ? error.message
+          : 'delivery transport failed'
+        log.warn(`[postline] the alert webhook did not take "${input.title}": ${detail}`)
       }
     }
     return true
@@ -187,7 +220,7 @@ export class AlertService {
         kind: row.kind,
         title: String(row.title),
         body: row.kind === 'post-failed' ? publicationFailureText(row.body) : row.body || null,
-        link: row.link || null,
+        link: safeAlertLink(row.link),
         at: row.created_at ? `${String(row.created_at).replace(' ', 'T')}Z` : null,
         read: Boolean(row.read_at),
       })),

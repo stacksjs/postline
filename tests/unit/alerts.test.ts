@@ -2,7 +2,7 @@ import type { ProviderPublisher } from '../../app/Services/Social/CrosspostServi
 import type { CrosspostTargetResult } from '../../app/Support/Social/types'
 import { describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
-import { alerts, AlertService, mailIsSetUp, renderAlertEmail } from '../../app/Services/AlertService'
+import { alerts, AlertService, mailIsSetUp, normalizeAlertWebhookUrl, renderAlertEmail, safeAlertLink } from '../../app/Services/AlertService'
 import { CrosspostService } from '../../app/Services/Social/CrosspostService'
 import { QueueService } from '../../app/Services/Social/QueueService'
 import { markIdentityExpired, upsertIdentityRow } from '../../app/Services/Social/identities'
@@ -26,6 +26,46 @@ describe('raising an alert', () => {
     expect(rendered.html).toContain(notice)
     expect(rendered.text).toContain(label)
     expect(rendered.text).toContain(notice)
+  })
+
+  test('alert links only allow safe relative app paths', async () => {
+    expect(safeAlertLink('/listening')).toBe('/listening')
+    expect(safeAlertLink('/queue?tab=failed')).toBe('/queue?tab=failed')
+    expect(safeAlertLink('//evil.example/phish')).toBeNull()
+    expect(safeAlertLink('https://evil.example/phish')).toBeNull()
+    expect(safeAlertLink('javascript:alert(1)')).toBeNull()
+    expect(safeAlertLink('/listening\r\nLocation: evil')).toBeNull()
+
+    const rendered = await renderAlertEmail({ title: 'Notice', body: 'Check', link: '//evil.example/phish' }, 'Postline')
+    expect(rendered.html).not.toContain('evil.example')
+    expect(rendered.text).not.toContain('evil.example')
+  })
+
+  test('alert webhook URLs reject malformed and credentialed addresses and default transport blocks loopback', async () => {
+    expect(normalizeAlertWebhookUrl('https://hooks.example.com/alert')).toBe('https://hooks.example.com/alert')
+    expect(normalizeAlertWebhookUrl('https://user:pass@hooks.example.com/alert')).toBe('')
+    expect(normalizeAlertWebhookUrl('javascript:alert(1)')).toBe('')
+    expect(normalizeAlertWebhookUrl('not-a-url')).toBe('')
+
+    let hits = 0
+    const localServer = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      fetch() {
+        hits++
+        return new Response('ok', { status: 200 })
+      },
+    })
+    try {
+      const service = new AlertService(undefined, () => localServer.url.href, async () => {})
+      const key = `test:${crypto.randomUUID()}`
+      expect(await service.raise({ kind: 'post-failed', title: 'Loopback blocked', key })).toBe(true)
+      expect(hits).toBe(0)
+      expect(await titlesFor(key)).toEqual(['Loopback blocked'])
+    }
+    finally {
+      await localServer.stop(true)
+    }
   })
 
   test('an alert is emailed once, and an email that fails does not lose it', async () => {

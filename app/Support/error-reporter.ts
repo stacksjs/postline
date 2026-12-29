@@ -8,25 +8,45 @@
  */
 import type { LogRecord, LogTransport } from '@stacksjs/types'
 import process from 'node:process'
+import { safeFetch } from './Http/safe-fetch'
 
 type Send = (url: string, body: Record<string, unknown>) => Promise<unknown>
 
-const postJson: Send = async (url, body) => await fetch(url, {
+function hasControlChars(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i)
+    if (code <= 0x1F || code === 0x7F) return true
+  }
+  return false
+}
+
+export function normalizeErrorWebhookUrl(raw: unknown): string {
+  const value = String(raw || '').trim()
+  if (!value || hasControlChars(value)) return ''
+  const parsed = URL.parse(value)
+  if (!parsed || (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || parsed.username || parsed.password)
+    return ''
+  return parsed.href
+}
+
+const postJson: Send = async (url, body) => await safeFetch(url, {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify(body),
-  signal: AbortSignal.timeout(5_000),
   redirect: 'error',
+  timeoutMs: 5_000,
+  maxBytes: 0,
 })
 
 /** The transport, or none when no address is set. */
 export function errorReporter(url: string = String(process.env.POSTLINE_ERROR_WEBHOOK_URL || '').trim(), send: Send = postJson): LogTransport[] {
-  if (!/^https?:\/\//i.test(url)) return []
+  const target = normalizeErrorWebhookUrl(url)
+  if (!target) return []
   return [{
     name: 'postline-error-webhook',
     level: 'error',
     log(record: LogRecord) {
-      send(url, {
+      send(target, {
         app: 'postline',
         level: record.level,
         message: record.message.slice(0, 4000),
