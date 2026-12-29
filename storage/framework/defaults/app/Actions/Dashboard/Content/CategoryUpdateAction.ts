@@ -1,6 +1,4 @@
-import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
-import { db } from '@stacksjs/database/runtime'
 import { transaction } from '@stacksjs/orm'
 import { response } from '@stacksjs/router'
 import { dashboardOperationalError } from '../dashboard-response'
@@ -13,7 +11,8 @@ export default new Action({
   name: 'CategoryUpdateAction',
   description: 'Updates a CMS category from the dashboard.',
   method: 'PATCH',
-  async handle(request: RequestInstance) {
+  model: 'Categorizable',
+  async handle(request) {
     const id = rowId(request)
     if (!id)
       return response.json({ message: 'Invalid category id.' }, 400)
@@ -29,8 +28,7 @@ export default new Action({
       return response.json({ message: 'Slug could not be derived from the name; enter one.' }, 422)
 
     try {
-      const outcome = await transaction(async (rawTrx) => {
-        const trx = rawTrx as unknown as typeof db
+      const outcome = await transaction(async (trx) => {
         const existing = await trx
           .selectFrom('categorizables')
           .select(['id'])
@@ -59,7 +57,7 @@ export default new Action({
             slug,
             description,
             updated_at: timestamp(),
-          } as any)
+          })
           .where('id', '=', id)
           .execute()
 

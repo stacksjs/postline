@@ -6,7 +6,7 @@ import { dashboardOperationalError, requireDashboardAdmin } from '../dashboard-r
 
 function readRouteId(request: RequestInstance): string {
   const fromGetParam = typeof request.getParam === 'function' ? request.getParam('id') : undefined
-  const fromParams = (request as unknown as { params?: Record<string, string> }).params?.id
+  const fromParams = request.params?.id
   return String(fromGetParam ?? fromParams ?? '').trim()
 }
 
@@ -16,7 +16,7 @@ export default new Action({
   method: 'DELETE',
   apiResponse: true,
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
     const denied = await requireDashboardAdmin(request)
     if (denied)
       return denied

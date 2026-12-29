@@ -18,11 +18,11 @@ export default new Action({
   description: 'Process a command with streaming AI output',
   method: 'POST',
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
     try {
-      const command = request.get('command')
-      const repo = request.get('repo') || request.get('repository')
-      const driver = request.get('driver')
+      const command = request.get<string>('command')
+      const repo = request.get<string>('repo') || request.get<string>('repository')
+      const driver = request.get<string>('driver')
       const history = request.get('history') as Array<{role: string; content: string}> | undefined
       const mode = request.get('mode') as string | undefined // 'simple' or 'agentic'
 

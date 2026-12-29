@@ -22,6 +22,9 @@
       "name": "Csrf"
     },
     {
+      "name": "Email"
+    },
+    {
       "name": "Locale"
     },
     {
@@ -800,6 +803,62 @@
         },
         "tags": [
           "Csrf"
+        ],
+        "security": []
+      }
+    },
+    "/api/email/unsubscribe": {
+      "get": {
+        "summary": "email.unsubscribe",
+        "operationId": "email.unsubscribe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Email"
+        ],
+        "security": []
+      },
+      "post": {
+        "summary": "email.unsubscribe",
+        "operationId": "email.unsubscribe_post",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        },
+        "tags": [
+          "Email"
         ],
         "security": []
       }

@@ -1,6 +1,4 @@
-import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
-import { db } from '@stacksjs/database/runtime'
 import { transaction } from '@stacksjs/orm'
 import { response } from '@stacksjs/router'
 import { marketingModelError, marketingRecordId } from './marketing-response'
@@ -10,14 +8,13 @@ export default new Action({
   description: 'Deletes an unused Campaign record from the dashboard.',
   method: 'DELETE',
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
     const id = marketingRecordId(request)
     if (!id)
       return response.json({ message: 'A valid campaign id is required.' }, 400)
 
     try {
-      const outcome = await transaction(async (rawTrx) => {
-        const trx = rawTrx as unknown as typeof db
+      const outcome = await transaction(async (trx) => {
         const campaign = await trx
           .selectFrom('campaigns')
           .select(['id', 'status'])

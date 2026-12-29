@@ -1,4 +1,3 @@
-import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { db } from '@stacksjs/database/runtime'
 import { response } from '@stacksjs/router'
@@ -11,14 +10,14 @@ export default new Action({
   method: 'GET',
   apiResponse: true,
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
     const token = String(request.getParam('token') || '')
     if (!token || token.length > 200)
       return response.json({ message: 'Invitation not found.' }, 404)
 
     let invitation
     try {
-      invitation = await (db as any)
+      invitation = await db
         .selectFrom('team_invitations')
         .innerJoin('teams', 'teams.id', '=', 'team_invitations.team_id')
         .where('team_invitations.token_hash', '=', hashInvitationToken(token))
@@ -31,7 +30,15 @@ export default new Action({
           'team_invitations.expires_at as expires_at',
           'teams.name as team_name',
         ])
-        .executeTakeFirst()
+        .executeTakeFirst() as {
+        id: number
+        team_id: number
+        email: string
+        role: string
+        status: string
+        expires_at: string | null
+        team_name: string
+      } | undefined
     }
     catch (error) {
       return teamOperationalError(error, 'Invitation details could not be loaded.', 'ShowInvitationAction')

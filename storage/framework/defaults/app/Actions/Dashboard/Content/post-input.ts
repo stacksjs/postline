@@ -1,3 +1,4 @@
+import type { DatabaseExecutor } from '@stacksjs/database/runtime'
 import type { RequestInstance } from '@stacksjs/types'
 import { InputValidationError, parseBooleanInput, positiveIdOrNull } from '@stacksjs/validation/input'
 import { db } from '@stacksjs/database/runtime'
@@ -5,12 +6,14 @@ import { insertedId, str, timestamp } from './content-input'
 
 export { insertedId, timestamp }
 
+export type PostInputStatus = 'published' | 'draft' | 'archived'
+
 export interface PostPayload {
   title: string
   excerpt: string
   content: string
   poster: string
-  status: string
+  status: PostInputStatus
   authorId: number | null
   featured: boolean
   categoryIds?: number[]
@@ -22,7 +25,7 @@ export interface PostPayload {
  * so anything else — including a capitalized 'Draft' — fails the insert. Fold
  * casing and fall back to 'draft' rather than letting a bad value reach SQL.
  */
-export function normalizeStatus(value: unknown): string {
+export function normalizeStatus(value: unknown): PostInputStatus {
   const status = str(value).trim().toLowerCase()
 
   return status === 'published' || status === 'archived' ? status : 'draft'
@@ -43,7 +46,7 @@ export function publishedAtFor(status: string, existing: string | null, now: str
 }
 
 /** Reads a post row back after a write — see `findRow` for why writes re-select. */
-export async function findPost(id: number, database: typeof db = db): Promise<unknown> {
+export async function findPost(id: number, database: DatabaseExecutor = db): Promise<unknown> {
   return await database.selectFrom('posts').selectAll().where('id', '=', id).executeTakeFirst()
 }
 
@@ -86,7 +89,7 @@ export function invalidPostContent(payload: PostPayload): string | null {
   return null
 }
 
-export async function invalidPostReference(payload: PostPayload, database: typeof db = db): Promise<string | null> {
+export async function invalidPostReference(payload: PostPayload, database: DatabaseExecutor = db): Promise<string | null> {
   const [author, categoryRows, tagRows] = await Promise.all([
     payload.authorId
       ? database.selectFrom('authors').select(['id']).where('id', '=', payload.authorId).executeTakeFirst()
@@ -110,7 +113,7 @@ export async function invalidPostReference(payload: PostPayload, database: typeo
 }
 
 async function replacePostPivot(
-  database: typeof db,
+  database: DatabaseExecutor,
   table: 'categorizable_models' | 'taggable_models',
   foreignKey: 'category_id' | 'tag_id',
   ownerKey: 'categorizable_id' | 'taggable_id',
@@ -141,7 +144,7 @@ async function replacePostPivot(
 }
 
 /** Replaces only supplied post pivot sets on the caller's database or transaction. */
-export async function syncPostRelations(database: typeof db, postId: number, payload: Pick<PostPayload, 'categoryIds' | 'tagIds'>): Promise<void> {
+export async function syncPostRelations(database: DatabaseExecutor, postId: number, payload: Pick<PostPayload, 'categoryIds' | 'tagIds'>): Promise<void> {
   const now = timestamp()
   if (payload.categoryIds)
     await replacePostPivot(database, 'categorizable_models', 'category_id', 'categorizable_id', 'categorizable_type', postId, payload.categoryIds, now)
@@ -150,7 +153,7 @@ export async function syncPostRelations(database: typeof db, postId: number, pay
 }
 
 /** Removes both post pivot sets on the caller's database or transaction. */
-export async function detachPostRelations(database: typeof db, postId: number): Promise<void> {
+export async function detachPostRelations(database: DatabaseExecutor, postId: number): Promise<void> {
   await database
     .deleteFrom('categorizable_models')
     .where('categorizable_id', '=', postId)

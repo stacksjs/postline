@@ -1,4 +1,3 @@
-import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { clearActiveTeamCookie, getActiveTeamPreference } from '@stacksjs/auth'
 import { TEAM_OWNER_ROLE } from '@stacksjs/auth/team-roles'
@@ -24,7 +23,7 @@ export default new Action({
   method: 'POST',
   apiResponse: true,
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
     const teamId = parsePositiveId(request.getParam('id'))
     if (!teamId)
       return response.json({ message: 'Team not found.' }, 404)
@@ -36,11 +35,10 @@ export default new Action({
 
     let result: Response | null
     try {
-      result = await db.transaction(async (rawTrx) => {
-        const trx = rawTrx as unknown as typeof db
+      result = await db.transaction(async (trx) => {
         if (!await lockRow(trx, 'teams', { id: teamId }))
           return response.json({ message: 'Team not found.' }, 404)
-        const member = await (trx as any)
+        const member = await trx
           .selectFrom('team_members')
           .where('team_id', '=', teamId)
           .where('user_id', '=', userId)
@@ -50,7 +48,7 @@ export default new Action({
           return response.json({ message: 'You are not a member of that team.' }, 404)
 
         if (member.role === TEAM_OWNER_ROLE) {
-          const owners = await (trx as any)
+          const owners = await trx
             .selectFrom('team_members')
             .where('team_id', '=', teamId)
             .where('role', '=', TEAM_OWNER_ROLE)
@@ -61,7 +59,7 @@ export default new Action({
             return response.json({ message: 'Transfer the team to another member before leaving it.' }, 409)
         }
 
-        const deleted = await (trx as any)
+        const deleted = await trx
           .deleteFrom('team_members')
           .where('id', '=', Number(member.id))
           .executeTakeFirst()
@@ -97,7 +95,7 @@ export default new Action({
       properties: { user_id: userId },
     })
 
-    const headers: Record<string, string> = getActiveTeamPreference(request as any) === teamId
+    const headers: Record<string, string> = getActiveTeamPreference(request as unknown as Parameters<typeof getActiveTeamPreference>[0]) === teamId
       ? { 'Set-Cookie': clearActiveTeamCookie() }
       : {}
     return response.json({ left: true, teamId }, { headers })

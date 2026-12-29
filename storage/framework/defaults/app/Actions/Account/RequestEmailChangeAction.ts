@@ -15,11 +15,11 @@ export default new Action({
   description: 'Ask to change the signed-in user\'s email address',
   method: 'POST',
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
     const user = await accountHolder(request, 'change the email address')
     if (user instanceof Response)
       return user
-    const confirmed = await Auth.withVerifiedCredentials({ email: user.email, password: request.get('password') }, async verified => String(verified.id) === String(user.id))
+    const confirmed = await Auth.withVerifiedCredentials({ email: user.email, password: request.get<string | undefined>('password') }, async verified => String(verified.id) === String(user.id))
     if (!confirmed)
       return response.json({ message: 'Your password is not right.', errors: { password: ['Your password is not right.'] } }, { status: 422 })
     try {

@@ -1,8 +1,10 @@
 @import('./UI/Avatar', './UI/Button', './UI/Dropdown', './UI/DropdownItem')
 <script server>
-import { dashboardPageVisibility } from '@stacksjs/defaults/resources/functions/dashboard/page-availability'
+import { dashboardPageVisibility, dashboardSettingsHref } from '@stacksjs/defaults/resources/functions/dashboard/page-availability'
 
 export const dashboardLinkAvailable = dashboardPageVisibility()
+export const settingsHref = dashboardSettingsHref(dashboardLinkAvailable)
+defineClientPayload({ settingsHref })
 </script>
 
 <script client>
@@ -25,8 +27,8 @@ const roleLabel = derived(() => {
 })
 
 function openSettings(): void {
-  if (!openDashboardSettings('/settings'))
-    navigate('/settings')
+  if (!openDashboardSettings(settingsHref))
+    navigate(settingsHref)
 }
 
 async function handleSignOut(): Promise<void> {

@@ -298,6 +298,20 @@ export function createClient(config: ClientConfig) {
   },
 
   /**
+   * email.unsubscribe
+   */
+  emailUnsubscribe(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/email/unsubscribe", {}, [], null, "application/json", [], options)
+  },
+
+  /**
+   * email.unsubscribe
+   */
+  emailUnsubscribePost(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/email/unsubscribe", {}, [], null, "application/json", [], options)
+  },
+
+  /**
    * POST /api/login
    */
   postLogin(input: { body: { "email": string; "password": string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {

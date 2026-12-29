@@ -50,7 +50,7 @@ export default new Action({
   description: 'Completes a social provider OAuth flow and hands the browser a one-use sign-in code.',
   method: 'GET',
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
     const provider = String(request.getParam('provider') ?? '').toLowerCase()
 
     if (!isSocialProviderConfigured(provider))
@@ -103,7 +103,8 @@ export default new Action({
       if (descriptor.nonce) {
         // The driver already refuses a mismatched nonce when given one; this
         // also refuses a flow that somehow carried none.
-        if (!flow.nonce || identity.raw?.nonce !== flow.nonce)
+        const rawNonce = identity.raw && typeof identity.raw === 'object' ? (identity.raw as { nonce?: unknown }).nonce : undefined
+        if (!flow.nonce || rawNonce !== flow.nonce)
           return failure('Sign-in could not be completed. Please try again.')
         // Apple sends the name once, on the first authorization, in the form body.
         if (!identity.name)

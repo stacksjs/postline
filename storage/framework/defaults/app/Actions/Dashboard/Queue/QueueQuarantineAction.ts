@@ -1,4 +1,3 @@
-import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { listQuarantined, quarantineJob, unquarantineJob } from '@stacksjs/queue'
 import { response } from '@stacksjs/router'
@@ -11,12 +10,12 @@ export default new Action({
   method: 'POST',
   apiResponse: true,
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
     const denied = await requireDashboardAdmin(request)
     if (denied)
       return denied
 
-    const method = String((request as unknown as { method?: string }).method ?? 'POST').toUpperCase()
+    const method = String(request.method ?? 'POST').toUpperCase()
 
     try {
       if (method === 'GET') {

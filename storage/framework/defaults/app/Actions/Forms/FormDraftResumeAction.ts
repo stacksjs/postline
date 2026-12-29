@@ -4,7 +4,18 @@ import { response } from '@stacksjs/router'
 import { requestHost, resolveSiteByHost, sitesOptions } from '@stacksjs/sites'
 import { getFormDraftStore } from './draft-store'
 
-async function siteIdForRequest(request: any): Promise<number | null | undefined> {
+interface DraftResumeRequest {
+  headers?: Headers | Record<string, string>
+  params?: Record<string, string | undefined>
+  param?: (name: string) => string | undefined
+  get?: (name: string) => unknown
+  input?: (name: string) => unknown
+  url?: string
+  body?: unknown
+  json?: () => Promise<unknown>
+}
+
+async function siteIdForRequest(request: DraftResumeRequest): Promise<number | null | undefined> {
   const options = sitesOptions()
   if (!options.enabled)
     return null
@@ -16,7 +27,7 @@ async function siteIdForRequest(request: any): Promise<number | null | undefined
   return site?.id
 }
 
-async function readResumeToken(request: any): Promise<string> {
+async function readResumeToken(request: DraftResumeRequest | null | undefined): Promise<string> {
   const fromParam = request?.params?.token ?? request?.param?.('token')
   if (typeof fromParam === 'string' && fromParam.trim())
     return fromParam.trim()
@@ -61,16 +72,12 @@ export default new Action({
   description: 'Resume a previously saved multi-step form wizard draft via its signed token',
   method: 'GET',
 
-  async handle(request: RequestInstance) {
-    const req = request as unknown as {
-      params?: Record<string, string>
-      param?: (key: string) => string | undefined
-    }
+  async handle(request) {
     const siteId = await siteIdForRequest(request)
     if (siteId === undefined)
       return response.notFound('Form not found')
 
-    const uuid = String(req.params?.uuid ?? req.param?.('uuid') ?? '').trim()
+    const uuid = String(request.params?.uuid ?? request.getParam?.('uuid') ?? '').trim()
     const form = await loadFormByUuid(uuid, siteId)
     if (!form || form.status === 'draft')
       return response.notFound('Form not found')

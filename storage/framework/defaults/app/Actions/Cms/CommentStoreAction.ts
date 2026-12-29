@@ -9,7 +9,8 @@ export default new Action({
   name: 'Comment Store',
   description: 'Comment Store ORM Action',
   method: 'POST',
-  async handle(request: RequestInstance) {
+  model: 'Comment',
+  async handle(request) {
     const user = await request.user()
     if (!user?.id)
       return response.json({ error: 'Authentication required' }, 401)
@@ -39,7 +40,7 @@ export default new Action({
     const data = {
       title: String(request.get('title') ?? ''),
       body: String(request.get('body') ?? ''),
-      status: 'pending',
+      status: 'pending' as const,
       commentables_id: rawTargetId,
       commentables_type: rawType,
       user_id: Number(user.id),

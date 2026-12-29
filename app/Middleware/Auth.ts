@@ -23,9 +23,14 @@ import { workspaceAutomationText } from '../Support/Localization/workspace'
  *
  * Reviewed against the framework default; re-review when this fingerprint
  * stops matching (the framework warns at boot).
- * stacks-reviewed-default: 9ce1ba9ea041ca8d
+ * stacks-reviewed-default: c2ffcaf54fb1ec2b
  */
-function authorizationHeader(request: any): string | null {
+interface AuthMiddlewareRequest {
+  header?: (name: string) => string | null | undefined
+  headers?: Headers
+}
+
+function authorizationHeader(request: AuthMiddlewareRequest): string | null {
   const header
     = (typeof request.header === 'function' && request.header('authorization'))
       || request.headers?.get?.('authorization')

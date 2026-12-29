@@ -16,6 +16,7 @@
  * unauthenticated.
  */
 
+import type { MiddlewareReference } from '@stacksjs/router'
 import { config, feature } from '@stacksjs/config'
 import { listModelSources } from '@stacksjs/database/model-sources'
 import { isLocalDeployment } from '@stacksjs/env'
@@ -90,7 +91,7 @@ const DELEGABLE_DASHBOARD_API_GROUPS: ReadonlyArray<readonly [string, string]> =
   ['/api/dashboard/sidebar-order', '/api/settings'],
 ]
 
-const DASHBOARD_API_RATE_LIMITS: Readonly<Record<string, readonly [number, string]>> = {
+const DASHBOARD_API_RATE_LIMITS: Readonly<Record<string, readonly [number, 'second' | 'minute' | 'hour' | 'day']>> = {
   '/api/dashboard/search': [60, 'minute'],
   '/api/dashboard/operations/scheduler/{name}/run': [10, 'minute'],
   '/api/dashboard/operations/audit/application': [30, 'minute'],
@@ -116,17 +117,24 @@ export function resolveDashboardApiAccessGroup(path: string | undefined): string
   // Deploy script writes and rollbacks stay strictly admin-only even when deployments are delegated.
   if (matchesPrefix(path, '/api/dashboard/deployments/script') || matchesPrefix(path, '/api/dashboard/deployments/rollback'))
     return undefined
+
   for (const [prefix, group] of DELEGABLE_DASHBOARD_API_GROUPS) {
     if (matchesPrefix(path, prefix))
       return group
   }
+
   return undefined
+}
+
+interface GuardableRoute {
+  rateLimit: (max: number, window: 'second' | 'minute' | 'hour' | 'day') => unknown
+  middleware: (name: MiddlewareReference | readonly MiddlewareReference[]) => unknown
 }
 
 // Apply auth + admin-role middleware to a sensitive route outside local envs.
 // Honours an explicit `config/dashboard.ts` `access` group rule when one is
 // passed or inferred from the route path, falling back to the unified admin role set.
-function guard(r: any, accessGroup?: string): any {
+function guard<T extends GuardableRoute>(r: T, accessGroup?: string): T {
   const registeredPath = (route as { routes?: Array<{ path?: string }> }).routes?.at(-1)?.path
   const rateLimitRule = registeredPath ? DASHBOARD_API_RATE_LIMITS[registeredPath] : undefined
   if (rateLimitRule)
@@ -136,29 +144,32 @@ function guard(r: any, accessGroup?: string): any {
     r.middleware('auth')
     const effectiveGroup = accessGroup ?? resolveDashboardApiAccessGroup(registeredPath)
     const configured = effectiveGroup ? dashboardAccess.roles.get(effectiveGroup) : undefined
+
     if (configured) {
       if (!configured.includes('*'))
-        r.middleware(`role:${configured.join(',')}`)
+        r.middleware(`role:${configured.join(',')}` as MiddlewareReference)
     }
     else {
-      r.middleware(DASHBOARD_ADMIN_ROLE_MIDDLEWARE)
+      r.middleware(DASHBOARD_ADMIN_ROLE_MIDDLEWARE as MiddlewareReference)
     }
   }
+
   return r
 }
 
 // Billing is user-scoped even on localhost. Unlike operational dashboard
 // telemetry, payment data must never fall back to anonymous local access.
-function authenticatedGuard(r: any): any {
+function authenticatedGuard<T extends Pick<GuardableRoute, 'middleware'>>(r: T): T {
   r.middleware('auth')
   if (!IS_LOCAL_ENV)
-    r.middleware(DASHBOARD_ADMIN_ROLE_MIDDLEWARE)
+    r.middleware(DASHBOARD_ADMIN_ROLE_MIDDLEWARE as MiddlewareReference)
   return r
 }
 
 route.group({ prefix: '/api/dashboard', apiResponse: true }, () => {
   const showPreferences = route.get('/preferences', 'Actions/Dashboard/Settings/DashboardPreferencesShowAction')
   const updatePreferences = route.patch('/preferences', 'Actions/Dashboard/Settings/DashboardPreferencesUpdateAction')
+
   if (!IS_LOCAL_ENV) {
     showPreferences.middleware('auth')
     updatePreferences.middleware('auth')
@@ -236,6 +247,7 @@ route.group({ prefix: '/api/dashboard', apiResponse: true }, () => {
   guard(route.post('/library/functions', 'Actions/Dashboard/Library/CreateFunction'))
   guard(route.get('/library/components', 'Actions/Dashboard/Library/GetComponents'))
   guard(route.post('/library/components', 'Actions/Dashboard/Library/CreateComponent'))
+
   if (feature('commerce')) {
     // The products and customers the waitlist dialogs offer, searched (commerce-choices.ts).
     guard(route.get('/commerce/product-choices', 'Actions/Dashboard/Commerce/CommerceProductChoicesAction'))
@@ -328,6 +340,7 @@ route.group({ prefix: '/api/dashboard', apiResponse: true }, () => {
     guard(route.get('/commerce/print-logs/export', 'Actions/Dashboard/Commerce/CommercePrintLogsExportAction'))
     guard(route.delete('/commerce/print-logs/{id}', 'Actions/Commerce/ReceiptDestroyAction'))
   }
+
   guard(route.get('/deployments', 'Actions/Dashboard/Deployments/GetDeployments'))
   guard(route.post('/deployments', 'Actions/Dashboard/Deployments/CreateDeployment').rateLimit(10, 'minute'))
   guard(route.post('/deployments/preview', 'Actions/Dashboard/Deployments/PreviewDeployment').rateLimit(15, 'minute'))
@@ -631,6 +644,7 @@ route.group({ prefix: '/api/dashboard', apiResponse: true }, () => {
     guard(route.post('/marketing/campaigns/{id}/send', 'Actions/Dashboard/Marketing/CampaignSendAction').rateLimit(10, 'minute'))
     guard(route.post('/marketing/campaigns/{id}/schedule', 'Actions/Dashboard/Marketing/CampaignScheduleAction').rateLimit(15, 'minute'))
     guard(route.post('/marketing/campaigns/{id}/cancel', 'Actions/Dashboard/Marketing/CampaignCancelAction'))
+
     // Abandoned carts: the audience a shop already has, and the campaign that
     // goes after it. The campaign it writes is an ordinary Campaign row, so it
     // shows up on /marketing/campaigns and sends through the same pipeline.
@@ -638,6 +652,7 @@ route.group({ prefix: '/api/dashboard', apiResponse: true }, () => {
       guard(route.get('/marketing/abandoned-carts', 'Actions/Dashboard/Marketing/AbandonedCartIndexAction'))
       guard(route.post('/marketing/abandoned-carts/campaign', 'Actions/Dashboard/Marketing/AbandonedCartCampaignAction').rateLimit(10, 'minute'))
     }
+
     guard(route.get('/marketing/social-posts', 'Actions/Dashboard/Marketing/SocialPostIndexAction'))
     guard(route.post('/marketing/social-posts', 'Actions/Dashboard/Marketing/SocialPostStoreAction'))
     guard(route.patch('/marketing/social-posts/{id}', 'Actions/Dashboard/Marketing/SocialPostUpdateAction'))
@@ -702,6 +717,7 @@ route.group({ prefix: '/api/dashboard', apiResponse: true }, () => {
   // the token-authenticated `/api/monitoring` routes, projected through the
   // dashboard guard so the local dashboard session can read and manage it.
   const hasErrorModel = listModelSources()?.some(model => model.name === 'Error')
+
   if (hasErrorModel || config.dashboard?.providers?.errors?.driver === 'hq') {
     guard(route.get('/monitoring/errors', 'Actions/Monitoring/ErrorIndexAction'))
     guard(route.get('/monitoring/errors/stats', 'Actions/Monitoring/ErrorStatsAction'))
@@ -709,6 +725,7 @@ route.group({ prefix: '/api/dashboard', apiResponse: true }, () => {
     guard(route.get('/monitoring/errors/group', 'Actions/Monitoring/ErrorGroupAction'))
     guard(route.get('/monitoring/errors/{id}', 'Actions/Monitoring/ErrorShowAction'))
   }
+
   if (hasErrorModel) {
     guard(route.patch('/monitoring/errors/resolve', 'Actions/Monitoring/ErrorResolveAction'))
     guard(route.patch('/monitoring/errors/ignore', 'Actions/Monitoring/ErrorIgnoreAction'))
@@ -769,4 +786,10 @@ route.group({ prefix: '/api/dashboard', apiResponse: true }, () => {
   guard(route.post('/page-builder/generate', 'Actions/Dashboard/Library/PageBuilderGenerateAction').rateLimit(20, 'minute'))
   guard(route.post('/page-builder/save', 'Actions/Dashboard/Library/PageBuilderSaveAction').rateLimit(30, 'minute'))
   guard(route.delete('/page-builder', 'Actions/Dashboard/Library/PageBuilderDeleteAction').rateLimit(20, 'minute'))
+
+  // Stacks Marketplace storefront and fail-closed license authorization (#963, #3773).
+  guard(route.get('/marketplace', 'Actions/Dashboard/Marketplace/MarketplaceIndexAction').cache({ private: true, noStore: true }))
+  guard(route.post('/marketplace/checkout', 'Actions/Dashboard/Marketplace/MarketplaceCheckoutAction').rateLimit(15, 'minute'))
+  guard(route.post('/marketplace/install', 'Actions/Dashboard/Marketplace/MarketplaceInstallAction').rateLimit(15, 'minute'))
+  guard(route.post('/marketplace/verify-license', 'Actions/Dashboard/Marketplace/MarketplaceVerifyLicenseAction').rateLimit(30, 'minute'))
 })

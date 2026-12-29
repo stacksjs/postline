@@ -27,6 +27,7 @@
     Skip to main content
   </a>
   <main data-stx-content>
+    <GuestBrand />
     <div id="guest-main" tabindex="-1">
       @yield('content')
     </div>

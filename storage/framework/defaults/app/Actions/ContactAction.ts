@@ -21,7 +21,7 @@ export default new Action({
   description: 'Forward public contact-form submissions to the team inbox',
   method: 'POST',
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
     // Stricter than subscribe: every accepted call sends an outbound
     // email, so abuse here directly maps to mailer cost. Five per
     // minute per IP gives a real human room to retry while a scripted
@@ -43,7 +43,7 @@ export default new Action({
     const fromAddress = config.email.from?.address || 'hello@stacksjs.com'
     // The team inbox: prefer a configured `support` address, fall
     // back to the same `from` address (safe — real apps will set both).
-    const toAddress = (config.email as any)?.support?.address || fromAddress
+    const toAddress = (config.email as { support?: { address?: string } } | undefined)?.support?.address || fromAddress
 
     // Plain-text body so it lands cleanly in any inbox client. Reply-To
     // is the visitor's address so a reply goes straight back to them

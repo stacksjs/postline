@@ -66,8 +66,8 @@ export default new Action({
   description: 'Returns the authenticated user + their RBAC roles for dashboard role gating.',
   method: 'GET',
   apiResponse: true,
-  async handle(request: RequestInstance) {
-    let user = await request.user()
+  async handle(request) {
+    let user: { id?: number | string | null, name?: unknown, email?: string | null } | null | undefined = await request.user()
 
     // Soft-auth resolution: `/api/dashboard/auth/me` intentionally runs without
     // mandatory `auth` middleware so local dev works with no token. When a
@@ -94,14 +94,14 @@ export default new Action({
         if (token) {
           const resolved = await Auth.getUserFromToken(token)
           if (resolved)
-            user = resolved as any
+            user = resolved
         }
         if (!user) {
           const sessionId = readCookie('session_id')
           if (sessionId) {
             const resolved = await sessionUser(sessionId)
             if (resolved)
-              user = resolved as any
+              user = resolved
           }
         }
       }

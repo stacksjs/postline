@@ -427,6 +427,7 @@ declare module '@stacksjs/database' {
       shipping_state: string
       shipping_zip: string
       discount_code: string | null
+      recovery_announced_for: string | null
       customer_id: number
       coupon_id: number
     }
@@ -809,7 +810,7 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       email_list_id: number
       subscriber_id: number
-      status: "subscribed" | "unsubscribed" | "pending" | "bounced"
+      status: "subscribed" | "unsubscribed" | "pending" | "bounced" | "complained"
       source: string
       subscribed_at: string
       unsubscribed_at: string
@@ -943,7 +944,7 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       name: string
       label: string
-      type: "text" | "textarea" | "email" | "phone" | "select" | "checkbox" | "radio" | "date" | "file" | "currency" | "section_break"
+      type: "text" | "textarea" | "email" | "phone" | "select" | "checkbox" | "radio" | "date" | "file" | "currency" | "section_break" | "number" | "url" | "time" | "multiselect" | "rating" | "hidden" | "signature"
       required: number
       position: number
       width: "full" | "half"
@@ -1309,7 +1310,7 @@ declare module '@stacksjs/database' {
       id: number
       created_at: string
       updated_at: string | null
-      provider: "twitter" | "linkedin" | "instagram" | "threads"
+      provider: "twitter" | "linkedin" | "instagram" | "threads" | "reddit"
       client_id: string
       client_secret: string
       redirect_url: string
@@ -1636,7 +1637,7 @@ declare module '@stacksjs/database' {
       uuid: string
       created_at: string
       updated_at: string | null
-      provider: "bluesky" | "twitter" | "mastodon" | "facebook" | "instagram" | "tiktok" | "linkedin" | "threads" | "blog" | "opentimes"
+      provider: "bluesky" | "twitter" | "mastodon" | "facebook" | "instagram" | "tiktok" | "linkedin" | "threads" | "reddit" | "blog" | "opentimes"
       status: "draft" | "scheduled" | "publishing" | "published" | "failed" | "skipped"
       scheduled_at: string
       published_at: string
@@ -1780,7 +1781,7 @@ declare module '@stacksjs/database' {
       uuid: string
       created_at: string
       updated_at: string | null
-      provider: "bluesky" | "twitter" | "mastodon" | "facebook" | "instagram" | "tiktok" | "linkedin" | "threads" | "blog" | "opentimes"
+      provider: "bluesky" | "twitter" | "mastodon" | "facebook" | "instagram" | "tiktok" | "linkedin" | "threads" | "reddit" | "blog" | "opentimes"
       handle: string
       scope: "tracked" | "all"
       mode: "preview" | "execute"
@@ -2060,7 +2061,7 @@ declare module '@stacksjs/database' {
       uuid: string
       created_at: string
       updated_at: string | null
-      provider: "bluesky" | "twitter" | "mastodon" | "facebook" | "instagram" | "tiktok" | "linkedin" | "threads"
+      provider: "bluesky" | "twitter" | "mastodon" | "facebook" | "instagram" | "tiktok" | "linkedin" | "threads" | "reddit" | "opentimes"
       display_name: string
       status: "active" | "planned" | "disabled"
       character_limit: number
@@ -2074,7 +2075,7 @@ declare module '@stacksjs/database' {
       updated_at: string | null
       handle: string
       display_name: string
-      provider: "bluesky" | "twitter" | "mastodon" | "facebook" | "instagram" | "tiktok" | "linkedin" | "threads"
+      provider: "bluesky" | "twitter" | "mastodon" | "facebook" | "instagram" | "tiktok" | "linkedin" | "threads" | "reddit" | "opentimes"
       external_id: string
       auth_transport: "api" | "browser"
       is_default: number
@@ -2161,7 +2162,7 @@ declare module '@stacksjs/database' {
       created_at: string
       updated_at: string | null
       email: string
-      status: "subscribed" | "unsubscribed" | "pending" | "bounced"
+      status: "subscribed" | "unsubscribed" | "pending" | "bounced" | "complained"
       source: string
       unsubscribed_at: string
       user_id: number
@@ -2279,7 +2280,7 @@ declare module '@stacksjs/database' {
       uuid: string
       created_at: string
       updated_at: string | null
-      provider: "bluesky" | "twitter" | "mastodon" | "facebook" | "instagram" | "tiktok" | "linkedin" | "threads"
+      provider: "bluesky" | "twitter" | "mastodon" | "facebook" | "instagram" | "tiktok" | "linkedin" | "threads" | "reddit"
       remote_uri: string
       author_handle: string
       author_name: string
@@ -2393,6 +2394,7 @@ declare module '@stacksjs/database' {
       password_changed_at: string | null
       last_login_at: string | null
       disabled_at: string | null
+      password_change_required_at: string | null
       two_factor_secret: string | null
       two_factor_enabled: number | null
       two_factor_last_used_step: number | null

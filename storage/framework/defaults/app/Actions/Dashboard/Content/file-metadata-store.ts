@@ -72,7 +72,7 @@ async function rowsUnder(disk: string, prefix: string): Promise<StorageItemRow[]
   // is a different folder that happens to share a spelling.
   const [exact, beneath] = await Promise.all([
     all(query => query.where('path', '=', prefix)),
-    all(query => (query as any).whereRaw(raw`path LIKE ${`${escapeLike(prefix)}/%`} ESCAPE '!'`)),
+    all(query => query.whereRaw(raw`path LIKE ${`${escapeLike(prefix)}/%`} ESCAPE '!'`)),
   ])
 
   return [...exact, ...beneath]
@@ -191,7 +191,10 @@ interface StorageItemTaskRow {
 
 /** The `storage_item_tasks` rows for a subtree, same prefix rules as above. */
 async function taskRowsUnder(disk: string, prefix: string): Promise<StorageItemTaskRow[]> {
-  const scopedTasks = (): ReturnType<typeof db.selectFrom> =>
+  // Let the builder infer the concrete `storage_item_tasks` chain rather than
+  // annotating `ReturnType<typeof db.selectFrom>`, which instantiates over the
+  // entire augmented `ModelSchema` union and hits TS2589 in large apps (#3769).
+  const scopedTasks = () =>
     db.selectFrom('storage_item_tasks').selectAll().where('disk', '=', disk)
 
   const all = async (build: (q: ReturnType<typeof scopedTasks>) => ReturnType<typeof scopedTasks>): Promise<StorageItemTaskRow[]> =>

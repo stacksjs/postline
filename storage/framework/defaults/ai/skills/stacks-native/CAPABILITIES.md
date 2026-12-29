@@ -870,6 +870,64 @@ Retained evidence:
 
 - [storage/framework/core/buddy/tests/deploy-ssh-target.test.ts](https://github.com/stacksjs/stacks/blob/main/storage/framework/core/buddy/tests/deploy-ssh-target.test.ts)
 
+## deploy: aws-shield-advanced
+
+Status: **experimental**. Topology: managed-service.
+
+Implementation: [storage/framework/core/cloud/src/drivers/aws-shield.ts](https://github.com/stacksjs/stacks/blob/main/storage/framework/core/cloud/src/drivers/aws-shield.ts).
+
+Prerequisites:
+
+- Active AWS Shield Advanced organization/account subscription
+- AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY with shield:* permissions
+
+Limitations:
+
+- AWS Shield Standard is free and automatic on CloudFront, Route 53, ALB, and Elastic IPs without this driver.
+- No live AWS Shield Advanced subscription ($3,000/month) is exercised in CI; verified via signed JSON-RPC contract tests.
+
+Retained evidence:
+
+- [storage/framework/core/cloud/tests/aws-shield.test.ts](https://github.com/stacksjs/stacks/blob/main/storage/framework/core/cloud/tests/aws-shield.test.ts)
+
+## deploy: forge
+
+Status: **experimental**. Topology: managed-service.
+
+Implementation: [storage/framework/core/cloud/src/drivers/forge.ts](https://github.com/stacksjs/stacks/blob/main/storage/framework/core/cloud/src/drivers/forge.ts).
+
+Prerequisites:
+
+- Laravel Forge account and FORGE_API_TOKEN
+
+Limitations:
+
+- Forge owns server provisioning and PHP-oriented deploy scripts; use toSshDeployTarget() with ts-cloud-ssh for declarative Stacks deploys.
+- No live Laravel Forge account is exercised in CI; verified via REST v1 contract tests.
+
+Retained evidence:
+
+- [storage/framework/core/cloud/tests/forge.test.ts](https://github.com/stacksjs/stacks/blob/main/storage/framework/core/cloud/tests/forge.test.ts)
+
+## deploy: fastly
+
+Status: **experimental**. Topology: managed-service.
+
+Implementation: [storage/framework/core/cloud/src/drivers/fastly.ts](https://github.com/stacksjs/stacks/blob/main/storage/framework/core/cloud/src/drivers/fastly.ts).
+
+Prerequisites:
+
+- Fastly account, FASTLY_API_KEY, and FASTLY_SERVICE_ID (or declarative reconcileService)
+
+Limitations:
+
+- Fronts origins on any cloud or SSH provider independently of the compute provider.
+- No live Fastly account is exercised in CI; verified via REST and purge contract tests.
+
+Retained evidence:
+
+- [storage/framework/core/cloud/tests/fastly.test.ts](https://github.com/stacksjs/stacks/blob/main/storage/framework/core/cloud/tests/fastly.test.ts)
+
 ## Optional application bundles
 
 Installable bundle names: `dashboard`, `commerce`, `cms`, `forms`, `marketing`, `monitoring`, `realtime`, `queue`.

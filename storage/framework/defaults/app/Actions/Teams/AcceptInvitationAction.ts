@@ -1,4 +1,3 @@
-import type { RequestInstance } from '@stacksjs/types'
 import { randomUUID } from 'node:crypto'
 import { Action } from '@stacksjs/actions/runtime'
 import { resolveAuthenticatedUser } from '@stacksjs/auth'
@@ -24,14 +23,14 @@ export default new Action({
   method: 'POST',
   apiResponse: true,
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
     const token = String(request.getParam('token') || '')
     if (!token || token.length > 200)
       return response.json({ message: 'Invitation not found.' }, 404)
 
     let authenticated
     try {
-      authenticated = await resolveAuthenticatedUser(request as any)
+      authenticated = await resolveAuthenticatedUser(request as unknown as Parameters<typeof resolveAuthenticatedUser>[0])
     }
     catch (error) {
       return teamOperationalError(error, 'Authentication could not be verified.', 'AcceptInvitationAction.auth')
@@ -49,7 +48,7 @@ export default new Action({
           .where('id', '=', authenticated.id)
           .select(['id', 'email'])
           .executeTakeFirst(),
-        (db as any)
+        db
           .selectFrom('team_invitations')
           .where('token_hash', '=', tokenHash)
           .select(['id', 'team_id', 'email', 'role', 'status', 'expires_at', 'invited_by_user_id'])
@@ -79,12 +78,11 @@ export default new Action({
 
     let accepted
     try {
-      accepted = await db.transaction(async (rawTrx) => {
-        const trx = rawTrx as unknown as typeof db
+      accepted = await db.transaction(async (trx) => {
         if (!await lockRow(trx, 'teams', { id: teamId }))
           return null
 
-        const claim = await (trx as any)
+        const claim = await trx
           .updateTable('team_invitations')
           .set({
             status: 'accepted',
@@ -111,7 +109,7 @@ export default new Action({
           // check still runs, without this invitation, in case the limit was
           // lowered after it was sent (stacksjs/stacks#3590).
           await assertTeamSeatAvailable(teamId, trx, { excludeInvitationId: Number(invitation.id) })
-          await (trx as any)
+          await trx
             .insertInto('team_members')
             .values({
               team_id: teamId,

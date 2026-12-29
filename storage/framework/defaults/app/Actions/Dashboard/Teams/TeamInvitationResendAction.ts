@@ -1,4 +1,3 @@
-import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { assertTeamSeatAvailable, TeamSeatLimitError } from '@stacksjs/auth/team-seats'
 import { db } from '@stacksjs/database/runtime'
@@ -23,7 +22,7 @@ export default new Action({
   method: 'POST',
   apiResponse: true,
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
     const teamId = parsePositiveId(request.getParam('id'))
     const invitationId = parsePositiveId(request.getParam('invitationId'))
     if (!teamId || !invitationId)
@@ -44,9 +43,8 @@ export default new Action({
     } | undefined
 
     try {
-      const txResult = await db.transaction(async (rawTrx) => {
-        const trx = rawTrx as unknown as typeof db
-        const invitation = await (trx
+      const txResult = await db.transaction(async (trx) => {
+        const invitation = await trx
           .selectFrom('team_invitations')
           .innerJoin('teams', 'teams.id', '=', 'team_invitations.team_id')
           .where('team_invitations.id', '=', invitationId)
@@ -59,7 +57,7 @@ export default new Action({
             'team_invitations.token_hash as token_hash',
             'team_invitations.expires_at as expires_at',
             'teams.name as team_name',
-          ] as any) as any)
+          ])
           .executeTakeFirst()
 
         if (!invitation)
@@ -68,7 +66,7 @@ export default new Action({
           return { error: response.json({ message: 'Only pending or expired invitations can be resent.' }, 409) }
 
         const normalizedEmail = String(invitation.email).trim().toLowerCase()
-        const existingUser = await (trx.selectFrom('users') as any)
+        const existingUser = await trx.selectFrom('users')
           .whereRaw(raw`LOWER(email) = ${normalizedEmail}`)
           .select(['id'])
           .executeTakeFirst()

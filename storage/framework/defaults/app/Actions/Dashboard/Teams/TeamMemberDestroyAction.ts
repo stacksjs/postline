@@ -1,4 +1,3 @@
-import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { db } from '@stacksjs/database/runtime'
 import { logActivity } from '@stacksjs/orm'
@@ -14,7 +13,7 @@ export default new Action({
   method: 'DELETE',
   apiResponse: true,
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
     const teamId = parsePositiveId(request.getParam('id'))
     const memberId = parsePositiveId(request.getParam('memberId'))
     if (!teamId || !memberId)
@@ -24,8 +23,7 @@ export default new Action({
     let result: Response | null
     let removed: { userId: number, role: string } | null = null
     try {
-      result = await db.transaction(async (rawTrx) => {
-        const trx = rawTrx as unknown as typeof db
+      result = await db.transaction(async (trx) => {
         const member = await trx
           .selectFrom('team_members')
           .where('id', '=', memberId)

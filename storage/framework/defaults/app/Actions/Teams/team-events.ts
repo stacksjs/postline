@@ -29,17 +29,17 @@ export function announceTeamEvent<K extends TeamEventName>(event: K, payload: St
 }
 
 /** Resolve the numeric id of the signed-in actor triggering a team action, or null. */
-export async function resolveTeamEventActorId(request: RequestInstance): Promise<number | null> {
+export async function resolveTeamEventActorId(request: RequestInstance<object>): Promise<number | null> {
   let raw: unknown
   try {
-    const actor = await authenticatedUser(request as any)
+    const actor = await authenticatedUser(request as unknown as Parameters<typeof authenticatedUser>[0])
     raw = actor?.id
   }
   catch {
     raw = undefined
   }
   if (raw === undefined || raw === null)
-    raw = (request as any)?._authenticatedUser?.id
+    raw = (request as { _authenticatedUser?: { id?: unknown } } | null | undefined)?._authenticatedUser?.id
   if (raw === undefined || raw === null)
     return null
   const id = Number(raw)

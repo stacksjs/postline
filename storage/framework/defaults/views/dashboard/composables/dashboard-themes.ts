@@ -19,7 +19,7 @@ export interface DashboardTheme {
   name: string
   description?: string
   layout: 'flush' | 'inset'
-  navigation: 'plain' | 'tiles' | 'sections'
+  navigation: 'plain' | 'tiles' | 'badges' | 'sections'
   overview: 'panel' | 'immersive'
   radius: number
   light: ThemePalette
@@ -35,9 +35,30 @@ export interface DashboardThemePreferences {
   tint: boolean
 }
 
+/**
+ * The app's own theme (`dashboard.brand.theme`), or undefined.
+ *
+ * Read from a global so that one module serves both sides: the server sets it
+ * from the config, and writes it at the top of the theme script, which runs
+ * before anything else on a page.
+ */
+export function brandDashboardTheme(): DashboardTheme | undefined {
+  const theme = (globalThis as typeof globalThis & { __stacksDashboardTheme?: unknown }).__stacksDashboardTheme
+  if (!theme)
+    return undefined
+  try {
+    return parseDashboardTheme(theme)
+  }
+  catch {
+    // The server refuses a theme that is not one, and says why.
+    return undefined
+  }
+}
+
+/** Looked up when read: a page loads this module before the script that names the app's theme. */
 export const DEFAULT_DASHBOARD_THEMES: DashboardThemePreferences = {
-  light: ORIGINAL_DASHBOARD_THEME,
-  dark: ORIGINAL_DASHBOARD_THEME,
+  get light() { return brandDashboardTheme()?.id ?? STUDIO_THEME.id },
+  get dark() { return brandDashboardTheme()?.id ?? STUDIO_THEME.id },
   installed: [],
   tint: true,
 }
@@ -118,7 +139,55 @@ export const SYSTEM_CLEANER_THEME: DashboardTheme = {
   },
 }
 
-export const BUNDLED_DASHBOARD_THEMES: readonly DashboardTheme[] = [SYSTEM_CLEANER_THEME, ...DASHBOARD_THEME_LIBRARY]
+/** What a dashboard looks like until its app or its viewer picks something else. */
+export const STUDIO_THEME: DashboardTheme = {
+  version: 1,
+  id: 'stacks-studio',
+  name: 'Studio',
+  description: 'A floating page beside glass rows, icon badges, and quiet cards.',
+  layout: 'inset',
+  navigation: 'badges',
+  overview: 'panel',
+  radius: 10,
+  light: {
+    window: '#eff1f6',
+    canvas: '#fdfdfe',
+    surface: '#ffffff',
+    surfaceMuted: '#f3f4f7',
+    text: '#20242c',
+    muted: '#5d6472',
+    border: '#e2e5eb',
+    accent: '#1747c9',
+    accentFill: '#1747c9',
+    accentText: '#ffffff',
+    heroStart: '#e3eafc',
+    heroEnd: '#f5f8fe',
+    heroText: '#20242c',
+  },
+  dark: {
+    window: '#171b22',
+    canvas: '#11151b',
+    surface: '#1d222a',
+    surfaceMuted: '#262c36',
+    text: '#e3e8f1',
+    muted: '#9aa4b3',
+    border: '#303743',
+    accent: '#7ea3ff',
+    accentFill: '#2f5fe6',
+    accentText: '#ffffff',
+    heroStart: '#1a2c5c',
+    heroEnd: '#151b26',
+    heroText: '#eef3fc',
+  },
+}
+
+export const BUNDLED_DASHBOARD_THEMES: readonly DashboardTheme[] = [STUDIO_THEME, SYSTEM_CLEANER_THEME, ...DASHBOARD_THEME_LIBRARY]
+
+/** The themes a person can pick without installing one: the app's own first. */
+export function bundledDashboardThemes(): readonly DashboardTheme[] {
+  const brand = brandDashboardTheme()
+  return brand ? [brand, ...BUNDLED_DASHBOARD_THEMES] : BUNDLED_DASHBOARD_THEMES
+}
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
@@ -152,8 +221,8 @@ export function parseDashboardTheme(value: unknown): DashboardTheme {
     throw new Error('Keep the description to 180 characters or fewer.')
   if (layout !== 'flush' && layout !== 'inset')
     throw new Error('Choose either flush or inset for layout.')
-  if (navigation !== 'plain' && navigation !== 'tiles' && navigation !== 'sections')
-    throw new Error('Choose plain, tiles, or sections for navigation.')
+  if (navigation !== 'plain' && navigation !== 'tiles' && navigation !== 'badges' && navigation !== 'sections')
+    throw new Error('Choose plain, tiles, badges, or sections for navigation.')
   if (overview !== 'panel' && overview !== 'immersive')
     throw new Error('Choose either panel or immersive for overview.')
   if (typeof radius !== 'number' || !Number.isInteger(radius) || radius < 0 || radius > 24)
@@ -163,13 +232,13 @@ export function parseDashboardTheme(value: unknown): DashboardTheme {
 
 export function parseInstalledDashboardTheme(value: unknown): DashboardTheme {
   const theme = parseDashboardTheme(value)
-  if (theme.id === ORIGINAL_DASHBOARD_THEME || BUNDLED_DASHBOARD_THEMES.some(bundled => bundled.id === theme.id))
+  if (theme.id === ORIGINAL_DASHBOARD_THEME || bundledDashboardThemes().some(bundled => bundled.id === theme.id))
     throw new Error('Choose a new ID. That ID belongs to a bundled theme.')
   return theme
 }
 
 export function resolveDashboardTheme(id: unknown, installed: readonly DashboardTheme[]): DashboardTheme | undefined {
-  return BUNDLED_DASHBOARD_THEMES.find(theme => theme.id === id) ?? installed.find(theme => theme.id === id)
+  return bundledDashboardThemes().find(theme => theme.id === id) ?? installed.find(theme => theme.id === id)
 }
 
 export function readDashboardThemes(storage: Pick<Storage, 'getItem'>): DashboardThemePreferences {
@@ -188,7 +257,7 @@ export function readDashboardThemes(storage: Pick<Storage, 'getItem'>): Dashboar
       }
     }
     const themes = [...installed.values()]
-    const selection = (id: unknown) => resolveDashboardTheme(id, themes)?.id ?? ORIGINAL_DASHBOARD_THEME
+    const selection = (id: unknown) => id === ORIGINAL_DASHBOARD_THEME ? id : resolveDashboardTheme(id, themes)?.id ?? DEFAULT_DASHBOARD_THEMES.light
     return {
       light: selection(saved.light ?? saved.active),
       dark: selection(saved.dark ?? saved.active),
@@ -221,8 +290,8 @@ export function removeDashboardTheme(preferences: DashboardThemePreferences, id:
     return preferences
   return {
     ...preferences,
-    light: preferences.light === id ? ORIGINAL_DASHBOARD_THEME : preferences.light,
-    dark: preferences.dark === id ? ORIGINAL_DASHBOARD_THEME : preferences.dark,
+    light: preferences.light === id ? DEFAULT_DASHBOARD_THEMES.light : preferences.light,
+    dark: preferences.dark === id ? DEFAULT_DASHBOARD_THEMES.dark : preferences.dark,
     installed,
   }
 }

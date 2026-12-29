@@ -65,10 +65,10 @@ export default new Action({
         iconBg: 'success',
         count: async () => {
           const statusText = asText('status', getDatabaseDialect())
-          const row = await (db as any)
+          const row = await db
             .selectFrom('orders')
             .whereRaw(`LOWER(COALESCE(${statusText}, '')) NOT IN ('cancelled', 'canceled', 'refunded')`)
-            .select([(db as any).fn.count('id').as('total')])
+            .select(db.fn.count('id').as('total'))
             .executeTakeFirst()
           return Number(row?.total ?? 0)
         },

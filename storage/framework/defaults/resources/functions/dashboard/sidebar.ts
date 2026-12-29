@@ -13,7 +13,9 @@ import { capitalCase, plural } from '@stacksjs/strings'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
+import type { DashboardPage } from './pages'
 import { dashboardPageAvailable, readDashboardPageAvailability, unavailableDashboardPages } from './page-availability'
+import { dashboardPageModel, dashboardPagePath, resolveDashboardPages } from './pages'
 
 type ModelCategory = 'userland' | 'data' | 'commerce' | 'content' | 'marketing' | 'system'
 
@@ -116,6 +118,18 @@ export const DEFAULT_TOGGLES: DashboardSectionToggles = {
   data: DEFAULT_DATA_TOGGLES,
 }
 
+/** No built-in section at all, for a sidebar made of the app's own list. */
+const NO_SECTIONS: DashboardSectionToggles = {
+  library: false,
+  content: false,
+  commerce: false,
+  marketing: false,
+  analytics: false,
+  management: false,
+  utilities: false,
+  data: { dashboard: false, activity: false, users: false, teams: false, subscribers: false, allModels: false },
+}
+
 interface NavItem {
   id?: string
   children?: NavItem[]
@@ -157,6 +171,7 @@ function discoveredManifestPath(cwd: string): string | null {
     if (existsSync(candidate))
       return candidate
   }
+
   return null
 }
 
@@ -175,6 +190,7 @@ export function loadDiscoveredManifest(
 
   try {
     const stats = statSync(manifestPath)
+
     if (
       cachedManifest
       && cachedManifest.path === manifestPath
@@ -195,6 +211,7 @@ export function loadDiscoveredManifest(
 
 export function parseDiscoveredManifest(source: string): DiscoveredManifest {
   let parsed: unknown
+
   try {
     parsed = JSON.parse(source)
   }
@@ -212,6 +229,7 @@ export function parseDiscoveredManifest(source: string): DiscoveredManifest {
       throw new TypeError(`manifest models[${index}].id must be a non-empty string`)
     if (typeof model.name !== 'string' || !model.name)
       throw new TypeError(`manifest models[${index}].name must be a non-empty string`)
+
     return model as unknown as DiscoveredModel
   }).sort((a, b) => a.name.localeCompare(b.name))
 
@@ -227,11 +245,13 @@ export function parseDiscoveredManifest(source: string): DiscoveredManifest {
 function normalizeSchemaModels(value: unknown): string[] {
   if (!Array.isArray(value) || value.some(name => typeof name !== 'string'))
     throw new TypeError('manifest schemaModels must be an array of model names')
+
   return value as string[]
 }
 
 function filterNavItems(items: NavItem[], unavailable: ReturnType<typeof unavailableDashboardPages>): NavItem[] {
   const result: NavItem[] = []
+
   for (const item of items) {
     const filteredChildren = item.children ? filterNavItems(item.children, unavailable) : undefined
     const selfAvailable = !item.to || dashboardPageAvailable(item.to, unavailable)
@@ -266,6 +286,7 @@ function filterNavItems(items: NavItem[], unavailable: ReturnType<typeof unavail
       })
     }
   }
+
   return result
 }
 
@@ -342,6 +363,7 @@ function normalizeManifestToggles(value: unknown): DashboardSectionToggles {
 function objectValue(value: unknown, label: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new TypeError(`${label} must be an object`)
+
   return value as Record<string, unknown>
 }
 
@@ -350,6 +372,7 @@ function booleanValue(value: unknown, label: string, fallback: boolean): boolean
     return fallback
   if (typeof value !== 'boolean')
     throw new TypeError(`${label} must be a boolean`)
+
   return value
 }
 
@@ -385,6 +408,7 @@ function effectiveCategory(m: DiscoveredModel): string | undefined {
     return undefined
   if (m.dashboard?.section)
     return m.dashboard.section
+
   return m.category ?? 'data'
 }
 
@@ -474,6 +498,7 @@ function modelStem(item: NavItem): string {
   const first = id.split('-')[0] || ''
   if (first === 'bid' || first === 'pledge')
     return 'auction'
+
   return first
 }
 
@@ -484,9 +509,11 @@ function modelStem(item: NavItem): string {
  */
 export function groupRelatedModelItems(items: NavItem[], idPrefix: string): NavItem[] {
   const byStem = new Map<string, NavItem[]>()
+
   for (const item of items) {
     const stem = modelStem(item)
     if (!stem) continue
+
     const list = byStem.get(stem)
     if (list) list.push(item)
     else byStem.set(stem, [item])
@@ -498,15 +525,19 @@ export function groupRelatedModelItems(items: NavItem[], idPrefix: string): NavI
   for (const item of items) {
     const stem = modelStem(item)
     const family = stem ? byStem.get(stem) : undefined
+
     if (!family || family.length < 2) {
       grouped.push(item)
       continue
     }
+
     if (emitted.has(stem))
       continue
+
     emitted.add(stem)
 
     const exact = family.find(candidate => candidate.to === `/models/${stem}`)
+
     if (exact) {
       const children = family.filter(candidate => candidate !== exact)
       grouped.push({
@@ -696,8 +727,10 @@ export function buildNavSections(
   const dataModels = [...discoveredModels].sort((a, b) => {
     if (highlighted(a) !== highlighted(b)) return highlighted(a) ? -1 : 1
     if (highlighted(a)) return rank(a) - rank(b) || a.name.localeCompare(b.name)
+
     return a.name.localeCompare(b.name)
   })
+
   for (const m of dataModels) {
     // Skip when:
     //   - explicit `dashboard.enabled === false` (effectiveCategory returns undefined)
@@ -705,8 +738,10 @@ export function buildNavSections(
     //   - already has a dedicated dashboard page
     const eff = effectiveCategory(m)
     if (eff !== 'userland' && eff !== 'data') continue
+
     const dedicatedRow = dedicatedDataRows[m.id]
     if (m.hasDedicatedPage && (!dedicatedRow || dataRows[dedicatedRow])) continue
+
     const item: NavItem = {
       to: `/models/${m.id}`,
       icon: m.dashboard?.icon ?? m.icon ?? 'table',
@@ -718,7 +753,9 @@ export function buildNavSections(
     if (highlighted(m)) pinnedModels.push(item)
     else modelChildren.push(item)
   }
+
   const groupedModelChildren = groupRelatedModelItems(modelChildren, 'data-models')
+
   if (dataRows.allModels || groupedModelChildren.length) {
     dataNav.push({
       id: 'models',
@@ -729,6 +766,7 @@ export function buildNavSections(
       ...(groupedModelChildren.length ? { children: groupedModelChildren, expanded: false } : {}),
     })
   }
+
   dataNav.push(...groupRelatedModelItems(pinnedModels, 'data-pinned'))
   sections.push(['data', 'data', dataNav])
 
@@ -950,6 +988,66 @@ export function buildNavSections(
   return sections
 }
 
+/**
+ * The rows for an app that lists its pages: those pages, in the app's order.
+ *
+ * Each is named by the app, else by its model, else as the built-in row for
+ * the same page is, so the common case is a bare path.
+ */
+export function buildListedPageItems(pages: readonly DashboardPage[], models: DiscoveredModel[] = []): NavItem[] {
+  const locale = scopedRequestSnapshot()?.locale ?? undefined
+  const builtIn = new Map<string, NavItem>()
+  const collect = (items: readonly NavItem[]): void => {
+    for (const item of items) {
+      if (item.to && !builtIn.has(item.to))
+        builtIn.set(item.to, item)
+      collect(item.children ?? [])
+    }
+  }
+  for (const [, , items] of buildNavSections())
+    collect(items)
+
+  return pages.map((page) => {
+    const slug = dashboardPageModel(page.href)
+    const model = models.find(candidate => candidate.id === slug)
+    const known = builtIn.get(page.href)
+    const roles = page.roles ?? model?.dashboard?.roles ?? known?.roles
+    const fallback = model?.dashboard?.label ?? known?.text ?? (model ? capitalCase(plural(model.name)) : capitalCase(page.href.split('/').pop()!))
+    return {
+      to: page.href,
+      icon: page.icon ?? model?.dashboard?.icon ?? known?.icon ?? model?.icon ?? 'file',
+      text: page.label ?? fallback,
+      ...(page.labelKey ? { text: appNavLabel(page.label ?? fallback, page.labelKey, locale) } : {}),
+      ...(roles?.length ? { roles } : {}),
+    }
+  })
+}
+
+/**
+ * Listed pages under the headings they have in the full panel: a model under
+ * Data, `/content/blog` under Content. A page the framework does not ship goes
+ * under App. The headings come in the order the app first lists a page of each.
+ */
+export function buildListedSections(items: readonly NavItem[]): Array<[string, string, NavItem[]]> {
+  const homes = new Map<string, string>()
+  const collect = (section: string, rows: readonly NavItem[]): void => {
+    for (const row of rows) {
+      if (row.to && !homes.has(row.to))
+        homes.set(row.to, section)
+      collect(section, row.children ?? [])
+    }
+  }
+  for (const [section, , rows] of buildNavSections())
+    collect(section, rows)
+
+  const sections = new Map<string, NavItem[]>()
+  for (const item of items) {
+    const section = homes.get(item.to ?? '') ?? (dashboardPageModel(item.to ?? '') ? 'data' : 'app')
+    sections.set(section, [...sections.get(section) ?? [], item])
+  }
+  return [...sections].map(([section, rows]) => [section, section, rows])
+}
+
 // ============================================================================
 // macOS web sidebar (@stacksjs/components' <Sidebar theme="macos">)
 // ============================================================================
@@ -1101,6 +1199,7 @@ function loadSidebarConfig(configPath = resolve(process.cwd(), 'config/dashboard
 function translateDashboardLabel(fallback: string, key: string, locale: string | undefined): string {
   if (!locale)
     return fallback
+
   try {
     const label = t(key, undefined, locale, fallback)
     return label && label !== key ? label : fallback
@@ -1115,9 +1214,19 @@ export function buildWebSidebarSections(): WebSidebarSection[] {
   const dashboard = loadSidebarConfig()
   const appNav = manifest.hasNav || manifest.nav.length ? manifest.nav : normalizeManifestNav(dashboard?.nav)
   const { sections: toggles, schemaModels, ...capabilities } = readDashboardPageAvailability()
-  const nav = buildNavSections(manifest.models, toggles, appNav, dashboard?.access?.['/models'])
-  const sections = filterSchemaNavSections(nav, schemaModels, capabilities, toggles)
+  const pages = resolveDashboardPages(dashboard)
+  const unavailable = pages ? unavailableDashboardPages({ schemaModels, ...capabilities }) : []
+  const listed = pages
+    ? buildListedPageItems(pages, manifest.models).filter(item => dashboardPageAvailable(item.to, unavailable, capabilities.pages))
+    : []
+  const nav = pages
+    ? [...buildListedSections(listed), ...buildNavSections([], NO_SECTIONS, appNav).filter(([id]) => id.startsWith('app-nav-'))]
+    : buildNavSections(manifest.models, toggles, appNav, dashboard?.access?.['/models'])
+  const sections = pages ? nav : filterSchemaNavSections(nav, schemaModels, capabilities, toggles)
   const locale = scopedRequestSnapshot()?.locale ?? undefined
+
+  // The framework's blue, or the accent of the app's own theme.
+  const iconColor = dashboard?.brand?.theme ? 'var(--dashboard-accent)' : 'blue'
 
   const webItem = (item: NavItem): WebSidebarItem => {
     const id = item.id ?? navItemId(item.to)
@@ -1125,7 +1234,7 @@ export function buildWebSidebarSections(): WebSidebarSection[] {
       id,
       label: translateDashboardLabel(item.text, `dashboard.nav.${id}`, locale),
       icon: resolveDashboardIcon(item.icon),
-      iconColor: 'blue',
+      iconColor,
       ...(item.to ? { href: item.to } : {}),
       ...(item.roles?.length ? { roles: item.roles } : {}),
       ...(item.matchPrefixes?.length ? { matchPrefixes: item.matchPrefixes } : {}),
@@ -1140,7 +1249,7 @@ export function buildWebSidebarSections(): WebSidebarSection[] {
         id: 'home',
         label: translateDashboardLabel('Home', 'dashboard.nav.home', locale),
         icon: NAV_ICON_CLASSES.home!,
-        iconColor: 'blue',
+        iconColor,
         href: '/',
       }],
     },
@@ -1152,6 +1261,16 @@ export function buildWebSidebarSections(): WebSidebarSection[] {
       items: items.map(webItem),
     })),
   ]
+}
+
+/** What the sidebar calls a listed page, for its title and heading. Undefined in a panel that lists none. */
+export function listedPageLabel(pathname: string): string | undefined {
+  if (!resolveDashboardPages(loadSidebarConfig()))
+    return undefined
+
+  const path = dashboardPagePath(pathname)
+  const rows = buildWebSidebarSections().flatMap(section => section.items)
+  return rows.find(row => row.href && (path === row.href || (row.href !== '/' && path.startsWith(`${row.href}/`))))?.label
 }
 
 /** Role metadata follows nested model rows as well as pinned rows. */

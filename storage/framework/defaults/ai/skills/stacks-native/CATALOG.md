@@ -57,7 +57,7 @@ ai skill: `stacks-ai`
 ai exports: RealtimeError, assistantTurn, buildMessageWithImages, clearUsageReporters, connectRealtime, estimateMessageTokens, estimateTokens, fetchWithRetry
 ai exports: listUsageReporters, normalizeMessagesForProvider, onUsage, recordUsage, sanitizePrompt, toolResultsTurn
 ai modules: agent, agents/index, buddy, budget, client, complete, context, dev-mcp, documents, drivers/index, durable-retrieval, embedding-client, image
-ai modules: mcp-server, mcp-stdio, mcp, models, personalization, realtime, router-mcp, search, semantic-cache, speech, sse, text, types
+ai modules: mcp-server, mcp-stdio, mcp, models, personalization, photo-ai, realtime, router-mcp, search, semantic-cache, speech, sse, text, types
 ai modules: utils/client-bedrock-runtime, utils/client-bedrock, utils/model-access, utils/retry, utils/tokens, utils/tools, utils/usage, utils/vision
 
 ## @stacksjs/alias
@@ -180,7 +180,7 @@ cli modules: actions/index, cli, commands, exec, helpers, output, parse, process
 
 cloud skill: `stacks-cloud`
 cloud exports: AWSClient, S3Client, SecretsManagerClient, buildQueryParams
-cloud modules: cdn-purge, cloud/index, compliance, helpers, imap/smtp-server
+cloud modules: cdn-purge, cloud/index, compliance, drivers/aws-shield, drivers/fastly, drivers/forge, helpers, imap/smtp-server
 
 ## @stacksjs/cms
 
@@ -208,30 +208,31 @@ collections modules: extensions, lazy-collection
 ## @stacksjs/commerce
 
 commerce skill: `stacks-commerce`
-commerce exports: DEFAULT_CART_MAX_AGE_MS, DEFAULT_DELIVERY_FEE_SCHEDULE, DEFAULT_PRIORITY_FEE_CENTS, DEFAULT_RIDE_MINUTES, INVENTORY_HOLDS_SCHEMA_SQL
-commerce exports: InvalidOrderTransitionError, MINUTES_PER_DAY, PIN_RANGE_METERS, PriceFormatError, REFUNDS_SCHEMA_SQL, RefundIncompleteError
-commerce exports: RefundNotMadeError, RefundUnconfirmedError, addCalendarDays, aggregateDishSentiment, allocateByWeight, allocateSequentialShares
-commerce exports: applyModifierPreset, arrival, arrivalWindow, auctions, availability, availableStock, bayesianRating, boundingBox, breakdownFor
-commerce exports: buildConfiguredLine, buildCourierOfferSummary, buildReservationQuery, cadence, calculateDistanceDeliveryFee, calculateLineItemRefund
-commerce exports: calculatePeakIncentiveCents, calculatePromoDiscount, calculateReceiptsSummary, calculateSubstitutionDelta, carts, catalog, catalogImport
-commerce exports: classifyModifierGroupLayout, cleanupAbandonedCarts, commerce, configuredLineCents, configuredSelectionCents, confirmInventoryHold, coupons
-commerce exports: createCartRecoveryToken, createDatabaseInventoryHoldStore, createMemoryInventoryHoldStore, currencyExponent, customers, decimalToMinor
-commerce exports: decodeAvailabilityWindows, default, defaultModifierChoices, deliveryPins, devices, discounts, dispatch, dispatchAbandonedCartRecovery
-commerce exports: distanceInMeters, downloadReceipts, encodeStoredPins, errors, evaluateBatchEligibility, evaluateBuyerIssueRisk, evaluateCatalogAvailability
-commerce exports: evaluateKitchenTiming, evaluateLocalsSeal, evaluateMembershipPass, evaluateMenuPhotoReward, evaluateMerchantReferral, evaluatePromoEligibility
-commerce exports: evaluatePunchCard, evaluateReferralReward, evaluateReservationCashback, evaluateSurplusBag, exportReceipts, exportReceiptsToCsv
-commerce exports: exportReceiptsToJson, faultPartyForIssue, filterUpcomingReservations, findRecoverableCarts, firstEstimateMinutes, firstUnansweredModifierGroup
-commerce exports: formatCurrency, formatDistance, formatMinor, formatMinuteOfDay, formatPopularPresetCount, formatReservationTime, formatStoreNextAvailable
-commerce exports: generateReservationSlots, geo, getInventoryHoldStore, giftCards, hours, indexCatalogItems, isAvailableAt, isEligibleForChaining
-commerce exports: isKitchenPaused, isPickupWindowExpired, isWithinRadius, issues, kitchenStatus, licensing, localMidnightUnixSeconds, localTime, loyalty
-commerce exports: marketplaceLineTotalCents, marketplacePricing, matchTaxRates, menuImport, minorToDecimal, minorToInput, minorToMajor, modifierGroupProgress
-commerce exports: modifiers, money, moneyInputError, moneyInputStep, multiCart, multiplierOf, nextCadenceDate, nextWeekday, nextWeekdayAfter, normalizePromoCode
-commerce exports: openMinutesRemaining, openStatus, orderLedgerShares, orders, overnightClose, parseAvailabilityWindows, parseMoneyInput, parseMoneyTextToCents
-commerce exports: parseOrderInstant, parsePickupMinutes, parseRawMenuText, parseReservationQuery, parseSalesTaxSetup, parseStoredPins, parseTaxRateWriteData
-commerce exports: pauseUntilForMinutes, payments, predictiveDispatchDelaySeconds, prepareReceiptsForExport, priceMarketplaceOrder, priceRangeForTier, products
-commerce exports: promo, rankPopularModifierPresets, ranking, readDeliveryPins, receiptLinesText, receipts, refundOrder, refundWith, register
-commerce exports: releaseExpiredHolds, releaseInventoryHold, releases, reservations, reserveInventory, resolveDiningMetadata, resolveRefund, restaurant
-commerce exports: restockedQuantity, retryUnconfirmedRefunds, sanitizeCsvCell, scoreDiscoveryCandidate, selectCrossSellGroups, setInventoryHoldStore, shippings
+commerce exports: CartRecoveryNotMigratedError, DEFAULT_CART_MAX_AGE_MS, DEFAULT_DELIVERY_FEE_SCHEDULE, DEFAULT_PRIORITY_FEE_CENTS, DEFAULT_RIDE_MINUTES
+commerce exports: INVENTORY_HOLDS_SCHEMA_SQL, InvalidOrderTransitionError, MINUTES_PER_DAY, PIN_RANGE_METERS, PriceFormatError, REFUNDS_SCHEMA_SQL
+commerce exports: RefundIncompleteError, RefundNotMadeError, RefundUnconfirmedError, addCalendarDays, aggregateDishSentiment, allocateByWeight
+commerce exports: allocateSequentialShares, applyModifierPreset, arrival, arrivalWindow, auctions, availability, availableStock, bayesianRating, boundingBox
+commerce exports: breakdownFor, buildConfiguredLine, buildCourierOfferSummary, buildReservationQuery, cadence, calculateDistanceDeliveryFee
+commerce exports: calculateLineItemRefund, calculatePeakIncentiveCents, calculatePromoDiscount, calculateReceiptsSummary, calculateSubstitutionDelta, carts
+commerce exports: catalog, catalogImport, classifyModifierGroupLayout, cleanupAbandonedCarts, commerce, configuredLineCents, configuredSelectionCents
+commerce exports: confirmInventoryHold, coupons, createCartRecoveryToken, createDatabaseInventoryHoldStore, createMemoryInventoryHoldStore, currencyExponent
+commerce exports: customers, decimalToMinor, decodeAvailabilityWindows, default, defaultModifierChoices, deliveryPins, devices, discounts, dispatch
+commerce exports: dispatchAbandonedCartRecovery, distanceInMeters, downloadReceipts, encodeStoredPins, errors, evaluateBatchEligibility, evaluateBuyerIssueRisk
+commerce exports: evaluateCatalogAvailability, evaluateKitchenTiming, evaluateLocalsSeal, evaluateMembershipPass, evaluateMenuPhotoReward
+commerce exports: evaluateMerchantReferral, evaluatePromoEligibility, evaluatePunchCard, evaluateReferralReward, evaluateReservationCashback, evaluateSurplusBag
+commerce exports: exportReceipts, exportReceiptsToCsv, exportReceiptsToJson, faultPartyForIssue, filterUpcomingReservations, findRecoverableCarts
+commerce exports: firstEstimateMinutes, firstUnansweredModifierGroup, formatCurrency, formatDistance, formatMinor, formatMinuteOfDay, formatPopularPresetCount
+commerce exports: formatReservationTime, formatStoreNextAvailable, generateReservationSlots, geo, getInventoryHoldStore, giftCards, hours, indexCatalogItems
+commerce exports: isAvailableAt, isEligibleForChaining, isKitchenPaused, isPickupWindowExpired, isWithinRadius, issues, kitchenStatus, licensing
+commerce exports: localMidnightUnixSeconds, localTime, loyalty, marketplaceLineTotalCents, marketplacePricing, matchTaxRates, menuImport, minorToDecimal
+commerce exports: minorToInput, minorToMajor, modifierGroupProgress, modifiers, money, moneyInputError, moneyInputStep, multiCart, multiplierOf, nextCadenceDate
+commerce exports: nextWeekday, nextWeekdayAfter, normalizePromoCode, openMinutesRemaining, openStatus, orderLedgerShares, orders, overnightClose
+commerce exports: parseAvailabilityWindows, parseMoneyInput, parseMoneyTextToCents, parseOrderInstant, parsePickupMinutes, parseRawMenuText
+commerce exports: parseReservationQuery, parseSalesTaxSetup, parseStoredPins, parseTaxRateWriteData, pauseUntilForMinutes, payments
+commerce exports: predictiveDispatchDelaySeconds, prepareReceiptsForExport, priceMarketplaceOrder, priceRangeForTier, products, promo
+commerce exports: rankPopularModifierPresets, ranking, readDeliveryPins, receiptLinesText, receipts, refundOrder, refundWith, register, releaseExpiredHolds
+commerce exports: releaseInventoryHold, releases, reservations, reserveInventory, resolveDiningMetadata, resolveRefund, restaurant, restockedQuantity
+commerce exports: retryUnconfirmedRefunds, sanitizeCsvCell, scoreDiscoveryCandidate, selectCrossSellGroups, setInventoryHoldStore, shippings
 commerce exports: shouldEscalateUnacknowledgedOrder, splitEvenly, splits, storeReceiptsExport, summarizeCartLines, summarizeMerchantCarts, surplus, tax
 commerce exports: toggleModifierChoice, totalCartItemCount, upsells, validateReservationRequest, verifyCartRecoveryToken, waitLabel, waitlists
 commerce exports: zonedCalendarDate
@@ -343,12 +344,12 @@ database exports: setQueryTracker, sqliteWriteOptions, trackIgnoredGeneratedMigr
 database modules: affected-rows, audit-chain, auth-tables, billable-columns, blueprint, column, custom/index, database, datetime-columns, ddl-constraints
 database modules: defaults, destructive-commands, dialect, driver-config, drivers/dynamodb, drivers/index, ensure-database, erd, errors, feature-tables
 database modules: fk-audit, framework-renames, framework-route-admission, hand-written-migrations, held-back-changes, ignored-migrations, index-shape
-database modules: managed-columns, migration-dialect, migration-ledger, migration-names, migration-path, migrations, model-sources, model-verify
-database modules: named-connections, newsletter-tables, notification-tables, outbox, package-migrations, package-models, pretend, query-logger, rbac-tables
-database modules: relation-columns, replicas, rollback, row-lease, row-lock, safe-migrations, schema-align, schema-drift, schema-dump, schema, seeder
-database modules: shadowed-models, slow-query, sql-helpers, sqlite-backup-verify, sqlite-pragmas, table-exists, table, tenant-scope, tls, trait-tables
-database modules: transaction-context, transaction-options, ts-migrations, ts-model-emitter, two-factor-secrets, types, unique-audit, utc-defaults, utils
-database modules: uuid-columns, vschema, webhook-tables
+database modules: managed-columns, migration-dialect, migration-ledger, migration-names, migration-path, migrations, model-sources, named-connections
+database modules: newsletter-tables, notification-tables, outbox, package-migrations, package-models, pretend, query-logger, rbac-tables, relation-columns
+database modules: replicas, rollback, row-lease, row-lock, safe-migrations, schema-align, schema-drift, schema-dump, schema, seeder, shadowed-models, slow-query
+database modules: sql-helpers, sqlite-backup-verify, sqlite-pragmas, table-exists, table, tenant-scope, tls, trait-tables, transaction-context
+database modules: transaction-options, ts-migrations, ts-model-emitter, two-factor-secrets, types, unique-audit, utc-defaults, utils, uuid-columns, vschema
+database modules: webhook-tables
 
 ## @stacksjs/datetime
 
@@ -390,8 +391,8 @@ desktop-build exports: describeRuntimeDuplication, desktopAppVersion, desktopLau
 desktop-build exports: isCraftActivationScript, isMachO, looksLikeBunExecutable, notarizationOutcome, notarytoolAuthArgs, openDevWindow, plistValue
 desktop-build exports: renderInfoPlist, renderUserlandPlistEntries, resolveCraftBinary, resolveCraftExecutable, resolveDesktopLauncher, resolveDevWindowUrl
 desktop-build exports: resolveDmgPackaging, xmlEscape
-desktop-build modules: agent-launcher, agent, craft-runtime, home-app, hq-client, invites, keychain, macos-app, macos-bundle, macos-release, support
-desktop-build modules: update-feed, update-install, update-signing, updater, webview-agent, webview-app, webview-build-record, webview-launcher
+desktop-build modules: agent-launcher, agent, apple-platforms, craft-runtime, home-app, hq-client, invites, keychain, macos-app, macos-bundle, macos-release
+desktop-build modules: support, update-feed, update-install, update-signing, updater, webview-agent, webview-app, webview-build-record, webview-launcher
 
 ## @stacksjs/development
 
@@ -413,8 +414,8 @@ docs modules: meta
 email skill: `stacks-email`
 email exports: MAIL_SENT_CHANNEL, discoverMailables, inlineCss, loadSampleProps, onMailSent, renderIndexHtml, renderMailablePreview, renderPreviewHtml
 email exports: shouldInlineByDefault
-email modules: css-inliner, dkim, drivers/index, email, idempotency, inbound-parser, inbox-mailbox, mailable, markdown, mime-preview, mime, observer, preview-ui
-email modules: preview, sdk/index, suppression, template, types, unsubscribe, webhook-dedup, webhook-events, webhook-handlers, webhook-signatures
+email modules: css-inliner, dkim, drivers/index, email, encryption, idempotency, inbound-parser, inbox-mailbox, mailable, markdown, mime-preview, mime, observer
+email modules: preview-ui, preview, sdk/index, suppression, template, types, unsubscribe, webhook-dedup, webhook-events, webhook-handlers, webhook-signatures
 
 ## @stacksjs/enums
 
@@ -564,7 +565,7 @@ mobile exports: appReview, biometrics, brightness, camera, createVoiceRecorder, 
 mobile exports: isNativeMobile, keepAwake, lifecycle, liveActivities, location, mobile, music, network, normalizeDeepLinkURL, notifications, onMobileReady
 mobile exports: permissions, pushNotifications, secureStorage, share, snapshots, speech, splash, voiceRecordingFormData, watchConnectivity, whenNativeMobile
 mobile exports: withNativeFeedback
-mobile modules: bridge, browser, controls, crash-reporting, crypto, events, gestures, indoor, native, navigation, passkeys, refresh-control, route
+mobile modules: automotive, bridge, browser, controls, crash-reporting, crypto, events, gestures, indoor, native, navigation, passkeys, refresh-control, route
 mobile modules: scheduled-workouts, session-clock, sheet-gesture, sheets, shell, spotlight, storage, tab-bar, types, voice-recorder
 
 ## @stacksjs/model-meta
@@ -703,12 +704,12 @@ queue exports: JOB_ENVELOPE_VERSION, Job, JobPermanentFailError, JobReleasedErro
 queue exports: QueueEvents, QueueMetrics, QueueSupervisor, QueueTester, RateLimited, RateLimitedMiddlewareImpl, Skip, SkipMiddlewareImpl, SqsError, SqsQueue
 queue exports: ThrottlesExceptions, ThrottlesExceptionsMiddlewareImpl, WithoutOverlapping, WithoutOverlappingMiddlewareImpl, WorkerTracker, Workflow
 queue exports: WorkflowCancelledError, WorkflowTimeoutError, acquireUniqueLock, advanceJobChain, aggregateWorkerMetrics, assertEnvelopeSerializable, batchable
-queue exports: cancelJob, captureContextSnapshot, captureProcessLeaseOwner, checkQueueHealth, claimDispatchKey, clearEnvelopeWarnings, clearInlineJobs
-queue exports: clearJobState, clearQueueRestartSignal, computeBalancedProcesses, configureFailedJobNotifications, createEnvelope, createHealthCheckHandler
-queue exports: createQueueSupervisor, createQueueTester, createSqsQueue, decryptEnvelopePayload, defaultQueueRestartFilePath, defineWorkflow
-queue exports: describeReservation, discoverJobs, drainMemoryQueue, emitQueueEvent, encryptEnvelopePayload, executeFailedJobs, executeJob, expectJobToFail
-queue exports: failJobChain, failedJobCutoff, fake, forgetFailedJob, getActionRunner, getActiveJobCount, getAllJobs, getBatchCallbacks, getConfiguredSqsQueue
-queue exports: getFailedJobNotifier, getFakeQueue, getGlobalMetrics, getInlineJob, getJob, getJobProgress, getMemoryQueue, getQueueEvents
+queue exports: cancelJob, captureContextSnapshot, captureProcessLeaseOwner, chainable, checkQueueHealth, claimDispatchKey, clearEnvelopeWarnings
+queue exports: clearInlineJobs, clearJobState, clearQueueRestartSignal, computeBalancedProcesses, configureFailedJobNotifications, createEnvelope
+queue exports: createHealthCheckHandler, createQueueSupervisor, createQueueTester, createSqsQueue, decryptEnvelopePayload, defaultQueueRestartFilePath
+queue exports: defineWorkflow, describeReservation, discoverJobs, drainMemoryQueue, emitQueueEvent, encryptEnvelopePayload, executeFailedJobs, executeJob
+queue exports: expectJobToFail, failJobChain, failedJobCutoff, fake, forgetFailedJob, getActionRunner, getActiveJobCount, getAllJobs, getBatchCallbacks
+queue exports: getConfiguredSqsQueue, getFailedJobNotifier, getFakeQueue, getGlobalMetrics, getInlineJob, getJob, getJobProgress, getMemoryQueue, getQueueEvents
 queue exports: getQueueRestartTimestamp, getRedisQueue, getRegisteredJobs, getReservationTtlSec, getScheduledJobs, getSchedulerStatus, getWorkerTracker
 queue exports: hasDispatchedKey, hasQueueEventListeners, hashPayload, heartbeat, isBatchCancelled, isCircuitOpen, isFaked, isJobCancelled, isMissingTable
 queue exports: isQuarantined, isQueueHealthy, isSchedulerRunning, isWorkerRunning, job, jobBatch, jobChain, jobRegistry, listCircuitState, listDeadLetterJobs
@@ -735,7 +736,7 @@ realtime exports: createMemoryInvalidationBus, createRedisClusterFanout, createR
 realtime exports: createTerminalWebSocketServer, debugSnapshot, decodeBase64Utf8, dispatchBroadcast, emit, emitToUser, emitToUsers, encodeBase64
 realtime exports: getClusterFanout, getReplayBuffer, getServer, getWsAuthenticator, pruneExpired, publishDurableReplay, recordBroadcast, replaySince
 realtime exports: resolveDefaultDenSocketPath, resolveHardenedServerConfig, runBroadcast, setClusterFanout, setReplayBuffer, setServer, setWsAuthenticator
-realtime exports: stopServer, storeWebSocketEvent
+realtime exports: stopServer, storeWebSocketEvent, stripPrefix
 realtime modules: broadcast, channel, durable-replay-http, durable-replay-sql, durable-replay, emit, invalidation-bus, redis-cluster, redis-invalidations
 realtime modules: replay-buffer, server-instance, stream, terminal-bridge, ws
 
@@ -743,6 +744,7 @@ realtime modules: replay-buffer, server-instance, stream, terminal-bridge, ws
 
 registry skill: `stacks-registry`
 registry exports: default, registry
+registry modules: marketplace
 
 ## @stacksjs/repl
 
@@ -752,45 +754,47 @@ repl exports: appendHistory, clearHistory, getHistoryPath, readHistory, startBun
 ## @stacksjs/router
 
 router skill: `stacks-router`
-router exports: ACCESS_COOKIE, ACCESS_HEADER, ACCESS_QUERY, CSP_NONCE_STORAGE_KEY, CSP_PRESETS, CSRF_COOKIE_NAME, CacheRateLimitStorage, DASHBOARD_ADMIN_ROLES
-router exports: DASHBOARD_ROUTE_GROUPS, DEFAULT_ROUTE_BUNDLE_FEATURES, DEFAULT_ROUTE_REGISTRY, DEFER_ACTIVE_PROMISES_KEY, DEFER_FALLBACK_KEY, DEFER_STORAGE_KEY
-router exports: DatabaseSessionStore, DeferredCallback, EarlyHintsResponse, EncryptedSessionStore, FLASH_DATA_COOKIE, FLASH_ERRORS_COOKIE, FLASH_INPUT_COOKIE
-router exports: FORM_REFUSAL, FileSessionStore, HealthProbeFailure, INTENDED_URL_COOKIE, IdempotencyClaim, JSON_CONTENT_TYPE, MAX_LIMITER_CACHE
-router exports: MemoryIdempotencyStore, MemorySessionStore, Middleware, NPlusOneQueryError, PathParamError, ROUTE_CACHE_VERSION, ROUTE_MATCHED_CHANNEL
-router exports: RedirectResponse, RedisSessionStore, RequestBodyError, StrictQueryError, URL, UrlHelpers, accessHeaders, appRouteRegistry, applyCachePolicy
-router exports: applyDeprecationHeaders, applyHealthConfig, applySecurityHeaders, applySecurityHeadersToRecord, assertRouteMiddlewareResolvable, back
-router exports: buildContentDisposition, buildCspHeader, bundleMounts, bundleRouteUrl, cacheControlValue, cacheHealthComponent, cacheHealthProbe, cachePolicyOf
-router exports: cacheRedisConnection, cacheRequestQuery, canonicalQueryRedirect, cdnCacheControlValue, checkApplicationComponents, checkApplicationHealth
-router exports: checkReadiness, claimIdempotencyKey, clearCsrfModuleCache, clearCurrentRequest, clearMiddlewareCache, clearRateLimit, clearRouteCache
-router exports: clearRouteModelBindings, clearTrackedQueries, clearUrlDefaults, clientAddress, configureHealth, configureN1Detection, configureViewDirectories
-router exports: configuredHealthComponents, createAccessToken, createApiVersionMiddleware, createConvertEmptyStringsToNullMiddleware, createCspReportHandler
-router exports: createCsrfCookie, createEarlyHintsResponse, createErrorResponse, createIdempotencyMiddleware, createMiddlewareErrorResponse
-router exports: createModelClassResolver, createNotFoundResponse, createRequestCorrelationMiddleware, createSecurityHeadersMiddleware, createSessionStore
-router exports: createSetCacheHeadersMiddleware, createStacksRouter, createStacksSessionStore, createTenantScopeMiddleware, createTrimStringsMiddleware
-router exports: createTrustHostsMiddleware, createTrustProxiesMiddleware, createTypedRouter, createValidationErrorResponse, cspNonce, cspOptionsUseNonce
-router exports: csrfCookieToken, dashboardGroupMiddleware, databaseHealthComponent, databaseHealthProbe, defaultRouteCachePath, defer, defineMiddleware
-router exports: defineRouteModelBinding, describeUnknownDashboardGroups, disableViewRouting, downloadResponse, drainDeferredCallbacks, encodeRfc5987Value
-router exports: enhanceRequest, extractApiVersion, fallbackStorage, fileExistsHealthProbe, fileResponse, findUnresolvableRouteMiddleware, flushDeferred
-router exports: formRefusalOf, formatEarlyHintsLinks, generateCspNonce, generateCsrfToken, generateWayfinderRoutes, getCspNonce, getCurrentRequest
-router exports: getDeferredCallbacks, getLimiterCacheSize, getN1DetectionConfig, getPendingDeferredCount, getQueryShapeCounts, getRouteModelColumn, getTraceId
-router exports: getUrlDefaults, hasRouteCache, hasRouteModelBindings, healthReport, healthReportStatusCode, ifNoneMatchMatches, installMiddlewareHotReload
-router exports: isApiRequest, isRouterAction, isSafeRelativeRedirectPath, isSameOriginUrl, isSecureCsrfOrigin, isSharedCachePolicy, isSoftDeletedModel
+router exports: ACCESS_COOKIE, ACCESS_HEADER, ACCESS_QUERY, ACCESS_RETURN_QUERY, CSP_NONCE_STORAGE_KEY, CSP_PRESETS, CSRF_COOKIE_NAME, CacheRateLimitStorage
+router exports: DASHBOARD_ADMIN_ROLES, DASHBOARD_ROUTE_GROUPS, DEFAULT_ROUTE_BUNDLE_FEATURES, DEFAULT_ROUTE_REGISTRY, DEFER_ACTIVE_PROMISES_KEY
+router exports: DEFER_FALLBACK_KEY, DEFER_STORAGE_KEY, DatabaseSessionStore, DeferredCallback, EarlyHintsResponse, EncryptedSessionStore, FLASH_DATA_COOKIE
+router exports: FLASH_ERRORS_COOKIE, FLASH_INPUT_COOKIE, FORM_REFUSAL, FileSessionStore, HealthProbeFailure, INTENDED_URL_COOKIE, IdempotencyClaim
+router exports: JSON_CONTENT_TYPE, MAX_LIMITER_CACHE, MemoryIdempotencyStore, MemorySessionStore, Middleware, NPlusOneQueryError, PathParamError
+router exports: ROUTE_CACHE_VERSION, ROUTE_MATCHED_CHANNEL, RedirectResponse, RedisSessionStore, RequestBodyError, StrictQueryError, URL, UrlHelpers
+router exports: accessHeaders, appRouteRegistry, applyCachePolicy, applyDeprecationHeaders, applyHealthConfig, applySecurityHeaders
+router exports: applySecurityHeadersToRecord, assertRouteMiddlewareResolvable, back, buildContentDisposition, buildCspHeader, bundleMounts, bundleRouteUrl
+router exports: cacheControlValue, cacheHealthComponent, cacheHealthProbe, cachePolicyOf, cacheRedisConnection, cacheRequestQuery, canonicalQueryRedirect
+router exports: cdnCacheControlValue, checkApplicationComponents, checkApplicationHealth, checkReadiness, claimIdempotencyKey, clearCsrfModuleCache
+router exports: clearCurrentRequest, clearMiddlewareCache, clearRateLimit, clearRouteCache, clearRouteModelBindings, clearTrackedQueries, clearUrlDefaults
+router exports: clientAddress, configureHealth, configureN1Detection, configureViewDirectories, configuredHealthComponents, createAccessToken
+router exports: createApiVersionMiddleware, createConvertEmptyStringsToNullMiddleware, createCspReportHandler, createCsrfCookie, createEarlyHintsResponse
+router exports: createErrorResponse, createIdempotencyMiddleware, createMiddlewareErrorResponse, createModelClassResolver, createNotFoundResponse
+router exports: createRequestCorrelationMiddleware, createSecurityHeadersMiddleware, createSessionStore, createSetCacheHeadersMiddleware, createStacksRouter
+router exports: createStacksSessionStore, createTenantScopeMiddleware, createTrimStringsMiddleware, createTrustHostsMiddleware, createTrustProxiesMiddleware
+router exports: createTypedRouter, createValidationErrorResponse, cspNonce, cspOptionsUseNonce, csrfCookieToken, dashboardGroupMiddleware
+router exports: databaseHealthComponent, databaseHealthProbe, defaultRouteCachePath, defer, defineMiddleware, defineRouteModelBinding
+router exports: describeUnknownDashboardGroups, disableViewRouting, downloadResponse, drainDeferredCallbacks, encodeRfc5987Value, enhanceRequest
+router exports: extractApiVersion, fallbackStorage, fileExistsHealthProbe, fileResponse, findUnresolvableRouteMiddleware, flushDeferred, formRefusalOf
+router exports: formatEarlyHintsLinks, generateCspNonce, generateCsrfToken, generateWayfinderRoutes, getCspNonce, getCurrentRequest, getDeferredCallbacks
+router exports: getLimiterCacheSize, getN1DetectionConfig, getPendingDeferredCount, getQueryShapeCounts, getRouteModelColumn, getTraceId, getUrlDefaults
+router exports: hasRouteCache, hasRouteModelBindings, healthReport, healthReportStatusCode, ifNoneMatchMatches, installMiddlewareHotReload, isApiRequest
+router exports: isRouterAction, isSafeRelativeRedirectPath, isSameOriginUrl, isSecureCsrfOrigin, isSharedCachePolicy, isSoftDeletedModel
 router exports: isUnmatchedRouteResponse, listNamedRoutes, listRedirectRoutes, listRegisteredRoutes, listRootMountedAppRoutes, livenessReport, loadHealthConfig
 router exports: loadMiddlewareHandlers, loadRoutes, localePrefixFromRequest, localizedLocation, matchesAccessPath, mountedDefaultRouteBundles
 router exports: normalizeCacheQuery, normalizeDeprecation, normalizeRequestPath, normalizeVersionPrefix, normalizedAppUrl, objectStorageHealthProbe
 router exports: onRouteMatched, parseBoundedJson, parseJsonText, parseRouteParamBindings, parseStrictIntegerParam, parseStrictQuery, passwordProtection
-router exports: peerSocket, provideActions, provideMiddleware, queueHealthComponent, queueHealthProbe, quotedJsonStringBytes, rateLimit, rateLimitScale
-router exports: rateLimitStatus, readJsonBody, readRouteCache, readTextBody, redirect, refuse, registerHealthProbe, registerPeerSource, registerRouteModelColumn
-router exports: registeredHealthProbes, renderRouterRefusalResponse, request, requiresPasswordProtection, resetBootHooks, resetHealthProbes
-router exports: resetN1DetectionConfig, resetPasswordProtection, resetRateLimiters, resetRouterIdempotencyStore, resetSharedRateLimitStorage, resetShutdownHooks
-router exports: resolveActionHandler, resolveActionValidations, resolveDashboardAccess, resolveRouteModel, resolveSafeRequestId, response, route
-router exports: routeModelBindings, routeParams, runBootHooks, runDeferredCallbacks, runHealthProbes, runShutdownHooks, runWithCspNonce, runWithDeferredScope
-router exports: runWithQueryTracking, runWithRequest, safePathParam, sanitizePathParam, scaledLimit, seeOther, serializeRouteManifest, serve, serverResponse
-router exports: setCurrentRequest, setRouteModelFallback, setUrlDefaults, setValidationResponse, sharedRateLimitStorage, signUrl, signedUrl, sse
-router exports: stampHtmlCspNonces, stream, streamDownload, streamJson, streamResponse, temporarySignedRoute, trackDeferredPromise, trackQuery, trustedProxies
-router exports: unregisterHealthProbe, url, useRateLimitStorage, validateActionPayload, validateCachePolicy, verifyScopedBinding, verifySignedUrl
-router exports: verifySignedUrlMiddleware, wantsHtml, warnOnMultipleRouterInstances, withCachePolicy, withDeprecationHeaders, withPasswordProtection
-router exports: withPreloadHints, withRouteAdmission, withTraceId, withoutDefer, wrapAction, writeRouteCache
+router exports: peerSocket, provideActions, provideMiddleware, provideValidatorAliases, provideValidators, queueHealthComponent, queueHealthProbe
+router exports: quotedJsonStringBytes, rateLimit, rateLimitScale, rateLimitStatus, readJsonBody, readRouteCache, readTextBody, redirect, refuse
+router exports: registerHealthProbe, registerPeerSource, registerRouteModelColumn, registeredHealthProbes, renderRouterRefusalResponse, request
+router exports: requiresPasswordProtection, resetBootHooks, resetHealthProbes, resetN1DetectionConfig, resetPasswordProtection, resetRateLimiters
+router exports: resetRouterIdempotencyStore, resetSharedRateLimitStorage, resetShutdownHooks, resolveActionHandler, resolveActionValidations
+router exports: resolveDashboardAccess, resolveRouteModel, resolveSafeRequestId, response, route, routeModelBindings, routeParams, runBootHooks
+router exports: runDeferredCallbacks, runHealthProbes, runShutdownHooks, runWithCspNonce, runWithDeferredScope, runWithQueryTracking, runWithRequest
+router exports: safePathParam, sanitizePathParam, scaledLimit, seeOther, serializeRouteManifest, serve, serverResponse, setCurrentRequest, setRouteModelFallback
+router exports: setUrlDefaults, setValidationResponse, sharedRateLimitStorage, signUrl, signedUrl, sse, stampHtmlCspNonces, stream, streamDownload, streamJson
+router exports: streamResponse, temporarySignedRoute, trackDeferredPromise, trackQuery, trustedProxies, unregisterHealthProbe, url, useRateLimitStorage
+router exports: validateActionPayload, validateCachePolicy, verifyScopedBinding, verifySignedUrl, verifySignedUrlMiddleware, wantsHtml
+router exports: warnOnMultipleRouterInstances, withCachePolicy, withDeprecationHeaders, withPasswordProtection, withPreloadHints, withRouteAdmission
+router exports: withTraceId, withoutDefer, wrapAction, writeRouteCache
 router modules: api-shape, body, cache-control, csp, csrf, dashboard-access, defer, early-hints, encrypted-session-store, error-handler, form-response, health
 router modules: http-middleware, idempotency-claim, json, middleware, password-protection, path-sanitize, peer-socket, query, rate-limit, refuse
 router modules: request-augmentation, request-context, response-helpers, route-cache, route-loader, route-model-binding, route-observer, security-headers
@@ -957,8 +961,10 @@ types modules: socials, stack-extensions, stacks, storage, table-names, tables, 
 ## @stacksjs/ui
 
 ui skill: `stacks-ui`
-ui exports: CssEngine, buildPageSequence, paginatorVariant, renderFontFaceCss, renderFontHead, renderFontPreloads, ui, urlForPage
-ui modules: fonts, pagination
+ui exports: CssEngine, buildPageSequence, generateReactComponent, generateReactDeclarations, generateReactPackage, generateSvelteComponent
+ui exports: generateSvelteDeclarations, generateSveltePackage, paginatorVariant, parseCustomElementsManifest, renderFontFaceCss, renderFontHead
+ui exports: renderFontPreloads, scaffoldReactIntegration, scaffoldSvelteIntegration, ui, urlForPage, writeFrameworkAdapterPackage
+ui modules: fonts, frameworks, pagination
 
 ## @stacksjs/utils
 

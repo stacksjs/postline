@@ -56,8 +56,7 @@ export default new Action({
         ? requesterId
         : null
 
-      created = await db.transaction(async (rawTrx) => {
-        const trx = rawTrx as unknown as typeof db
+      created = await db.transaction(async (trx) => {
         const team = await trx
           .selectFrom('teams')
           .where('id', '=', teamId)
@@ -67,11 +66,11 @@ export default new Action({
           return response.json({ message: 'Team not found.' }, 404)
 
         const [existingUser, pending] = await Promise.all([
-          (trx.selectFrom('users') as any)
+          trx.selectFrom('users')
             .whereRaw(raw`LOWER(email) = ${email}`)
             .select(['id'])
             .executeTakeFirst(),
-          (trx.selectFrom('team_invitations') as any)
+          trx.selectFrom('team_invitations')
             .where('team_id', '=', teamId)
             .whereRaw(raw`LOWER(email) = ${email}`)
             .where('status', '=', 'pending')

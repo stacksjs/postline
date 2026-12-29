@@ -1,4 +1,3 @@
-import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { shippings } from '@stacksjs/commerce'
 import { response } from '@stacksjs/router'
@@ -19,8 +18,9 @@ export default new Action({
   name: 'Courier Ping Store',
   description: 'Record a position fix from the authenticated courier\'s device.',
   method: 'POST',
+  model: 'CourierPing',
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
     const session = await courierFromSession(request)
     if (session.error)
       return session.error

@@ -8,7 +8,7 @@ import { batchStore } from './batch-store'
 
 function readBatchId(request: RequestInstance): string {
   const fromGetParam = typeof request.getParam === 'function' ? request.getParam('id') : undefined
-  const fromParams = (request as unknown as { params?: Record<string, string> }).params?.id
+  const fromParams = request.params?.id
   return String(fromGetParam ?? fromParams ?? '').trim()
 }
 
@@ -18,7 +18,7 @@ export default new Action({
   method: 'GET',
   apiResponse: true,
 
-  async handle(request: RequestInstance) {
+  async handle(request) {
     const denied = await requireDashboardAdmin(request)
     if (denied)
       return denied

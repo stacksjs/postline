@@ -16,7 +16,14 @@ import { getFormDraftStore } from './draft-store'
 export const MAX_FORM_DRAFT_TTL_MS = 7 * 86_400_000
 export const MAX_FORM_DRAFT_VALUES_BYTES = 64 * 1024
 
-async function siteIdForRequest(request: any): Promise<number | null | undefined> {
+interface DraftSaveRequest {
+  headers?: Headers | Record<string, string>
+  all?: () => unknown
+  body?: unknown
+  json?: () => Promise<unknown>
+}
+
+async function siteIdForRequest(request: DraftSaveRequest): Promise<number | null | undefined> {
   const options = sitesOptions()
   if (!options.enabled)
     return null
@@ -28,13 +35,13 @@ async function siteIdForRequest(request: any): Promise<number | null | undefined
   return site?.id
 }
 
-async function readJsonBody(request: any): Promise<unknown> {
+async function readJsonBody(request: DraftSaveRequest | null | undefined): Promise<unknown> {
   if (typeof request?.all === 'function')
     return request.all()
   if (request?.body && typeof request.body === 'object' && !(request.body instanceof ReadableStream))
     return request.body
   try {
-    return await request.json()
+    return typeof request?.json === 'function' ? await request.json() : null
   }
   catch {
     return null
@@ -72,16 +79,12 @@ export default new Action({
   description: 'Save a multi-step form wizard draft and issue a signed resume token',
   method: 'POST',
 
-  async handle(request: RequestInstance) {
-    const req = request as unknown as {
-      params?: Record<string, string>
-      param?: (key: string) => string | undefined
-    }
+  async handle(request) {
     const siteId = await siteIdForRequest(request)
     if (siteId === undefined)
       return response.notFound('Form not found')
 
-    const uuid = String(req.params?.uuid ?? req.param?.('uuid') ?? '').trim()
+    const uuid = String(request.params?.uuid ?? request.getParam?.('uuid') ?? '').trim()
     const form = await loadFormByUuid(uuid, siteId)
     if (!form || form.status === 'draft')
       return response.notFound('Form not found')

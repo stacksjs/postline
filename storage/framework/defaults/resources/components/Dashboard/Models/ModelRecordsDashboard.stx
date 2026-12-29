@@ -1,4 +1,11 @@
 @import('../UI/Button', '../UI/Select')
+<script server>
+import { readDashboardPageAvailability } from '@stacksjs/defaults/resources/functions/dashboard/page-availability'
+
+/** A panel made of listed pages is read by the people who run the business, not by its developer. */
+export const forDevelopers = readDashboardPageAvailability().pages === null
+defineClientPayload({ forDevelopers })
+</script>
 <script client>
 // The page every model gets for free (stacksjs/stacks#1838): a browsable,
 // sortable, filterable table over any model the app defines, with no
@@ -18,7 +25,7 @@ import { deleteModelRecord, modelActionAsks, modelActionIconClass, modelActionNo
 import type { ModelBulkResult } from '@stacksjs/defaults/functions/dashboard-model-bulk'
 import { deleteModelRecords, modelBulkActionConfirm, modelBulkActionScope, modelBulkActions, modelBulkDeleteConfirm, modelBulkDeleteTargets, modelBulkNotice, modelBulkTargets, runModelActionOnEach } from '@stacksjs/defaults/functions/dashboard-model-bulk'
 import type { ModelFieldDisplay, ModelFormattedValue } from '@stacksjs/defaults/functions/dashboard-model-format'
-import { modelCellDisplay, modelColumnIsNumeric } from '@stacksjs/defaults/functions/dashboard-model-format'
+import { midSentence, modelCellDisplay, modelColumnIsNumeric } from '@stacksjs/defaults/functions/dashboard-model-format'
 import { dashboardLoaderTimer, dashboardReloadingClass } from '@stacksjs/defaults/functions/dashboard-loading'
 import { parseDashboardDate } from '@stacksjs/defaults/functions/dashboard-dates'
 import type { ModelListFilter, ModelListFilterValue, ModelListFilterValues } from '@stacksjs/defaults/functions/dashboard-model-filters'
@@ -38,6 +45,7 @@ interface ResponseShape {
   modelName: string
   primaryKey?: string
   modelLabel?: string
+  listLabel?: string
   tableName: string
   rows: Array<Record<string, unknown>>
   displayColumns: string[]
@@ -82,6 +90,8 @@ const home = useReactiveProp('home', '')
 // Told when a record was deleted or acted on, so a host can read its summary again.
 
 const modelName = state('')
+// What the model calls its list (`dashboard.label`), when it says.
+const listLabel = state('')
 // The class name, for the one message that tells a developer what was looked for.
 const modelClass = state('')
 const tableName = state('')
@@ -181,7 +191,7 @@ const bulkProgressLabel = derived(() => {
 const slug = derived(() => hostedModel() || navigation.urlSegment(-1) || '')
 /** Where this list lives, for the pages it opens to come back to. */
 const listHref = derived(() => home() || `/models/${slug()}`)
-const title = derived(() => heading() || modelName())
+const title = derived(() => heading() || listLabel() || modelName())
 /** "user", "social post": the model in a sentence or on a button. */
 const oneRecord = derived(() => (modelName() || 'record').toLowerCase())
 // The columns erasure empties, for a row that has been anonymized.
@@ -257,7 +267,7 @@ const subtitle = derived(() => {
     return description()
   if (!migrated())
     return `The ${tableName()} table has not been created yet`
-  return description() || `${recordLabel()} in the ${tableName()} table`
+  return description() || (forDevelopers ? `${recordLabel()} in the ${tableName()} table` : recordLabel())
 })
 
 const deleteDescription = derived(() => {
@@ -273,8 +283,8 @@ const deleteDescription = derived(() => {
 const bodyClass = derived(() => dashboardReloadingClass(loading(), 'divide-black/5 divide-y dark:divide-white/8'))
 // A hosting page's heading is known from the first paint, so the box does not
 // change its wording when the answer comes.
-const searchPlaceholder = derived(() => `Search ${(heading() || modelName() || 'records').toLowerCase()}`)
-const loadingLabel = derived(() => `Loading ${(title() || 'records').toLowerCase()}`)
+const searchPlaceholder = derived(() => `Search ${midSentence(heading() || listLabel() || modelName() || 'records')}`)
+const loadingLabel = derived(() => `Loading ${midSentence(title() || 'records')}`)
 
 function formatDate(value: unknown): string {
   const date = parseDashboardDate(value)
@@ -408,6 +418,7 @@ async function load() {
       return
 
     modelName.set(data.modelLabel ?? data.modelName ?? '')
+    listLabel.set(data.listLabel ?? '')
     modelClass.set(data.modelName ?? '')
     tableName.set(data.tableName ?? '')
     primaryKey.set(data.primaryKey ?? 'id')
@@ -784,7 +795,7 @@ onDestroy(() => {
         <span>Export CSV</span>
       </Button>
       <Button
-        :if="migrated() && totalCount() > 0"
+        :if="forDevelopers && migrated() && totalCount() > 0"
         variant="secondary"
         size="sm"
         :loading="exportingFormat() === 'ndjson'"

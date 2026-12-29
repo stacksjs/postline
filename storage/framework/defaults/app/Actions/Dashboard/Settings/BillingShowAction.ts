@@ -1,4 +1,3 @@
-import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { log } from '@stacksjs/logging'
 import { PaymentTransaction, User } from '@stacksjs/orm'
@@ -27,7 +26,9 @@ export function billingReadFailures(reads: SettledBillingRead[]): string[] {
     })
 }
 
-export function serializeBillingTransaction(transaction: any): Record<string, unknown> {
+type BillingTransactionKey = 'id' | 'uuid' | 'name' | 'description' | 'amount' | 'type' | 'provider_id' | 'payment_method_id'
+
+export function serializeBillingTransaction(transaction: { get: (key: BillingTransactionKey) => unknown }): Record<string, unknown> {
   return {
     id: transaction.get('id'),
     uuid: transaction.get('uuid'),
@@ -40,8 +41,8 @@ export function serializeBillingTransaction(transaction: any): Record<string, un
   }
 }
 
-export async function settleBillableRead(user: any, methodName: string): Promise<PromiseSettledResult<unknown>> {
-  const method = user?.[methodName]
+export async function settleBillableRead(user: object | null | undefined, methodName: string): Promise<PromiseSettledResult<unknown>> {
+  const method = user ? (user as Record<string, unknown>)[methodName] : undefined
   if (typeof method !== 'function') {
     return {
       status: 'rejected',
@@ -69,7 +70,7 @@ export default new Action({
   description: 'Returns the authenticated user billing overview for the dashboard.',
   method: 'GET',
   apiResponse: true,
-  async handle(request: RequestInstance) {
+  async handle(request) {
     const authenticatedUser = await request.user()
     if (!authenticatedUser)
       return response.unauthorized('Authentication required')

@@ -12,14 +12,14 @@ export default new Action({
   name: 'CreateTokenAction',
   description: 'Create a new personal access token with custom scopes',
   method: 'POST',
-  async handle(request: RequestInstance) {
+  async handle(request) {
     const user = await request.user()
 
     if (!user) {
       return response.unauthorized('Authentication required')
     }
 
-    const name = request.get('name') || 'access-token'
+    const name = String(request.get('name') || 'access-token')
     const scopes = request.get('scopes') || ['*']
     const expiresInMinutes = normalizeTokenExpiry(request.get('expires_in_minutes'))
     const withRefreshToken = wantsRefreshToken(request.get('with_refresh_token'))
