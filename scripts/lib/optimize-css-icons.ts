@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const ICON_RULE_RE = /:where\((\.i-[a-z0-9-]+)\)\{display:inline-block;-webkit-mask:(url\("data:image\/svg\+xml[^"]+"\)) no-repeat;mask:\2 no-repeat;-webkit-mask-size:100% 100%;mask-size:100% 100%;vertical-align:-?\.125em;background-color:currentColor;width:1em;height:1em\}/g
+const ICON_RULE_RE = /:where\((\.i-[a-z0-9-]+)\)\{display:inline-block;-webkit-mask:(url\("data:image\/svg\+xml[^"]+"\))(?: no-repeat)?;mask:\2(?: no-repeat)?;-webkit-mask-size:100% 100%;mask-size:100% 100%;vertical-align:-?\.125em;background-color:currentColor;width:1em;height:1em\}/g
 const SVG_COMMAND_ARITY: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 }
 
 function formatScaledNumber(value: number, scale: number): string {
@@ -182,16 +182,23 @@ function compactIconSvgUrl(urlExpression: string): string {
  * Deduplicate repeated `-webkit-mask` / `mask` SVG data URLs across Iconify
  * utility rules into a single `--stx-icon` custom property per icon and one
  * shared `center/contain` mask rule.
+ *
+ * All `:where(.i-...)` rules have zero specificity, so placing the sorted icon
+ * block at the end of the stylesheet preserves cascade order while preventing
+ * high-entropy SVG path data from flushing gzip's 32 KiB sliding window
+ * across regular CSS rules.
  */
 export function optimizeCssIcons(css: string): string {
-  const selectors: string[] = []
+  const icons = new Map<string, string>()
   const rewritten = css.replace(ICON_RULE_RE, (_match, selector: string, urlExpression: string) => {
-    selectors.push(selector)
-    return `:where(${selector}){--stx-icon:${compactIconSvgUrl(urlExpression)}}`
+    icons.set(selector, compactIconSvgUrl(urlExpression))
+    return ''
   })
-  if (!selectors.length) return css
-  const sharedRule = `:where(${selectors.join(',')}){display:inline-block;-webkit-mask:var(--stx-icon) no-repeat center/contain;mask:var(--stx-icon) no-repeat center/contain;vertical-align:-.125em;background-color:currentColor;width:1em;height:1em}`
-  return `${sharedRule}${rewritten}`
+  if (!icons.size) return css
+  const entries = [...icons.entries()].sort(([a], [b]) => a.localeCompare(b))
+  const sharedRule = `:where(${entries.map(([selector]) => selector).join(',')}){display:inline-block;-webkit-mask:var(--stx-icon) no-repeat center/contain;mask:var(--stx-icon) no-repeat center/contain;vertical-align:-.125em;background-color:currentColor;width:1em;height:1em}`
+  const iconVars = entries.map(([selector, urlExpression]) => `:where(${selector}){--stx-icon:${urlExpression}}`).join('')
+  return `${rewritten}${sharedRule}${iconVars}`
 }
 
 function walkFiles(directory: string): string[] {

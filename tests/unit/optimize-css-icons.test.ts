@@ -81,7 +81,12 @@ describe('optimizeCssIcons', () => {
     expect(output).toContain(':where(.i-f7-bell-fill){display:inline-block;-webkit-mask:var(--stx-icon) no-repeat center/contain;mask:var(--stx-icon) no-repeat center/contain;')
     expect(output).toContain(`d='M28 51.9c13.1 0 23.9-10.8 23.9-23.9'`)
     expect(output).not.toContain(`width='56' height='56'`)
+    expect(output.startsWith('.btn{color:red}')).toBe(true)
     expect(output.length).toBeLessThan(input.length)
+
+    // Bun's CSS minifier omits redundant `no-repeat` tokens inside mask rules.
+    const minifiedInput = `.btn{color:red}:where(.i-f7-bell-fill){display:inline-block;-webkit-mask:${svg};mask:${svg};-webkit-mask-size:100% 100%;mask-size:100% 100%;vertical-align:-.125em;background-color:currentColor;width:1em;height:1em}`
+    expect(optimizeCssIcons(minifiedInput)).toBe(output)
   })
 
   test('re-hashes optimized /_stx/style.<hash>.css filenames and updates HTML links to bust immutable caches', () => {
