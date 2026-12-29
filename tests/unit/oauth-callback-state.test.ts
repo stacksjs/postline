@@ -129,13 +129,15 @@ describe('network OAuth flow state', () => {
       const spoofedReply = await finishNetworkConsent(request({
         state: spoofed.state,
         error: 'invalid_scope',
-        error_description: `Scope "visit-evil.example" is not authorized\r\nforged log line ${'x'.repeat(300)}`,
+        error_description: `Scope "visit-evil.example" is not authorized for your profile email\r\nforged log line ${'x'.repeat(300)}`,
       }, spoofed.cookie), 'linkedin', exchange)
       const spoofedDest = new URL(spoofedReply.headers.get('Location')!, 'https://postline.example')
       expect(spoofedDest.searchParams.get('linkedin')).toBe('error')
       expect(spoofedDest.searchParams.get('message')).toContain('LinkedIn')
       expect(spoofedDest.searchParams.get('message')).not.toContain('visit-evil.example')
       expect(spoofedDest.searchParams.get('message')).not.toContain('forged')
+      expect(spoofedDest.searchParams.get('message')).not.toContain('(profile)')
+      expect(spoofedDest.searchParams.get('message')).not.toContain('(email)')
 
       const logged = String(warnSpy.mock.calls.at(-1)?.[0] ?? '')
       expect(logged).not.toMatch(/[\r\n]/)
