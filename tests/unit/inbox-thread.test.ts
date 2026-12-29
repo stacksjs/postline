@@ -7,7 +7,7 @@
  */
 import { describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
-import { directMessages } from '../../app/Services/DirectMessageService'
+import { directMessages, safeAvatarUrl } from '../../app/Services/DirectMessageService'
 
 const database = db as any
 
@@ -57,5 +57,39 @@ describe('reading a conversation', () => {
     const { messages } = await directMessages.thread(id, { markRead: false })
 
     expect(messages.map((message: any) => message.body)).toEqual(['message 1', 'message 2', 'message 3'])
+  })
+
+  test('strips unsafe, credentialed, and private participant avatar URLs', async () => {
+    expect(safeAvatarUrl('https://cdn.bsky.app/img/avatar/plain/did:plc:abc/cid@jpeg'))
+      .toBe('https://cdn.bsky.app/img/avatar/plain/did:plc:abc/cid@jpeg')
+    for (const unsafe of [
+      'javascript:alert(1)',
+      'data:image/svg+xml,<svg onload=alert(1)>',
+      'https://user:pass@cdn.example.org/a.png',
+      'http://127.0.0.1:49858/api/postline/health',
+      'http://169.254.169.254/latest/meta-data/',
+      'https://10.0.0.5/avatar.png',
+      'https://internal.local/avatar.png',
+    ]) {
+      expect(safeAvatarUrl(unsafe)).toBeNull()
+    }
+
+    const remote = `unsafe-avatar-${crypto.randomUUID()}`
+    await database.insertInto('dm_conversations').values({
+      uuid: crypto.randomUUID(),
+      provider: 'mastodon',
+      remote_id: remote,
+      participant_handle: 'someone@example.social',
+      participant_avatar: 'http://127.0.0.1:49858/internal.png',
+      unread_count: 0,
+    }).execute()
+    const row = await database.selectFrom('dm_conversations').select(['id']).where('remote_id', '=', remote).executeTakeFirstOrThrow()
+    try {
+      const { conversation } = await directMessages.thread(Number(row.id), { markRead: false })
+      expect(conversation.participantAvatar).toBeNull()
+    }
+    finally {
+      await database.deleteFrom('dm_conversations').where('id', '=', row.id).execute()
+    }
   })
 })

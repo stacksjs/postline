@@ -38,6 +38,8 @@ describe('a temporary link for an image', () => {
     const first = await fetch(share.urls[0]!)
     expect(first.status).toBe(200)
     expect(first.headers.get('content-type')).toBe('image/png')
+    expect(first.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(first.headers.get('content-disposition')).toBe('inline')
     expect(new Uint8Array(await first.arrayBuffer())).toEqual(png)
 
     // Nothing else is served: not a guessed name, not the bare token, not the root.
@@ -49,6 +51,14 @@ describe('a temporary link for an image', () => {
     await share.close()
     expect(log).toEqual([`open ${base.port}`, 'close'])
     await expect(fetch(share.urls[0]!)).rejects.toThrow()
+  })
+
+  test('refuses non-image or SVG MIME types before opening a tunnel', async () => {
+    const log: string[] = []
+    for (const mimeType of ['image/svg+xml', 'text/html', 'application/javascript', '']) {
+      await expect(openMediaShare([{ bytes: png, mimeType }], localOpener(log))).rejects.toThrow(/JPEG, PNG, WebP, and GIF/)
+    }
+    expect(log).toEqual([])
   })
 
   test('a tunnel that will not open leaves nothing running and says why', async () => {

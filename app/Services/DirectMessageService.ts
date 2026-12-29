@@ -19,6 +19,7 @@
 import type { DmConversationCandidate, DmMessageCandidate, DmProvider } from '../Support/Social/direct-messages'
 import { db, sqliteWriteOptions } from '@stacksjs/database'
 import { raw } from '@stacksjs/query-builder'
+import { outboundUrlProblem } from '@stacksjs/security'
 import { DM_PROVIDERS, DM_UNAVAILABLE, isDmProvider } from '../Support/Social/direct-messages'
 import { isUsableIdentity } from '../Support/Social/accounts'
 import { getDmTransport, listDmTransports } from './Social/DirectMessages'
@@ -63,6 +64,15 @@ function sqliteTimestamp(value: unknown): string {
   return Number.isNaN(date.getTime()) ? now() : date.toISOString().slice(0, 19).replace('T', ' ')
 }
 
+/** Only render remote DM participant avatars that are clean, public HTTP(S) URLs. */
+export function safeAvatarUrl(raw: unknown): string | null {
+  const value = typeof raw === 'string' ? raw.trim() : ''
+  if (!value || value.length > 2048 || /[\s\x00-\x1F\x7F]/.test(value)) return null
+  const parsed = URL.parse(value)
+  if (!parsed || outboundUrlProblem(parsed.href, { allowHttp: true })) return null
+  return parsed.href
+}
+
 function conversationRow(row: any) {
   const xGroup = row.provider === 'twitter' && /^\d+$/.test(row.remote_id) && row.participant_remote_id === row.remote_id
   const unknown = !row.participant_remote_id && row.participant_handle === UNKNOWN_PARTICIPANT
@@ -73,7 +83,7 @@ function conversationRow(row: any) {
     remoteId: String(row.remote_id),
     participantHandle: xGroup ? workspaceText('workspace.inbox.xGroupReference', { id: row.remote_id }) : participantHandle,
     participantName: xGroup ? workspaceInboxText.xGroup : row.participant_name || null,
-    participantAvatar: row.participant_avatar || null,
+    participantAvatar: safeAvatarUrl(row.participant_avatar),
     lastMessageAt: row.last_message_at || null,
     lastMessagePreview: row.last_message_attachment_only ? workspaceInboxText.xAttachment : row.last_message_preview || null,
     lastMessageOutgoing: Boolean(Number(row.last_message_outgoing || 0)),
@@ -580,7 +590,7 @@ export class DirectMessageService {
       remote_id: candidate.remoteId,
       participant_handle: keepProfile ? existing.participant_handle : participantLabel(candidate.participants.map(person => person.handle)),
       participant_name: keepProfile ? existing.participant_name : primary?.name || null,
-      participant_avatar: keepProfile ? existing.participant_avatar : primary?.avatar || null,
+      participant_avatar: keepProfile ? safeAvatarUrl(existing.participant_avatar) : safeAvatarUrl(primary?.avatar),
       participant_remote_id: primary?.remoteId || null,
       last_message_at: candidate.lastMessageAt ? sqliteTimestamp(candidate.lastMessageAt) : existing?.last_message_at || null,
       last_message_preview: (candidate.lastMessageText || existing?.last_message_preview || '').slice(0, 500) || null,

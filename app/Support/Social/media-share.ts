@@ -44,8 +44,15 @@ const defaultOpener: TunnelOpener = async (port) => {
   }
 }
 
-function extensionOf(mimeType: string): string {
-  return ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' } as Record<string, string>)[mimeType] || 'bin'
+const ALLOWED_IMAGE_EXTENSIONS: Readonly<Record<string, string>> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+}
+
+function allowedExtensionOf(mimeType: string): string | null {
+  return ALLOWED_IMAGE_EXTENSIONS[String(mimeType || '').split(';', 1)[0]?.trim().toLowerCase() || ''] ?? null
 }
 
 /** Serve these images, and only these, at a public address until `close`. */
@@ -53,8 +60,11 @@ export async function openMediaShare(images: readonly SharedImage[], openTunnel:
   const token = crypto.randomUUID().replaceAll('-', '')
   const files = new Map<string, SharedImage>()
   const names = images.map((image, index) => {
-    const name = `${index + 1}-${crypto.randomUUID().slice(0, 8)}.${extensionOf(image.mimeType)}`
-    files.set(`/${token}/${name}`, image)
+    const mimeType = String(image.mimeType || '').split(';', 1)[0]?.trim().toLowerCase() || ''
+    const ext = allowedExtensionOf(mimeType)
+    if (!ext) throw new Error('Only JPEG, PNG, WebP, and GIF images can be shared through a temporary link.')
+    const name = `${index + 1}-${crypto.randomUUID().slice(0, 8)}.${ext}`
+    files.set(`/${token}/${name}`, { bytes: image.bytes, mimeType })
     return name
   })
 
@@ -64,9 +74,20 @@ export async function openMediaShare(images: readonly SharedImage[], openTunnel:
     fetch(request) {
       const path = new URL(request.url).pathname
       const image = request.method === 'GET' || request.method === 'HEAD' ? files.get(path) : undefined
-      if (!image) return new Response('Not found', { status: 404 })
+      if (!image) {
+        return new Response('Not found', {
+          status: 404,
+          headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
+        })
+      }
       return new Response(request.method === 'HEAD' ? null : (image.bytes as unknown as BodyInit), {
-        headers: { 'content-type': image.mimeType, 'content-length': String(image.bytes.length), 'cache-control': 'no-store' },
+        headers: {
+          'content-type': image.mimeType,
+          'content-length': String(image.bytes.length),
+          'content-disposition': 'inline',
+          'x-content-type-options': 'nosniff',
+          'cache-control': 'no-store',
+        },
       })
     },
   })
