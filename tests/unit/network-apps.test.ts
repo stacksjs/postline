@@ -126,7 +126,13 @@ describe('the owner\'s own app on each network', () => {
 
   test('nonsense is refused with a reason', async () => {
     await expect(networkApps.save('linkedin', { clientId: 'has spaces', clientSecret: 'x' })).rejects.toThrow('no spaces')
+    await expect(networkApps.save('linkedin', { clientId: 'bad\x00id', clientSecret: 'x' })).rejects.toThrow('no spaces')
+    await expect(networkApps.save('linkedin', { clientId: 'ok', clientSecret: 'bad\x07secret' })).rejects.toThrow('secret')
     await expect(networkApps.save('linkedin', { clientId: 'ok', clientSecret: 'x', redirectUrl: 'ftp://nope' })).rejects.toThrow('http:// or https://')
+    await expect(networkApps.save('linkedin', { clientId: 'ok', clientSecret: 'x', redirectUrl: 'https://user:pass@example.com/cb' })).rejects.toThrow('http:// or https://')
+    await expect(networkApps.save('linkedin', { clientId: 'ok', clientSecret: 'x', redirectUrl: 'https://example.com/cb#fragment' })).rejects.toThrow('http:// or https://')
+    await expect(networkApps.save('linkedin', { clientId: 'ok', clientSecret: 'x', redirectUrl: 'https://[' })).rejects.toThrow('http:// or https://')
+    await expect(networkApps.save('linkedin', { clientId: 'ok', clientSecret: 'x', redirectUrl: `https://example.com/${'a'.repeat(2050)}` })).rejects.toThrow('http:// or https://')
   })
 
   test('the redirect address follows the app address', () => {

@@ -3,6 +3,7 @@ import type { AppNetwork } from '../../app/Services/NetworkAppService'
 import type { NetworkOAuthExchangeOptions } from '../../app/Support/Social/network-oauth'
 import { describe, expect, mock, spyOn, test } from 'bun:test'
 import { db } from '@stacksjs/database'
+import { log } from '@stacksjs/logging'
 import { oauthFlowDigest } from '@stacksjs/socials'
 import desktopConfig from '../../config/desktop'
 import { APP_NETWORKS } from '../../app/Services/NetworkAppService'
@@ -119,6 +120,30 @@ describe('network OAuth flow state', () => {
     expect(configDest.searchParams.get('linkedin')).toBe('error')
     expect(configDest.searchParams.get('message')).toContain('LinkedIn')
     expect(configDest.searchParams.get('message')).not.toContain('raw internal detail')
+
+    // Untrusted non-scope strings in error_description must not be reflected into the Channels UI banner,
+    // and control characters or oversized values must be stripped/bounded before logging.
+    const spoofed = await start('linkedin')
+    const warnSpy = spyOn(log, 'warn').mockImplementation(async () => {})
+    try {
+      const spoofedReply = await finishNetworkConsent(request({
+        state: spoofed.state,
+        error: 'invalid_scope',
+        error_description: `Scope "visit-evil.example" is not authorized\r\nforged log line ${'x'.repeat(300)}`,
+      }, spoofed.cookie), 'linkedin', exchange)
+      const spoofedDest = new URL(spoofedReply.headers.get('Location')!, 'https://postline.example')
+      expect(spoofedDest.searchParams.get('linkedin')).toBe('error')
+      expect(spoofedDest.searchParams.get('message')).toContain('LinkedIn')
+      expect(spoofedDest.searchParams.get('message')).not.toContain('visit-evil.example')
+      expect(spoofedDest.searchParams.get('message')).not.toContain('forged')
+
+      const logged = String(warnSpy.mock.calls.at(-1)?.[0] ?? '')
+      expect(logged).not.toMatch(/[\r\n]/)
+      expect(logged.length).toBeLessThan(320)
+    }
+    finally {
+      warnSpy.mockRestore()
+    }
     expect(exchange).not.toHaveBeenCalled()
   })
 

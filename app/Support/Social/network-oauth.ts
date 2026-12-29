@@ -15,11 +15,71 @@ import { connectionError } from './network-errors'
 const SCOPE_ERRORS = new Set(['unauthorized_scope_error', 'invalid_scope', 'invalid_scope_error'])
 const CONFIG_ERRORS = new Set(['invalid_client', 'unauthorized_client', 'invalid_redirect_uri', 'invalid_request'])
 
-function explainOAuthCallbackError(provider: AppNetwork, error: string, description: string): string {
+/** Known OAuth scopes per provider so callback descriptions never reflect untrusted text into the UI. */
+const PROVIDER_OAUTH_SCOPES: Readonly<Record<AppNetwork, ReadonlySet<string>>> = {
+  linkedin: new Set([
+    'openid',
+    'profile',
+    'email',
+    'w_member_social',
+    'r_member_social',
+    'r_member_social_feed',
+    'w_organization_social',
+    'r_organization_admin',
+    'rw_organization_admin',
+    'r_organization_social_feed',
+  ]),
+  instagram: new Set([
+    'instagram_basic',
+    'instagram_content_publish',
+    'pages_show_list',
+    'pages_read_engagement',
+    'instagram_manage_insights',
+    'instagram_manage_comments',
+    'business_management',
+  ]),
+  threads: new Set([
+    'threads_basic',
+    'threads_content_publish',
+    'threads_manage_insights',
+    'threads_delete',
+    'threads_manage_replies',
+    'threads_read_replies',
+  ]),
+  twitter: new Set([
+    'tweet.read',
+    'tweet.write',
+    'media.write',
+    'users.read',
+    'offline.access',
+    'dm.read',
+    'dm.write',
+  ]),
+  reddit: new Set([
+    'identity',
+    'submit',
+    'read',
+    'edit',
+    'history',
+    'mysubreddits',
+    'flair',
+  ]),
+}
+
+/** Strip control characters and cap length before writing untrusted callback query parameters to server logs. */
+function sanitizeLogFragment(value: string, maxLength: number): string {
+  return value.replace(/[\x00-\x1F\x7F]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLength)
+}
+
+function explainOAuthCallbackError(provider: AppNetwork, error: string, description: string, requestedScopes?: readonly string[]): string {
   const code = error.trim().toLowerCase()
   const network = providerLabel(provider)
   if (SCOPE_ERRORS.has(code)) {
-    const scope = description.match(/scope\s+["']?([a-z0-9_.:-]{1,64})["']?/i)?.[1]
+    const candidate = description.match(/scope\s+["']?([a-z0-9_.:-]{1,64})["']?/i)?.[1]?.toLowerCase()
+    const allowed = PROVIDER_OAUTH_SCOPES[provider]
+    const scope = candidate && (allowed.has(candidate) || requestedScopes?.some(s => s.toLowerCase() === candidate))
+      ? candidate
+      : undefined
     return scope
       ? workspaceText('workspace.networkConsent.unauthorizedScopeNamed', { network, scope })
       : workspaceText('workspace.networkConsent.unauthorizedScope', { network })
@@ -116,10 +176,15 @@ export async function finishNetworkConsent(
       }
       const code = String(request.get('code') || '')
       const oauthError = String(request.get('error') || '').trim()
+      const requestedScopes = Array.isArray(flow.data?.requestedScopes)
+        ? flow.data.requestedScopes.filter((scope): scope is string => typeof scope === 'string')
+        : undefined
       if (oauthError) {
         const oauthDescription = String(request.get('error_description') || '').trim()
-        log.warn(`[postline] ${provider} oauth callback error: ${oauthError}${oauthDescription ? ` (${oauthDescription})` : ''}`)
-        result = networkResult(provider, 'error', explainOAuthCallbackError(provider, oauthError, oauthDescription))
+        const safeError = sanitizeLogFragment(oauthError, 64)
+        const safeDescription = sanitizeLogFragment(oauthDescription, 200)
+        log.warn(`[postline] ${provider} oauth callback error: ${safeError}${safeDescription ? ` (${safeDescription})` : ''}`)
+        result = networkResult(provider, 'error', explainOAuthCallbackError(provider, oauthError, oauthDescription, requestedScopes))
       }
       else if (!code) {
         result = networkResult(provider, 'error', copy.missingCode)
@@ -127,7 +192,6 @@ export async function finishNetworkConsent(
       else {
         const codeVerifier = typeof flow.data?.codeVerifier === 'string' ? flow.data.codeVerifier : undefined
         const testOnly = flow.data?.testOnly === true
-        const requestedScopes = Array.isArray(flow.data?.requestedScopes) ? flow.data.requestedScopes.filter((scope): scope is string => typeof scope === 'string') : undefined
         const exchanged = await exchange(code, { codeVerifier, testOnly, ...(requestedScopes && { requestedScopes }) }, owner)
         result = exchanged instanceof Response ? exchanged : networkResult(provider, testOnly ? 'tested' : 'connected')
       }

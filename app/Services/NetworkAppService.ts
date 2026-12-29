@@ -68,6 +68,26 @@ export function defaultRedirectUrl(network: AppNetwork, origin: string = appOrig
   return `${origin.replace(/\/+$/, '')}/api/postline/${network}/callback`
 }
 
+const CONTROL_CHARS = /[\x00-\x1F\x7F]/
+const MAX_REDIRECT_URL_LENGTH = 2048
+
+function isValidRedirectUrl(value: string): boolean {
+  if (value.length > MAX_REDIRECT_URL_LENGTH || CONTROL_CHARS.test(value) || /\s/.test(value))
+    return false
+  try {
+    const parsed = new URL(value)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')
+      return false
+    // RFC 6749 section 3.1.2 forbids fragments; embedded credentials have no place in an OAuth callback URL.
+    if (parsed.username || parsed.password || parsed.hash)
+      return false
+    return Boolean(parsed.hostname)
+  }
+  catch {
+    return false
+  }
+}
+
 function allowsPublicClient(network: AppNetwork): boolean {
   return network === 'twitter' || network === 'reddit' || (network === 'linkedin' && isDesktopAgent())
 }
@@ -172,14 +192,14 @@ export class NetworkAppService {
   async save(network: AppNetwork, input: { clientId: string, clientSecret?: string, publicClient?: boolean, redirectUrl?: string, organizationPages?: boolean, engagementMetrics?: boolean, directMessages?: boolean, firstComments?: boolean, threadsCleanup?: boolean }): Promise<NetworkAppSummary> {
     if (!APP_NETWORKS.includes(network)) throw new UserFacingError(workspaceNetworkAppErrors.unsupported)
     const clientId = input.clientId.trim()
-    if (!clientId || clientId.length > 255 || /\s/.test(clientId)) throw new UserFacingError(workspaceNetworkAppErrors.invalidClientId)
+    if (!clientId || clientId.length > 255 || /\s/.test(clientId) || CONTROL_CHARS.test(clientId)) throw new UserFacingError(workspaceNetworkAppErrors.invalidClientId)
     const secret = String(input.clientSecret ?? '').trim()
-    if (secret && (secret.length > 1000 || /\s/.test(secret))) throw new UserFacingError(workspaceNetworkAppErrors.invalidClientSecret)
+    if (secret && (secret.length > 1000 || /\s/.test(secret) || CONTROL_CHARS.test(secret))) throw new UserFacingError(workspaceNetworkAppErrors.invalidClientSecret)
     const allowsPublic = allowsPublicClient(network)
     if (input.publicClient && !allowsPublic) throw new UserFacingError(workspaceNetworkAppErrors.publicClientUnsupported)
     if (input.publicClient && secret) throw new UserFacingError(workspaceNetworkAppErrors.publicClientSecret)
     const redirectUrl = input.redirectUrl?.trim()
-    if (redirectUrl && !/^https?:\/\/[^\s]+$/i.test(redirectUrl)) throw new UserFacingError(workspaceNetworkAppErrors.invalidRedirect)
+    if (redirectUrl && !isValidRedirectUrl(redirectUrl)) throw new UserFacingError(workspaceNetworkAppErrors.invalidRedirect)
 
     const existing = await database.selectFrom('network_apps').selectAll().where('provider', '=', network).executeTakeFirst()
     const keepPublicClient = !secret && Boolean(existing?.client_id) && existing.client_secret === null
