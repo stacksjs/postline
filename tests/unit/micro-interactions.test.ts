@@ -32,6 +32,8 @@ describe('150ms ease-in-out web micro-interaction contracts', () => {
     expect(generatedSheet).toContain(':focus-visible')
     expect(generatedSheet).toContain('@media (prefers-reduced-motion: reduce)')
     expect(generatedSheet).toContain('transform: none !important')
+    // Light mode --hover must stay visually distinct from --bg (#fafafa) and --panel (#ffffff).
+    expect(generatedSheet).toContain('--hover: #f0f0f3')
   })
 
   test('workspace shortcuts declare duration-150 ease-in-out and visible light/dark ghost hover', () => {

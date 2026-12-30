@@ -63,7 +63,7 @@ const APP_LIGHT: string = `
   --brand: #f0441e;
   --raised: #ffffff;
   --nav-active: rgba(232, 232, 230, 0.9);
-  --hover: #fafafa;
+  --hover: #f0f0f3;
   --line-strong: #d4d4d8;
   --field-line: #86868f;
   --workspace-shadow: rgb(24 31 42 / 0.08);
@@ -656,9 +656,9 @@ const SETTINGS_STATUS: string = `
 // linked from the marketing layout, so the workspace does not download them.
 
 export default {
-  // STX 0.2.1099 (#2369) merges all `content` globs globally across every
-  // `stx-css-group` and standalone page; keep `content` scoped to unrendered
-  // dynamic routes until stacksjs/stx#2381 isolates content scans per group.
+  // Keep `content` scoped to unrendered dynamic routes until stacksjs/stx#2393
+  // honors `content` globs, skips `<script server>` imports, and preserves
+  // `data-stx-defer-fragment` deferral in `createSsgCssScope`.
   content: [
     './resources/views/blog/[slug].stx',
   ],
