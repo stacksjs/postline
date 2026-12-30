@@ -7,6 +7,8 @@
 //
 // For more information, please visit: https://stacksjs.com/docs
 export const routeNames = {
+  'email.unsubscribe': '/api/email/unsubscribe',
+  'email.unsubscribe.oneclick': '/api/email/unsubscribe',
   'newsletter.webhooks': '/api/newsletter/webhooks/{provider}',
 } as const
 

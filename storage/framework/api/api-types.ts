@@ -1191,11 +1191,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: { content: { "application/json": { "campaign_id"?: string; "count"?: string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -1215,11 +1214,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: { content: { "application/json": { "campaign_id"?: string; "id"?: string; "position"?: string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -1807,11 +1805,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: { content: { "application/json": { "conversation_id"?: string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -2145,11 +2142,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: { content: { "application/json": { "id"?: string; "twitter_browser_background"?: string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -2192,11 +2188,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: { content: { "application/json": { "id"?: string; "monitor_id"?: string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -2216,11 +2211,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: { content: { "application/json": { "monitor_id"?: string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -2481,11 +2475,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: { content: { "application/json": { "weekday"?: string; "minute"?: string; "remove"?: string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -2553,11 +2546,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: { content: { "application/json": { "scope"?: string; "providers"?: string; "accounts"?: string; "older_than_days"?: string; "dry_run"?: string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -2594,7 +2586,7 @@ export interface paths {
   "/api/postline/purge/preview": {
     get: {
     parameters: {
-      query?: never
+      query?: { "scope"?: string; "providers"?: string; "accounts"?: string; "older_than_days"?: string }
       header?: never
       path?: never
       cookie?: never
@@ -2603,7 +2595,6 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -3640,11 +3631,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: { content: { "application/json": { "include_read"?: string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }

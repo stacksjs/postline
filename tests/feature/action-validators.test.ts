@@ -60,6 +60,15 @@ describe('HTTP action validation pipeline with custom validators', () => {
       { path: '/api/postline/purge/preview?accounts=1,abc', method: 'GET', error: 'Account IDs must be positive integers.' },
       { path: '/api/postline/purge/preview?older_than_days=0', method: 'GET', error: workspaceCleanupErrors.ageLimit },
       { path: '/api/postline/purge', method: 'POST', body: { dry_run: 'maybe' }, error: 'A boolean value is required.' },
+      { path: '/api/postline/inbox/read', method: 'POST', body: { conversation_id: -1 }, error: 'A valid non-negative integer is required.' },
+      { path: '/api/postline/listening/read', method: 'POST', body: { monitor_id: 'bad' }, error: 'A valid non-negative integer is required.' },
+      { path: '/api/postline/listening/scan', method: 'POST', body: { monitor_id: -2 }, error: 'A valid non-negative integer is required.' },
+      { path: '/api/postline/listening', method: 'POST', body: { id: 'abc' }, error: 'A valid non-negative integer is required.' },
+      { path: '/api/postline/campaigns/generate', method: 'POST', body: { campaign_id: 0 }, error: 'A valid positive ID is required.' },
+      { path: '/api/postline/campaigns/post', method: 'POST', body: { campaign_id: 1, position: -1 }, error: 'A valid non-negative integer is required.' },
+      { path: '/api/postline/posting-slots', method: 'POST', body: { provider: 'blog', weekday: 7, minute: 30 }, error: workspaceQueueValidation.invalidSlot },
+      { path: '/api/postline/posting-slots', method: 'POST', body: { provider: 'blog', weekday: 1, minute: 1440 }, error: workspaceQueueValidation.invalidSlot },
+      { path: '/api/postline/timeline/preferences', method: 'POST', body: { include_read: 'maybe' }, error: 'A boolean value is required.' },
     ]
 
     for (const entry of cases) {
@@ -100,6 +109,20 @@ describe('HTTP action validation pipeline with custom validators', () => {
 
     const badId = await authedPost('/api/postline/alerts/read', { id: 'not-a-number' })
     expect(badId.status).toBe(422)
+  })
+
+  test('InboxReadAction and KeywordMentionReadAction accept 0 to mark all read and normalize TimelinePreferencesSaveAction include_read', async () => {
+    const inboxAll = await authedPost('/api/postline/inbox/read', { conversation_id: 0 })
+    expect(inboxAll.status).toBe(200)
+
+    const mentionsAll = await authedPost('/api/postline/listening/read', { monitor_id: 0 })
+    expect(mentionsAll.status).toBe(200)
+
+    const prefs = await authedPost('/api/postline/timeline/preferences', { include_read: '0' })
+    expect(prefs.status).toBe(200)
+    const body = await prefs.json() as { ok: boolean, data: { preferences: { includeRead: boolean } } }
+    expect(body.ok).toBe(true)
+    expect(body.data.preferences.includeRead).toBe(false)
   })
 
   test('DesktopPermissionsAction stays 404 off the Mac agent and strictly validates action and pane', async () => {
