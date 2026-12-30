@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { db } from '@stacksjs/database'
 import { validateActionPayload } from '@stacksjs/router/action-validation'
 import { defineValidator, schema } from '@stacksjs/validation'
-import { workspaceAnalyticsText, workspaceNetworkAppErrors, workspaceSetupErrors, workspaceTrackedLinkErrors } from '../../app/Support/Localization/workspace'
+import { workspaceAnalyticsText, workspaceCleanupErrors, workspaceNetworkAppErrors, workspaceSetupErrors, workspaceText, workspaceTrackedLinkErrors } from '../../app/Support/Localization/workspace'
 
 describe('Postline custom validators (app/Validators/*)', () => {
   test('PositiveId validates and transforms numbers and trimmed decimal strings', async () => {
@@ -176,6 +176,40 @@ describe('Postline custom validators (app/Validators/*)', () => {
     const badCode = await validateActionPayload({ code: 'short' }, { code: 'TrackedLinkCode' })
     expect(badCode.valid).toBe(false)
     expect(badCode.errors.code).toEqual([workspaceTrackedLinkErrors.chooseLink])
+  })
+
+  test('PurgeScope, CsvPositiveIds, PurgeProviders, and OptionalNonNegativeInt validate and transform cleanup and range inputs', async () => {
+    expect((await validateActionPayload({}, { scope: 'PurgeScope' })).valid).toBe(true)
+    expect((await validateActionPayload({ scope: '  ALL  ' }, { scope: 'purge-scope' })).validated.scope).toBe('all')
+    expect((await validateActionPayload({ scope: '' }, { scope: 'PurgeScope' })).validated.scope).toBeUndefined()
+    expect((await validateActionPayload({ scope: 'everything' }, { scope: 'PurgeScope' })).valid).toBe(false)
+
+    expect((await validateActionPayload({}, { accounts: 'CsvPositiveIds' })).valid).toBe(true)
+    expect((await validateActionPayload({ accounts: ' 3, 1, 3, 9 ' }, { accounts: 'csv-positive-ids' })).validated.accounts).toEqual([3, 1, 9])
+    expect((await validateActionPayload({ accounts: [2, '5', 2] }, { accounts: 'CsvPositiveIds' })).validated.accounts).toEqual([2, 5])
+    expect((await validateActionPayload({ accounts: '   ' }, { accounts: 'CsvPositiveIds' })).validated.accounts).toBeUndefined()
+    expect((await validateActionPayload({ accounts: '1,abc' }, { accounts: 'CsvPositiveIds' })).valid).toBe(false)
+    expect((await validateActionPayload({ accounts: '0,2' }, { accounts: 'CsvPositiveIds' })).valid).toBe(false)
+
+    expect((await validateActionPayload({}, { providers: 'PurgeProviders' })).valid).toBe(true)
+    expect((await validateActionPayload({ providers: ' Bluesky, instagram, bluesky ' }, { providers: 'purge-providers' })).validated.providers).toEqual(['bluesky', 'instagram'])
+    const badProvider = await validateActionPayload({ providers: 'bluesky,myspace' }, { providers: 'PurgeProviders' })
+    expect(badProvider.valid).toBe(false)
+    expect(badProvider.errors.providers).toEqual([workspaceText('workspace.cleanupErrors.unknownNetworks', { providers: 'myspace' })])
+
+    expect((await validateActionPayload({}, { weekday: 'OptionalNonNegativeInt:0,6' })).valid).toBe(true)
+    expect((await validateActionPayload({ weekday: ' 0 ' }, { weekday: 'optional-non-negative-int:0,6' })).validated.weekday).toBe(0)
+    expect((await validateActionPayload({ weekday: 6 }, { weekday: 'OptionalNonNegativeInt:0,6' })).validated.weekday).toBe(6)
+    expect((await validateActionPayload({ weekday: '' }, { weekday: 'OptionalNonNegativeInt:0,6' })).validated.weekday).toBeUndefined()
+    expect((await validateActionPayload({ weekday: 7 }, { weekday: 'OptionalNonNegativeInt:0,6' })).valid).toBe(false)
+    expect((await validateActionPayload({ weekday: -1 }, { weekday: 'OptionalNonNegativeInt:0,6' })).valid).toBe(false)
+    expect((await validateActionPayload({ weekday: 'abc' }, { weekday: 'OptionalNonNegativeInt:0,6' })).valid).toBe(false)
+
+    const badOlder = await validateActionPayload({ older_than_days: '0' }, {
+      older_than_days: { validator: 'OptionalPositiveId', message: workspaceCleanupErrors.ageLimit },
+    })
+    expect(badOlder.valid).toBe(false)
+    expect(badOlder.errors.older_than_days).toEqual([workspaceCleanupErrors.ageLimit])
   })
 
   test('built-in Exists and Unique check the database and propagate uncaught runtime errors instead of returning 422', async () => {

@@ -5,11 +5,13 @@ import {
   workspaceAccountErrors,
   workspaceAnalyticsText,
   workspaceBlogErrors,
+  workspaceCleanupErrors,
   workspaceInboxErrors,
   workspaceNetworkAppErrors,
   workspaceQueueErrors,
   workspaceQueueValidation,
   workspaceSetupErrors,
+  workspaceText,
   workspaceTrackedLinkErrors,
 } from '../../app/Support/Localization/workspace'
 import User from '../../storage/framework/defaults/app/Models/User'
@@ -53,6 +55,11 @@ describe('HTTP action validation pipeline with custom validators', () => {
       { path: '/api/postline/queue?calendar_from=2026-02-30&calendar_to=2026-03-05', method: 'GET', error: workspaceQueueErrors.calendarRange },
       { path: '/api/postline/setup/post-status?id=abc', method: 'GET', error: workspaceSetupErrors.invalidPostId },
       { path: '/api/postline/reddit/meta?identity_id=abc', method: 'GET', error: 'A valid Reddit account ID is required.' },
+      { path: '/api/postline/purge/preview?scope=invalid', method: 'GET', error: 'Cleanup scope must be "tracked" or "all".' },
+      { path: '/api/postline/purge/preview?providers=myspace', method: 'GET', error: workspaceText('workspace.cleanupErrors.unknownNetworks', { providers: 'myspace' }) },
+      { path: '/api/postline/purge/preview?accounts=1,abc', method: 'GET', error: 'Account IDs must be positive integers.' },
+      { path: '/api/postline/purge/preview?older_than_days=0', method: 'GET', error: workspaceCleanupErrors.ageLimit },
+      { path: '/api/postline/purge', method: 'POST', body: { dry_run: 'maybe' }, error: 'A boolean value is required.' },
     ]
 
     for (const entry of cases) {

@@ -1,31 +1,14 @@
+import type { PurgeScope } from '../../Services/Social/PurgeService'
 import type { SocialProvider } from '../../Support/Social/types'
 import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
-import { actionFailure } from '../../Support/Http/action-error'
 import { postPurge } from '../../Services/Social/PurgeService'
-
-function parseProviders(value: unknown): SocialProvider[] | undefined {
-  const raw = String(value || '').trim()
-  if (!raw) return undefined
-  return raw.split(',').map(part => part.trim()).filter(Boolean) as SocialProvider[]
-}
-
-/** `older_than_days=7` → 7; blank means no age limit. */
-function parseOlderThanDays(value: unknown): number | undefined {
-  const raw = String(value ?? '').trim()
-  return raw ? Number(raw) : undefined
-}
-
-function parseIdentityIds(value: unknown): number[] | undefined {
-  const raw = String(value || '').trim()
-  if (!raw) return undefined
-  const ids = raw.split(',').map(part => Number(part.trim())).filter(id => Number.isSafeInteger(id) && id > 0)
-  return ids.length ? ids : undefined
-}
+import { actionFailure, postlineValidationResponse, validatedInput } from '../../Support/Http/action-error'
+import { workspaceCleanupErrors } from '../../Support/Localization/workspace'
 
 /**
- * Permanently delete posts from the connected social accounts. Irreversible —
+ * Permanently delete posts from the connected social accounts. Irreversible:
  * the caller must send the unused preview token and its confirmation phrase.
  * The token authorizes only the accounts and posts in that preview. The
  * `dry_run=1` flag routes through the preview path.
@@ -34,13 +17,28 @@ export default new Action({
   name: 'Postline Purge Run',
   description: 'Permanently delete posts from the connected social accounts.',
   method: 'POST',
+  validations: {
+    scope: 'PurgeScope',
+    providers: 'PurgeProviders',
+    accounts: 'CsvPositiveIds',
+    older_than_days: { validator: 'OptionalPositiveId', message: workspaceCleanupErrors.ageLimit },
+    dry_run: 'BooleanFlag',
+  },
+  validationResponse: postlineValidationResponse,
 
   async handle(request: RequestInstance) {
-    const scope = String(request.get('scope') || 'tracked') === 'all' ? 'all' : 'tracked'
-    const providers = parseProviders(request.get('providers'))
-    const identityIds = parseIdentityIds(request.get('accounts'))
-    const olderThanDays = parseOlderThanDays(request.get('older_than_days'))
-    const dryRun = ['1', 'true', 'yes'].includes(String(request.get('dry_run') || '').toLowerCase())
+    const validated = validatedInput<{
+      scope?: PurgeScope
+      providers?: SocialProvider[]
+      accounts?: number[]
+      older_than_days?: number
+      dry_run?: boolean
+    }>(request)
+    const scope: PurgeScope = validated.scope ?? 'tracked'
+    const providers = validated.providers
+    const identityIds = validated.accounts
+    const olderThanDays = validated.older_than_days
+    const dryRun = validated.dry_run === true
 
     try {
       if (dryRun)

@@ -7,6 +7,10 @@ import { defineValidators } from '@stacksjs/validation'
 export default defineValidators({
   'positive-id': 'PositiveId',
   'optional-positive-id': 'OptionalPositiveId',
+  'optional-non-negative-int': 'OptionalNonNegativeInt',
+  'csv-positive-ids': 'CsvPositiveIds',
+  'purge-providers': 'PurgeProviders',
+  'purge-scope': 'PurgeScope',
   'uuid': 'Uuid',
   'network-app-provider': 'NetworkAppProvider',
   'timezone': 'TimeZone',
