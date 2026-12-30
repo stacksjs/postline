@@ -71,9 +71,12 @@ function blogStyles(): string {
     * { box-sizing: border-box; }
     body { margin: 0; font-family: var(--font-sans); background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
     main { max-width: 48rem; width: 100%; margin: 0 auto; padding: 3.5rem 1.5rem 5rem; }
-    a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
+    a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; transition: color 150ms ease-in-out, opacity 150ms ease-in-out; }
+    a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+    .prose a:hover, .post-heading a:hover { opacity: 0.78; }
     .back { display: inline-block; margin-bottom: 2rem; font-size: 0.875rem; color: var(--muted); }
     .back:hover { color: var(--ink); }
+    @media (prefers-reduced-motion: reduce) { a { transition: none; } }
     .index-head { margin-bottom: 2.5rem; }
     .index-title { margin: 0; font-size: clamp(2rem, 4vw, 2.5rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.025em; }
     .index-desc { margin: 0.875rem 0 0; color: var(--body); line-height: 1.6; }

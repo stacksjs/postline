@@ -428,4 +428,34 @@ describe('the blog', () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  test('publicBlogPost and blog preview neutralize protocol-relative // links and unsafe Markdown (#237)', async () => {
+    mkdirSync(dir(), { recursive: true })
+    const slug = 'protocol-relative-disk-check'
+    const filePath = join(dir(), `${slug}.md`)
+    writeFileSync(filePath, [
+      '---',
+      'title: "Disk Security Check"',
+      'date: 2026-12-30',
+      '---',
+      '',
+      'See [phish](//evil.example/login) and [safe](https://postline.sh).',
+    ].join('\n'))
+
+    try {
+      const post = await publicBlogPost(slug)
+      expect(post).not.toBeNull()
+      expect(post!.html).not.toContain('//evil.example')
+      expect(post!.html).toContain('href="https://postline.sh"')
+      expect(post!.html).toContain('href="#"')
+    }
+    finally {
+      const { unlinkSync } = await import('node:fs')
+      if (existsSync(filePath)) unlinkSync(filePath)
+    }
+
+    const { renderSafeBlogMarkdown } = await import('../../app/Support/Social/safe-markdown')
+    const previewHtml = expandBlogTypography(renderSafeBlogMarkdown('[x](//evil.example) [y][1]\n\n[1]: //evil.example/ref', { headingIds: false }))
+    expect(previewHtml).not.toContain('//evil.example')
+  })
 })

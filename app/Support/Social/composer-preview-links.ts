@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto'
-import { renderSafeMarkdown } from '@stacksjs/cms/markdown'
 import blogConfig from '../../../config/blog'
 import { BLOG_FONT_FAMILY_CLASS, BLOG_FONT_FAMILY_STACK, expandBlogTypography, stripBlogFontMarkers } from './blog-markdown'
 import { countText } from './count-text'
+import { renderSafeBlogMarkdown } from './safe-markdown'
 import { providerLabel } from '../../../resources/functions/networks'
 
 const MAX_PREVIEW_LINKS = 64
@@ -141,7 +141,7 @@ export function createComposerPreviewLink(input: {
       posts.push({
         count: limit > 0 ? `${count} / ${limit}` : String(count),
         overflow: limit > 0 && count > limit,
-        html: blog && trimmed ? glueProseEmDashes(expandBlogTypography(renderSafeMarkdown(trimmed, { headingIds: false }))) : '',
+        html: blog && trimmed ? glueProseEmDashes(expandBlogTypography(renderSafeBlogMarkdown(trimmed, { headingIds: false }))) : '',
         text: blog ? '' : cleanText,
       })
     }
@@ -253,7 +253,10 @@ export function renderComposerPreviewDocument(token: unknown, now = Date.now()):
     .banner { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.625rem 1.5rem; font-size: 0.75rem; color: var(--muted); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
     .dot { display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.5rem; border-radius: 999px; background: var(--brand); }
     .tabs { display: flex; flex-wrap: wrap; gap: 0.375rem; }
-    .tab-pill { padding: 0.325rem 0.75rem; border-radius: 999px; border: 1px solid var(--line); font-weight: 600; font-size: 0.75rem; color: var(--ink); background: var(--panel-2); cursor: pointer; user-select: none; }
+    .tab-pill { padding: 0.325rem 0.75rem; border-radius: 999px; border: 1px solid var(--line); font-weight: 600; font-size: 0.75rem; color: var(--ink); background: var(--panel-2); cursor: pointer; user-select: none; transition: background-color 150ms ease-in-out, color 150ms ease-in-out, border-color 150ms ease-in-out, transform 150ms ease-in-out; }
+    .tab-pill:hover { border-color: var(--line-strong); }
+    .tab-pill:active { transform: scale(0.98); }
+    .tab-pill:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
     main { max-width: 68rem; margin: 0 auto; padding: 1.75rem 1.5rem 4rem; }
     .preview-panel { display: ${entry && entry.cards.length > 1 ? 'none' : 'block'}; }
     ${tabRules}
@@ -298,7 +301,12 @@ export function renderComposerPreviewDocument(token: unknown, now = Date.now()):
     .prose blockquote { margin: 1.5em 0; padding-left: 1.25rem; border-left: 3px solid var(--ink); font-style: italic; color: var(--ink); }
     .prose ul, .prose ol { margin: 0 0 1.25em; padding-left: 1.5em; }
     .prose li { margin: 0 0 0.4em; }
-    .prose a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
+    .prose a { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; transition: opacity 150ms ease-in-out; }
+    .prose a:hover { opacity: 0.78; }
+    @media (prefers-reduced-motion: reduce) {
+      .tab-pill, .prose a { transition: none; }
+      .tab-pill:active { transform: none; }
+    }
     .prose strong { font-weight: 700; color: var(--ink); }
     .prose code { padding: 0.08em 0.28em; font-family: var(--font-mono); font-size: 0.84em; background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.3rem; }
     .prose pre { margin: 0 0 1.25em; padding: 0.9em 1.1em; overflow-x: auto; font-family: var(--font-mono); font-size: 0.85em; background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.625rem; }

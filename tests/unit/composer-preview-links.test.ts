@@ -53,4 +53,29 @@ describe('composer-preview-links', () => {
     expect(html).toContain('<span class="font-blog-mono">mono</span>')
     expect(html).not.toContain('{font:')
   })
+
+  test('neutralizes protocol-relative and unsafe Markdown links and includes 150ms reduced-motion preview transitions (#237)', () => {
+    const created = createComposerPreviewLink({
+      title: 'Safety Check',
+      authorName: 'Postline',
+      locale: 'en',
+      cards: [
+        {
+          provider: 'blog',
+          segments: [
+            '[phish](//evil.example/login) and [ref][1] and [ok](https://postline.sh)\n\n[1]: javascript:alert(1)',
+          ],
+        },
+        { provider: 'bluesky', segments: ['Hello'] },
+      ],
+    })
+    expect(created).not.toBeNull()
+    const { status, html } = renderComposerPreviewDocument(created!.token)
+    expect(status).toBe(200)
+    expect(html).not.toContain('//evil.example')
+    expect(html).not.toContain('javascript:')
+    expect(html).toContain('href="https://postline.sh"')
+    expect(html).toContain('150ms ease-in-out')
+    expect(html).toContain('@media (prefers-reduced-motion: reduce)')
+  })
 })

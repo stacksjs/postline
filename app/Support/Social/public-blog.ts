@@ -1,8 +1,8 @@
 import { formatPostDate, loadPost, loadPosts } from '@stacksjs/cms/blog'
-import { renderSafeMarkdown } from '@stacksjs/cms/markdown'
 import { db } from '@stacksjs/database'
 import { blogDirectory } from './blog-files'
 import { excerptFromBlogMarkdown, expandBlogTypography } from './blog-markdown'
+import { renderSafeBlogMarkdown } from './safe-markdown'
 
 interface PublicPost {
   title: string
@@ -39,11 +39,11 @@ export async function publicBlogPost(slug: string): Promise<PublicPost & { html:
     if (row.status !== 'published' || row.access !== 'free') return null
     return {
       ...publicPost(row.slug, row.title, row.published_at || row.created_at, row.excerpt ?? ''),
-      html: expandBlogTypography(renderSafeMarkdown(row.published_body ?? row.body)),
+      html: expandBlogTypography(renderSafeBlogMarkdown(row.published_body ?? row.body)),
     }
   }
   const markdown = loadPost(slug, { dir: blogDirectory() })
   return markdown
-    ? { ...publicPost(slug, markdown.title, markdown.date, markdown.description), html: expandBlogTypography(renderSafeMarkdown(markdown.body)) }
+    ? { ...publicPost(slug, markdown.title, markdown.date, markdown.description), html: expandBlogTypography(renderSafeBlogMarkdown(markdown.body)) }
     : null
 }

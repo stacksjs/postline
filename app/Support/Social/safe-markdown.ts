@@ -1,3 +1,5 @@
+import { renderSafeMarkdown } from '@stacksjs/cms/markdown'
+
 /**
  * Make post text safe to publish as Markdown.
  *
@@ -173,4 +175,13 @@ export function safeMarkdown(markdown: string): string {
     // Inline code spans keep their contents.
     return part.split(/(`+[^`\n]*`+)/).map((piece, inner) => inner % 2 === 1 ? piece : escapeText(piece)).join('')
   }).join('')
+}
+
+/**
+ * Sanitize post Markdown before rendering HTML so previews, temporary preview
+ * links, and disk-backed blog articles enforce the same link and HTML rules as
+ * `BlogService`, including blocking protocol-relative `//` URLs.
+ */
+export function renderSafeBlogMarkdown(markdown: string, options?: { headingIds?: boolean }): string {
+  return renderSafeMarkdown(safeMarkdown(markdown), options)
 }
