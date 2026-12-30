@@ -45,9 +45,9 @@
     "prepublishOnly": "bun run build"
   },
   "dependencies": {
-    "@stacksjs/cache": "^0.76.27",
-    "@stacksjs/database": "^0.76.27",
-    "@stacksjs/error-handling": "^0.76.27"
+    "@stacksjs/cache": "^0.76.33",
+    "@stacksjs/database": "^0.76.33",
+    "@stacksjs/error-handling": "^0.76.33"
   },
   "devDependencies": {
     "better-dx": "^0.2.5"

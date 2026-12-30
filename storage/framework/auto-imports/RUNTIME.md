@@ -56,12 +56,12 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `auto-imports/functions.ts` | `AI_PROMPT_PRESETS`, `AUTH_DEFAULT_MESSAGES`, `BUILDER_BLOCK_CATALOG`, `BUILDER_HISTORY_LIMIT`, `BUILDER_PALETTE_PRESETS` |
 | `auto-imports/functions.ts` | `COMPOSER_AUTOSAVE_KEY`, `COMPOSER_DEFAULT_FORMAT_KEY`, `COMPOSER_DRAFT_KEY`, `DASHBOARD_LOADER_DELAY` |
 | `auto-imports/functions.ts` | `DASHBOARD_ONBOARDING_SHORTCUTS`, `DASHBOARD_SHORTCUT_GROUPS`, `DashboardApiEnvironmentError`, `DashboardApiError` |
-| `auto-imports/functions.ts` | `LARGEST_PAGE`, `LAST_WORKSPACE_PATH_KEY`, `MAC_SETTINGS_URLS`, `MARKDOWN_MARKS`, `MARKDOWN_PREVIEW_POLICY` |
-| `auto-imports/functions.ts` | `MFA_ENROLLMENT_PAGE`, `MODEL_BADGE_COLUMNS`, `MODEL_FILTER_PRESETS`, `NO_WRITES`, `PASSWORD_CHANGE_PAGE` |
-| `auto-imports/functions.ts` | `SPLASH_PREFETCH_BLOG_URL`, `SPLASH_PREFETCH_QUEUE_URL`, `SPLASH_PREFETCH_ROUTES`, `SPLASH_PREFETCH_TTL_MS` |
-| `auto-imports/functions.ts` | `WORKSPACE_WINDOW_SESSION_KEY`, `WorkspaceResponseError`, `addProject`, `afterSignIn`, `announceWorkspaceChange` |
-| `auto-imports/functions.ts` | `applicationSearchPages`, `applyMarkdown`, `applyMigrationOperations`, `askBuddy`, `assignLocation`, `authGuard` |
-| `auto-imports/functions.ts` | `authMessage`, `badgeClassToggles`, `badgeClasses`, `badgeDotClassToggles`, `badgeDotClasses`, `badgeShowsDot` |
+| `auto-imports/functions.ts` | `DashboardConnectionError`, `LARGEST_PAGE`, `LAST_WORKSPACE_PATH_KEY`, `MAC_SETTINGS_URLS`, `MARKDOWN_MARKS` |
+| `auto-imports/functions.ts` | `MARKDOWN_PREVIEW_POLICY`, `MFA_ENROLLMENT_PAGE`, `MODEL_BADGE_COLUMNS`, `MODEL_FILTER_PRESETS`, `NO_WRITES` |
+| `auto-imports/functions.ts` | `PASSWORD_CHANGE_PAGE`, `SPLASH_PREFETCH_BLOG_URL`, `SPLASH_PREFETCH_QUEUE_URL`, `SPLASH_PREFETCH_ROUTES` |
+| `auto-imports/functions.ts` | `SPLASH_PREFETCH_TTL_MS`, `WORKSPACE_WINDOW_SESSION_KEY`, `WorkspaceResponseError`, `addProject`, `afterSignIn` |
+| `auto-imports/functions.ts` | `announceWorkspaceChange`, `applicationSearchPages`, `applyMarkdown`, `applyMigrationOperations`, `askBuddy`, `assignLocation` |
+| `auto-imports/functions.ts` | `authGuard`, `authMessage`, `badgeClassToggles`, `badgeClasses`, `badgeDotClassToggles`, `badgeDotClasses`, `badgeShowsDot` |
 | `auto-imports/functions.ts` | `bindWorkspaceChanges`, `bindWorkspaceDeferredFragments`, `bindWorkspaceTooltips`, `blockIconFor`, `blockLabelFor` |
 | `auto-imports/functions.ts` | `buildStarterTemplate`, `buttonIconOnlySizeClasses`, `buttonSizeClasses`, `buttonStateToggles`, `buttonVariantClasses` |
 | `auto-imports/functions.ts` | `buttonVariantToggles`, `clearAllToasts`, `clearBuddyChat`, `clearDashboardClientCaches`, `clearPrefetchedJson` |

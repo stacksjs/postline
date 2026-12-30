@@ -84,7 +84,7 @@ export { useWaitlistProducts } from '@stacksjs/defaults/functions/commerce/waitl
 export { useWaitlistRestaurants } from '@stacksjs/defaults/functions/commerce/waitlist/restaurants.ts'
 export { isCraftNative, ensureCraftNativeSidebarMarker, useCraft, useCraftSidebarSelection, useWindowControls, useAppControls } from '@stacksjs/defaults/functions/craft.ts'
 export type { CraftSidebarSelectEvent } from '@stacksjs/defaults/functions/craft.ts'
-export { dashboardApi, dashboardStream, dashboardDownload, DashboardApiError } from '@stacksjs/defaults/functions/dashboard-api.ts'
+export { dashboardApi, dashboardStream, dashboardDownload, DashboardApiError, DashboardConnectionError } from '@stacksjs/defaults/functions/dashboard-api.ts'
 export type { ApiRequestOptions } from '@stacksjs/defaults/functions/dashboard-api.ts'
 export { badgeClasses, badgeDotClasses, badgeShowsDot, badgeClassToggles, badgeDotClassToggles } from '@stacksjs/defaults/functions/dashboard-badge.ts'
 export type { BadgeVariant, BadgeSize } from '@stacksjs/defaults/functions/dashboard-badge.ts'
