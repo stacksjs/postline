@@ -309,15 +309,6 @@ export async function bundleForHomeApp(
         path.join(root, 'node_modules/@stacksjs/pagination'),
       ],
     },
-    {
-      // `@stacksjs/validation/dist/messages.js` loads it with `require`, and the
-      // package names only `bun` and `import` conditions.
-      name: '@stacksjs/ts-validation',
-      candidates: [
-        path.join(root, 'node_modules/@stacksjs/ts-validation'),
-        path.join(root, 'node_modules/@stacksjs/validation/node_modules/@stacksjs/ts-validation'),
-      ],
-    },
   ].flatMap(({ name, candidates }) => {
     const dir = candidates.find(candidate => fs.existsSync(path.join(candidate, 'package.json')))
     return dir ? [{ name, dir }] : []
