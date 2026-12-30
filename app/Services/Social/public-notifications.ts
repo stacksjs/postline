@@ -1,3 +1,4 @@
+import { outboundUrlProblem } from '@stacksjs/security'
 import { UserFacingError } from '../../Support/Http/user-error'
 import { safeFetch } from '../../Support/Http/safe-fetch'
 import { workspaceInboxErrors, workspaceText } from '../../Support/Localization/workspace'
@@ -58,7 +59,7 @@ export function mastodonNotification(entry: MastodonNotification): PublicNotific
   const address = status.url || status.uri
   if (!author || !address) return
   const url = URL.parse(address)
-  if (!url || url.protocol !== 'https:' || url.username || url.password) return
+  if (!url || url.protocol !== 'https:' || url.username || url.password || outboundUrlProblem(url.href)) return
   return {
     remoteId: entry.id,
     kind: status.in_reply_to_id ? 'reply' : 'mention',

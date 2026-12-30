@@ -128,6 +128,21 @@ describe('provider media access', () => {
       if (temporary) await removeTempMedia(temporary.filename)
     }
   })
+
+  test('persistTempMedia refuses non-raster MIME types like SVG and HTML (#237)', async () => {
+    const previousBase = process.env.STORAGE_PUBLIC_URL
+    process.env.STORAGE_PUBLIC_URL = 'https://posts.example.com'
+    try {
+      const payload = new TextEncoder().encode('<svg onload="alert(1)"/>')
+      expect(await persistTempMedia(payload, 'image/svg+xml')).toBeNull()
+      expect(await persistTempMedia(payload, 'text/html')).toBeNull()
+      expect(await persistTempMedia(payload, 'application/javascript')).toBeNull()
+    }
+    finally {
+      if (previousBase === undefined) delete process.env.STORAGE_PUBLIC_URL
+      else process.env.STORAGE_PUBLIC_URL = previousBase
+    }
+  })
 })
 
 describe('mediaDirectory', () => {

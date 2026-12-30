@@ -216,10 +216,20 @@ export function isPublicBase(base: string): boolean {
  * written — there'd be no fetchable URL). The caller MUST `removeTempMedia` the
  * returned filename once publishing finishes.
  */
+const TEMP_MEDIA_EXTENSIONS: Readonly<Record<string, string>> = {
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+}
+
 export async function persistTempMedia(bytes: Uint8Array, mimeType?: string): Promise<{ filename: string, url: string } | null> {
   if (!hasPublicMediaBase()) return null
 
-  const ext = (mimeType || 'image/jpeg').split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'jpg'
+  const normalizedMime = String(mimeType || 'image/jpeg').split(';', 1)[0]!.trim().toLowerCase()
+  const ext = TEMP_MEDIA_EXTENSIONS[normalizedMime]
+  if (!ext) return null
   const filename = `tmp-${crypto.randomUUID()}.${ext}`
   const url = publicMediaUrl(filename)
   if (!url) return null

@@ -88,6 +88,8 @@ describe('public inbox notifications', () => {
     for (const visibility of ['private', 'direct'])
       expect(mastodonNotification({ ...entry, status: { ...entry.status, visibility } })).toBeUndefined()
     expect(mastodonNotification({ ...entry, status: { ...entry.status, url: 'file:///example' } })).toBeUndefined()
+    for (const unsafeUrl of ['https://127.0.0.1:8080/@evil/1', 'https://localhost/@evil/1', 'https://169.254.169.254/latest', 'https://10.0.0.1/@evil/1'])
+      expect(mastodonNotification({ ...entry, status: { ...entry.status, url: unsafeUrl } })).toBeUndefined()
   })
 })
 

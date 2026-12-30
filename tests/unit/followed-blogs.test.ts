@@ -7,6 +7,7 @@ import {
   parseBlogFeed,
   parseOpml,
 } from '../../app/Support/Social/blog-feed'
+import { safeTimelineUrl } from '../../app/Services/FollowedBlogService'
 import { buildAffinitySignals, rankTimelineItems } from '../../app/Support/Social/timeline-ranking'
 
 describe('blog feed discovery, parsing, and OPML', () => {
@@ -230,5 +231,23 @@ describe('personalized timeline ranking', () => {
       nowMs,
     })
     expect(ranked.slice(0, 2).map(r => r.item.sourceId)).toContain('blog:other')
+  })
+
+  test('safeTimelineUrl blocks javascript:, data:, credentialed, and private/loopback timeline URLs (#237)', () => {
+    expect(safeTimelineUrl('https://cdn.bsky.app/img/avatar/plain/did:plc:123/cid@jpeg')).toBe('https://cdn.bsky.app/img/avatar/plain/did:plc:123/cid@jpeg')
+    expect(safeTimelineUrl('http://example.org/post', { allowHttp: true })).toBe('http://example.org/post')
+    expect(safeTimelineUrl('http://example.org/post')).toBeNull()
+    for (const unsafe of [
+      'javascript:alert(1)',
+      'data:image/svg+xml,<svg/>',
+      'https://user:pass@bsky.app/avatar.png',
+      'https://127.0.0.1:8080/secret',
+      'https://localhost/admin',
+      'https://169.254.169.254/latest/meta-data',
+      'https://10.0.0.1/internal',
+      'https://[::1]/loopback',
+    ]) {
+      expect(safeTimelineUrl(unsafe, { allowHttp: true }), unsafe).toBeNull()
+    }
   })
 })

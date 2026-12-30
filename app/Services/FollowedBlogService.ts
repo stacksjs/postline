@@ -1,6 +1,7 @@
 import type { BlogFeedEntry, ParsedBlogFeed } from '../Support/Social/blog-feed'
 import type { BlogPriority, RankableTimelineItem, TimelineMode, TimelineSourceFilter } from '../Support/Social/timeline-ranking'
 import { db } from '@stacksjs/database'
+import { outboundUrlProblem } from '@stacksjs/security'
 import { safeFetch, UnsafeUrlError } from '../Support/Http/safe-fetch'
 import { UserFacingError } from '../Support/Http/user-error'
 import { workspaceQueueValidation, workspaceText } from '../Support/Localization/workspace'
@@ -167,15 +168,23 @@ function assertUuid(value: unknown, fallbackMessage: string): string {
   return value.toLowerCase()
 }
 
+export function safeTimelineUrl(value: unknown, options: { allowHttp?: boolean } = {}): string | null {
+  const raw = typeof value === 'string' ? value.trim() : ''
+  if (!raw || raw.length > 2048 || /[\s\x00-\x1F\x7F]/.test(raw)) return null
+  const parsed = URL.parse(raw)
+  if (!parsed || outboundUrlProblem(parsed.href, { allowHttp: options.allowHttp })) return null
+  return parsed.href
+}
+
 function toBlogView(row: any, unreadCount = 0): FollowedBlogView {
   return {
     uuid: String(row.uuid),
     name: String(row.name),
-    siteUrl: String(row.site_url),
+    siteUrl: safeTimelineUrl(row.site_url, { allowHttp: true }) ?? '',
     feedUrl: String(row.feed_url),
     description: row.description || null,
     authorName: row.author_name || null,
-    iconUrl: row.icon_url || null,
+    iconUrl: safeTimelineUrl(row.icon_url, { allowHttp: true }),
     category: row.category || null,
     tags: parseStringArray(row.tags_json),
     priority: normalizePriority(row.priority),
@@ -719,17 +728,17 @@ export class FollowedBlogService {
             uuid: String(row.uuid),
             sourceId,
             sourceName: String(blog.name),
-            sourceUrl: String(blog.site_url),
-            sourceIcon: blog.icon_url || null,
+            sourceUrl: safeTimelineUrl(blog.site_url, { allowHttp: true }),
+            sourceIcon: safeTimelineUrl(blog.icon_url, { allowHttp: true }),
             priority,
             title,
             summary,
             bodyText,
-            url: row.url || blog.site_url,
+            url: safeTimelineUrl(row.url, { allowHttp: true }) || safeTimelineUrl(blog.site_url, { allowHttp: true }),
             authorName: String(row.author_name || blog.author_name || blog.name),
             authorHandle: null,
-            authorAvatar: blog.icon_url || null,
-            imageUrl: row.image_url || null,
+            authorAvatar: safeTimelineUrl(blog.icon_url, { allowHttp: true }),
+            imageUrl: safeTimelineUrl(row.image_url, { allowHttp: true }),
             tags,
             readingMinutes: Math.max(1, Number(row.reading_minutes || 1)),
             publishedAt: String(row.published_at),
@@ -752,6 +761,8 @@ export class FollowedBlogService {
           for (const item of bsky.items || []) {
             const text = String(item.body || '')
             const handle = String(item.authorHandle || 'unknown')
+            const encodedHandle = encodeURIComponent(handle)
+            const rkey = item.uri ? String(item.uri).split('/').pop() || '' : ''
             const authorName = String(item.authorName || handle)
             if (search && !`${authorName} ${handle} ${text}`.toLowerCase().includes(search))
               continue
@@ -777,18 +788,18 @@ export class FollowedBlogService {
                 uuid: String(item.uri),
                 sourceId: `bluesky:${handle}`,
                 sourceName: 'Bluesky',
-                sourceUrl: handle !== 'unknown' ? `https://bsky.app/profile/${handle}` : 'https://bsky.app',
+                sourceUrl: handle !== 'unknown' ? `https://bsky.app/profile/${encodedHandle}` : 'https://bsky.app',
                 sourceIcon: null,
                 priority: 'normal',
                 title: '',
                 summary: text,
                 bodyText: text,
-                url: item.postUrl || (handle !== 'unknown' && item.uri
-                  ? `https://bsky.app/profile/${handle}/post/${String(item.uri).split('/').pop()}`
+                url: safeTimelineUrl(item.postUrl) || (handle !== 'unknown' && rkey
+                  ? `https://bsky.app/profile/${encodedHandle}/post/${encodeURIComponent(rkey)}`
                   : null),
                 authorName,
                 authorHandle: handle,
-                authorAvatar: item.authorAvatar || null,
+                authorAvatar: safeTimelineUrl(item.authorAvatar),
                 imageUrl: null,
                 tags: [],
                 readingMinutes: 1,
