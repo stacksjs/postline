@@ -41,11 +41,12 @@ function createDisposableServers(initial: {
     : null
   let nextAssetId = 100
   const calls: string[] = []
+  let baseUrl = ''
 
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
-    async fetch(request) {
+    async fetch(request): Promise<Response> {
       const url = new URL(request.url)
       const path = url.pathname
       calls.push(`${request.method} ${path}${url.search}`)
@@ -148,7 +149,7 @@ function createDisposableServers(initial: {
     },
   })
 
-  const baseUrl = `http://127.0.0.1:${server.port}`
+  baseUrl = `http://127.0.0.1:${server.port}`
   return {
     pantryRegistryUrl: `${baseUrl}/pantry`,
     githubApiBaseUrl: `${baseUrl}/gh`,
