@@ -30,13 +30,13 @@ export const errorStateText = workspaceErrorStateText
           <div class="grid gap-3 px-4 py-3.5 border-b border-line">
             <div class="flex flex-wrap gap-2 items-center justify-between">
               <div class="min-w-0">
-                <strong class="font-semibold text-ink text-sm">{{ timelineText.following }}</strong>
-                <p class="m-0 mt-0.5 text-muted text-xs" :text="metaText()">{{ timelineText.loadingFeed }}</p>
+                <h2 class="m-0 font-semibold text-ink text-sm">{{ timelineText.following }}</h2>
+                <p class="m-0 mt-0.5 text-muted text-xs" role="status" aria-live="polite" :text="metaText()">{{ timelineText.loadingFeed }}</p>
               </div>
               <div class="inline-flex p-0.5 bg-panel-2 border border-line rounded-xl" role="tablist" aria-label="{{ timelineText.title }}" @keydown="moveTimelineTab($event)">
-                <button type="button" role="tab" data-timeline-mode="for_you" class="px-2.5 py-1 font-semibold text-xs rounded-lg transition-colors" :aria-selected="mode() === 'for_you' ? 'true' : 'false'" :tabindex="mode() === 'for_you' ? 0 : -1" :class="mode() === 'for_you' ? 'text-ink bg-panel shadow-sm' : 'text-muted hover:text-ink'" @click="setMode('for_you')">{{ timelineText.forYou }}</button>
-                <button type="button" role="tab" data-timeline-mode="latest" class="px-2.5 py-1 font-semibold text-xs rounded-lg transition-colors" :aria-selected="mode() === 'latest' ? 'true' : 'false'" :tabindex="mode() === 'latest' ? 0 : -1" :class="mode() === 'latest' ? 'text-ink bg-panel shadow-sm' : 'text-muted hover:text-ink'" @click="setMode('latest')">{{ timelineText.latest }}</button>
-                <button type="button" role="tab" data-timeline-mode="saved" class="px-2.5 py-1 font-semibold text-xs rounded-lg transition-colors" :aria-selected="mode() === 'saved' ? 'true' : 'false'" :tabindex="mode() === 'saved' ? 0 : -1" :class="mode() === 'saved' ? 'text-ink bg-panel shadow-sm' : 'text-muted hover:text-ink'" @click="setMode('saved')">{{ timelineText.saved }}</button>
+                <button type="button" role="tab" id="timeline-tab-for-you" aria-controls="timeline-feed-panel" data-timeline-mode="for_you" class="px-2.5 py-1 font-semibold text-xs rounded-lg transition-colors" :aria-selected="mode() === 'for_you' ? 'true' : 'false'" :tabindex="mode() === 'for_you' ? 0 : -1" :class="mode() === 'for_you' ? 'text-ink bg-panel shadow-sm' : 'text-muted hover:text-ink'" @click="setMode('for_you')">{{ timelineText.forYou }}</button>
+                <button type="button" role="tab" id="timeline-tab-latest" aria-controls="timeline-feed-panel" data-timeline-mode="latest" class="px-2.5 py-1 font-semibold text-xs rounded-lg transition-colors" :aria-selected="mode() === 'latest' ? 'true' : 'false'" :tabindex="mode() === 'latest' ? 0 : -1" :class="mode() === 'latest' ? 'text-ink bg-panel shadow-sm' : 'text-muted hover:text-ink'" @click="setMode('latest')">{{ timelineText.latest }}</button>
+                <button type="button" role="tab" id="timeline-tab-saved" aria-controls="timeline-feed-panel" data-timeline-mode="saved" class="px-2.5 py-1 font-semibold text-xs rounded-lg transition-colors" :aria-selected="mode() === 'saved' ? 'true' : 'false'" :tabindex="mode() === 'saved' ? 0 : -1" :class="mode() === 'saved' ? 'text-ink bg-panel shadow-sm' : 'text-muted hover:text-ink'" @click="setMode('saved')">{{ timelineText.saved }}</button>
               </div>
             </div>
 
@@ -51,13 +51,13 @@ export const errorStateText = workspaceErrorStateText
               <input type="search" class="px-3 h-8 w-full sm:w-44 text-ink text-xs bg-bg border border-field-line outline-none rounded-lg focus:ring-2 focus:ring-info" placeholder="{{ timelineText.searchPlaceholder }}" aria-label="{{ timelineText.searchPlaceholder }}" x-model="searchQuery" @input="applyFilters" />
             </div>
 
-            <div class="flex flex-wrap gap-1.5 items-center" x-show="topics().length > 0">
+            <div class="flex flex-wrap gap-1.5 items-center" role="group" aria-label="{{ timelineText.allTopics }}" x-show="topics().length > 0">
               <button type="button" class="px-2 py-0.5 font-medium text-xs border rounded-full transition-colors" :aria-pressed="!activeTopic() ? 'true' : 'false'" :class="!activeTopic() ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="selectTopic('')">{{ timelineText.allTopics }}</button>
               <button type="button" class="px-2 py-0.5 font-medium text-xs border rounded-full transition-colors" x-for="topic in topics()" :key="topic.name" :aria-pressed="activeTopic() === topic.name ? 'true' : 'false'" :class="activeTopic() === topic.name ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="selectTopic(topic.name)" :text="topic.name"></button>
             </div>
           </div>
 
-          <div class="grid">
+          <div class="grid" role="tabpanel" id="timeline-feed-panel" :aria-labelledby="activeModeTabId()">
             <WorkspaceListSkeleton variant="feed" :show="busy() || !loaded()" label="{{ timelineText.loadingTimeline }}" />
             <WorkspaceDeferredContent name="timeline-state" :active="!busy() && (Boolean(feedError()) || showEmpty() || notConnected())">
               <ErrorState retryLabel="{{ errorStateText.retry }}" busyLabel="{{ errorStateText.retrying }}" :show="feedError()" title="{{ timelineText.loadError }}" :message="feedError()" @retry="retryWorkspaceRequest(timelineResults.current, refresh)" />
@@ -127,14 +127,14 @@ export const errorStateText = workspaceErrorStateText
                         </div>
                       </div>
                     </div>
-                    <a class="inline-flex items-center justify-center shrink-0 h-8 w-8 text-muted hover:text-ink hover:bg-panel-2 rounded-lg transition-colors" x-show="item.url" :href="item.url" target="_blank" rel="noopener noreferrer" aria-label="{{ timelineText.openArticle }}" title="{{ timelineText.openArticle }}" @click="recordOpen(item)">
+                    <a class="inline-flex items-center justify-center shrink-0 h-8 w-8 text-muted hover:text-ink hover:bg-panel-2 rounded-lg transition-colors" x-show="item.url" :href="item.url" target="_blank" rel="noopener noreferrer" :aria-label="`${copy.openArticle}: ${item.title}`" title="{{ timelineText.openArticle }}" @click="recordOpen(item)">
                       <span class="h-4 w-4 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span>
                     </a>
                   </div>
 
                   <div class="grid gap-3 items-start sm:grid-cols-[minmax(0,1fr)_auto]">
                     <div class="grid gap-1.5 min-w-0">
-                      <button type="button" class="break-words font-semibold text-base text-ink text-left hover:underline" :aria-expanded="expandedEntry() === item.uuid ? 'true' : 'false'" :class="item.read ? 'opacity-75' : ''" @click="toggleReader(item)">{{ item.title }}</button>
+                      <button type="button" class="break-words font-semibold text-base text-ink text-left hover:underline" :aria-expanded="expandedEntry() === item.uuid ? 'true' : 'false'" :aria-controls="'timeline-reader-' + item.uuid" :class="item.read ? 'opacity-75' : ''" @click="toggleReader(item)">{{ item.title }}</button>
                       <p class="m-0 break-words text-body text-sm">{{ item.summary }}</p>
                       <div class="flex flex-wrap gap-1.5 pt-1" x-show="item.tags.length > 0">
                         <button type="button" class="px-2 py-0.5 text-muted text-xs hover:text-ink bg-panel-2 border border-line rounded-full" x-for="tag in item.tags" :key="tag" @click="selectTopic(tag)">{{ tag }}</button>
@@ -143,7 +143,7 @@ export const errorStateText = workspaceErrorStateText
                     <img class="object-cover shrink-0 h-20 w-full sm:w-28 border border-line rounded-xl" x-show="item.imageUrl" :src="item.imageUrl" alt="" loading="lazy" referrerpolicy="no-referrer" />
                   </div>
 
-                  <div class="grid gap-3 p-3.5 break-words text-body text-sm whitespace-pre-line bg-panel-2 border border-line rounded-xl" x-show="expandedEntry() === item.uuid" data-timeline-reader>
+                  <div class="grid gap-3 p-3.5 break-words text-body text-sm whitespace-pre-line bg-panel-2 border border-line rounded-xl" :id="'timeline-reader-' + item.uuid" x-show="expandedEntry() === item.uuid" data-timeline-reader>
                     <p class="m-0 leading-relaxed">{{ item.bodyText }}</p>
                     <div class="flex flex-wrap gap-3 items-center pt-2 border-line border-t">
                       <a class="inline-flex gap-1 items-center font-semibold text-info text-xs hover:underline" x-show="item.url" :href="item.url" target="_blank" rel="noopener noreferrer">
@@ -158,7 +158,7 @@ export const errorStateText = workspaceErrorStateText
                   </div>
 
                   <div class="flex flex-wrap gap-1.5 items-center">
-                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-ink text-xs bg-panel-2 hover:bg-hover border border-line rounded-lg transition-colors" :aria-expanded="expandedEntry() === item.uuid ? 'true' : 'false'" @click="toggleReader(item)">
+                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-ink text-xs bg-panel-2 hover:bg-hover border border-line rounded-lg transition-colors" :aria-expanded="expandedEntry() === item.uuid ? 'true' : 'false'" :aria-controls="'timeline-reader-' + item.uuid" @click="toggleReader(item)">
                       <span class="h-3.5 w-3.5 i-hugeicons-book-open-02" aria-hidden="true"></span>
                       <span :text="expandedEntry() === item.uuid ? copy.hideArticle : copy.readInline">{{ timelineText.readInline }}</span>
                     </button>
@@ -166,13 +166,13 @@ export const errorStateText = workspaceErrorStateText
                       <span class="h-3.5 w-3.5 i-hugeicons-favourite" aria-hidden="true"></span>
                       <span :text="item.bookmarked ? copy.savedArticle : copy.saveArticle">{{ timelineText.saveArticle }}</span>
                     </button>
-                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-xs border rounded-lg transition-colors" :aria-pressed="item.feedback === 1 ? 'true' : 'false'" :class="item.feedback === 1 ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setFeedback(item, item.feedback === 1 ? 0 : 1)" aria-label="{{ timelineText.moreLikeThis }}" title="{{ timelineText.moreLikeThis }}">
+                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-xs border rounded-lg transition-colors" :aria-pressed="item.feedback === 1 ? 'true' : 'false'" :class="item.feedback === 1 ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setFeedback(item, item.feedback === 1 ? 0 : 1)" :aria-label="`${copy.moreLikeThis}: ${item.title}`" title="{{ timelineText.moreLikeThis }}">
                       <span class="h-3.5 w-3.5 i-hugeicons-arrow-up-01" aria-hidden="true"></span>
                     </button>
-                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-xs border rounded-lg transition-colors" :aria-pressed="item.feedback === -1 ? 'true' : 'false'" :class="item.feedback === -1 ? 'text-ink bg-hover border-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setFeedback(item, item.feedback === -1 ? 0 : -1)" aria-label="{{ timelineText.lessLikeThis }}" title="{{ timelineText.lessLikeThis }}">
+                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-xs border rounded-lg transition-colors" :aria-pressed="item.feedback === -1 ? 'true' : 'false'" :class="item.feedback === -1 ? 'text-ink bg-hover border-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="setFeedback(item, item.feedback === -1 ? 0 : -1)" :aria-label="`${copy.lessLikeThis}: ${item.title}`" title="{{ timelineText.lessLikeThis }}">
                       <span class="h-3.5 w-3.5 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
                     </button>
-                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-muted text-xs hover:text-ink bg-panel-2 border border-line rounded-lg transition-colors" @click="toggleRead(item)">
+                    <button type="button" class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-muted text-xs hover:text-ink bg-panel-2 border border-line rounded-lg transition-colors" :aria-pressed="item.read ? 'true' : 'false'" @click="toggleRead(item)">
                       <span :text="item.read ? copy.markUnread : copy.markRead">{{ timelineText.markRead }}</span>
                     </button>
                     <a class="inline-flex gap-1 items-center px-2 py-1 font-semibold text-muted text-xs hover:text-ink bg-panel-2 border border-line rounded-lg transition-colors" :href="item.shareHref" data-stx-link>
@@ -193,7 +193,7 @@ export const errorStateText = workspaceErrorStateText
         <Card padding="none" className="shadow-sm">
           <div class="grid gap-1 px-4 py-3.5 border-b border-line">
             <div class="flex gap-2 items-center justify-between">
-              <strong class="font-semibold text-ink text-sm">{{ timelineText.followedBlogs }}</strong>
+              <h2 class="m-0 font-semibold text-ink text-sm">{{ timelineText.followedBlogs }}</h2>
               <a class="font-medium text-info text-xs hover:underline" x-show="blogs().length > 0" href="/api/postline/timeline/opml">{{ timelineText.exportOpml }}</a>
             </div>
             <p class="m-0 text-muted text-xs">{{ timelineText.followedBlogsDescription }}</p>
@@ -214,25 +214,25 @@ export const errorStateText = workspaceErrorStateText
                 <span class="shrink-0 px-1.5 py-0.5 font-semibold text-info text-xs bg-info-soft rounded-full" x-show="blog.unreadCount > 0">{{ blog.unreadCount }}</span>
               </div>
               <div class="flex flex-wrap gap-1.5 items-center text-xs">
-                <button type="button" class="px-2 py-0.5 border rounded-full transition-colors" :class="blog.priority === 'favorite' ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" @click="cyclePriority(blog)" :text="priorityLabel(blog.priority)"></button>
-                <button type="button" class="text-muted hover:text-ink" @click="syncSingleBlog(blog)">{{ timelineText.syncBlog }}</button>
-                <button type="button" class="text-muted hover:text-danger" @click="unfollowBlog(blog)">{{ timelineText.unfollowBlog }}</button>
+                <button type="button" class="px-2 py-0.5 border rounded-full transition-colors" :class="blog.priority === 'favorite' ? 'text-info bg-info-soft border-info-line' : 'text-muted bg-panel-2 border-line hover:text-ink'" :aria-label="`${priorityLabel(blog.priority)}: ${blog.name}`" @click="cyclePriority(blog)" :text="priorityLabel(blog.priority)"></button>
+                <button type="button" class="text-muted hover:text-ink" :aria-label="`${copy.syncBlog}: ${blog.name}`" @click="syncSingleBlog(blog)">{{ timelineText.syncBlog }}</button>
+                <button type="button" class="text-muted hover:text-danger" :aria-label="`${copy.unfollowBlog}: ${blog.name}`" @click="unfollowBlog(blog)">{{ timelineText.unfollowBlog }}</button>
               </div>
-              <p class="m-0 text-danger text-xs" x-show="blog.lastError">{{ blog.lastError }}</p>
+              <p class="m-0 text-danger text-xs" role="alert" x-show="blog.lastError">{{ blog.lastError }}</p>
             </div>
           </div>
 
           <p class="m-0 px-4 py-4 text-muted text-xs" x-show="loaded() && blogs().length === 0">{{ timelineText.noBlogsYet }}</p>
 
           <div class="grid gap-2 p-3.5 bg-panel-2/40 border-line border-t" x-show="suggestions().length > 0">
-            <strong class="font-semibold text-muted text-xs tracking-wider uppercase">{{ timelineText.starterBlogs }}</strong>
+            <h3 class="m-0 font-semibold text-muted text-xs tracking-wider uppercase">{{ timelineText.starterBlogs }}</h3>
             <div class="grid gap-2">
               <div class="flex gap-2 items-center justify-between p-2.5 bg-panel border border-line rounded-xl" x-for="rec in suggestions()" :key="rec.url">
                 <div class="grid gap-0.5 min-w-0">
                   <strong class="font-semibold text-ink text-xs truncate">{{ rec.name }}</strong>
                   <span class="line-clamp-2 text-muted text-xs">{{ rec.description }}</span>
                 </div>
-                <Button variant="secondary" size="sm" className="shrink-0 whitespace-nowrap" :disabled="followingBusy()" @click="followStarter(rec.url)">{{ timelineText.followBlogAction }}</Button>
+                <Button variant="secondary" size="sm" className="shrink-0 whitespace-nowrap" :disabled="followingBusy()" :ariaLabel="`${copy.followBlogAction}: ${rec.name}`" @click="followStarter(rec.url)">{{ timelineText.followBlogAction }}</Button>
               </div>
             </div>
           </div>
@@ -240,7 +240,7 @@ export const errorStateText = workspaceErrorStateText
 
         <Card padding="none" className="shadow-sm">
           <div class="grid gap-1 px-4 py-3.5 border-b border-line">
-            <strong class="font-semibold text-ink text-sm">{{ timelineText.personalizeTitle }}</strong>
+            <h2 class="m-0 font-semibold text-ink text-sm">{{ timelineText.personalizeTitle }}</h2>
             <p class="m-0 text-muted text-xs">{{ timelineText.personalizeDescription }}</p>
           </div>
           <div class="grid gap-3 p-3.5">
@@ -363,6 +363,7 @@ export const errorStateText = workspaceErrorStateText
     const preferredTopics = state<string[]>([])
     const mutedTopics = state<string[]>([])
     const mode = state<'for_you' | 'latest' | 'saved'>('for_you')
+    const activeModeTabId = derived(() => mode() === 'latest' ? 'timeline-tab-latest' : mode() === 'saved' ? 'timeline-tab-saved' : 'timeline-tab-for-you')
     const sourceFilter = state<'all' | 'blogs' | 'bluesky'>('all')
     const activeBlogUuid = state('')
     const activeTopic = state('')

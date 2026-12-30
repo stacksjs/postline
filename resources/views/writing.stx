@@ -62,14 +62,14 @@ export const errorStateText = workspaceErrorStateText
                 <p class="m-0 mt-1 line-clamp-2 text-muted text-ui" :text="item.excerpt"></p>
               </div>
               <div class="flex flex-wrap gap-1.5 items-center justify-end">
-                <Button variant="secondary" size="xs" :show="Boolean(openTimes()?.connected) && !item.remotePostId" :disabled="actionsLocked()" :loading="isUpdating(item.id, 'sync')" @click="syncPost(item.id)" data-blog-sync>{{ writingText.publishToOpenTimes }}</Button>
-                <a class="inline-flex gap-1.5 items-center justify-center px-3 h-8 font-medium text-ink text-xs bg-panel hover:bg-raised border border-line rounded-lg" x-show="item.published" :href="item.url" target="_blank" rel="noopener noreferrer">
+                <Button variant="secondary" size="xs" :show="Boolean(openTimes()?.connected) && !item.remotePostId" :disabled="actionsLocked()" :loading="isUpdating(item.id, 'sync')" :ariaLabel="`${copy.publishToOpenTimes}: ${item.title}`" @click="syncPost(item.id)" data-blog-sync>{{ writingText.publishToOpenTimes }}</Button>
+                <a class="inline-flex gap-1.5 items-center justify-center px-3 h-8 font-medium text-ink text-xs bg-panel hover:bg-raised border border-line rounded-lg" x-show="item.published" :href="item.url" :aria-label="`${copy.viewLive}: ${item.title}`" target="_blank" rel="noopener noreferrer">
                   {{ writingText.viewLive }}
                   <span class="h-3.5 w-3.5 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span>
                 </a>
-                <a class="inline-flex gap-1.5 items-center justify-center px-3 h-8 font-medium text-ink text-xs bg-panel-2 hover:bg-raised border border-line rounded-lg transition-colors" :href="'/composer?blog=' + item.id" data-stx-link data-blog-edit>{{ writingText.edit }}</a>
-                <Button variant="secondary" size="xs" :disabled="actionsLocked()" :loading="isUpdating(item.id, 'visibility')" :label="item.published ? copy.takeDown : copy.putBack" @click="toggleLive(item.id)">{{ writingText.takeDown }}</Button>
-                <Button variant="danger" size="xs" :disabled="actionsLocked()" :loading="isUpdating(item.id, 'delete')" @click="removePost(item.id)">{{ writingText.deleteAction }}</Button>
+                <a class="inline-flex gap-1.5 items-center justify-center px-3 h-8 font-medium text-ink text-xs bg-panel-2 hover:bg-raised border border-line rounded-lg transition-colors" :href="'/composer?blog=' + item.id" :aria-label="`${copy.edit}: ${item.title}`" data-stx-link data-blog-edit>{{ writingText.edit }}</a>
+                <Button variant="secondary" size="xs" :disabled="actionsLocked()" :loading="isUpdating(item.id, 'visibility')" :label="item.published ? copy.takeDown : copy.putBack" :ariaLabel="`${item.published ? copy.takeDown : copy.putBack}: ${item.title}`" @click="toggleLive(item.id)">{{ writingText.takeDown }}</Button>
+                <Button variant="danger" size="xs" :disabled="actionsLocked()" :loading="isUpdating(item.id, 'delete')" :ariaLabel="`${copy.deleteAction}: ${item.title}`" @click="removePost(item.id)">{{ writingText.deleteAction }}</Button>
               </div>
             </div>
           </article>
@@ -91,7 +91,7 @@ export const errorStateText = workspaceErrorStateText
         <p class="m-0 mt-1 text-muted text-xs">{{ writingText.importDescription }}</p>
       </div>
       <div class="flex flex-wrap gap-2 items-center">
-        <label class="inline-flex gap-2 items-center px-3 h-8 font-semibold text-ink text-xs bg-panel-2 hover:bg-raised border border-line rounded-lg cursor-pointer">
+        <label class="inline-flex gap-2 items-center px-3 h-8 font-semibold text-ink text-xs bg-panel-2 hover:bg-raised border border-line rounded-lg cursor-pointer focus-within:outline-none focus-within:ring-2 focus-within:ring-focus">
           <span class="h-3.5 w-3.5 i-hugeicons-file-import" aria-hidden="true"></span>
           <span :text="importName() || copy.chooseFile">{{ writingText.chooseFile }}</span>
           <input class="sr-only" type="file" aria-label="{{ writingText.chooseFile }}" accept=".csv,.json,text/csv,application/json" :disabled="importing()" @change="chooseImport($event)">
