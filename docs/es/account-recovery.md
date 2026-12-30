@@ -4,7 +4,9 @@
 
 Si todavía tienes una llave de acceso registrada, úsala para iniciar sesión.
 Para restablecer la contraseña desde el servidor, usa la misma dirección de
-correo que introdujiste en la configuración inicial.
+correo que introdujiste en la configuración inicial. La aplicación para Mac no
+tiene contraseña de inicio de sesión porque solo responde a su propia ventana,
+por lo que esta guía aplica únicamente a instalaciones en servidor.
 
 ## Docker
 

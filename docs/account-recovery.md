@@ -4,7 +4,8 @@
 
 Use a registered passkey to sign in if you still have it. To reset the
 password from the server, use the same email address you entered during
-first-run setup.
+first-run setup. The Mac app has no sign-in password because it only answers
+its own window, so this recovery guide applies to server installs.
 
 ## Docker
 

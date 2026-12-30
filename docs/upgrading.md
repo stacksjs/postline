@@ -2,10 +2,10 @@
 
 ## The Mac app
 
-Open **Settings > General > Software updates** and choose **Check for
-updates**. Before installing a verified update, Postline saves a database
-snapshot in the workspace’s `update-backups/` directory and keeps the three
-most recent snapshots. If the snapshot fails, the installed app stays in place.
+Open **Settings > About > Check for updates** to check the signed update feed.
+Before installing a verified update, Postline saves a database snapshot in the
+workspace’s `update-backups/` directory and keeps the three most recent
+snapshots. If the snapshot fails, the installed app stays in place.
 
 You can also download the new release and replace the app in Applications.
 On the first launch after either kind of update, Postline copies the database aside as

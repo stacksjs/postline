@@ -23,14 +23,25 @@ your authenticator and recovery codes, follow the [owner account recovery guide]
 
 1. On a server, choose the built-in **Blog** in setup or select **Connect a network**.
    After connecting, choose **Continue setup** to pick a channel for your first post.
-   On Mac, choose **Blog** in the Composer or connect an account under
-   **Settings > Channels**. See [Connecting networks](./networks/index.md).
-2. Write in the composer, pick the accounts, and **Publish**, or schedule it
-   for later. Each network shows how many characters it allows.
-3. The Queue lists scheduled posts and what happened to each. Failures name
-   the network and its reason; rate limits and short outages are retried by
-   themselves.
+   On Mac, you can start immediately with the built-in **Blog** channel in
+   Composer (published articles appear under **Writing** and preview locally at
+   `/blog`), or connect a network under **Settings > Channels**.
+2. For networks that use OAuth (LinkedIn, Threads, Instagram, Reddit, and X
+   API), enter your developer app credentials in **Settings > Channels > Your
+   network apps**. Postline encrypts saved app secrets at rest (using the macOS
+   login Keychain on Mac or `APP_KEY` on a server), so you do not need to edit
+   `.env`. On Mac, **Connect** and **Test connection** open consent in your
+   default browser and return to Postline's loopback listener automatically.
+   See [Connecting networks](./networks/index.md).
+3. Write in the composer, pick the channels, and choose **Publish**, or
+   schedule the post for later. Each network shows how many characters it
+   allows.
+4. The Queue lists scheduled posts and what happened to each. Failures name
+   the network and its reason; rate limits and short outages are retried
+   automatically.
 
 The Mac app, Docker image, and `./buddy dev` start the scheduler. If you run
 Postline from source in production, run `./buddy schedule:run` beside the app.
-The Queue page says when the scheduler has stopped.
+The Queue page says when the scheduler has stopped. On Mac, open
+**Settings > Notifications** or **Settings > Permissions** to enable macOS
+alerts and **Open at login**.
