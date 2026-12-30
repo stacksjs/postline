@@ -11,7 +11,7 @@ export default {
   stx: {
     baselines: {
       // Direct DOM access in Composer and Settings.
-      'dom-guard': 11,
+      'dom-guard': 10,
       'style-block': 1,
       'plain-internal-anchor': 0,
       'unmanaged-timer': 0,

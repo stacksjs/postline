@@ -15,15 +15,6 @@ useHead({ htmlAttrs: { lang: workspaceLocale } })
   <script src="/assets/scripts/splash-init.js"></script>
   <CsrfScripts />
   <SessionScripts />
-  <script>
-    // Apply the saved sidebar width before paint so the shell does not
-    // flash expanded and then collapse.
-    try {
-      // stx-strict-ignore-next-line window.localStorage
-      if (window.localStorage?.getItem('postline.sidebar.collapsed') === 'true')
-        document.documentElement.classList.add('postline-sidebar-collapsed')
-    } catch {}
-  </script>
   <FontFaces />
   {{-- A view's own stylesheet, declared in the head so the router loads it
       before it swaps the view in: no unstyled first entry, and no other view
