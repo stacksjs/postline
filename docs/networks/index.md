@@ -4,13 +4,16 @@
 
 Postline posts as you through each network's own API. It has no keys of its
 own: for the networks that sign in with OAuth you register a small developer
-app of your own and enter its id and secret under **Settings > Channels**.
-That app, its terms and any costs are between you and the network.
+app of your own and enter its id and secret under **Settings > Channels > Your
+network apps**. Saved app secrets are encrypted at rest (using the macOS login
+Keychain on Mac or `APP_KEY` on a server) and take precedence over `.env`
+variables. That app, its terms and any costs are between you and the network.
 
-On the Mac, you can also use your own [X browser session](./x.md#browser-session-on-the-mac)
-to import visible posts into Listening or update engagement for posts
-already in Postline. You can use that session alongside an API connection
-for publishing.
+On the Mac (macOS 14 or later), you can also use your own
+[X browser session](./x.md#browser-session-on-the-mac) to publish posts and
+threads, delete posts, import visible mentions into Listening, import visible
+X Chat messages into Inbox, or update engagement for posts already in Postline.
+You can use that session alongside an API connection.
 
 | Network | What you need | Minutes | Cost |
 |---|---|---|---|
@@ -21,12 +24,16 @@ for publishing.
 | [Instagram](./instagram.md) | A Meta app, a Business or Creator account and a Facebook Page | 20 | Free |
 | [Reddit](./reddit.md) | An approved Reddit OAuth app | 10 | Free |
 | [The Open Times](./opentimes.md) | Your publication URL and an API token | 1 | Free |
-| [X](./x.md) | An X developer app with OAuth 2.0 for publishing | 15 | Paid API calls |
+| [X](./x.md) | An X developer app with OAuth 2.0, or an X browser session on Mac | 15 | Paid API calls (browser session free) |
 
 The redirect address each OAuth network asks for is shown under **Settings >
-Channels**, next to the fields: `https://<your address>/api/postline/<network>/callback`,
-where `<network>` is `twitter` for X. In the Mac app it is a local address the
-app shows you.
+Channels > Your network apps**, next to the fields:
+`https://<your address>/api/postline/<network>/callback`, where `<network>` is
+`twitter` for X. In the Mac app it is a loopback address (`http://127.0.0.1:<port>/...`)
+that Postline remembers between launches. If a port conflict ever changes the
+displayed address on Mac, update the callback in your developer console before
+reconnecting. **Connect** and **Test connection** open consent in your default
+browser and return to Postline automatically.
 
 After saving an OAuth developer app, choose **Test connection** and complete the
 network's sign-in. A passing test returns you to Channels. Choose **Connect**
@@ -39,7 +46,7 @@ that counts against the workspace's daily read budget.
 |---|---|---|---|---|---|---|---|
 | Bluesky | Yes | Yes | Up to 4 | Yes | Yes | Yes | Yes |
 | Mastodon | Yes | Yes | Up to 4 | Yes | Yes | Yes | Yes |
-| X | Yes | Yes | Up to 4 | Yes | With paid API messaging enabled | API or Mac browser session | Paid API refresh or visible counts from the Mac browser session |
+| X | Yes | Yes | Up to 4 | Yes | Paid API messaging or visible X Chat import on Mac | API or Mac browser session | Paid API refresh or visible counts from the Mac browser session |
 | LinkedIn | Yes | No | Up to 4 | Yes | No | No | With approved scopes |
 | Threads | Yes | No | Up to 4 | Up to 100 a day | No | No | With insights access |
 | Instagram | Yes, with an image | No | Required, up to 4 | No | No | No | With insights access |

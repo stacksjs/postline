@@ -8,20 +8,22 @@ to a LinkedIn Page you manage. Free.
    for the app).
 2. Under **Products**, add **Sign In with LinkedIn using OpenID Connect** and
    **Share on LinkedIn**. Both are granted at once.
-3. For a hosted workspace, add the redirect address shown in Postline's Channels
-   as an **Authorized redirect URL** under **Auth**. For native sign-in on Mac,
-   ask LinkedIn to enable native PKCE for your app and use the loopback address
-   shown in Channels.
+3. Under **Auth**, add the redirect address shown in Postline under
+   **Settings > Channels > Your network apps > LinkedIn** as an
+   **Authorized redirect URL**. This works with both a hosted HTTPS address and
+   the Mac app's loopback address. If LinkedIn has also enabled native PKCE for
+   your app on Mac, you can use the loopback address without a client secret.
 4. In **Settings > Channels > Your network apps > LinkedIn**, enter the
-   **Client ID**. With native PKCE enabled, select
-   **Use LinkedIn native sign-in with a client ID only**. For a confidential app, enter the **Primary Client Secret**.
-   Save and choose **Connect with LinkedIn**.
+   **Client ID** and **Primary Client Secret** (or, with LinkedIn native PKCE
+   enabled on Mac, select **Use LinkedIn native sign-in with a client ID only**
+   and leave the secret blank). Save and choose **Connect LinkedIn**.
 
 Postline asks for `openid`, `profile` and `w_member_social`: who you are, and
 permission to post as you.
 
-On Mac, native sign-in opens your default browser and returns to Postline.
-To renew a native connection, connect again in Channels. [LinkedIn's native OAuth instructions](https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow-native).
+On Mac, sign-in opens your default browser and returns to Postline's loopback
+listener automatically. To renew a connection, connect again in Channels.
+[LinkedIn's native OAuth instructions](https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow-native).
 
 ## Posting as a company Page
 
@@ -32,7 +34,13 @@ connecting. Postline then also asks for `w_organization_social` and
 Without that product LinkedIn refuses the whole sign-in, which is why it is
 off unless you turn it on.
 
-- **Limits:** 3,000 characters, up to four images. Hashtags stay hashtags.
+- **API version:** Postline sends LinkedIn's versioned REST API header
+  (`202611` by default, overrideable with `LINKEDIN_API_VERSION`). Retired or
+  malformed overrides fall back to the current pinned version automatically.
+- **Limits and hashtags:** 3,000 characters, up to four images. Hashtags such
+  as `#opensource` stay clickable LinkedIn hashtags, while standalone `#`
+  characters (such as `issue #4` or `C#`) and LinkedIn reserved punctuation are
+  escaped automatically.
 - **Sign-ins expire** after 60 days unless LinkedIn has enrolled your app in
   refresh tokens; Postline says when an account needs connecting again.
 - Cleanup can delete posts Postline published; listing older history needs a

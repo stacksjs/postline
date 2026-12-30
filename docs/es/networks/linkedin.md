@@ -6,18 +6,19 @@
 
 1. Abre [linkedin.com/developers/apps](https://www.linkedin.com/developers/apps) y crea una aplicación asociada a una página que administres. Cualquier página de la que seas administrador puede validar la aplicación.
 2. En **Products**, añade **Sign In with LinkedIn using OpenID Connect** y **Share on LinkedIn**. Ambos productos se conceden de inmediato.
-3. Si alojas el espacio de trabajo en un servidor, añade en **Auth** la dirección que aparece en **Canales** como **Authorized redirect URL**. Para el inicio de sesión nativo en Mac, pide a LinkedIn que habilite PKCE para tu aplicación y usa la dirección local que aparece en **Canales**.
-4. En **Configuración > Canales > Tus aplicaciones de redes sociales > LinkedIn**, introduce el **Client ID**. Si LinkedIn ha habilitado PKCE nativo, marca **Usar el inicio de sesión nativo de LinkedIn con solo el ID de cliente**. Para una aplicación confidencial, introduce el **Primary Client Secret**. Guarda y elige **Conectar LinkedIn**.
+3. En **Auth**, añade la dirección que aparece en **Configuración > Canales > Tus aplicaciones de redes sociales > LinkedIn** como **Authorized redirect URL**. Funciona tanto con una dirección HTTPS alojada como con la dirección local de la aplicación para Mac. Si LinkedIn también ha habilitado PKCE nativo para tu aplicación en Mac, puedes usar esa dirección local sin secreto de cliente.
+4. En **Configuración > Canales > Tus aplicaciones de redes sociales > LinkedIn**, introduce el **Client ID** y el **Primary Client Secret** (o, si LinkedIn ha habilitado PKCE nativo en Mac, marca **Usar el inicio de sesión nativo de LinkedIn con solo el ID de cliente** y deja el secreto en blanco). Guarda y elige **Conectar LinkedIn**.
 
 Postline solicita `openid`, `profile` y `w_member_social` para identificarte y publicar desde tu perfil.
 
-En Mac, el inicio de sesión nativo abre tu navegador predeterminado y vuelve a Postline. Para renovar una conexión nativa, vuelve a conectarla en **Canales**. [Guía de OAuth nativo de LinkedIn](https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow-native).
+En Mac, el inicio de sesión abre tu navegador predeterminado y vuelve automáticamente al receptor local de Postline. Para renovar una conexión, vuelve a conectarla en **Canales**. [Guía de OAuth nativo de LinkedIn](https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow-native).
 
 ## Publicar como página de empresa
 
 Añade **Community Management API** a la misma aplicación y solicita la revisión de LinkedIn. Después, marca **Conectar también las páginas de empresa que administro** antes de iniciar sesión. Postline solicitará `w_organization_social` y `r_organization_admin`, y añadirá una cuenta por cada página en la que puedas publicar. Activa esta opción cuando LinkedIn apruebe el producto, porque sin él LinkedIn rechaza el inicio de sesión.
 
-- **Límites.** Hasta 3.000 caracteres y cuatro imágenes. Postline conserva las etiquetas con `#`.
+- **Versión de la API.** Postline envía la cabecera versionada de la API REST de LinkedIn (`202611` por defecto, configurable con `LINKEDIN_API_VERSION`). Los valores caducados o no válidos vuelven automáticamente a la versión fijada vigente.
+- **Límites y etiquetas.** Hasta 3.000 caracteres y cuatro imágenes. Las etiquetas como `#opensource` siguen siendo etiquetas clicables en LinkedIn, mientras que los caracteres `#` aislados (como `issue #4` o `C#`) y los signos reservados de LinkedIn se escapan automáticamente.
 - **Caducidad.** Las sesiones de LinkedIn caducan después de 60 días, salvo que LinkedIn haya habilitado los tokens de renovación para tu aplicación. Postline indica cuándo debes volver a conectar la cuenta.
 - **Limpieza.** Puedes eliminar las publicaciones que enviaste desde Postline. Para listar publicaciones anteriores, necesitas un permiso de socio que LinkedIn concede en casos limitados.
 
