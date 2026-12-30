@@ -363,8 +363,8 @@ export function createClient(config: ClientConfig) {
   /**
    * GET /api/postline/activity
    */
-  getPostlineActivity(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/postline/activity", {}, [], null, "application/json", [], options)
+  getPostlineActivity(input?: { "before"?: string; "limit"?: string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/postline/activity", input ?? {}, [{"name":"before","in":"query","required":false},{"name":"limit","in":"query","required":false}], null, "application/json", [], options)
   },
 
   /**
@@ -496,8 +496,8 @@ export function createClient(config: ClientConfig) {
   /**
    * GET /api/postline/bluesky/timeline
    */
-  getPostlineBlueskyTimeline(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/postline/bluesky/timeline", {}, [], null, "application/json", [], options)
+  getPostlineBlueskyTimeline(input?: { "limit"?: string; "identity_id"?: string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/postline/bluesky/timeline", input ?? {}, [{"name":"limit","in":"query","required":false},{"name":"identity_id","in":"query","required":false}], null, "application/json", [], options)
   },
 
   /**
@@ -685,8 +685,8 @@ export function createClient(config: ClientConfig) {
   /**
    * GET /api/postline/inbox
    */
-  getPostlineInbox(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/postline/inbox", {}, [], null, "application/json", [], options)
+  getPostlineInbox(input?: { "offset"?: string; "identity_id"?: string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/postline/inbox", input ?? {}, [{"name":"offset","in":"query","required":false},{"name":"identity_id","in":"query","required":false}], null, "application/json", [], options)
   },
 
   /**
@@ -699,8 +699,8 @@ export function createClient(config: ClientConfig) {
   /**
    * GET /api/postline/inbox/mentions
    */
-  getPostlineInboxMentions(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/postline/inbox/mentions", {}, [], null, "application/json", [], options)
+  getPostlineInboxMentions(input?: { "offset"?: string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/postline/inbox/mentions", input ?? {}, [{"name":"offset","in":"query","required":false}], null, "application/json", [], options)
   },
 
   /**
@@ -741,8 +741,8 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/inbox/sync
    */
-  postPostlineInboxSync(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/inbox/sync", {}, [], null, "application/json", [], options)
+  postPostlineInboxSync(input?: { body?: { "twitter_identity_id"?: string; "conversation_id"?: string; "older"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/inbox/sync", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -825,8 +825,8 @@ export function createClient(config: ClientConfig) {
   /**
    * GET /api/postline/listening
    */
-  getPostlineListening(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/postline/listening", {}, [], null, "application/json", [], options)
+  getPostlineListening(input?: { "monitor_id"?: string; "offset"?: string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/postline/listening", input ?? {}, [{"name":"monitor_id","in":"query","required":false},{"name":"offset","in":"query","required":false}], null, "application/json", [], options)
   },
 
   /**
@@ -881,8 +881,8 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/metrics/sync
    */
-  postPostlineMetricsSync(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/metrics/sync", {}, [], null, "application/json", [], options)
+  postPostlineMetricsSync(input?: { body?: { "include_x"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/metrics/sync", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -1000,8 +1000,8 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/queue/delete
    */
-  postPostlineQueueDelete(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/queue/delete", {}, [], null, "application/json", [], options)
+  postPostlineQueueDelete(input?: { body?: { "ids"?: string; "id"?: string; "undo"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/queue/delete", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -1084,8 +1084,8 @@ export function createClient(config: ClientConfig) {
   /**
    * POST /api/postline/recurring-posts
    */
-  postPostlineRecurringPosts(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "POST", "/api/postline/recurring-posts", {}, [], null, "application/json", [], options)
+  postPostlineRecurringPosts(input?: { body?: { "id"?: string; "uuid"?: string; "withoutImages"?: string } }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "POST", "/api/postline/recurring-posts", input ?? {}, [], {"required":false,"content":["application/json"]}, "application/json", [], options)
   },
 
   /**
@@ -1280,8 +1280,8 @@ export function createClient(config: ClientConfig) {
   /**
    * GET /api/postline/timeline/feed
    */
-  getPostlineTimelineFeed(options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
-    return request(config, "GET", "/api/postline/timeline/feed", {}, [], null, "application/json", [], options)
+  getPostlineTimelineFeed(input?: { "blog"?: string; "unread"?: string; "limit"?: string }, options?: RequestOptions): Promise<ApiResult<Record<string, unknown>>> {
+    return request(config, "GET", "/api/postline/timeline/feed", input ?? {}, [{"name":"blog","in":"query","required":false},{"name":"unread","in":"query","required":false},{"name":"limit","in":"query","required":false}], null, "application/json", [], options)
   },
 
   /**

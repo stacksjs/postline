@@ -212,6 +212,28 @@ describe('Postline custom validators (app/Validators/*)', () => {
     expect(badOlder.errors.older_than_days).toEqual([workspaceCleanupErrors.ageLimit])
   })
 
+  test('UniquePositiveIdList skips omitted PATCH fields, enforces uniqueness and max count, and rejects invalid elements', async () => {
+    const omitted = await validateActionPayload({}, { ids: 'UniquePositiveIdList:3' })
+    expect(omitted.valid).toBe(true)
+    expect('ids' in omitted.validated).toBe(false)
+
+    const valid = await validateActionPayload({ ids: [1, 2, 3] }, { ids: 'unique-positive-id-list:3' })
+    expect(valid.valid).toBe(true)
+    expect(valid.validated.ids).toEqual([1, 2, 3])
+
+    for (const bad of [[], null, '1,2', [0], [-1], [1.5], ['1'], [1, 1], [1, 2, 3, 4]]) {
+      const res = await validateActionPayload({ ids: bad }, { ids: 'UniquePositiveIdList:3' })
+      expect(res.valid).toBe(false)
+      expect(res.errors.ids?.length).toBeGreaterThan(0)
+    }
+
+    const customMsg = await validateActionPayload({ ids: [1, 1] }, {
+      ids: { validator: 'UniquePositiveIdList:50', message: workspaceText('workspace.queueErrors.removalCount', { max: 50 }) },
+    })
+    expect(customMsg.valid).toBe(false)
+    expect(customMsg.errors.ids).toEqual([workspaceText('workspace.queueErrors.removalCount', { max: 50 })])
+  })
+
   test('built-in Exists and Unique check the database and propagate uncaught runtime errors instead of returning 422', async () => {
     const email = `validator-unique-${crypto.randomUUID().slice(0, 8)}@postline.test`
     const before = await validateActionPayload({ email }, { email: ['OwnerEmail', 'Unique:users,email'] })

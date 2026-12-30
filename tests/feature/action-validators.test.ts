@@ -69,6 +69,29 @@ describe('HTTP action validation pipeline with custom validators', () => {
       { path: '/api/postline/posting-slots', method: 'POST', body: { provider: 'blog', weekday: 7, minute: 30 }, error: workspaceQueueValidation.invalidSlot },
       { path: '/api/postline/posting-slots', method: 'POST', body: { provider: 'blog', weekday: 1, minute: 1440 }, error: workspaceQueueValidation.invalidSlot },
       { path: '/api/postline/timeline/preferences', method: 'POST', body: { include_read: 'maybe' }, error: 'A boolean value is required.' },
+      { path: '/api/postline/queue/delete', method: 'POST', body: { ids: [] }, error: workspaceText('workspace.queueErrors.removalCount', { max: 50 }) },
+      { path: '/api/postline/queue/delete', method: 'POST', body: { ids: [4, 4] }, error: workspaceText('workspace.queueErrors.removalCount', { max: 50 }) },
+      { path: '/api/postline/queue/delete', method: 'POST', body: { id: 0 }, error: workspaceText('workspace.queueErrors.removalCount', { max: 50 }) },
+      { path: '/api/postline/queue/delete', method: 'POST', body: { ids: [1], undo: 'maybe' }, error: 'A boolean value is required.' },
+      { path: '/api/postline/recurring-posts', method: 'POST', body: { action: 'create', id: 0 }, error: workspaceQueueValidation.choosePost },
+      { path: '/api/postline/recurring-posts', method: 'POST', body: { action: 'pause', uuid: 'not-a-uuid' }, error: workspaceQueueValidation.repeatMissing },
+      { path: '/api/postline/recurring-posts', method: 'POST', body: { action: 'create', withoutImages: 'maybe' }, error: 'A boolean value is required.' },
+      { path: '/api/postline/metrics/sync', method: 'POST', body: { include_x: 'maybe' }, error: 'A boolean value is required.' },
+      { path: '/api/postline/activity?before=-1', method: 'GET', error: 'A valid non-negative integer is required.' },
+      { path: '/api/postline/activity?limit=0', method: 'GET', error: 'A valid positive ID is required.' },
+      { path: '/api/postline/inbox?offset=-1', method: 'GET', error: 'A valid non-negative integer is required.' },
+      { path: '/api/postline/inbox?identity_id=abc', method: 'GET', error: 'A valid non-negative integer is required.' },
+      { path: '/api/postline/inbox/sync', method: 'POST', body: { twitter_identity_id: 0 }, error: 'A valid positive ID is required.' },
+      { path: '/api/postline/inbox/sync', method: 'POST', body: { conversation_id: -3 }, error: 'A valid non-negative integer is required.' },
+      { path: '/api/postline/inbox/sync', method: 'POST', body: { older: 'maybe' }, error: 'A boolean value is required.' },
+      { path: '/api/postline/inbox/mentions?offset=-2', method: 'GET', error: 'A valid non-negative integer is required.' },
+      { path: '/api/postline/listening?monitor_id=abc', method: 'GET', error: 'A valid non-negative integer is required.' },
+      { path: '/api/postline/listening?offset=-1', method: 'GET', error: 'A valid non-negative integer is required.' },
+      { path: '/api/postline/timeline/feed?blog=not-a-uuid', method: 'GET', error: 'A valid UUID is required.' },
+      { path: '/api/postline/timeline/feed?unread=maybe', method: 'GET', error: 'A boolean value is required.' },
+      { path: '/api/postline/timeline/feed?limit=0', method: 'GET', error: 'A valid positive ID is required.' },
+      { path: '/api/postline/bluesky/timeline?limit=0', method: 'GET', error: 'A valid positive ID is required.' },
+      { path: '/api/postline/bluesky/timeline?identity_id=-5', method: 'GET', error: 'A valid non-negative integer is required.' },
     ]
 
     for (const entry of cases) {
@@ -123,6 +146,18 @@ describe('HTTP action validation pipeline with custom validators', () => {
     const body = await prefs.json() as { ok: boolean, data: { preferences: { includeRead: boolean } } }
     expect(body.ok).toBe(true)
     expect(body.data.preferences.includeRead).toBe(false)
+
+    for (const validPath of [
+      '/api/postline/activity?before=0',
+      '/api/postline/inbox?status=open&provider=&identity_id=&offset=0',
+      '/api/postline/inbox/mentions?offset=0',
+      '/api/postline/listening?monitor_id=0&offset=0',
+      '/api/postline/timeline/feed?blog=&unread=1&limit=20',
+      '/api/postline/bluesky/timeline?limit=10&identity_id=0',
+    ]) {
+      const okRes = await authedGet(validPath)
+      expect(okRes.status).toBe(200)
+    }
   })
 
   test('DesktopPermissionsAction stays 404 off the Mac agent and strictly validates action and pane', async () => {

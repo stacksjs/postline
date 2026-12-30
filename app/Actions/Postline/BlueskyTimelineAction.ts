@@ -1,18 +1,24 @@
 import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
-import { actionFailure } from '../../Support/Http/action-error'
 import { bluesky } from '../../Services/Social/BlueskyService'
+import { actionFailure, postlineValidationResponse, validatedInput } from '../../Support/Http/action-error'
 
 export default new Action({
   name: 'Postline Bluesky Timeline',
   description: 'Fetch and cache the connected Bluesky home timeline.',
   method: 'GET',
+  validations: {
+    limit: 'OptionalPositiveId',
+    identity_id: 'OptionalNonNegativeInt',
+  },
+  validationResponse: postlineValidationResponse,
 
   async handle(request: RequestInstance) {
-    const limit = Number(request.get('limit') || 30)
+    const validated = validatedInput<{ limit?: number, identity_id?: number }>(request)
+    const limit = validated.limit ?? Number(request.get('limit') || 30)
     // Optional: which connected account's timeline. Omitted, the default one.
-    const identityId = Number(request.get('identity_id') || 0) || null
+    const identityId = (validated.identity_id ?? Number(request.get('identity_id') || 0)) || null
 
     try {
       // Nothing to read is not an error: with no Bluesky account the page

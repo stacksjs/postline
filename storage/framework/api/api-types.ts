@@ -615,7 +615,7 @@ export interface paths {
   "/api/postline/activity": {
     get: {
     parameters: {
-      query?: never
+      query?: { "before"?: string; "limit"?: string }
       header?: never
       path?: never
       cookie?: never
@@ -624,7 +624,6 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -1052,7 +1051,7 @@ export interface paths {
   "/api/postline/bluesky/timeline": {
     get: {
     parameters: {
-      query?: never
+      query?: { "limit"?: string; "identity_id"?: string }
       header?: never
       path?: never
       cookie?: never
@@ -1061,7 +1060,6 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -1657,7 +1655,7 @@ export interface paths {
   "/api/postline/inbox": {
     get: {
     parameters: {
-      query?: never
+      query?: { "offset"?: string; "identity_id"?: string }
       header?: never
       path?: never
       cookie?: never
@@ -1666,7 +1664,6 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -1704,7 +1701,7 @@ export interface paths {
   "/api/postline/inbox/mentions": {
     get: {
     parameters: {
-      query?: never
+      query?: { "offset"?: string }
       header?: never
       path?: never
       cookie?: never
@@ -1713,7 +1710,6 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -1851,11 +1847,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: { content: { "application/json": { "twitter_identity_id"?: string; "conversation_id"?: string; "older"?: string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -2121,7 +2116,7 @@ export interface paths {
   "/api/postline/listening": {
     get: {
     parameters: {
-      query?: never
+      query?: { "monitor_id"?: string; "offset"?: string }
       header?: never
       path?: never
       cookie?: never
@@ -2130,7 +2125,6 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -2305,11 +2299,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: { content: { "application/json": { "include_x"?: string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -2677,11 +2670,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: { content: { "application/json": { "ids"?: string; "id"?: string; "undo"?: string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -2947,11 +2939,10 @@ export interface paths {
       path?: never
       cookie?: never
     }
-    requestBody?: never
+    requestBody?: { content: { "application/json": { "id"?: string; "uuid"?: string; "withoutImages"?: string } } }
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
@@ -3562,7 +3553,7 @@ export interface paths {
   "/api/postline/timeline/feed": {
     get: {
     parameters: {
-      query?: never
+      query?: { "blog"?: string; "unread"?: string; "limit"?: string }
       header?: never
       path?: never
       cookie?: never
@@ -3571,7 +3562,6 @@ export interface paths {
     responses: {
       "200": { content: { "application/json": Record<string, unknown> } }
       "401": { content: never }
-      "422": { content: never }
       "500": { content: never }
     }
   }
