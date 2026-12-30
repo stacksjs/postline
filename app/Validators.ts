@@ -9,6 +9,7 @@ export default defineValidators({
   'optional-positive-id': 'OptionalPositiveId',
   'optional-non-negative-int': 'OptionalNonNegativeInt',
   'csv-positive-ids': 'CsvPositiveIds',
+  'unique-positive-id-list': 'UniquePositiveIdList',
   'purge-providers': 'PurgeProviders',
   'purge-scope': 'PurgeScope',
   'uuid': 'Uuid',

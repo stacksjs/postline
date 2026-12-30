@@ -31,6 +31,7 @@ export const validators = {
   'TrackedLinkCode': '../../../app/Validators/TrackedLinkCode.ts',
   'Unique': '@stacksjs/defaults/app/Validators/Unique.ts',
   'UniqueEmail': '@stacksjs/defaults/app/Validators/UniqueEmail.ts',
+  'UniquePositiveIdList': '../../../app/Validators/UniquePositiveIdList.ts',
   'Uuid': '../../../app/Validators/Uuid.ts',
 } as const
 
@@ -62,6 +63,7 @@ export interface ValidatorTypeMap {
   'TrackedLinkCode': typeof import('../../../app/Validators/TrackedLinkCode.ts')['default']
   'Unique': typeof import('@stacksjs/defaults/app/Validators/Unique.ts')['default']
   'UniqueEmail': typeof import('@stacksjs/defaults/app/Validators/UniqueEmail.ts')['default']
+  'UniquePositiveIdList': typeof import('../../../app/Validators/UniquePositiveIdList.ts')['default']
   'Uuid': typeof import('../../../app/Validators/Uuid.ts')['default']
 }
 
