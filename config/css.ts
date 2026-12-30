@@ -221,7 +221,7 @@ const MOTION: string = `
     transition-property: opacity !important;
     scroll-behavior: auto !important;
   }
-  [class*="active:translate"]:active, [class*="active:scale"]:active { transform: none !important; translate: none !important; scale: none !important; }
+  [class*="active:translate"]:active, [class*="active:scale"]:active, html:not(.marketing) :where(a, button, summary, [role="tab"], [role="button"]):active { transform: none !important; translate: none !important; scale: none !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 `
@@ -301,8 +301,10 @@ html[data-craft-web-material="window"] body:has([data-postline-shell]) {
 .workspace-sidebar-tile > .i-f7-dot-radiowaves-left-right, .workspace-sidebar-tile > .i-f7-bubble-left-bubble-right, .stx-settings-tile > .i-f7-sparkles { transform: translateY(-0.5px); }
 .workspace-sidebar-utility-icon > .i-f7-paperplane, .stx-settings-tile > .i-f7-paperplane-fill { transform: translate(-0.5px, 0.5px); }
 [data-postline-sidebar] .workspace-unread-badge, .workspace-sidebar-key { background: var(--postline-rail-hover); }
-.workspace-sidebar-key { opacity: 0; color: var(--postline-rail-muted); }
+.workspace-sidebar-key { opacity: 0; color: var(--postline-rail-muted); transition: opacity var(--duration) ease-in-out; }
 .workspace-sidebar-link:hover .workspace-sidebar-key, .workspace-sidebar-link:focus-visible .workspace-sidebar-key { opacity: 1; }
+[data-workspace-profile] summary .i-hugeicons-arrow-down-01 { transition: transform var(--duration) ease-in-out; }
+[data-workspace-profile][open] summary .i-hugeicons-arrow-down-01 { transform: rotate(180deg); }
 html[data-craft-window-active="false"] .workspace-sidebar-tile { filter: saturate(.45); }
 
 @media (min-width: 1024px) {
@@ -400,7 +402,7 @@ ${collapsedWorkspaceShell}[data-shell-native="true"] [data-workspace-toolbar] {
 
 /* A focus ring every control shows, at 3:1 against the panels (#142). The
    writing surfaces with no border of their own opt in with data-focus-outline. */
-[data-postline-app] a:focus-visible, [data-postline-app] button:focus-visible, [data-postline-app] summary:focus-visible, [data-postline-app] [role='button']:focus-visible, [data-postline-app] [data-focus-outline]:focus-visible,
+html:not(.marketing) :is(a, button, summary, [role='button'], [role='tab'], [data-focus-outline]):focus-visible,
 [data-postline-app] label:has(> input[type='file'].sr-only:focus-visible) {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -430,12 +432,15 @@ const APP_UI: string = `
   line-height: 1.15;
 }
 
-[data-postline-page] a, [data-postline-page] button, [data-postline-page] summary {
+html:not(.marketing) :where(a, button, summary, [role="tab"], [role="button"], label:has(> input[type="file"].sr-only)) {
+  transition-property: color, background-color, border-color, opacity, box-shadow, transform;
   transition-duration: var(--duration);
-  transition-timing-function: var(--ease-out);
+  transition-timing-function: ease-in-out;
 }
 
-[data-postline-page] a:active, [data-postline-page] button:active, [data-postline-page] summary:active { transform: translateY(1px); }
+html:not(.marketing) :where(button, summary, [role="tab"], [role="button"], a.ws-btn-sm, a.ws-btn-xs):active:not(:disabled):not([aria-disabled="true"]) { transform: translateY(0.5px) scale(0.985); }
+
+html:not(.marketing) a.underline:hover { opacity: 0.78; }
 
 button:not(:disabled), summary { cursor: pointer !important; }
 [data-postline-page] input, [data-postline-page] textarea, [data-postline-page] select { border-radius: 10px; }
@@ -443,18 +448,20 @@ button:not(:disabled), summary { cursor: pointer !important; }
 [data-postline-shell] select::picker-icon { display: none; }
 [data-workspace-profile] summary, .ws-fold > summary { list-style: none; }
 .ws-fold > summary { display: flex; align-items: center; justify-content: space-between; }
+.ws-fold > summary:hover { color: var(--ink); }
 [data-workspace-profile] summary::-webkit-details-marker, .ws-fold > summary::-webkit-details-marker { display: none; }
-.ws-fold > summary::after, .ws-fold-btn::after { content: ''; flex-shrink: 0; width: 6px; height: 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--duration) var(--ease-out); }
+.ws-fold > summary::after, .ws-fold-btn::after { content: ''; flex-shrink: 0; width: 6px; height: 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--duration) ease-in-out, border-color var(--duration) ease-in-out; }
+.ws-fold > summary:hover::after, .ws-fold-btn:hover::after { border-color: var(--ink); }
 .ws-fold[open] > summary::after, .ws-fold-btn[aria-expanded="true"]::after { transform: rotate(45deg); }
 .ws-fold-btn[aria-expanded="true"] { border-bottom: 1px solid var(--line); }
 
 .ws-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 .ws-panel, .ws-seg-btn[aria-pressed="true"] { box-shadow: 0 1px 2px rgb(24 24 27 / 0.035), 0 8px 24px rgb(24 24 27 / 0.025); }
-.ws-field { padding-inline: 0.75rem; height: 2.25rem; color: var(--ink); font-size: 0.875rem; background: var(--bg); border: 1px solid var(--field-line); outline: none; border-radius: 10px; }
+.ws-field { padding-inline: 0.75rem; height: 2.25rem; color: var(--ink); font-size: 0.875rem; background: var(--bg); border: 1px solid var(--field-line); outline: none; border-radius: 10px; transition: border-color var(--duration) ease-in-out, box-shadow var(--duration) ease-in-out; }
 .ws-field:focus { box-shadow: 0 0 0 2px var(--focus); }
 .ws-seg { display: inline-flex; padding: 2px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; }
 .ws-seg-btn { padding: 0.25rem 0.625rem; font-weight: 600; font-size: 0.75rem; color: var(--muted); border-radius: 8px; }
-.ws-seg-btn:hover, .ws-seg-btn[aria-pressed="true"] { color: var(--ink); }
+.ws-seg-btn:hover:not(:disabled), .ws-seg-btn[aria-pressed="true"] { color: var(--ink); }
 .ws-seg-btn[aria-pressed="true"] { background: var(--panel); }
 .ws-seg-btn:disabled, .ws-btn-sm:disabled, .ws-btn-xs:disabled { opacity: 0.5; }
 .ws-btn-sm, .ws-btn-xs { display: inline-flex; align-items: center; justify-content: center; font-weight: 600; border-radius: 8px; }
@@ -498,7 +505,7 @@ button:not(:disabled), summary { cursor: pointer !important; }
 const QUEUE_STATUS: string = `
 /* Queue tabs and per-network chips (#168). */
 [data-queue-tab] { display: inline-flex; gap: 0.375rem; align-items: center; padding: 0.375rem 0.75rem; min-height: 2rem; font-weight: 500; font-size: 0.875rem; border-radius: 8px; color: var(--muted); }
-[data-queue-tab]:hover { color: var(--ink); background: var(--panel-2); }
+[data-queue-tab]:hover:not(:disabled) { color: var(--ink); background: var(--panel-2); }
 [data-queue-tab][aria-selected="true"] { color: var(--ink); background: var(--panel-3); }
 [data-queue-tab] [data-queue-tab-count] { background: var(--panel-3); color: var(--muted); }
 [data-queue-tab][data-tone="danger"] [data-queue-tab-count] { background: var(--danger-soft); color: var(--danger); }
@@ -599,7 +606,8 @@ const PROSE: string = `
 .prose ol, .wysiwyg-surface ol { list-style: decimal; }
 .prose li, .wysiwyg-surface li { margin: 0 0 0.3em; }
 .prose li > ul, .prose li > ol, .wysiwyg-surface li > ul, .wysiwyg-surface li > ol { margin: 0.3em 0 0; }
-.prose a, .wysiwyg-surface a { color: inherit; text-decoration: underline; text-underline-offset: 0.18em; }
+.prose a, .wysiwyg-surface a { color: inherit; text-decoration: underline; text-underline-offset: 0.18em; transition: opacity var(--duration) ease-in-out; }
+.prose a:hover, .wysiwyg-surface a:hover { opacity: 0.78; }
 .prose strong, .wysiwyg-surface strong { font-weight: 600; }
 .prose code, .wysiwyg-surface code { padding: 0.08em 0.28em; font-family: var(--font-mono); font-size: 0.86em; background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.25rem; }
 .prose pre, .wysiwyg-surface pre { margin: 0 0 0.85em; padding: 0.75em 1em; overflow-x: auto; font-family: var(--font-mono); font-size: 0.9em; background: var(--panel-2); border: 1px solid var(--line); border-radius: 0.5rem; }
@@ -658,19 +666,19 @@ export default {
   safelist: Object.values(blogToolbarIcons),
 
   shortcuts: {
-    'workspace-toolbar-button': 'inline-flex items-center justify-center font-semibold rounded-control transition-colors duration-[var(--duration)] disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none',
-    'workspace-toolbar-ghost': 'hover:bg-surface-hover text-fg-strong',
+    'workspace-toolbar-button': 'inline-flex items-center justify-center font-semibold rounded-control transition duration-150 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none',
+    'workspace-toolbar-ghost': 'hover:bg-panel-3 text-fg-strong',
     'workspace-toolbar-primary': 'bg-accent-solid hover:bg-accent-solid-hover text-accent-ink shadow-md hover:shadow-lg',
-    'workspace-toolbar-secondary': 'bg-surface-sunken hover:bg-surface-sunken-hover text-fg',
+    'workspace-toolbar-secondary': 'bg-surface-sunken hover:bg-surface-sunken-hover hover:text-ink text-fg',
     'workspace-toolbar-outline': 'border-2 border-accent text-accent hover:bg-accent-soft',
     'workspace-toolbar-danger': 'bg-danger-solid hover:bg-danger-solid-hover text-danger-ink shadow-md hover:shadow-lg',
-    'workspace-list-button': 'grid gap-2 p-3 w-full text-left aria-[current=true]:bg-panel-2 data-[unread=true]:bg-info-soft hover:bg-panel-2 transition-colors',
-    'workspace-command-button': 'flex gap-2 items-center justify-between px-3 py-2 min-h-10 w-full text-left text-body text-ui aria-selected:text-ink aria-selected:bg-nav-active hover:bg-panel-2 rounded-lg',
-    'workspace-link-button': 'text-info underline focus-visible:ring-2 focus-visible:ring-info',
-    'workspace-channel-button': 'inline-flex gap-1.5 items-center px-2.5 min-h-8 font-semibold text-xs border rounded-xl transition-colors',
-    'workspace-sidebar-link': 'flex gap-2.5 items-center px-2 min-h-10 font-medium text-ui rounded-xl transition-colors',
-    'workspace-mobile-link': 'grid relative justify-items-center content-center gap-0.5 mx-0.5 px-1 h-12 font-semibold text-muted text-xs rounded-xl aria-[current=page]:text-ink aria-[current=page]:bg-nav-active',
-    'workspace-more-link': 'flex gap-2 items-center px-3 min-h-11 min-w-0 aria-[current=page]:text-ink font-medium text-body text-ui aria-[current=page]:bg-nav-active hover:bg-panel-2 rounded-xl',
+    'workspace-list-button': 'grid gap-2 p-3 w-full text-left aria-[current=true]:bg-panel-2 data-[unread=true]:bg-info-soft hover:bg-panel-2 transition-colors duration-150 ease-in-out',
+    'workspace-command-button': 'flex gap-2 items-center justify-between px-3 py-2 min-h-10 w-full text-left text-body text-ui aria-selected:text-ink aria-selected:bg-nav-active hover:bg-panel-2 transition-colors duration-150 ease-in-out rounded-lg',
+    'workspace-link-button': 'text-info underline hover:opacity-80 transition-opacity duration-150 ease-in-out focus-visible:ring-2 focus-visible:ring-info',
+    'workspace-channel-button': 'inline-flex gap-1.5 items-center px-2.5 min-h-8 font-semibold text-xs border rounded-xl transition duration-150 ease-in-out',
+    'workspace-sidebar-link': 'flex gap-2.5 items-center px-2 min-h-10 font-medium text-ui rounded-xl transition-colors duration-150 ease-in-out',
+    'workspace-mobile-link': 'grid relative justify-items-center content-center gap-0.5 mx-0.5 px-1 h-12 font-semibold text-muted hover:text-ink hover:bg-panel-2 text-xs rounded-xl transition-colors duration-150 ease-in-out aria-[current=page]:text-ink aria-[current=page]:bg-nav-active',
+    'workspace-more-link': 'flex gap-2 items-center px-3 min-h-11 min-w-0 aria-[current=page]:text-ink font-medium text-body hover:text-ink text-ui aria-[current=page]:bg-nav-active hover:bg-panel-2 transition-colors duration-150 ease-in-out rounded-xl',
     'workspace-unread-badge': 'px-1.5 min-w-5 font-semibold text-center text-xs rounded-full',
     'workspace-nav-label': 'flex-1 truncate',
     'workspace-sidebar-tile': 'grid place-items-center shrink-0 size-7 rounded-lg',

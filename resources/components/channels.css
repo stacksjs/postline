@@ -3,9 +3,9 @@
 .ws-mac-tile { background: light-dark(#fff, rgb(255 255 255 / 0.08)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1)), 0 1px 2px light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.28)); }
 .ws-mac-tile > .i-simple-icons-mastodon { transform: translate(0.5px, 0.5px); }
 .ws-mac-well { background: light-dark(#fff, rgb(255 255 255 / 0.035)); box-shadow: inset 0 0 0 1px var(--stx-mac-separator, var(--line)); border-radius: 8px; }
-[data-workspace-channels] .stx-mac-button { height: 30px; padding: 0 12px; gap: 6px; border-radius: 8px; font-weight: 500; background: light-dark(linear-gradient(180deg, #fff 0%, #f5f5f7 100%), linear-gradient(180deg, rgb(255 255 255 / 0.11) 0%, rgb(255 255 255 / 0.06) 100%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.13), rgb(255 255 255 / 0.12)), inset 0 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.12)), 0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3)); transition: background 150ms ease, box-shadow 150ms ease, filter 150ms ease, transform 100ms ease, color 150ms ease; }
+[data-workspace-channels] .stx-mac-button { height: 30px; padding: 0 12px; gap: 6px; border-radius: 8px; font-weight: 500; background: light-dark(linear-gradient(180deg, #fff 0%, #f5f5f7 100%), linear-gradient(180deg, rgb(255 255 255 / 0.11) 0%, rgb(255 255 255 / 0.06) 100%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.13), rgb(255 255 255 / 0.12)), inset 0 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.12)), 0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3)); transition: background 150ms ease-in-out, box-shadow 150ms ease-in-out, filter 150ms ease-in-out, transform 150ms ease-in-out, color 150ms ease-in-out; }
 [data-workspace-channels] .stx-mac-button:hover:not(:disabled) { background: light-dark(linear-gradient(180deg, #fff 0%, #ededf0 100%), linear-gradient(180deg, rgb(255 255 255 / 0.16) 0%, rgb(255 255 255 / 0.1) 100%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)), inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.18)), 0 2px 4px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.35)); }
-[data-workspace-channels] .stx-mac-button:active:not(:disabled) { transform: translateY(0.5px); }
+[data-workspace-channels] .stx-mac-button:active:not(:disabled) { transform: translateY(0.5px) scale(0.985); }
 [data-workspace-channels] .stx-mac-button:focus-visible { box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)), var(--stx-mac-focus-ring); }
 [data-workspace-channels] .stx-mac-button-icon { width: 14px; height: 14px; opacity: 0.85; }
 [data-workspace-channels] .stx-mac-button[data-intent='primary'] { font-weight: 600; background: linear-gradient(180deg, color-mix(in srgb, #fff 14%, var(--stx-mac-accent)) 0%, var(--stx-mac-accent) 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.26), inset 0 0 0 1px color-mix(in srgb, #000 14%, var(--stx-mac-accent)), 0 1px 3px color-mix(in srgb, var(--stx-mac-accent) 28%, rgb(0 0 0 / 0.25)); color: var(--stx-mac-accent-ink); }
@@ -15,19 +15,20 @@
 [data-workspace-channels] .stx-mac-button[data-intent='destructive']:hover:not(:disabled) { background: light-dark(rgb(220 38 38 / 0.14), rgb(248 113 113 / 0.2)); box-shadow: inset 0 0 0 1px light-dark(rgb(220 38 38 / 0.36), rgb(248 113 113 / 0.42)); }
 [data-channel-accounts] .stx-mac-button { height: 28px; padding: 0 10px; border-radius: 7px; font-size: 12px; }
 .ws-mac-action, [data-channel] .stx-mac-button-full { min-height: 36px; height: 36px; padding: 0 14px; gap: 6px; border-radius: 8px; font-size: var(--stx-mac-font-size, 13px); font-weight: 500; line-height: 16px; }
-.ws-mac-action { border: 0; background: light-dark(linear-gradient(180deg, #fff 0%, #f5f5f7 100%), linear-gradient(180deg, rgb(255 255 255 / 0.11) 0%, rgb(255 255 255 / 0.06) 100%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.13), rgb(255 255 255 / 0.12)), inset 0 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.12)), 0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3)); color: var(--stx-mac-ink, var(--ink)); transition: background 150ms ease, box-shadow 150ms ease, transform 100ms ease; }
+.ws-mac-action { border: 0; background: light-dark(linear-gradient(180deg, #fff 0%, #f5f5f7 100%), linear-gradient(180deg, rgb(255 255 255 / 0.11) 0%, rgb(255 255 255 / 0.06) 100%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.13), rgb(255 255 255 / 0.12)), inset 0 1px 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.12)), 0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.3)); color: var(--stx-mac-ink, var(--ink)); transition: background 150ms ease-in-out, box-shadow 150ms ease-in-out, transform 150ms ease-in-out, color 150ms ease-in-out; }
 .ws-mac-action:hover { background: light-dark(linear-gradient(180deg, #fff 0%, #ededf0 100%), linear-gradient(180deg, rgb(255 255 255 / 0.16) 0%, rgb(255 255 255 / 0.1) 100%)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)), inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.18)), 0 2px 4px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.35)); }
-.ws-mac-action:active { transform: translateY(0.5px); }
+.ws-mac-action:active { transform: translateY(0.5px) scale(0.985); }
 .ws-mac-action:focus-visible { outline: none; box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)), var(--stx-mac-focus-ring); }
 .ws-mac-action::-webkit-details-marker, .ws-mac-summary::-webkit-details-marker { display: none; }
-.ws-ch-chevron { opacity: 0.7; transition: transform 150ms ease; }
+.ws-ch-chevron { opacity: 0.7; transition: transform 150ms ease-in-out; }
 details[open] > .ws-mac-action .ws-ch-chevron { transform: rotate(180deg); }
 [data-channel] .ws-ch-connect:disabled { background: light-dark(rgb(0 0 0 / 0.03), rgb(255 255 255 / 0.03)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.08)); color: var(--stx-mac-ink-secondary, var(--muted)); font-weight: 500; opacity: 1; }
-.ws-mac-input { display: block; box-sizing: border-box; width: 100%; min-width: 0; height: 32px; margin: 0; padding: 0 10px; border: 0; border-radius: 8px; background: var(--stx-mac-control, var(--panel)); box-shadow: inset 0 0 0 1px var(--stx-mac-control-line, var(--field-line)); color: var(--stx-mac-ink, var(--ink)); font-size: var(--stx-mac-font-size, 13px); line-height: 16px; outline: none; transition: box-shadow 150ms ease; }
+.ws-mac-input { display: block; box-sizing: border-box; width: 100%; min-width: 0; height: 32px; margin: 0; padding: 0 10px; border: 0; border-radius: 8px; background: var(--stx-mac-control, var(--panel)); box-shadow: inset 0 0 0 1px var(--stx-mac-control-line, var(--field-line)); color: var(--stx-mac-ink, var(--ink)); font-size: var(--stx-mac-font-size, 13px); line-height: 16px; outline: none; transition: box-shadow 150ms ease-in-out; }
 .ws-mac-input::placeholder { color: var(--stx-mac-ink-tertiary, var(--muted)); }
 .ws-mac-input:focus-visible { box-shadow: inset 0 0 0 1px var(--stx-mac-control-line, var(--field-line)), var(--stx-mac-focus-ring); }
 .ws-mac-input:disabled { opacity: 0.5; }
 .ws-mac-code { padding: 6px 10px; border-radius: 8px; background: var(--stx-mac-well, var(--panel-2)); box-shadow: inset 0 0 0 1px var(--stx-mac-separator, var(--line)); }
+.ws-mac-summary { transition: background-color 150ms ease-in-out, color 150ms ease-in-out; }
 .ws-mac-summary:hover { background: var(--stx-mac-hover, var(--panel-3)); }
 .ws-mac-divider-top { border-top: var(--stx-mac-hairline, 1px) solid var(--stx-mac-separator, var(--line)); }
 [data-network-apps-list] > details + details { border-top: var(--stx-mac-hairline, 1px) solid var(--stx-mac-separator, var(--line)); }
@@ -35,6 +36,6 @@ details[open] > .ws-mac-action .ws-ch-chevron { transform: rotate(180deg); }
 [data-channel-confirmation] { background: var(--stx-mac-window, var(--panel)); border: 1px solid var(--stx-mac-separator, var(--line)); border-radius: var(--stx-mac-card-radius, 12px); color: var(--stx-mac-ink, var(--ink)); }
 [data-channel-confirmation]::backdrop { background: rgb(0 0 0 / 0.28); }
 @media (prefers-reduced-motion: reduce) {
-  [data-workspace-channels] .stx-mac-button, .ws-mac-action, .ws-ch-chevron { transition: none; }
+  [data-workspace-channels] .stx-mac-button, .ws-mac-action, .ws-ch-chevron, .ws-mac-summary, .ws-mac-input { transition: none; }
   [data-workspace-channels] .stx-mac-button:active:not(:disabled), .ws-mac-action:active { transform: none; }
 }
