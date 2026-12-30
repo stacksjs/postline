@@ -3484,7 +3484,7 @@ async function checkChannels(cdp: Cdp): Promise<void> {
     `), 5_000)
     await evaluate(cdp, 'window.finishManualChannel()')
     await waitUntil('A refused channel connection can be retried', () => evaluate<boolean>(cdp, `
-      ${card}.querySelector('[role=status]')?.innerText === 'Check the app password and try again.'
+      ${card}.querySelector('[role=alert]')?.innerText === 'Check the app password and try again.'
         && !${connect}.disabled && ${connect}.getAttribute('aria-busy') === 'false'
     `), 5_000)
     await evaluate(cdp, `

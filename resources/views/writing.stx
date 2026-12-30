@@ -91,7 +91,7 @@ export const errorStateText = workspaceErrorStateText
         <p class="m-0 mt-1 text-muted text-xs">{{ writingText.importDescription }}</p>
       </div>
       <div class="flex flex-wrap gap-2 items-center">
-        <label class="inline-flex gap-2 items-center px-3 h-8 font-semibold text-ink text-xs bg-panel-2 hover:bg-raised border border-line rounded-lg cursor-pointer focus-within:outline-none focus-within:ring-2 focus-within:ring-focus">
+        <label class="inline-flex gap-2 items-center px-3 h-8 font-semibold text-ink text-xs bg-panel-2 hover:bg-raised border border-line rounded-lg cursor-pointer">
           <span class="h-3.5 w-3.5 i-hugeicons-file-import" aria-hidden="true"></span>
           <span :text="importName() || copy.chooseFile">{{ writingText.chooseFile }}</span>
           <input class="sr-only" type="file" aria-label="{{ writingText.chooseFile }}" accept=".csv,.json,text/csv,application/json" :disabled="importing()" @change="chooseImport($event)">

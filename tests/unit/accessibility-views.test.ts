@@ -32,7 +32,9 @@ describe('workspace view accessibility contracts (#160)', () => {
     expect(writing).toContain(':aria-label="`${copy.edit}: ${item.title}`"')
     expect(writing).toContain(':ariaLabel="`${item.published ? copy.takeDown : copy.putBack}: ${item.title}`"')
     expect(writing).toContain(':ariaLabel="`${copy.deleteAction}: ${item.title}`"')
-    expect(writing).toContain('focus-within:outline-none focus-within:ring-2 focus-within:ring-focus')
+    expect(writing).not.toContain('focus-within:outline-none')
+    const css = await readSource('config/css.ts')
+    expect(css).toContain('label:has(> input[type=\'file\'].sr-only:focus-visible)')
   })
 
   test('composer moves keyboard focus into live preview, wires variant controls, and keeps label-in-name on paste toggle', async () => {
@@ -59,7 +61,9 @@ describe('workspace view accessibility contracts (#160)', () => {
     expect(channels).toContain(':ariaLabel="`${copy.copy}: ${app.label} ${copy.redirectAddress}`"')
 
     const settings = await readSource('resources/views/settings.stx')
-    expect(settings).toContain('stx-mac-button focus-within:outline-none focus-within:ring-2 focus-within:ring-focus')
+    expect(settings).not.toContain('focus-within:outline-none')
+    const css = await readSource('config/css.ts')
+    expect(css).toContain('label.stx-mac-button:has(> input[type=\'file\'].sr-only:focus-visible)')
     expect(settings).toContain(':ariaLabel="`${removePasskeyLabel}: ${key.name}`"')
     expect(settings).not.toContain('data-ai-active>—<')
     expect(settings).not.toContain('charLimitText()">—<')

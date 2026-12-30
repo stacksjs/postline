@@ -286,7 +286,7 @@ export const settingsAppearanceOptions = [
             <a class="stx-mac-button" data-intent="default" href="/api/postline/settings/export" download data-no-router>{{ settingsText.exportArchive }}</a>
           </SettingsRow>
           <SettingsRow label="{{ settingsText.importArchive }}" description="{{ settingsText.importHelp }}" setting="import" keywords="{{ settingsText.importKeywords }}">
-            <label class="stx-mac-button focus-within:outline-none focus-within:ring-2 focus-within:ring-focus" data-intent="default">
+            <label class="stx-mac-button" data-intent="default">
               <span :text="dataBusy() ? copy.archiveBusy : copy.chooseArchive">{{ settingsText.chooseArchive }}</span>
               <input class="sr-only" type="file" aria-label="{{ settingsText.chooseArchive }}" accept=".json,application/json" @change="importWorkspace($event)">
             </label>
