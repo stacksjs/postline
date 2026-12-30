@@ -86,6 +86,16 @@ const env = {
   MAIL_MAILER: 'log',
   AI_PROVIDER: 'openai',
   OPENAI_API_KEY: '',
+  TWITTER_CLIENT_ID: '',
+  TWITTER_CLIENT_SECRET: '',
+  LINKEDIN_CLIENT_ID: '',
+  LINKEDIN_CLIENT_SECRET: '',
+  INSTAGRAM_CLIENT_ID: '',
+  INSTAGRAM_CLIENT_SECRET: '',
+  THREADS_CLIENT_ID: '',
+  THREADS_CLIENT_SECRET: '',
+  REDDIT_CLIENT_ID: '',
+  REDDIT_CLIENT_SECRET: '',
   PASSKEY_ORIGIN: site,
   CLAMD_SOCKET: process.env.CLAMD_SOCKET,
   ZAVD_SOCKET: process.env.ZAVD_SOCKET,
@@ -4035,7 +4045,7 @@ async function checkDesktopNetworkConsent(cdp: Cdp): Promise<void> {
       await waitUntil('The Postline window displays the consent result', () => evaluate<boolean>(cdp, `
         location.pathname === '/settings' && location.search === '?pane=channels' && performance.timeOrigin === ${timeOrigin}
           && (${trigger})?.disabled === false
-          && [...document.querySelectorAll('[role=status]')].some(node => node.textContent.includes(${JSON.stringify(message)}))
+          && [...document.querySelectorAll('[role=${result === 'error' ? 'alert' : 'status'}]')].some(node => node.textContent.includes(${JSON.stringify(message)}))
       `), 8_000)
       if (result === 'connected') {
         await waitUntil('The current workspace refreshes after connecting', () => evaluate<boolean>(cdp, `
