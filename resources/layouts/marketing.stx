@@ -40,7 +40,7 @@
     {{-- Shared chrome: defined once here, so a new page picks up the header
         and footer without remembering to include them. --}}
     {{-- First in the tab order: one key press past the header and its menus. --}}
-    <a class="fixed left-4 top-3 z-50 px-4 py-2 font-medium text-[14px] text-on-accent bg-accent rounded-lg transition-transform focus:translate-y-0 -translate-y-20" href="#content">Skip to content</a>
+    <a class="fixed left-4 top-3 z-50 px-4 py-2 font-medium text-[14px] text-on-accent bg-accent rounded-lg duration-150 ease-in-out transition-transform focus:translate-y-0 -translate-y-20" href="#content">Skip to content</a>
     <SiteHeader />
     <main id="content" tabindex="-1">
       @yield('content')

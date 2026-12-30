@@ -1,7 +1,7 @@
 <script server cache>
 export const href = $props.href || ''
 export const tag = href ? 'a' : 'button'
-export const actionClasses = 'inline-flex gap-2 items-center justify-center px-5 h-11 font-medium text-[15px] text-on-accent bg-accent rounded-xl disabled:opacity-50 hover:opacity-90 transition-opacity'
+export const actionClasses = 'group inline-flex gap-2 items-center justify-center px-5 h-11 font-medium text-[15px] text-on-accent bg-accent hover:bg-accent-hover rounded-xl shadow-sm duration-150 ease-in-out transition active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none'
 </script>
 
 <{{ tag }} class="{{ actionClasses }}" @if(href)href="{{ href }}" data-no-router@else type="submit"@endif @if(href === marketingPath)aria-current="page"@endif>

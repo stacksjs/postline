@@ -49,23 +49,23 @@ useHead(marketingHead(marketingPath, '/images/og/${kind}-${entry.slug}.png'))
   <article class="mx-auto px-5 sm:px-8 max-w-[1200px]">
     <header class="grid gap-6 pb-14 pt-14 sm:pt-20 max-w-[46rem]">
       <nav class="flex gap-2 items-center text-[13px] text-muted" aria-label="Breadcrumb">
-        <MarketingLink class="hover:text-ink transition-colors" href="/">Postline</MarketingLink>
+        <MarketingLink class="hover:text-ink duration-150 ease-in-out transition-colors" href="/">Postline</MarketingLink>
         <span aria-hidden="true">/</span>
-        <MarketingLink class="hover:text-ink transition-colors" href="${base}">${label}</MarketingLink>
+        <MarketingLink class="hover:text-ink duration-150 ease-in-out transition-colors" href="${base}">${label}</MarketingLink>
       </nav>
       <span class="grid place-items-center h-12 w-12 text-ink text-xl bg-panel border border-line rounded-2xl" aria-hidden="true"><span class="i-hugeicons-${entry.icon}"></span></span>
       <h1 class="m-0 leading-[1.04] text-4xl text-ink sm:text-6xl">${h(entry.title)}</h1>
       <p class="m-0 max-w-[60ch] leading-relaxed text-[17px] text-body sm:text-lg">${h(entry.intro)}</p>
       <div class="flex flex-wrap gap-3 items-center">
-        <MarketingAction href="/download">Get started<span class="h-4 w-4 i-hugeicons-arrow-right-01" aria-hidden="true"></span></MarketingAction>
-        <a class="inline-flex gap-2 items-center px-5 h-11 font-medium text-[15px] text-ink bg-panel hover:bg-panel-2 border border-line rounded-xl transition-colors" href="${REPO}"><span class="h-4 w-4 i-simple-icons-github" aria-hidden="true"></span>Read the source</a>
+        <MarketingAction href="/download">Get started<span class="h-4 w-4 duration-150 ease-in-out transition-transform group-hover:translate-x-0.5 i-hugeicons-arrow-right-01" aria-hidden="true"></span></MarketingAction>
+        <a class="inline-flex gap-2 items-center px-5 h-11 font-medium text-[15px] text-ink bg-panel hover:bg-panel-2 border border-line rounded-xl hover:border-line-strong duration-150 ease-in-out transition active:scale-[0.98]" href="${REPO}"><span class="h-4 w-4 i-simple-icons-github" aria-hidden="true"></span>Read the source</a>
       </div>
     </header>
 
     <section class="grid gap-10 lg:gap-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] py-14 border-line border-t">
       <div class="grid gap-10">
 ${entry.sections.map(({ heading, body, guide }) => {
-  const link = guide ? ` <a class="text-ink underline underline-offset-4" href="${h(guide.href).replace(/"/g, '&quot;')}" data-no-router>${h(guide.label)}</a>.` : ''
+  const link = guide ? ` <a class="text-ink underline underline-offset-4 hover:opacity-80 duration-150 ease-in-out transition-opacity" href="${h(guide.href).replace(/"/g, '&quot;')}" data-no-router>${h(guide.label)}</a>.` : ''
   return `        <div class="grid gap-3 max-w-[62ch]">
           <h2 class="m-0 text-2xl text-ink">${h(heading)}</h2>
           <p class="m-0 leading-relaxed text-[16px] text-body">${h(body)}${link}</p>
@@ -90,7 +90,7 @@ ${entry.points.map(p => `            <li class="flex gap-3 items-start">
       <h2 class="m-0 text-ink text-xl">More ${label.toLowerCase()}</h2>
       <ul class="grid gap-4 md:grid-cols-3 m-0 mt-6 p-0 list-none">
 ${others.map(o => `        <li>
-          <MarketingLink class="grid content-start gap-3 p-5 h-full bg-panel hover:bg-panel-2 border border-line rounded-2xl transition-colors" href="${base}/${o.slug}">
+          <MarketingLink class="grid content-start gap-3 p-5 h-full bg-panel hover:bg-panel-2 border border-line rounded-2xl hover:border-line-strong duration-150 ease-in-out transition active:scale-[0.99]" href="${base}/${o.slug}">
             <span class="grid place-items-center h-9 w-9 text-ink bg-panel-2 border border-line rounded-xl" aria-hidden="true"><span class="i-hugeicons-${o.icon}"></span></span>
             <span class="font-semibold text-[15px] text-ink">${h(o.nav)}</span>
             <span class="leading-relaxed text-[13.5px] text-muted">${h(o.summary)}</span>
@@ -134,7 +134,7 @@ useHead(marketingHead(marketingPath, '/images/og/${kind}-index.png'))
 
     <ul class="grid gap-4 md:grid-cols-2 lg:grid-cols-3 m-0 p-0 pb-20 list-none">
 ${entries.map(e => `      <li>
-        <MarketingLink class="grid content-start gap-4 p-6 h-full bg-panel hover:bg-panel-2 border border-line rounded-2xl transition-colors" href="${base}/${e.slug}">
+        <MarketingLink class="grid content-start gap-4 p-6 h-full bg-panel hover:bg-panel-2 border border-line rounded-2xl hover:border-line-strong duration-150 ease-in-out transition active:scale-[0.99]" href="${base}/${e.slug}">
           <span class="grid place-items-center h-10 w-10 text-ink text-lg bg-panel-2 border border-line rounded-xl" aria-hidden="true"><span class="i-hugeicons-${e.icon}"></span></span>
           <span class="grid gap-2">
             <span class="font-semibold text-[17px] text-ink">${h(e.nav)}</span>

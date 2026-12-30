@@ -20,23 +20,23 @@ const useCases = USE_CASES.map(useCase => ({
 <template>
   <header class="sticky top-0 z-40 bg-bg md:bg-bg/80 border-b border-line md:backdrop-blur-md site-nav">
     <div class="flex gap-6 items-center justify-between mx-auto px-5 sm:px-8 h-16 max-w-[1200px]">
-      <MarketingLink class="flex gap-2.5 items-center text-ink" href="/" aria-label="Postline home">
+      <MarketingLink class="flex gap-2.5 items-center text-ink hover:opacity-80 duration-150 ease-in-out transition-opacity" href="/" aria-label="Postline home">
         <span class="h-7 w-7 brand-mark" aria-hidden="true"></span>
         <span class="font-semibold text-[17px] tracking-tight">Postline</span>
       </MarketingLink>
 
       <nav class="hidden md:flex gap-1 items-center" aria-label="Primary">
         {{-- Disclosure menus built on <details>: they open with a click or the
-            keyboard with no script. site-interactions.ts closes them on Escape, on a
-            click elsewhere, and on return via browser history. --}}
+        keyboard with no script. site-interactions.ts closes them on Escape, on a
+        click elsewhere, and on return via browser history. --}}
         <details class="relative group" name="site-menu">
-          <summary class="flex gap-1.5 items-center px-3 h-9 list-none text-[14px] text-body whitespace-nowrap hover:text-ink hover:bg-panel-2 rounded-lg transition-colors cursor-pointer">
+          <summary class="flex gap-1.5 items-center px-3 h-9 list-none text-[14px] text-body whitespace-nowrap hover:text-ink hover:bg-panel-2 rounded-lg duration-150 ease-in-out transition-colors cursor-pointer">
             Features
-            <span class="h-3.5 w-3.5 text-muted transition-transform group-open:rotate-180 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
+            <span class="h-3.5 w-3.5 text-muted duration-150 ease-in-out transition-transform group-open:rotate-180 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
           </summary>
           <div class="grid absolute left-0 top-11 gap-1 lg:grid-cols-2 p-2 w-[22rem] lg:w-[36rem] bg-panel border border-line rounded-2xl shadow-xl">
             @foreach (features as feature)
-              <MarketingLink class="flex gap-3 items-start p-3 hover:bg-panel-2 rounded-xl transition-colors" href="{{ feature.href }}">
+              <MarketingLink class="flex gap-3 items-start p-3 hover:bg-panel-2 rounded-xl duration-150 ease-in-out transition-colors" href="{{ feature.href }}">
                 <span class="grid place-items-center shrink-0 mt-0.5 h-8 w-8 text-ink bg-panel-2 border border-line rounded-lg" aria-hidden="true"><span class="{{ feature.icon }}"></span></span>
                 <span class="grid gap-0.5">
                   <span class="font-medium text-[14px] text-ink">{{ feature.nav }}</span>
@@ -48,13 +48,13 @@ const useCases = USE_CASES.map(useCase => ({
         </details>
 
         <details class="relative group" name="site-menu">
-          <summary class="flex gap-1.5 items-center px-3 h-9 list-none text-[14px] text-body whitespace-nowrap hover:text-ink hover:bg-panel-2 rounded-lg transition-colors cursor-pointer">
+          <summary class="flex gap-1.5 items-center px-3 h-9 list-none text-[14px] text-body whitespace-nowrap hover:text-ink hover:bg-panel-2 rounded-lg duration-150 ease-in-out transition-colors cursor-pointer">
             Use cases
-            <span class="h-3.5 w-3.5 text-muted transition-transform group-open:rotate-180 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
+            <span class="h-3.5 w-3.5 text-muted duration-150 ease-in-out transition-transform group-open:rotate-180 i-hugeicons-arrow-down-01" aria-hidden="true"></span>
           </summary>
           <div class="grid absolute left-0 top-11 gap-1 p-2 w-[22rem] bg-panel border border-line rounded-2xl shadow-xl">
             @foreach (useCases as useCase)
-              <MarketingLink class="flex gap-3 items-start p-3 hover:bg-panel-2 rounded-xl transition-colors" href="{{ useCase.href }}">
+              <MarketingLink class="flex gap-3 items-start p-3 hover:bg-panel-2 rounded-xl duration-150 ease-in-out transition-colors" href="{{ useCase.href }}">
                 <span class="grid place-items-center shrink-0 mt-0.5 h-8 w-8 text-ink bg-panel-2 border border-line rounded-lg" aria-hidden="true"><span class="{{ useCase.icon }}"></span></span>
                 <span class="grid gap-0.5">
                   <span class="font-medium text-[14px] text-ink">{{ useCase.nav }}</span>
@@ -65,27 +65,27 @@ const useCases = USE_CASES.map(useCase => ({
           </div>
         </details>
 
-        <a class="px-3 py-2 text-[14px] text-body whitespace-nowrap hover:text-ink hover:bg-panel-2 rounded-lg transition-colors" href="/#pricing" data-no-router>Pricing</a>
-        <a class="px-3 py-2 text-[14px] text-body whitespace-nowrap hover:text-ink hover:bg-panel-2 rounded-lg transition-colors" href="/docs/" data-no-router>Docs</a>
-        <a class="flex gap-1.5 items-center px-3 py-2 text-[14px] text-body hover:text-ink hover:bg-panel-2 rounded-lg transition-colors" href="https://github.com/stacksjs/postline">
+        <a class="px-3 py-2 text-[14px] text-body whitespace-nowrap hover:text-ink hover:bg-panel-2 rounded-lg duration-150 ease-in-out transition-colors" href="/#pricing" data-no-router>Pricing</a>
+        <a class="px-3 py-2 text-[14px] text-body whitespace-nowrap hover:text-ink hover:bg-panel-2 rounded-lg duration-150 ease-in-out transition-colors" href="/docs/" data-no-router>Docs</a>
+        <a class="flex gap-1.5 items-center px-3 py-2 text-[14px] text-body hover:text-ink hover:bg-panel-2 rounded-lg duration-150 ease-in-out transition-colors" href="https://github.com/stacksjs/postline">
           <span class="h-4 w-4 i-simple-icons-github" aria-hidden="true"></span>
           GitHub
         </a>
       </nav>
 
       <div class="flex gap-2 items-center">
-        <MarketingLink class="inline-flex items-center px-4 h-9 font-medium text-[14px] text-on-accent whitespace-nowrap bg-accent rounded-lg hover:opacity-90 transition-opacity" href="/download">Get started</MarketingLink>
+        <MarketingLink class="inline-flex items-center px-4 h-9 font-medium text-[14px] text-on-accent whitespace-nowrap bg-accent hover:bg-accent-hover rounded-lg shadow-sm duration-150 ease-in-out transition active:scale-[0.98]" href="/download">Get started</MarketingLink>
       </div>
     </div>
 
     {{-- Below md the two menus become one row of plain links: a phone has no
-        hover and no room for a panel. --}}
+    hover and no room for a panel. --}}
     <nav class="flex md:hidden overflow-x-auto gap-1 pb-2.5 px-3" aria-label="Sections">
-      <MarketingLink class="shrink-0 px-2.5 py-1 text-[12.5px] text-body bg-panel border border-line rounded-full" href="/features">Features</MarketingLink>
-      <MarketingLink class="shrink-0 px-2.5 py-1 text-[12.5px] text-body bg-panel border border-line rounded-full" href="/use-cases">Use cases</MarketingLink>
-      <a class="shrink-0 px-2.5 py-1 text-[12.5px] text-body bg-panel border border-line rounded-full" href="/#pricing" data-no-router>Pricing</a>
-      <a class="shrink-0 px-2.5 py-1 text-[12.5px] text-body bg-panel border border-line rounded-full" href="/docs/" data-no-router>Docs</a>
-      <a class="shrink-0 px-2.5 py-1 text-[12.5px] text-body bg-panel border border-line rounded-full" href="https://github.com/stacksjs/postline">GitHub</a>
+      <MarketingLink class="shrink-0 px-2.5 py-1 text-[12.5px] text-body hover:text-ink bg-panel hover:bg-panel-2 border border-line rounded-full duration-150 ease-in-out transition-colors" href="/features">Features</MarketingLink>
+      <MarketingLink class="shrink-0 px-2.5 py-1 text-[12.5px] text-body hover:text-ink bg-panel hover:bg-panel-2 border border-line rounded-full duration-150 ease-in-out transition-colors" href="/use-cases">Use cases</MarketingLink>
+      <a class="shrink-0 px-2.5 py-1 text-[12.5px] text-body hover:text-ink bg-panel hover:bg-panel-2 border border-line rounded-full duration-150 ease-in-out transition-colors" href="/#pricing" data-no-router>Pricing</a>
+      <a class="shrink-0 px-2.5 py-1 text-[12.5px] text-body hover:text-ink bg-panel hover:bg-panel-2 border border-line rounded-full duration-150 ease-in-out transition-colors" href="/docs/" data-no-router>Docs</a>
+      <a class="shrink-0 px-2.5 py-1 text-[12.5px] text-body hover:text-ink bg-panel hover:bg-panel-2 border border-line rounded-full duration-150 ease-in-out transition-colors" href="https://github.com/stacksjs/postline">GitHub</a>
     </nav>
   </header>
 </template>

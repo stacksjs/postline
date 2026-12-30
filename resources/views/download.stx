@@ -22,15 +22,15 @@ const { version, releases, download: dmg, operatingSystem, legacyInstaller } = d
       @if(legacyInstaller)
         <div class="grid gap-1 text-[14px] text-body" data-legacy-installer>
           <p class="m-0">Gatekeeper rejected the published 0.1.1 installer during verification.</p>
-          <a class="justify-self-start text-info underline" href="#source">Self-host Postline</a>
+          <a class="justify-self-start text-info underline hover:opacity-80 duration-150 ease-in-out transition-opacity" href="#source">Self-host Postline</a>
         </div>
       @endif
       <div class="flex flex-wrap gap-3 items-center">
-        <a class="inline-flex gap-2 items-center px-5 h-11 font-medium text-[15px] text-on-accent bg-accent rounded-xl hover:opacity-90 transition-opacity" href="{{ dmg }}" data-download-dmg>
+        <a class="inline-flex gap-2 items-center px-5 h-11 font-medium text-[15px] text-on-accent bg-accent hover:bg-accent-hover rounded-xl shadow-sm duration-150 ease-in-out transition active:scale-[0.98]" href="{{ dmg }}" data-download-dmg>
           <span class="h-4 w-4 i-hugeicons-download-04" aria-hidden="true"></span>
           Download for Mac
         </a>
-        <a class="text-[14px] text-muted underline underline-offset-4 hover:text-ink" href="{{ releases }}">All releases and checksums</a>
+        <a class="text-[14px] text-muted underline underline-offset-4 hover:text-ink duration-150 ease-in-out transition-colors" href="{{ releases }}">All releases and checksums</a>
       </div>
       <p class="m-0 text-[14px] text-muted">Version {{ version }}. Needs {{ operatingSystem }} on Apple silicon (M1 and newer).</p>
       <div class="grid gap-2">
@@ -48,7 +48,7 @@ const { version, releases, download: dmg, operatingSystem, legacyInstaller } = d
       <pre class="overflow-x-auto m-0 p-4 font-mono text-[13px] text-ink bg-panel-2 border border-line rounded-xl"><code>git clone https://github.com/stacksjs/postline
 cd postline
 docker compose -f cloud/compose.yml up --build --detach</code></pre>
-      <p class="m-0 text-[15px] text-body">On the machine running Docker, open <code>http://localhost:3000</code> to create the workspace account. The <a class="text-ink underline underline-offset-4" href="/docs/self-hosting" data-no-router>server guide</a> covers HTTPS for remote access and running from source.</p>
+      <p class="m-0 text-[15px] text-body">On the machine running Docker, open <code>http://localhost:3000</code> to create the workspace account. The <a class="text-ink underline underline-offset-4 hover:opacity-80 duration-150 ease-in-out transition-opacity" href="/docs/self-hosting" data-no-router>server guide</a> covers HTTPS for remote access and running from source.</p>
     </section>
 
     <section class="grid gap-3">

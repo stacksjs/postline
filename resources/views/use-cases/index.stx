@@ -22,7 +22,7 @@ useHead(marketingHead(marketingPath, '/images/og/use-case-index.png'))
 
     <ul class="grid gap-4 md:grid-cols-2 lg:grid-cols-3 m-0 p-0 pb-20 list-none">
       <li>
-        <MarketingLink class="grid content-start gap-4 p-6 h-full bg-panel hover:bg-panel-2 border border-line rounded-2xl transition-colors" href="/use-cases/founders">
+        <MarketingLink class="grid content-start gap-4 p-6 h-full bg-panel hover:bg-panel-2 border border-line rounded-2xl hover:border-line-strong duration-150 ease-in-out transition active:scale-[0.99]" href="/use-cases/founders">
           <span class="grid place-items-center h-10 w-10 text-ink text-lg bg-panel-2 border border-line rounded-xl" aria-hidden="true"><span class="i-hugeicons-rocket-01"></span></span>
           <span class="grid gap-2">
             <span class="font-semibold text-[17px] text-ink">Founders</span>
@@ -31,7 +31,7 @@ useHead(marketingHead(marketingPath, '/images/og/use-case-index.png'))
         </MarketingLink>
       </li>
       <li>
-        <MarketingLink class="grid content-start gap-4 p-6 h-full bg-panel hover:bg-panel-2 border border-line rounded-2xl transition-colors" href="/use-cases/developer-advocates">
+        <MarketingLink class="grid content-start gap-4 p-6 h-full bg-panel hover:bg-panel-2 border border-line rounded-2xl hover:border-line-strong duration-150 ease-in-out transition active:scale-[0.99]" href="/use-cases/developer-advocates">
           <span class="grid place-items-center h-10 w-10 text-ink text-lg bg-panel-2 border border-line rounded-xl" aria-hidden="true"><span class="i-hugeicons-user-group"></span></span>
           <span class="grid gap-2">
             <span class="font-semibold text-[17px] text-ink">Developer advocates</span>
@@ -40,7 +40,7 @@ useHead(marketingHead(marketingPath, '/images/og/use-case-index.png'))
         </MarketingLink>
       </li>
       <li>
-        <MarketingLink class="grid content-start gap-4 p-6 h-full bg-panel hover:bg-panel-2 border border-line rounded-2xl transition-colors" href="/use-cases/open-source-maintainers">
+        <MarketingLink class="grid content-start gap-4 p-6 h-full bg-panel hover:bg-panel-2 border border-line rounded-2xl hover:border-line-strong duration-150 ease-in-out transition active:scale-[0.99]" href="/use-cases/open-source-maintainers">
           <span class="grid place-items-center h-10 w-10 text-ink text-lg bg-panel-2 border border-line rounded-xl" aria-hidden="true"><span class="i-hugeicons-source-code"></span></span>
           <span class="grid gap-2">
             <span class="font-semibold text-[17px] text-ink">Maintainers</span>
@@ -49,7 +49,7 @@ useHead(marketingHead(marketingPath, '/images/og/use-case-index.png'))
         </MarketingLink>
       </li>
       <li>
-        <MarketingLink class="grid content-start gap-4 p-6 h-full bg-panel hover:bg-panel-2 border border-line rounded-2xl transition-colors" href="/use-cases/agencies">
+        <MarketingLink class="grid content-start gap-4 p-6 h-full bg-panel hover:bg-panel-2 border border-line rounded-2xl hover:border-line-strong duration-150 ease-in-out transition active:scale-[0.99]" href="/use-cases/agencies">
           <span class="grid place-items-center h-10 w-10 text-ink text-lg bg-panel-2 border border-line rounded-xl" aria-hidden="true"><span class="i-hugeicons-building-03"></span></span>
           <span class="grid gap-2">
             <span class="font-semibold text-[17px] text-ink">Agencies</span>
@@ -58,7 +58,7 @@ useHead(marketingHead(marketingPath, '/images/og/use-case-index.png'))
         </MarketingLink>
       </li>
       <li>
-        <MarketingLink class="grid content-start gap-4 p-6 h-full bg-panel hover:bg-panel-2 border border-line rounded-2xl transition-colors" href="/use-cases/publications">
+        <MarketingLink class="grid content-start gap-4 p-6 h-full bg-panel hover:bg-panel-2 border border-line rounded-2xl hover:border-line-strong duration-150 ease-in-out transition active:scale-[0.99]" href="/use-cases/publications">
           <span class="grid place-items-center h-10 w-10 text-ink text-lg bg-panel-2 border border-line rounded-xl" aria-hidden="true"><span class="i-hugeicons-news"></span></span>
           <span class="grid gap-2">
             <span class="font-semibold text-[17px] text-ink">Publications</span>

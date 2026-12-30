@@ -30,15 +30,15 @@ const contact = String(process.env.PRIVACY_CONTACT_EMAIL || '').trim()
 
     <section class="grid gap-3">
       <h2 class="m-0 text-2xl text-ink">The Postline app</h2>
-      <p class="m-0 leading-relaxed text-[16px] text-body">The app runs on your own computer or server. Your posts, accounts, keys and history are stored there, in its database, and we never receive them. What the app sends, and to whom, is listed on <MarketingLink class="text-ink underline underline-offset-4" href="/your-data">What leaves your machine</MarketingLink>.</p>
+      <p class="m-0 leading-relaxed text-[16px] text-body">The app runs on your own computer or server. Your posts, accounts, keys and history are stored there, in its database, and we never receive them. What the app sends, and to whom, is listed on <MarketingLink class="text-ink underline underline-offset-4 hover:opacity-75 duration-150 ease-in-out transition-opacity" href="/your-data">What leaves your machine</MarketingLink>.</p>
     </section>
 
     <section class="grid gap-3">
       <h2 class="m-0 text-2xl text-ink">Contact</h2>
       @if (contact)
-        <p class="m-0 leading-relaxed text-[16px] text-body">Questions or deletion requests: <a class="text-ink underline underline-offset-4" href="mailto:{{ contact }}">{{ contact }}</a>, or an issue on <a class="text-ink underline underline-offset-4" href="https://github.com/stacksjs/postline/issues">GitHub</a> for anything that need not be private.</p>
+        <p class="m-0 leading-relaxed text-[16px] text-body">Questions or deletion requests: <a class="text-ink underline underline-offset-4 hover:opacity-75 duration-150 ease-in-out transition-opacity" href="mailto:{{ contact }}">{{ contact }}</a>, or an issue on <a class="text-ink underline underline-offset-4 hover:opacity-75 duration-150 ease-in-out transition-opacity" href="https://github.com/stacksjs/postline/issues">GitHub</a> for anything that need not be private.</p>
       @else
-        <p class="m-0 leading-relaxed text-[16px] text-body">Questions: open an issue on <a class="text-ink underline underline-offset-4" href="https://github.com/stacksjs/postline/issues">GitHub</a>. For a deletion request, reply to any email we sent you.</p>
+        <p class="m-0 leading-relaxed text-[16px] text-body">Questions: open an issue on <a class="text-ink underline underline-offset-4 hover:opacity-75 duration-150 ease-in-out transition-opacity" href="https://github.com/stacksjs/postline/issues">GitHub</a>. For a deletion request, reply to any email we sent you.</p>
       @endif
     </section>
   </LegalPage>

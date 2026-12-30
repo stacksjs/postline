@@ -20,7 +20,7 @@ const year = new Date().getFullYear()
 
     <div class="grid gap-10 lg:gap-12 lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] mx-auto px-5 py-14 sm:px-8 max-w-[1200px]">
       <div class="max-w-[36ch]">
-        <MarketingLink class="flex gap-2.5 items-center text-ink" href="/" aria-label="Postline home">
+        <MarketingLink class="flex gap-2.5 items-center text-ink hover:opacity-80 duration-150 ease-in-out transition-opacity" href="/" aria-label="Postline home">
           <span class="h-7 w-7 brand-mark" aria-hidden="true"></span>
           <span class="font-semibold text-[17px] tracking-tight">Postline</span>
         </MarketingLink>
@@ -32,27 +32,27 @@ const year = new Date().getFullYear()
       <nav class="grid content-start gap-2.5" aria-label="Features">
         <p class="m-0 pb-1 font-medium text-[13px] text-ink">Features</p>
         @foreach (features as feature)
-          <MarketingLink class="text-[14px] text-muted hover:text-ink transition-colors" href="{{ feature.href }}">{{ feature.nav }}</MarketingLink>
+          <MarketingLink class="text-[14px] text-muted hover:text-ink duration-150 ease-in-out transition-colors" href="{{ feature.href }}">{{ feature.nav }}</MarketingLink>
         @endforeach
       </nav>
 
       <nav class="grid content-start gap-2.5" aria-label="Use cases">
         <p class="m-0 pb-1 font-medium text-[13px] text-ink">Use cases</p>
         @foreach (useCases as useCase)
-          <MarketingLink class="text-[14px] text-muted hover:text-ink transition-colors" href="{{ useCase.href }}">{{ useCase.nav }}</MarketingLink>
+          <MarketingLink class="text-[14px] text-muted hover:text-ink duration-150 ease-in-out transition-colors" href="{{ useCase.href }}">{{ useCase.nav }}</MarketingLink>
         @endforeach
       </nav>
 
       <nav class="grid content-start gap-2.5" aria-label="Project">
         <p class="m-0 pb-1 font-medium text-[13px] text-ink">Project</p>
-        <a class="text-[14px] text-muted hover:text-ink transition-colors" href="https://github.com/stacksjs/postline">Source on GitHub</a>
-        <a class="text-[14px] text-muted hover:text-ink transition-colors" href="https://github.com/stacksjs/postline/releases">Releases</a>
-        <MarketingLink class="text-[14px] text-muted hover:text-ink transition-colors" href="/changelog">Changelog</MarketingLink>
-        <MarketingLink class="text-[14px] text-muted hover:text-ink transition-colors" href="/roadmap">Roadmap</MarketingLink>
-        <a class="text-[14px] text-muted hover:text-ink transition-colors" href="/docs/" data-no-router>Docs</a>
-        <a class="text-[14px] text-muted hover:text-ink transition-colors" href="https://github.com/stacksjs/postline/issues">Report an issue</a>
-        <a class="text-[14px] text-muted hover:text-ink transition-colors" href="https://theopentimes.org">The Open Times</a>
-        <MarketingLink class="text-[14px] text-muted hover:text-ink transition-colors" href="/download">Download</MarketingLink>
+        <a class="text-[14px] text-muted hover:text-ink duration-150 ease-in-out transition-colors" href="https://github.com/stacksjs/postline">Source on GitHub</a>
+        <a class="text-[14px] text-muted hover:text-ink duration-150 ease-in-out transition-colors" href="https://github.com/stacksjs/postline/releases">Releases</a>
+        <MarketingLink class="text-[14px] text-muted hover:text-ink duration-150 ease-in-out transition-colors" href="/changelog">Changelog</MarketingLink>
+        <MarketingLink class="text-[14px] text-muted hover:text-ink duration-150 ease-in-out transition-colors" href="/roadmap">Roadmap</MarketingLink>
+        <a class="text-[14px] text-muted hover:text-ink duration-150 ease-in-out transition-colors" href="/docs/" data-no-router>Docs</a>
+        <a class="text-[14px] text-muted hover:text-ink duration-150 ease-in-out transition-colors" href="https://github.com/stacksjs/postline/issues">Report an issue</a>
+        <a class="text-[14px] text-muted hover:text-ink duration-150 ease-in-out transition-colors" href="https://theopentimes.org">The Open Times</a>
+        <MarketingLink class="text-[14px] text-muted hover:text-ink duration-150 ease-in-out transition-colors" href="/download">Download</MarketingLink>
       </nav>
     </div>
 
@@ -60,9 +60,9 @@ const year = new Date().getFullYear()
       <div class="flex flex-wrap gap-x-6 gap-y-3 items-center justify-between mx-auto px-5 py-6 sm:px-8 max-w-[1200px] text-[13px] text-muted">
         <p class="m-0">&copy; {{ year }} Open Web Foundation. Postline is MIT licensed.</p>
         <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="Legal">
-          <MarketingLink class="hover:text-ink transition-colors" href="/privacy">Privacy</MarketingLink>
-          <MarketingLink class="hover:text-ink transition-colors" href="/your-data">What leaves your machine</MarketingLink>
-          <MarketingLink class="hover:text-ink transition-colors" href="/trademarks">Trademarks</MarketingLink>
+          <MarketingLink class="hover:text-ink duration-150 ease-in-out transition-colors" href="/privacy">Privacy</MarketingLink>
+          <MarketingLink class="hover:text-ink duration-150 ease-in-out transition-colors" href="/your-data">What leaves your machine</MarketingLink>
+          <MarketingLink class="hover:text-ink duration-150 ease-in-out transition-colors" href="/trademarks">Trademarks</MarketingLink>
         </nav>
         <div class="flex gap-4 items-center">
           <div class="theme-toggle" role="group" aria-label="Color theme">
@@ -75,7 +75,7 @@ const year = new Date().getFullYear()
               <span>Dark</span>
             </button>
           </div>
-          <p class="m-0">Built with <a class="text-body underline underline-offset-4 hover:text-ink" href="https://stacksjs.com">Stacks</a>.</p>
+          <p class="m-0">Built with <a class="text-body underline underline-offset-4 hover:text-ink duration-150 ease-in-out transition-colors" href="https://stacksjs.com">Stacks</a>.</p>
         </div>
       </div>
     </div>

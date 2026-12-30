@@ -24,7 +24,7 @@ const releases = parseChangelog(readFileSync(join(process.cwd(), 'CHANGELOG.md')
         <div class="flex flex-wrap gap-3 items-baseline justify-between">
           <h2 class="m-0 text-2xl text-ink">{{ release.version }}</h2>
           @if (release.compare)
-            <a class="text-[14px] text-muted underline underline-offset-4 hover:text-ink" href="{{ release.compare }}">Compare with the release before</a>
+            <a class="text-[14px] text-muted underline underline-offset-4 hover:text-ink duration-150 ease-in-out transition-colors" href="{{ release.compare }}">Compare with the release before</a>
           @endif
         </div>
         @foreach (release.groups as group)
@@ -38,7 +38,7 @@ const releases = parseChangelog(readFileSync(join(process.cwd(), 'CHANGELOG.md')
                   @endif
                   {{ item.text }}
                   @if (item.commit)
-                    <a class="text-muted underline underline-offset-4 hover:text-ink" href="{{ item.commit }}">commit</a>
+                    <a class="text-muted underline underline-offset-4 hover:text-ink duration-150 ease-in-out transition-colors" href="{{ item.commit }}">commit</a>
                   @endif
                 </li>
               @endforeach

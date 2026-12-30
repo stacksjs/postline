@@ -16,7 +16,7 @@ useHead(marketingHead(marketingPath))
     <section class="grid gap-3">
       <p class="m-0 leading-relaxed text-[16px] text-body">Bluesky, X, LinkedIn, Instagram, Threads, Mastodon and the other names and logos shown on this site and in the app are trademarks of their respective owners. They are used only to say which networks Postline can publish to.</p>
       <p class="m-0 leading-relaxed text-[16px] text-body">Postline is an independent open-source project. It is not affiliated with, sponsored by, or endorsed by any of those companies or projects.</p>
-      <p class="m-0 leading-relaxed text-[16px] text-body">Postline's own code is MIT licensed; see the <a class="text-ink underline underline-offset-4" href="https://github.com/stacksjs/postline/blob/main/LICENSE.md">license</a>.</p>
+      <p class="m-0 leading-relaxed text-[16px] text-body">Postline's own code is MIT licensed; see the <a class="text-ink underline underline-offset-4 hover:opacity-75 duration-150 ease-in-out transition-opacity" href="https://github.com/stacksjs/postline/blob/main/LICENSE.md">license</a>.</p>
     </section>
   </LegalPage>
 @endsection

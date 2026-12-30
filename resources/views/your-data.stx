@@ -34,7 +34,7 @@ useHead(marketingHead(marketingPath))
     <section class="grid gap-3">
       <h2 class="m-0 text-2xl text-ink">Never</h2>
       <p class="m-0 leading-relaxed text-[16px] text-body">No analytics, crash reports or usage data are sent to us or anyone else. Your network keys and tokens are stored encrypted in your database and only ever sent to the network they belong to. Disconnecting an account deletes its tokens from Postline; to cut off access at the network as well, remove the app in that network's own settings.</p>
-      <p class="m-0 leading-relaxed text-[16px] text-body">The source is open, so each line above can be checked: <a class="text-ink underline underline-offset-4" href="https://github.com/stacksjs/postline">github.com/stacksjs/postline</a>.</p>
+      <p class="m-0 leading-relaxed text-[16px] text-body">The source is open, so each line above can be checked: <a class="text-ink underline underline-offset-4 hover:opacity-75 duration-150 ease-in-out transition-opacity" href="https://github.com/stacksjs/postline">github.com/stacksjs/postline</a>.</p>
     </section>
   </LegalPage>
 @endsection

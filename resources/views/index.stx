@@ -426,7 +426,7 @@ useHead({
       </div>
 
       <div class="intro-marquee marquee" aria-label="Supported networks" data-network-marquee>
-        <label class="absolute right-2 top-1/2 z-10 items-center justify-center h-8 w-8 text-muted hover:text-ink bg-panel border border-line rounded-full cursor-pointer -translate-y-1/2 marquee-toggle">
+        <label class="absolute right-2 top-1/2 z-10 items-center justify-center h-8 w-8 text-muted hover:text-ink bg-panel hover:bg-panel-2 border border-line rounded-full hover:border-line-strong duration-150 ease-in-out transition cursor-pointer -translate-y-1/2 active:opacity-80 marquee-toggle">
           <input class="sr-only" type="checkbox">
           <span class="marquee-when-playing" aria-hidden="true"><span class="block h-4 w-4 i-hugeicons-pause"></span></span>
           <span class="marquee-when-paused" aria-hidden="true"><span class="block h-4 w-4 i-hugeicons-play"></span></span>
