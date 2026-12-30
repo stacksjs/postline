@@ -150,6 +150,10 @@ try {
     await bundleMacScanner(root, app, runtimeDirectory, signingIdentity)
   }
 
+  // Re-verify every Mach-O binary (launcher, Craft WebView, and bundled helpers)
+  // against LSMinimumSystemVersion and system-only library linkage (#287).
+  verifyAppDeploymentTarget(app)
+
   // Re-record Postline.app artifact digest after scanner bundling so build.json stays exact.
   const output = resolve(root, 'storage/framework/desktop/webview')
   const recordFile = join(output, 'build.json')

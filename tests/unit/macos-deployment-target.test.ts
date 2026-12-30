@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
-import { verifyAppDeploymentTarget, verifyDeploymentTarget } from '../../scripts/macos-deployment-target'
+import { verifyAppDeploymentTarget, verifyDeploymentTarget, verifyLinkedLibraries } from '../../scripts/macos-deployment-target'
 
 function buildCommand(platform: string, version: string): string {
   return `Load command 1
@@ -42,6 +42,19 @@ test('refuses a missing or malformed deployment target', () => {
   expect(() => verify(buildCommand('MACOS', '13.0.0.1'))).toThrow('Could not verify')
 })
 
+test('accepts Apple system libraries and rejects Homebrew or local non-system dependencies (#287)', () => {
+  const ok = `fixture:
+\t/System/Library/Frameworks/WebKit.framework/Versions/A/WebKit (compatibility version 1.0.0, current version 624.2.5)
+\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)
+\t@rpath/libhelper.dylib (compatibility version 1.0.0, current version 1.0.0)`
+  expect(() => verifyLinkedLibraries('fixture', ['printf', '%s\n', ok])).not.toThrow()
+
+  const bad = `fixture:
+\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1359.0.0)
+\t/opt/homebrew/opt/openssl/lib/libcrypto.3.dylib (compatibility version 3.0.0, current version 3.0.0)`
+  expect(() => verifyLinkedLibraries('fixture', ['printf', '%s\n', bad])).toThrow('links non-system library /opt/homebrew/opt/openssl/lib/libcrypto.3.dylib')
+})
+
 test.skipIf(process.platform !== 'darwin')('checks the declared minimum against the launcher and the bundled WebView', () => {
   const app = mkdtempSync(join(tmpdir(), 'postline-deployment-target-'))
   try {
@@ -68,6 +81,16 @@ test.skipIf(process.platform !== 'darwin')('checks the declared minimum against 
     expect(() => verifyAppDeploymentTarget(app)).toThrow('craft-runtime requires macOS 15.0')
     copyFileSync(supported, runtime)
     expect(() => verifyAppDeploymentTarget(app)).not.toThrow()
+
+    // Bundled helpers under Contents/Helpers must also meet LSMinimumSystemVersion (#287).
+    const helpers = join(app, 'Contents', 'Helpers')
+    mkdirSync(helpers, { recursive: true })
+    const helper = join(helpers, 'zav')
+    copyFileSync(newer, helper)
+    expect(() => verifyAppDeploymentTarget(app)).toThrow('zav requires macOS 15.0')
+    copyFileSync(supported, helper)
+    expect(() => verifyAppDeploymentTarget(app)).not.toThrow()
+
     copyFileSync(newer, launcher)
     expect(() => verifyAppDeploymentTarget(app)).toThrow('Postline requires macOS 15.0')
   }
