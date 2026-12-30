@@ -14,6 +14,7 @@
   <title>@yield('title', 'Postline: write once, publish everywhere')</title>
   <meta name="description" content="@yield('description', 'Postline publishes one draft to Bluesky, X, LinkedIn, Instagram, Threads, Mastodon, Reddit, and The Open Times. Queue, campaigns, inbox, and analytics in one open-source app that runs with your keys.')">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="apple-touch-icon" href="/images/postline-icon-180.png">
   <meta name="theme-color" content="#e9e9ec">
 

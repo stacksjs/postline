@@ -9,17 +9,21 @@
  *   bun scripts/app-icon.ts
  *
  * Writes:
- *   resources/assets/images/app-icon.png   1024, transparent corners, inset
- *                                          tile. `buddy build:dmg` turns this
- *                                          into the bundle's .icns.
+ *   resources/assets/images/app-icon.png        1024, transparent corners, inset
+ *                                               tile. `buddy build:dmg` turns this
+ *                                               into the bundle's .icns.
  *   public/images/postline-icon-{180,512}.png   full-bleed, for touch icons,
- *                                          which the OS masks itself.
+ *                                               which the OS masks itself.
+ *   public/favicon.svg                          canonical 64x64 browser SVG icon.
+ *   public/favicon.ico                          16x16 + 32x32 PNG-in-ICO fallback.
+ *   public/images/logos/{favicon,favicon-dark,logo,logo-dark,logo-mini,logo-transparent}.svg
+ *   public/images/logos/{logo,logo-white}.png   synced brand logos for default layouts.
  *
  * `app/Desktop/AppIcon.icns` (the Mac App Store build's icon) is made from the
  * first of those with `iconutil`; see docs/desktop.md.
  */
-import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import process from 'node:process'
 import { deflateSync } from 'node:zlib'
 
@@ -139,6 +143,51 @@ function png(size: number, pixels: Uint8Array): Uint8Array {
   return out
 }
 
+function ico(images: Array<{ size: number, bytes: Uint8Array }>): Uint8Array {
+  const headerSize = 6 + images.length * 16
+  const totalSize = headerSize + images.reduce((total, image) => total + image.bytes.length, 0)
+  const out = new Uint8Array(totalSize)
+  const view = new DataView(out.buffer)
+  view.setUint16(0, 0, true) // reserved
+  view.setUint16(2, 1, true) // ICO type
+  view.setUint16(4, images.length, true)
+
+  let offset = headerSize
+  images.forEach((image, index) => {
+    const entry = 6 + index * 16
+    out[entry] = image.size >= 256 ? 0 : image.size
+    out[entry + 1] = image.size >= 256 ? 0 : image.size
+    out[entry + 2] = 0 // color palette
+    out[entry + 3] = 0 // reserved
+    view.setUint16(entry + 4, 1, true) // color planes
+    view.setUint16(entry + 6, 32, true) // bits per pixel
+    view.setUint32(entry + 8, image.bytes.length, true)
+    view.setUint32(entry + 12, offset, true)
+    out.set(image.bytes, offset)
+    offset += image.bytes.length
+  })
+
+  return out
+}
+
+const POSTLINE_FAVICON_SVG = `<!--
+  The Postline mark: a post on a line. A pale stem and the signal dot beside
+  its top make a P, on the ink tile. Three flat shapes, so it reads in a 16px
+  tab and needs no font.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Postline">
+  <rect width="64" height="64" rx="15" fill="#0a0a0b"/>
+  <rect x="17.5" y="15" width="7" height="34" rx="3.5" fill="#fafafa"/>
+  <circle cx="36.25" cy="25.5" r="10.5" fill="#f0441e"/>
+</svg>
+`
+
+function writeAsset(file: string, contents: Uint8Array | string): void {
+  const fullPath = join(root, file)
+  mkdirSync(dirname(fullPath), { recursive: true })
+  writeFileSync(fullPath, contents)
+}
+
 const outputs: Array<[string, number, { inset: number, radius: number }]> = [
   // macOS: the tile sits inside the canvas with transparent corners, on the
   // proportions of Apple's icon grid (824 of 1024, radius 186).
@@ -146,12 +195,38 @@ const outputs: Array<[string, number, { inset: number, radius: number }]> = [
   // Touch icons: full bleed and square, because iOS and Android cut the shape.
   ['public/images/postline-icon-512.png', 512, { inset: 0, radius: 0 }],
   ['public/images/postline-icon-180.png', 180, { inset: 0, radius: 0 }],
+  // Web logo PNGs used by default framework layouts and metadata.
+  ['public/images/logos/logo.png', 512, { inset: 0, radius: 120 }],
+  ['public/images/logos/logo-white.png', 512, { inset: 0, radius: 120 }],
 ]
 
 for (const [file, size, options] of outputs) {
-  writeFileSync(join(root, file), png(size, draw(size, options)))
+  writeAsset(file, png(size, draw(size, options)))
   // eslint-disable-next-line no-console
   console.log(`Wrote ${file} (${size}x${size})`)
+}
+
+const icoBytes = ico([
+  { size: 16, bytes: png(16, draw(16, { inset: 0, radius: 3.75 })) },
+  { size: 32, bytes: png(32, draw(32, { inset: 0, radius: 7.5 })) },
+])
+writeAsset('public/favicon.ico', icoBytes)
+// eslint-disable-next-line no-console
+console.log(`Wrote public/favicon.ico (16x16 + 32x32, ${icoBytes.length} bytes)`)
+
+const svgOutputs = [
+  'public/favicon.svg',
+  'public/images/logos/favicon.svg',
+  'public/images/logos/favicon-dark.svg',
+  'public/images/logos/logo.svg',
+  'public/images/logos/logo-dark.svg',
+  'public/images/logos/logo-mini.svg',
+  'public/images/logos/logo-transparent.svg',
+]
+for (const file of svgOutputs) {
+  writeAsset(file, POSTLINE_FAVICON_SVG)
+  // eslint-disable-next-line no-console
+  console.log(`Wrote ${file}`)
 }
 
 process.exit(0)
