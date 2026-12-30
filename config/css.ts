@@ -648,13 +648,11 @@ const SETTINGS_STATUS: string = `
 // linked from the marketing layout, so the workspace does not download them.
 
 export default {
+  // STX 0.2.1099 (#2369) merges all `content` globs globally across every
+  // `stx-css-group` and standalone page; keep `content` scoped to unrendered
+  // dynamic routes until stacksjs/stx#2381 isolates content scans per group.
   content: [
-    './resources/views/**/*.stx',
-    './resources/layouts/**/*.stx',
-    './resources/components/**/*.{stx,ts}',
-    './resources/partials/**/*.stx',
-    './resources/functions/**/*.ts',
-    './resources/assets/scripts/**/*.{ts,js}',
+    './resources/views/blog/[slug].stx',
   ],
 
   safelist: Object.values(blogToolbarIcons),
