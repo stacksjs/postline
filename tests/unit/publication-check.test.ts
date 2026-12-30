@@ -367,17 +367,24 @@ describe('the release gate (#234)', () => {
     const download = steps.findIndex(step => step.name === 'Download the verified release artifacts')
     const downloadWindows = steps.findIndex(step => step.name === 'Download the verified Windows release artifact')
     const downloadLinux = steps.findIndex(step => step.name === 'Download the verified Linux release artifact')
+    const downloadPantry = steps.findIndex(step => step.name === 'Download any preserved Pantry receipt and archive')
     const verify = steps.findIndex(step => step.name === 'Recheck the tag and signed disk image')
+    const planStep = steps.findIndex(step => step.name === 'Plan idempotent Pantry and GitHub delivery')
+    const publishIdx = steps.findIndex(step => step.name === 'Publish to Pantry registry and GitHub release')
+    const resumeGitHubIdx = steps.findIndex(step => step.name === 'Resume GitHub release delivery without overwriting verified assets')
+    const preservePantry = steps.find(step => step.name === 'Preserve the Pantry publication receipt')
     expect(resolve).toBeGreaterThanOrEqual(0)
     expect(download).toBeGreaterThan(resolve)
     expect(downloadWindows).toBeGreaterThan(resolve)
     expect(downloadLinux).toBeGreaterThan(resolve)
+    expect(downloadPantry).toBeGreaterThan(resolve)
     expect(steps[download]?.with?.name).toBe('postline-desktop-${{ steps.release.outputs.tag }}')
     expect(steps[download]?.with?.['run-id']).toBe('${{ steps.release.outputs.run }}')
     expect(steps[downloadWindows]?.with?.name).toBe('postline-desktop-windows-${{ steps.release.outputs.tag }}')
     expect(steps[downloadWindows]?.with?.['run-id']).toBe('${{ steps.release.outputs.windows_run }}')
     expect(steps[downloadLinux]?.with?.name).toBe('postline-desktop-linux-${{ steps.release.outputs.tag }}')
-    expect(steps[downloadLinux]?.with?.['run-id']).toBe('${{ steps.release.outputs.run }}')
+    expect(steps[downloadLinux]?.with?.['run-id']).toBe('${{ steps.release.outputs.linux_run }}')
+    expect(steps[downloadPantry]?.with?.name).toBe('postline-pantry-${{ steps.release.outputs.tag }}')
     expect(verify).toBeGreaterThan(download)
     expect(verify).toBeGreaterThan(downloadWindows)
     expect(verify).toBeGreaterThan(downloadLinux)
@@ -385,8 +392,14 @@ describe('the release gate (#234)', () => {
     expect(steps[verify]?.run).toContain('bun scripts/release-checksums.ts sign "$DMG" "$WINDOWS_ZIP" "$LINUX_TAR"')
     expect(steps[verify]?.run).toContain('bun scripts/release-checksums.ts verify "$DMG" "$WINDOWS_ZIP" "$LINUX_TAR"')
     expect(steps[verify]?.run).toContain('bun scripts/desktop-feed-check.ts --manifest')
-    expect(steps.findIndex(step => step.name === 'Publish to Pantry registry and GitHub release')).toBeGreaterThan(verify)
-    const publish = steps.find(step => step.name === 'Publish to Pantry registry and GitHub release')
+    expect(planStep).toBeGreaterThan(verify)
+    expect(steps[planStep]?.run).toContain('bun scripts/desktop-release-resume.ts')
+    expect(publishIdx).toBeGreaterThan(planStep)
+    expect(resumeGitHubIdx).toBeGreaterThan(publishIdx)
+    expect(steps[resumeGitHubIdx]?.run).toContain('sync-github')
+    expect(preservePantry?.with?.path).toContain('release-pantry-receipt')
+    expect(preservePantry?.with?.path).toContain('release-pantry-archive')
+    const publish = steps[publishIdx]
     expect(publish?.uses).toMatch(/^pantry-pm\/pantry\/packages\/action@[a-f0-9]{40}$/)
     expect(publish?.with?.release).toBe('true')
     expect(publish?.with?.token).toBe('${{ secrets.PANTRY_TOKEN }}')
@@ -485,6 +498,58 @@ exit 0
       const ok = runFeed()
       expect(ok.exitCode).toBe(0)
       expect(readFileSync(buddyLog, 'utf8')).toContain('release:desktop --target darwin-arm64 --skip-build --channel stable --publish-prepared')
+    })
+  }, 15_000)
+
+  test('the feed resume resolver accepts prerelease tags on main and rejects unmerged tags (#297)', () => {
+    releaseFixture(({ directory, checkout, env, git }) => {
+      const resolveShell = workflow.jobs.feed.steps.find(step => step.name === 'Resolve the release being published')?.run
+      if (!resolveShell) throw new Error('Missing feed resolve step')
+      const remote = join(directory, 'remote.git')
+      git('init', '--bare', '--initial-branch=main', remote)
+      git('remote', 'add', 'origin', remote)
+      git('push', 'origin', 'main')
+      const mainCommit = git('rev-parse', 'HEAD')
+      git('tag', '-a', 'v1.0.0-rc.1', '-m', 'RC tag on main')
+      git('push', 'origin', 'refs/tags/v1.0.0-rc.1')
+
+      const unmerged = git('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'Unmerged branch commit')
+      git('tag', 'v1.0.0-rc.2', unmerged)
+      git('push', 'origin', 'refs/tags/v1.0.0-rc.2')
+
+      const ghOutput = join(directory, 'feed-resolve-output')
+      const runResolve = (tag: string, ref = 'refs/heads/main', sha = mainCommit) => {
+        writeFileSync(ghOutput, '')
+        return Bun.spawnSync(['/bin/bash', '-c', resolveShell], {
+          cwd: checkout,
+          env: {
+            ...env,
+            BUILT_TAG: '',
+            BUILT_VERSION: '',
+            BUILT_REVISION: '',
+            RESUME_TAG: tag,
+            RESUME_RUN: '123456',
+            EVENT_NAME: 'workflow_dispatch',
+            RELEASE_REF: ref,
+            RELEASE_SHA: sha,
+            GITHUB_OUTPUT: ghOutput,
+          },
+        })
+      }
+
+      expect(runResolve('v1.0.0-rc.1').exitCode).toBe(0)
+      const output = readFileSync(ghOutput, 'utf8')
+      expect(output).toContain('tag=v1.0.0-rc.1')
+      expect(output).toContain('version=1.0.0-rc.1')
+      expect(output).toContain(`revision=${mainCommit}`)
+      expect(output).toContain('run=123456')
+
+      const rejectedUnmerged = runResolve('v1.0.0-rc.2')
+      expect(rejectedUnmerged.exitCode).not.toBe(0)
+      expect(rejectedUnmerged.stderr.toString()).toContain('must point to a commit on main')
+
+      const rejectedBranch = runResolve('v1.0.0-rc.1', 'refs/heads/feature')
+      expect(rejectedBranch.exitCode).not.toBe(0)
     })
   })
 

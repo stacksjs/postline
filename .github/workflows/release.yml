@@ -655,17 +655,38 @@ jobs:
           BUILT_REVISION: ${{ needs.desktop.outputs.revision }}
           RESUME_TAG: ${{ inputs.tag }}
           RESUME_RUN: ${{ inputs.desktop_run_id }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_REF: ${{ github.ref }}
+          RELEASE_SHA: ${{ github.sha }}
+          LC_ALL: C
         run: |
           set -euo pipefail
           if [[ -n "$BUILT_TAG" ]]; then
             tag="$BUILT_TAG" version="$BUILT_VERSION" revision="$BUILT_REVISION" run="$GITHUB_RUN_ID"
           else
+            if [[ "$EVENT_NAME" == "workflow_dispatch" && ( "$RELEASE_REF" != refs/heads/main || "$RELEASE_SHA" != "$(git rev-parse HEAD)" ) ]]; then
+              echo '::error::Dispatch the release resume workflow on the checked main commit.' >&2
+              exit 1
+            fi
             [[ "$RESUME_RUN" =~ ^[0-9]+$ ]] || { echo '::error::desktop_run_id must be a run ID.' >&2; exit 1; }
-            [[ "$RESUME_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo '::error::tag must look like v1.2.3.' >&2; exit 1; }
+            number='(0|[1-9][0-9]*)'
+            prerelease="($number|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+            build='[0-9A-Za-z-]+'
+            tag_pattern="^v$number\.$number\.$number(-$prerelease(\.$prerelease)*)?(\+$build(\.$build)*)?$"
+            [[ "$RESUME_TAG" =~ $tag_pattern ]] || { echo '::error::Use the approved release tag in vX.Y.Z format.' >&2; exit 1; }
             tag="$RESUME_TAG" version="${RESUME_TAG#v}" run="$RESUME_RUN"
             tag_ref="refs/tags/$tag"
             listing="$(git ls-remote --exit-code origin "$tag_ref" "$tag_ref^{}")"
             revision="$(printf '%s\n' "$listing" | awk -v ref="$tag_ref" '$2 == ref { tag = $1 } $2 == ref "^{}" { peeled = $1 } END { print (peeled ? peeled : tag) }')"
+            if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
+              git fetch --unshallow --no-tags origin main "$revision"
+            else
+              git fetch --no-tags origin main "$revision"
+            fi
+            if ! git merge-base --is-ancestor "$revision" origin/main; then
+              echo '::error::The approved tag must point to a commit on main.' >&2
+              exit 1
+            fi
           fi
           {
             printf 'tag=%s\nversion=%s\nrevision=%s\nrun=%s\n' "$tag" "$version" "$revision" "$run"
@@ -762,14 +783,19 @@ jobs:
           FEED_REVISION: ${{ needs.feed.outputs.revision }}
           FEED_RUN: ${{ needs.feed.outputs.run }}
           WIN_RESULT: ${{ needs.desktop-windows.result }}
+          LINUX_RESULT: ${{ needs.desktop-linux.result }}
         run: |
           set -euo pipefail
           win_run="$FEED_RUN"
           if [[ "$WIN_RESULT" == "success" ]]; then
             win_run="$GITHUB_RUN_ID"
           fi
+          linux_run="$FEED_RUN"
+          if [[ "$LINUX_RESULT" == "success" ]]; then
+            linux_run="$GITHUB_RUN_ID"
+          fi
           {
-            printf 'tag=%s\nversion=%s\nrevision=%s\nrun=%s\nwindows_run=%s\n' "$FEED_TAG" "$FEED_VERSION" "$FEED_REVISION" "$FEED_RUN" "$win_run"
+            printf 'tag=%s\nversion=%s\nrevision=%s\nrun=%s\nwindows_run=%s\nlinux_run=%s\n' "$FEED_TAG" "$FEED_VERSION" "$FEED_REVISION" "$FEED_RUN" "$win_run" "$linux_run"
             printf 'dmg=storage/framework/desktop-dmg/Postline-%s-macos-arm64.dmg\n' "$FEED_VERSION"
             printf 'windows=storage/framework/desktop-windows/Postline-%s-windows-x64.zip\n' "$FEED_VERSION"
             printf 'linux=storage/framework/desktop-linux/Postline-%s-linux-x64.tar.gz\n' "$FEED_VERSION"
@@ -796,6 +822,15 @@ jobs:
         with:
           name: postline-desktop-linux-${{ steps.release.outputs.tag }}
           path: storage/framework/desktop-linux
+          run-id: ${{ steps.release.outputs.linux_run }}
+          github-token: ${{ github.token }}
+
+      - name: Download any preserved Pantry receipt and archive
+        continue-on-error: true
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: postline-pantry-${{ steps.release.outputs.tag }}
+          path: storage/framework/desktop-pantry
           run-id: ${{ steps.release.outputs.run }}
           github-token: ${{ github.token }}
 
@@ -825,15 +860,49 @@ jobs:
           git fetch --depth=1 --no-tags origin "$REVISION"
           git show "$REVISION:CHANGELOG.md" > "$RUNNER_TEMP/postline-release-changelog.md"
 
+      - name: Plan idempotent Pantry and GitHub delivery
+        id: plan
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+          REVISION: ${{ steps.release.outputs.revision }}
+          DMG: ${{ steps.release.outputs.dmg }}
+          WINDOWS_ZIP: ${{ steps.release.outputs.windows }}
+          LINUX_TAR: ${{ steps.release.outputs.linux }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          args=(
+            plan
+            --tag "$TAG"
+            --revision "$REVISION"
+            --dmg "$DMG"
+            --file "$DMG"
+            --file "$WINDOWS_ZIP"
+            --file "$LINUX_TAR"
+            --file storage/framework/desktop-dmg/checksums.txt
+            --file storage/framework/desktop-dmg/checksums.txt.sig
+            --file storage/framework/desktop-dmg/release-manifest.json
+          )
+          if [[ -f storage/framework/desktop-pantry/pantry-registry-receipt.json ]]; then
+            args+=(--pantry-receipt storage/framework/desktop-pantry/pantry-registry-receipt.json)
+          fi
+          if [[ -f "storage/framework/desktop-pantry/Postline-$VERSION-darwin-arm64.tar.gz" ]]; then
+            args+=(--pantry-archive "storage/framework/desktop-pantry/Postline-$VERSION-darwin-arm64.tar.gz")
+          fi
+          bun scripts/desktop-release-resume.ts "${args[@]}"
+
       # Published to the Pantry binary registry and GitHub through the Pantry
       # action: verifies the notarized DMG, staples and publishes Postline.app
       # to https://registry.pantry.dev under github.com/stacksjs/postline, then
       # attaches the optimized macOS DMG, Windows x64 zip, Linux x64 tarball,
       # notarized Pantry tarball, Pantry receipt, signed multi-platform
       # checksums, signature, and signed manifest to the GitHub release with
-      # notes from CHANGELOG.md.
+      # notes from CHANGELOG.md. Skipped on resume once Pantry already serves
+      # the verified archive for this exact DMG and commit.
       - name: Publish to Pantry registry and GitHub release
         id: publish
+        if: ${{ steps.plan.outputs.publish_pantry == 'true' }}
         # Pinned past v0.11.232 for release-source-revision, so a resumed
         # publish records the tag's commit rather than the dispatch's.
         uses: pantry-pm/pantry/packages/action@b72c13973c0c3af03616ecd35df2a1aa54d57e43
@@ -858,11 +927,46 @@ jobs:
           release-pantry-artifact: ${{ steps.release.outputs.dmg }}
           release-source-revision: ${{ steps.release.outputs.revision }}
 
+      - name: Resume GitHub release delivery without overwriting verified assets
+        if: ${{ steps.plan.outputs.sync_github_only == 'true' }}
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+          REVISION: ${{ steps.release.outputs.revision }}
+          DMG: ${{ steps.release.outputs.dmg }}
+          WINDOWS_ZIP: ${{ steps.release.outputs.windows }}
+          LINUX_TAR: ${{ steps.release.outputs.linux }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          args=(
+            sync-github
+            --tag "$TAG"
+            --revision "$REVISION"
+            --file "$DMG"
+            --file "$WINDOWS_ZIP"
+            --file "$LINUX_TAR"
+            --file storage/framework/desktop-dmg/checksums.txt
+            --file storage/framework/desktop-dmg/checksums.txt.sig
+            --file storage/framework/desktop-dmg/release-manifest.json
+            --changelog "$RUNNER_TEMP/postline-release-changelog.md"
+            --notes "Postline $VERSION for macOS (Apple Silicon), Windows (x64), and Linux (x64)."
+          )
+          if [[ -f storage/framework/desktop-pantry/pantry-registry-receipt.json ]]; then
+            args+=(--pantry-receipt storage/framework/desktop-pantry/pantry-registry-receipt.json)
+          fi
+          if [[ -f "storage/framework/desktop-pantry/Postline-$VERSION-darwin-arm64.tar.gz" ]]; then
+            args+=(--pantry-archive "storage/framework/desktop-pantry/Postline-$VERSION-darwin-arm64.tar.gz")
+          fi
+          bun scripts/desktop-release-resume.ts "${args[@]}"
+
       - name: Preserve the Pantry publication receipt
         if: ${{ always() && steps.publish.outputs.release-pantry-receipt != '' }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: postline-pantry-${{ steps.release.outputs.tag }}
-          path: ${{ steps.publish.outputs.release-pantry-receipt }}
+          path: |
+            ${{ steps.publish.outputs.release-pantry-receipt }}
+            ${{ steps.publish.outputs.release-pantry-archive }}
           if-no-files-found: error
           retention-days: 14

@@ -36,7 +36,7 @@ Used for every release. Each step either passes or stops the release.
    Approved tags and manual retries share the stable release queue. GitHub runs
    one at a time so a second release cannot change the feed during publication.
 
-   If the `feed` job or the Pantry/GitHub `publish` job fails after the notarized artifact is retained, use **Re-run failed jobs** on that GitHub Actions run while its `postline-desktop-vX.Y.Z` artifact is available, or dispatch `release.yml` with `-f tag=vX.Y.Z -f desktop_run_id=<run-id>`. The retry downloads the original notarized image and staged release index, rechecks its signed checksum, manifest, staple, and tag commit, verifies or completes the signed update feed idempotently, and finishes publication without rebuilding.
+   If the `feed` job or the Pantry/GitHub `publish` job fails after the notarized artifact is retained, use **Re-run failed jobs** on that GitHub Actions run while its `postline-desktop-vX.Y.Z` artifact is available, or dispatch `release.yml` with `-f tag=vX.Y.Z -f desktop_run_id=<run-id>`. The retry downloads the original notarized image, staged release index, and any preserved Pantry receipt/archive (`postline-pantry-vX.Y.Z`), rechecks the signed checksum, manifest, staple, and tag commit on `main`, verifies or completes the signed update feed idempotently, skips Pantry when its live metadata already matches the verified receipt for this DMG and commit, removes any incomplete starter uploads on GitHub, and uploads only missing GitHub release assets while refusing any SHA-256 mismatch against already-published files.
 
    You can also manually dispatch `release.yml` for an existing approved tag whose commit passed GitHub Actions `CI`:
 
