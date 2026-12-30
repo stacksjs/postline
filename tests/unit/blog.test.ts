@@ -411,4 +411,21 @@ describe('the blog', () => {
     const closingInAlt = expandBlogTypography(renderSafeMarkdown('{size:24}![{/size}](https://example.com/a.png) after{/size}'))
     expect(closingInAlt).toContain('<span class="text-2xl"><img src="https://example.com/a.png" alt="{/size}" /> after</span>')
   })
+
+  test('writePublishedBlogFile rejects malformed frontmatter dates (#237)', async () => {
+    const { mkdtempSync, readFileSync, rmSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const { writePublishedBlogFile } = await import('../../app/Support/Social/blog-files')
+    const dir = mkdtempSync(join(tmpdir(), 'postline-blog-date-'))
+    try {
+      await writePublishedBlogFile('date-injection', 'Safe Title', '2026\nlayout: evil', 'Body text', dir)
+      const content = readFileSync(join(dir, 'date-injection.md'), 'utf8')
+      expect(content).not.toContain('layout: evil')
+      expect(content).toMatch(/^---\ntitle: "Safe Title"\ndate: \d{4}-\d{2}-\d{2}\nauthor: Postline\n---/)
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })

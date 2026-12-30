@@ -15,6 +15,33 @@ describe('post text made safe to publish', () => {
     expect(safeMarkdown('[mail](mailto:me@example.com) [up](../about) [top](#intro)')).toBe('[mail](mailto:me@example.com) [up](../about) [top](#intro)')
   })
 
+  test('blocks reference-style links, alternate title delimiters, nested brackets, entity-encoded schemes, and protocol-relative URLs (#237)', () => {
+    const attacks = [
+      '[ref][1]\n\n[1]: javascript:alert(1)',
+      '[ref][1]\n\n[1]: <javascript:alert(1)> "t"',
+      '[ref][1]\n\n  [1]: //evil.example/phish',
+      "[single](javascript:alert(1) 'title')",
+      '[parens](javascript:alert(1) (title))',
+      '[nested [x]](javascript:alert(1))',
+      '[![badge](https://example.com/a.png)](javascript:alert(1))',
+      '[entity](&#106;avascript:alert(1))',
+      '[hex](&#x6a;avascript:alert(1))',
+      '[escaped](\\javascript:alert(1))',
+      '[angle](<javascript:alert(1)>)',
+      '[proto](//evil.example/phish)',
+    ]
+    for (const payload of attacks) {
+      const sanitized = safeMarkdown(payload)
+      const html = Bun.markdown.html(sanitized)
+      expect(html, payload).not.toMatch(/href\s*=\s*"(?:javascript:|data:|vbscript:|\/\/)/i)
+      expect(html, payload).not.toMatch(/src\s*=\s*"(?:javascript:|data:|vbscript:|\/\/)/i)
+    }
+
+    // Valid links with nested parentheses, titles, and reference definitions stay intact.
+    expect(safeMarkdown('[wiki](https://en.wikipedia.org/wiki/Foo_(bar) "Wiki")')).toBe('[wiki](https://en.wikipedia.org/wiki/Foo_(bar) "Wiki")')
+    expect(safeMarkdown('[ref][ok]\n\n[ok]: https://example.com/guide "Guide"')).toBe('[ref][ok]\n\n[ok]: https://example.com/guide "Guide"')
+  })
+
   test('code is left exactly as written', () => {
     const fenced = 'Before <b>\n\n```html\n<div class="x">&amp;</div>\n```\n\nAfter'
     expect(safeMarkdown(fenced)).toBe('Before &lt;b&gt;\n\n```html\n<div class="x">&amp;</div>\n```\n\nAfter')

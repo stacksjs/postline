@@ -14,13 +14,20 @@ export function blogFile(slug: string, directory = blogDirectory()): string {
   return join(directory, `${slug}.md`)
 }
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+
+function frontmatterDate(raw: string): string {
+  const candidate = String(raw || '').slice(0, 10)
+  return ISO_DATE.test(candidate) ? candidate : new Date().toISOString().slice(0, 10)
+}
+
 export async function writePublishedBlogFile(slug: string, title: string, date: string, body: string, directory = blogDirectory(), flag = 'w'): Promise<void> {
   const file = blogFile(slug, directory)
   await mkdir(directory, { recursive: true })
   await writeFile(file, [
     '---',
     `title: ${JSON.stringify(title)}`,
-    `date: ${date.slice(0, 10)}`,
+    `date: ${frontmatterDate(date)}`,
     'author: Postline',
     '---',
     '',
