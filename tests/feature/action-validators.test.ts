@@ -81,7 +81,7 @@ describe('HTTP action validation pipeline with custom validators', () => {
       { path: '/api/postline/activity?limit=0', method: 'GET', error: 'A valid positive ID is required.' },
       { path: '/api/postline/inbox?offset=-1', method: 'GET', error: 'A valid non-negative integer is required.' },
       { path: '/api/postline/inbox?identity_id=abc', method: 'GET', error: 'A valid non-negative integer is required.' },
-      { path: '/api/postline/inbox/sync', method: 'POST', body: { twitter_identity_id: 0 }, error: 'A valid positive ID is required.' },
+      { path: '/api/postline/inbox/sync', method: 'POST', body: { twitter_identity_id: 0 }, error: workspaceInboxErrors.chooseXAccount },
       { path: '/api/postline/inbox/sync', method: 'POST', body: { conversation_id: -3 }, error: 'A valid non-negative integer is required.' },
       { path: '/api/postline/inbox/sync', method: 'POST', body: { older: 'maybe' }, error: 'A boolean value is required.' },
       { path: '/api/postline/inbox/mentions?offset=-2', method: 'GET', error: 'A valid non-negative integer is required.' },

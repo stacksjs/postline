@@ -3,13 +3,14 @@ import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { directMessages } from '../../Services/DirectMessageService'
 import { actionFailure, postlineValidationResponse, validatedInput } from '../../Support/Http/action-error'
+import { workspaceInboxErrors } from '../../Support/Localization/workspace'
 
 export default new Action({
   name: 'Postline Inbox Sync',
   description: 'Refresh direct messages, with explicit X account selection for paid reads.',
   method: 'POST',
   validations: {
-    twitter_identity_id: 'OptionalPositiveId',
+    twitter_identity_id: { validator: 'OptionalPositiveId', message: workspaceInboxErrors.chooseXAccount },
     conversation_id: 'OptionalNonNegativeInt',
     older: 'BooleanFlag',
   },
