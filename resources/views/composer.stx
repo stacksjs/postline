@@ -78,11 +78,11 @@ export const savedTextTitle = workspaceSavedText.title
           </div>
           <div class="mb-3" x-cloak x-show="variantsAvailable()" data-variant-section>
             <WorkspaceDeferredContent name="composer-variants" :active="variantsAvailable()">
-              <button type="button" class="workspace-toolbar-secondary ws-btn-xs" data-variant-toggle aria-expanded="false" :aria-expanded="variantsOpen()" @click="toggleVariantPanel">
+              <button type="button" class="workspace-toolbar-secondary ws-btn-xs" data-variant-toggle aria-controls="composer-variant-panel" aria-expanded="false" :aria-expanded="variantsOpen()" @click="toggleVariantPanel">
                 <span class="h-3.5 w-3.5 i-hugeicons-edit-02" aria-hidden="true"></span>
                 <span :text="variantToggleLabel()">{{ composerMessages.showVariants }}</span>
               </button>
-              <div :if="variantsOpen() && variantsAvailable()" class="grid gap-2 mt-2" data-variant-panel>
+              <div :if="variantsOpen() && variantsAvailable()" id="composer-variant-panel" class="grid gap-2 mt-2" data-variant-panel>
                 <div class="grid gap-2 p-3 bg-panel-2 border border-line rounded-xl" x-for="row in variantRows()" :key="row.provider" :data-variant-row="row.provider" :data-variant-action="row.custom ? 'reset' : 'fork'">
                   <div class="flex gap-2 items-center justify-between">
                     <span class="font-semibold text-ink text-xs" :text="row.name"></span>
@@ -339,7 +339,7 @@ export const savedTextTitle = workspaceSavedText.title
         </WorkspaceDeferredContent>
     </section>
 
-    <section id="c-prev" class="grid content-start min-w-0 ws-panel" x-cloak x-show="previewOpen()" aria-labelledby="composer-preview-title" data-composer-preview-page>
+    <section id="c-prev" ref="previewSection" tabindex="-1" class="grid content-start min-w-0 ws-panel" x-cloak x-show="previewOpen()" aria-labelledby="composer-preview-title" data-composer-preview-page>
       <h2 id="composer-preview-title" class="sr-only">{{ composerText.livePreview }}</h2>
       <WorkspaceDeferredContent name="composer-preview" revealAfterLoad :active="previewReady()">
         <div>
@@ -671,6 +671,7 @@ export const savedTextTitle = workspaceSavedText.title
     const editingDraft = state(false)
     const defaultFormat = useLocalStorage<ComposerFormat>(COMPOSER_DEFAULT_FORMAT_KEY, 'single')
     const autosave = useLocalStorage(COMPOSER_AUTOSAVE_KEY, true)
+    const previewSection = useRef<HTMLElement>('previewSection')
     const previewOpen = state(false)
     const selectedPreviewProvider = state('')
     const openingBrowserPreview = state(false)
@@ -678,6 +679,12 @@ export const savedTextTitle = workspaceSavedText.title
     const readTimeLabel = (minutes: number) => `${composerMessage(copy.minRead, { minutes })} · ${copy.justNow}`
     function openPreview() {
       previewOpen.set(true)
+      void nextTick(() => {
+        const panel = previewSection.current
+        const back = panel?.querySelector<HTMLButtonElement>('[data-preview-back]')
+        if (back) back.focus()
+        else panel?.focus()
+      })
     }
     function closePreview() {
       if (!previewOpen()) return

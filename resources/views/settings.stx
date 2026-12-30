@@ -7,7 +7,11 @@ import { workspaceDeletePhrase, workspaceLocale, workspaceSettingsText, workspac
 export const buildVersion = manifest.version
 export const settingsLocale = workspaceLocale
 export const settingsText = workspaceSettingsText.labels
-export const settingsCopy = { locale: workspaceLocale, messages: workspaceSettingsText.client }
+export const settingsCopy = {
+  locale: workspaceLocale,
+  messages: workspaceSettingsText.client,
+  removePasskey: workspaceSettingsText.labels.removePasskey,
+}
 export const workspaceDeletionPhrase = workspaceDeletePhrase()
 export const workspaceDeletionPrompt = workspaceText('workspace.settings.labels.deleteDataPhrase', { phrase: workspaceDeletionPhrase })
 export const settingsAppearanceOptions = [
@@ -196,7 +200,7 @@ export const settingsAppearanceOptions = [
               <TextInput variant="mac" v-model:value="aiModel" maxlength="120" :placeholder="aiModelPlaceholder()" :disabled="aiControlsDisabled()" data-ai-model />
             </SettingsRow>
           </div>
-          <SettingsRow label="{{ settingsText.planningUses }}" setting="ai-active"><span :text="aiActiveText()" data-ai-active>—</span></SettingsRow>
+          <SettingsRow label="{{ settingsText.planningUses }}" setting="ai-active"><span :text="aiActiveText()" data-ai-active>-</span></SettingsRow>
         </SettingsGroup>
         <div class="flex gap-2 items-center justify-end mt-3">
           <p class="m-0 mr-auto text-muted text-xs" role="status" x-show="aiLoadState() === 'loading'">{{ settingsText.loadingPane }}</p>
@@ -211,7 +215,7 @@ export const settingsAppearanceOptions = [
         <SettingsPaneHeader icon="i-f7-square-pencil-fill" symbol="square.and.pencil" tone="orange" title="{{ settingsText.composer }}" description="{{ settingsText.composerDescription }}" />
         <SettingsGroup footer="{{ settingsText.characterHelp }}">
           <SettingsRow label="{{ settingsText.characterLimit }}" :description="charLimitSource()" setting="character-limit">
-            <span :text="charLimitText()">—</span>
+            <span :text="charLimitText()">-</span>
           </SettingsRow>
           <SettingsRow label="{{ settingsText.defaultFormat }}" description="{{ settingsText.defaultFormatHelp }}" setting="default-mode" keywords="{{ settingsText.formatKeywords }}">
             <Select variant="mac" v-model:value="composerFormat" placeholder="" :options="composerFormatOptions" />
@@ -282,7 +286,7 @@ export const settingsAppearanceOptions = [
             <a class="stx-mac-button" data-intent="default" href="/api/postline/settings/export" download data-no-router>{{ settingsText.exportArchive }}</a>
           </SettingsRow>
           <SettingsRow label="{{ settingsText.importArchive }}" description="{{ settingsText.importHelp }}" setting="import" keywords="{{ settingsText.importKeywords }}">
-            <label class="stx-mac-button" data-intent="default">
+            <label class="stx-mac-button focus-within:outline-none focus-within:ring-2 focus-within:ring-focus" data-intent="default">
               <span :text="dataBusy() ? copy.archiveBusy : copy.chooseArchive">{{ settingsText.chooseArchive }}</span>
               <input class="sr-only" type="file" aria-label="{{ settingsText.chooseArchive }}" accept=".json,application/json" @change="importWorkspace($event)">
             </label>
@@ -314,7 +318,7 @@ export const settingsAppearanceOptions = [
                   <span class="text-ink text-ui truncate" :text="key.name"></span>
                   <span class="text-muted text-xs" :text="key.detail"></span>
                 </span>
-                <Button appearance="mac" variant="danger" :disabled="securityBusy()" @click="askRemovePasskey(key.id)">{{ settingsText.removePasskey }}</Button>
+                <Button appearance="mac" variant="danger" :disabled="securityBusy()" :ariaLabel="`${removePasskeyLabel}: ${key.name}`" @click="askRemovePasskey(key.id)">{{ settingsText.removePasskey }}</Button>
               </li>
               <li class="text-muted text-xs" x-show="!passkeyRows().length" :text="passkeyEmpty()">{{ settingsCopy.messages.emptyPasskeys }}</li>
             </ul>
@@ -453,7 +457,7 @@ export const settingsAppearanceOptions = [
       }
     }
 
-    const { locale: language, messages: copy } = {{ settingsCopy }}
+    const { locale: language, messages: copy, removePasskey: removePasskeyLabel } = {{ settingsCopy }}
     const numbers = new Intl.NumberFormat(language)
     const plural = new Intl.PluralRules(language)
     const age = new Intl.NumberFormat(language, { style: 'unit', unit: 'day', unitDisplay: 'long' })

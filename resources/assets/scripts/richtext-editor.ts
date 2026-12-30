@@ -106,9 +106,11 @@ function createArticlePasteExtension(
       return
     }
     const toPlain = lastPaste.currentMode === 'formatted'
-    toggleBtn.textContent = toPlain ? copy.pastePlain : copy.pasteFormatted
-    toggleBtn.title = toPlain ? copy.pastePlainHint : copy.pasteFormattedHint
-    toggleBtn.setAttribute('aria-label', toPlain ? copy.pastePlainHint : copy.pasteFormattedHint)
+    const label = toPlain ? copy.pastePlain : copy.pasteFormatted
+    const hint = toPlain ? copy.pastePlainHint : copy.pasteFormattedHint
+    toggleBtn.textContent = label
+    toggleBtn.title = hint
+    toggleBtn.setAttribute('aria-label', `${label}: ${hint}`)
     toggleBtn.hidden = false
   }
 
@@ -252,7 +254,7 @@ function createArticlePasteExtension(
     btn.type = 'button'
     btn.hidden = true
     btn.setAttribute('data-paste-format-toggle', '')
-    btn.className = 'ml-auto px-2 h-7 font-medium text-muted text-xs hover:text-ink bg-panel border border-line rounded-md cursor-pointer'
+    btn.className = 'ml-auto px-2 h-7 font-medium text-muted text-xs hover:text-ink bg-panel border border-line rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus cursor-pointer'
     btn.addEventListener('mousedown', event => event.preventDefault())
     btn.addEventListener('click', toggleLastPasteMode)
     toolbarEl.appendChild(btn)

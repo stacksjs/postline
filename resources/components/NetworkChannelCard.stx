@@ -239,7 +239,8 @@ function cancelDisconnect(event: Event) {
         </form>
       </details>
       <Button appearance="mac" fullWidth="true" :loading="sending()" :show="manual() && status()?.configuredFromEnv && !connected()" @click="connect()">{{ channelCardText.configuredToken }}</Button>
-      <p class="m-0 text-xs" role="status" x-show="message()" :class="failed() ? 'text-danger' : 'text-success'" :text="message()"></p>
+      <p class="m-0 text-success text-xs" role="status" aria-live="polite" x-show="message() && !failed()" :text="failed() ? '' : message()"></p>
+      <p class="m-0 text-danger text-xs" role="alert" x-show="message() && failed()" :text="failed() ? message() : ''"></p>
     </div>
     <dialog ref="disconnectDialog" class="p-4 max-w-[22rem] shadow-xl" :aria-labelledby="'disconnect-' + provider()" @cancel="cancelDisconnect($event)" data-channel-confirmation>
       <h3 class="m-0 font-semibold text-sm" :id="'disconnect-' + provider()" :text="disconnectTitle()"></h3>

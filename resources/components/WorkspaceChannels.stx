@@ -255,7 +255,8 @@ onMount(() => {
           <p class="m-0 mt-1 text-muted text-xs">{{ channelsText.credentialStorage }}</p>
         </div>
       </header>
-      <p class="m-0 px-1 text-sm" role="status" x-cloak x-show="oauthFeedback()" :class="oauthFailed() ? 'text-danger' : nativeConsentPending() ? 'text-muted' : 'text-success'" :text="oauthFeedback()"></p>
+      <p class="m-0 px-1 text-sm" role="status" aria-live="polite" x-cloak x-show="oauthFeedback() && !oauthFailed()" :class="nativeConsentPending() ? 'text-muted' : 'text-success'" :text="oauthFailed() ? '' : oauthFeedback()"></p>
+      <p class="m-0 px-1 text-danger text-sm" role="alert" x-cloak x-show="oauthFeedback() && oauthFailed()" :text="oauthFailed() ? oauthFeedback() : ''"></p>
       <div class="grid gap-3" x-show="!channelsReady() && !bootstrap.error()" data-channels-loading>
         <span class="sr-only" role="status">{{ channelsText.loading }}</span>
         @foreach (channelPlaceholders as placeholder)
@@ -311,7 +312,7 @@ onMount(() => {
                 <span class="font-medium text-muted text-xs">{{ channelsText.redirectAddress }}</span>
                 <div class="flex gap-2 items-center">
                   <code class="flex-1 min-w-0 text-ink text-xs truncate ws-mac-code" :text="app.redirectUrl" :title="app.redirectUrl"></code>
-                  <Button appearance="mac" className="shrink-0" @click="copyRedirect(app.provider)">{{ channelsText.copy }}</Button>
+                  <Button appearance="mac" className="shrink-0" :ariaLabel="`${copy.copy}: ${app.label} ${copy.redirectAddress}`" @click="copyRedirect(app.provider)">{{ channelsText.copy }}</Button>
                 </div>
               </div>
               <form @submit.prevent="changeApp(app.provider, 'save')">
