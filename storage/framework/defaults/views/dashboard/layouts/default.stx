@@ -609,7 +609,7 @@ import { dashboardPreferences } from '@stacksjs/defaults/views/dashboard/composa
 import { useAppearance } from '@stacksjs/defaults/views/dashboard/composables/useAppearance'
 import { handleDashboardSettingsClick, listenForSettingsCommand, openDashboardSettings } from '@stacksjs/defaults/views/dashboard/composables/settings-window'
 import { useDashboardThemes } from '@stacksjs/defaults/views/dashboard/composables/useDashboardThemes'
-import { dashboardSidebarHosts, dispatchCloseMobileSidebar, escapeCssSelectorValue, toggleDashboardSidebar } from '@stacksjs/defaults/views/dashboard/composables/dashboard-sidebar-hosts'
+import { dashboardSidebarHosts, dispatchCloseMobileSidebar, escapeCssSelectorValue, expandSidebarRow, toggleDashboardSidebar } from '@stacksjs/defaults/views/dashboard/composables/dashboard-sidebar-hosts'
 import { authStore } from '@stacksjs/defaults/views/dashboard/stores/auth'
 import { kanbanStore } from '@stacksjs/defaults/views/dashboard/stores/kanban'
 import { createDashboardSidebarOrder } from '@stacksjs/defaults/functions/dashboard-sidebar-order'
@@ -856,7 +856,8 @@ function syncActiveSidebarRow(url?: string): void {
       const ancestors = (activeRow?.dataset.parents || '').split('/').filter(Boolean)
       for (const ancestorId of ancestors) {
         const ancestorRow = pane.querySelector<HTMLElement>(`[data-sidebar-row][data-item-id="${escapeCssSelectorValue(ancestorId)}"][data-expanded="false"]`)
-        ancestorRow?.querySelector<HTMLElement>('[data-sidebar-disclosure]')?.click()
+        if (ancestorRow)
+          expandSidebarRow(ancestorRow)
       }
     }
   }
@@ -977,13 +978,20 @@ useEventListener('craft:ready', () => {
 })
 
 const toastHost = useRef<HTMLElement>('dashboardToastHost')
+let shownToasts = 0
 effect(() => {
   const count = toasts().length
+  const added = count > shownToasts
+  shownToasts = count
   const host = toastHost.current as (HTMLElement & { showPopover?: () => void, hidePopover?: () => void }) | null
   if (!host || typeof host.showPopover !== 'function')
     return
   try {
     if (count > 0) {
+      // A dialog opened after the first toast sits above it, so the next one, a
+      // failed save, was hidden behind the form. Reopening puts it back on top.
+      if (added && host.matches(':popover-open') && host.ownerDocument.querySelector('dialog[open]'))
+        host.hidePopover?.()
       if (!host.matches(':popover-open'))
         host.showPopover()
     }
@@ -1099,7 +1107,7 @@ onDestroy(() => {
 <!-- The drawer holds the same Sidebar as the window, moved in while it is open
     (`showSidebarInDrawer`). A second Sidebar here rendered all its rows again
     on every page and doubled each page's first render (stacksjs/stacks#3177). -->
-<MobileSidebar @open="showSidebarInDrawer()" @close="returnSidebarFromDrawer()">
+<MobileSidebar :pageTitle="currentPage().label" @open="showSidebarInDrawer()" @close="returnSidebarFromDrawer()">
   <template #actions>
     <div class="flex gap-1 items-center ml-auto">
       <Button
@@ -1182,9 +1190,10 @@ onDestroy(() => {
   </div>
 </Modal>
 
-<!-- Global toast container. Top-right stack below sticky header, newest at the bottom, promoted via
+<!-- Global toast container. Top-right stack below the sticky header, or along the bottom on a phone, where
+    the top right is the page title. Newest at the bottom, promoted via
     popover="manual" above native <dialog> modals and MobileSidebar. -->
-<div ref="dashboardToastHost" popover="manual" class="flex fixed inset-auto overflow-visible right-4 top-16 z-[110] lg:top-14 flex-col gap-2 m-0 p-0 max-w-sm w-[calc(100%-2rem)] bg-transparent border-0 pointer-events-none">
+<div ref="dashboardToastHost" popover="manual" data-dashboard-toasts class="flex fixed inset-auto overflow-visible right-4 z-[110] lg:top-14 flex-col gap-2 m-0 p-0 max-w-sm w-[calc(100%-2rem)] bg-transparent border-0 pointer-events-none">
   <div aria-live="assertive" aria-atomic="false" class="flex flex-col gap-2">
     <div
       :for="toast in toasts().filter(item => item.type === 'error' || item.type === 'warning')"

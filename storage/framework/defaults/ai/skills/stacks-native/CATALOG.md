@@ -342,20 +342,21 @@ database exports: migrateNewsletterTables, migrateNotificationTables, migrateRba
 database exports: postgresIndexStatement, readCommittedTransactionOptions, renameColumnSafely, runInTransactionScope, sealTwoFactorSecrets, setConfig
 database exports: setQueryTracker, sqliteWriteOptions, trackIgnoredGeneratedMigrations, trackIgnoredSchemaDump, unmarshall, validateDriverConfig
 database modules: affected-rows, audit-chain, auth-tables, billable-columns, blueprint, column, custom/index, database, datetime-columns, ddl-constraints
-database modules: defaults, destructive-commands, dialect, driver-config, drivers/dynamodb, drivers/index, ensure-database, erd, errors, feature-tables
-database modules: fk-audit, framework-renames, framework-route-admission, hand-written-migrations, held-back-changes, ignored-migrations, index-shape
-database modules: managed-columns, migration-dialect, migration-ledger, migration-names, migration-path, migrations, model-sources, named-connections
-database modules: newsletter-tables, notification-tables, outbox, package-migrations, package-models, pretend, query-logger, rbac-tables, relation-columns
-database modules: replicas, rollback, row-lease, row-lock, safe-migrations, schema-align, schema-drift, schema-dump, schema, seeder, shadowed-models, slow-query
-database modules: sql-helpers, sqlite-backup-verify, sqlite-pragmas, table-exists, table, tenant-scope, tls, trait-tables, transaction-context
-database modules: transaction-options, ts-migrations, ts-model-emitter, two-factor-secrets, types, unique-audit, utc-defaults, utils, uuid-columns, vschema
-database modules: webhook-tables
+database modules: defaults, destructive-commands, dialect, driver-config, drivers/dynamodb, drivers/index, ensure-database, erd, errors, execute-sql
+database modules: feature-tables, fk-audit, framework-renames, framework-route-admission, hand-written-migrations, held-back-changes, ignored-migrations
+database modules: index-shape, managed-columns, migration-dialect, migration-ledger, migration-names, migration-path, migrations, model-sources
+database modules: named-connections, newsletter-tables, notification-tables, outbox, package-migrations, package-models, pretend, query-logger, rbac-tables
+database modules: relation-columns, replicas, rollback, row-lease, row-lock, safe-migrations, schema-align, schema-drift, schema-dump, schema, seeder
+database modules: shadowed-models, slow-query, sql-helpers, sqlite-backup-verify, sqlite-pragmas, table-exists, table, tenant-scope, tls, trait-tables
+database modules: transaction-context, transaction-options, ts-migrations, ts-model-emitter, two-factor-secrets, types, unique-audit, utc-defaults, utils
+database modules: uuid-columns, vschema, webhook-tables
 
 ## @stacksjs/datetime
 
 datetime skill: `stacks-datetime`
 datetime exports: CarbonInterval, CarbonPeriod, DateInterval, DatePeriod, DateTime, addCalendarMonths, addDays, dateFormat, daysBetween, format, isCalendarDate
-datetime exports: isTimeZone, isoInZone, localDateTime, minutesUntil, now, parse, parseNaturalDate, startOfIsoWeek, todayIn, zoneOffsetMinutes, zonedTimeToUtc
+datetime exports: isTimeZone, isoInZone, localDateTime, minutesUntil, now, parse, parseNaturalDate, possibleInstants, startOfIsoWeek, todayIn, zoneOffsetMinutes
+datetime exports: zonedTimeToUtc
 datetime modules: calendar, format, interval, local, natural, now, parse, period, schedule, zone
 
 ## @stacksjs/debugbar
@@ -391,8 +392,9 @@ desktop-build exports: describeRuntimeDuplication, desktopAppVersion, desktopLau
 desktop-build exports: isCraftActivationScript, isMachO, looksLikeBunExecutable, notarizationOutcome, notarytoolAuthArgs, openDevWindow, plistValue
 desktop-build exports: renderInfoPlist, renderUserlandPlistEntries, resolveCraftBinary, resolveCraftExecutable, resolveDesktopLauncher, resolveDevWindowUrl
 desktop-build exports: resolveDmgPackaging, xmlEscape
-desktop-build modules: agent-launcher, agent, apple-platforms, craft-runtime, home-app, hq-client, invites, keychain, macos-app, macos-bundle, macos-release
-desktop-build modules: support, update-feed, update-install, update-signing, updater, webview-agent, webview-app, webview-build-record, webview-launcher
+desktop-build modules: agent-launcher, agent-process, agent, apple-platforms, craft-runtime, home-app, hq-client, invites, keychain, macos-app, macos-bundle
+desktop-build modules: macos-release, support, update-feed, update-install, update-signing, updater, webview-agent, webview-app, webview-build-record
+desktop-build modules: webview-launcher
 
 ## @stacksjs/development
 
@@ -784,7 +786,7 @@ router exports: normalizeCacheQuery, normalizeDeprecation, normalizeRequestPath,
 router exports: onRouteMatched, parseBoundedJson, parseJsonText, parseRouteParamBindings, parseStrictIntegerParam, parseStrictQuery, passwordProtection
 router exports: peerSocket, provideActions, provideMiddleware, provideValidatorAliases, provideValidators, queueHealthComponent, queueHealthProbe
 router exports: quotedJsonStringBytes, rateLimit, rateLimitScale, rateLimitStatus, readJsonBody, readRouteCache, readTextBody, redirect, refuse
-router exports: registerHealthProbe, registerPeerSource, registerRouteModelColumn, registeredHealthProbes, renderRouterRefusalResponse, request
+router exports: registerHealthProbe, registerPeerSource, registerRouteModelColumn, registeredHealthProbes, renderRouterRefusalResponse, request, requestPathname
 router exports: requiresPasswordProtection, resetBootHooks, resetHealthProbes, resetN1DetectionConfig, resetPasswordProtection, resetRateLimiters
 router exports: resetRouterIdempotencyStore, resetSharedRateLimitStorage, resetShutdownHooks, resolveActionHandler, resolveActionValidations
 router exports: resolveDashboardAccess, resolveRouteModel, resolveSafeRequestId, response, route, routeModelBindings, routeParams, runBootHooks
