@@ -191,9 +191,9 @@ export async function saveIdentityTokens<T extends IdentityLike>(identity: T, va
 }
 
 /**
- * Every account row for a network, newest first. Revoked rows are excluded
- * unless asked for — the only caller that wants them is the upsert, so a
- * reconnect can revive a disconnected account's row.
+ * Every account row for a network, default first then stable connection order.
+ * Revoked rows are excluded unless asked for: the only caller that wants them
+ * is the upsert, so a reconnect can revive a disconnected account's row.
  */
 export async function listIdentityRows<T extends IdentityLike>(
   provider: string,
@@ -207,7 +207,7 @@ export async function listIdentityRows<T extends IdentityLike>(
   if (!options.includeRevoked) query = query.where('auth_status', '!=', 'revoked')
 
   await sealStoredTokens()
-  const rows = await query.orderBy('updated_at', 'desc').execute() as T[]
+  const rows = await query.orderBy('is_default', 'desc').orderBy('id', 'asc').execute() as T[]
   const columns = options.statusOnly ? (['access_token'] as const) : TOKEN_COLUMNS
   return await Promise.all(rows.map(row => openIdentityRow(row, columns)))
 }
@@ -223,7 +223,8 @@ export async function listAllActiveStatusRows(): Promise<Map<string, any[]>> {
     .selectFrom('social_identities')
     .selectAll()
     .where('auth_status', '!=', 'revoked')
-    .orderBy('updated_at', 'desc')
+    .orderBy('is_default', 'desc')
+    .orderBy('id', 'asc')
     .execute() as Array<IdentityLike & { auth_transport?: string | null }>
 
   const opened = await Promise.all(rows.map(row => openIdentityRow(row, ['access_token'])))

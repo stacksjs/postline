@@ -324,12 +324,20 @@ describe('OpenTimesService standalone channel & BlogService lifecycle', () => {
     expect(isSealed(rawIdentity.access_token)).toBe(true)
     expect(rawIdentity.access_token).not.toContain('ot_test_valid_token')
 
-    // Connect a second publication and verify multi-account management
+    // Connect a second publication and verify multi-account management stays
+    // stably ordered (default first, then connection order) even across a
+    // newer updated_at timestamp on the second publication.
     const second = await openTimes.connect({ siteUrl, accessToken: TOKEN_SECOND })
     expect(second.accounts).toHaveLength(2)
     expect(second.accounts.map(a => a.handle)).toEqual(['Kyoto Tea Journal', 'Osaka Coffee Dispatch'])
     const firstId = second.accounts[0]!.id
     const secondId = second.accounts[1]!.id
+    await database
+      .updateTable('social_identities')
+      .set({ updated_at: '2099-01-01 00:00:00' })
+      .where('id', '=', secondId)
+      .execute()
+    expect((await openTimes.listAccounts()).map(a => a.handle)).toEqual(['Kyoto Tea Journal', 'Osaka Coffee Dispatch'])
     expect(await openTimes.defaultIdentityId()).toBe(firstId)
 
     await accounts.makeDefault(secondId)
