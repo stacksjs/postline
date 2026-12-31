@@ -74,7 +74,7 @@ const useCases = USE_CASES.map(useCase => ({
       </nav>
 
       <div class="flex gap-2 items-center">
-        <MarketingLink class="inline-flex items-center px-4 h-9 font-medium text-[14px] text-on-accent whitespace-nowrap bg-accent hover:bg-accent-hover rounded-lg shadow-sm duration-150 ease-in-out transition active:scale-[0.98]" href="/download">Get started</MarketingLink>
+        <MarketingLink class="inline-flex items-center px-4 h-9 font-medium text-[14px] text-on-accent whitespace-nowrap bg-accent hover:bg-accent-hover rounded-lg shadow-sm hover:shadow-md duration-150 ease-in-out transition motion-safe:hover:[translate:0_-1px] motion-safe:active:[translate:0_0] motion-safe:active:[scale:0.985]" href="/download">Get started</MarketingLink>
       </div>
     </div>
 

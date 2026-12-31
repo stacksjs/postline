@@ -20,7 +20,7 @@ const year = new Date().getFullYear()
 
     <div class="grid gap-10 lg:gap-12 lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] mx-auto px-5 py-14 sm:px-8 max-w-[1200px]">
       <div class="max-w-[36ch]">
-        <MarketingLink class="flex gap-2.5 items-center text-ink hover:opacity-80 duration-150 ease-in-out transition-opacity" href="/" aria-label="Postline home">
+        <MarketingLink class="flex gap-2.5 items-center text-ink link-fade" href="/" aria-label="Postline home">
           <span class="h-7 w-7 brand-mark" aria-hidden="true"></span>
           <span class="font-semibold text-[17px] tracking-tight">Postline</span>
         </MarketingLink>
