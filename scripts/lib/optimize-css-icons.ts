@@ -2,8 +2,107 @@ import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const ICON_RULE_RE = /:where\((\.i-[a-z0-9-]+)\)\{display:inline-block;-webkit-mask:(url\("data:image\/svg\+xml[^"]+"\))(?: no-repeat)?;mask:\2(?: no-repeat)?;-webkit-mask-size:100% 100%;mask-size:100% 100%;vertical-align:-?\.125em;background-color:currentColor;width:1em;height:1em\}/g
+const ICON_BLOCK_RE = /:where\((\.i-[a-z0-9-]+)\)\{([^}]+)\}/g
+const SVG_DATA_URL_RE = /^url\("data:image\/svg\+xml[^"]+"\)$/
+const VAR_ICON_MASK_RE = /^var\(--stx-icon\)(?:\s*no-repeat)?$/
 const SVG_COMMAND_ARITY: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 }
+
+function splitDeclarations(block: string): string[] {
+  const parts: string[] = []
+  let start = 0
+  let quote = ''
+  let parenDepth = 0
+  for (let i = 0; i < block.length; i++) {
+    const ch = block[i]!
+    if (quote) {
+      if (ch === '\\') i++
+      else if (ch === quote) quote = ''
+      continue
+    }
+    if (ch === '"' || ch === '\'') {
+      quote = ch
+    }
+    else if (ch === '(') {
+      parenDepth++
+    }
+    else if (ch === ')') {
+      if (parenDepth > 0) parenDepth--
+    }
+    else if (ch === ';' && parenDepth === 0) {
+      const part = block.slice(start, i).trim()
+      if (part) parts.push(part)
+      start = i + 1
+    }
+  }
+  const tail = block.slice(start).trim()
+  if (tail) parts.push(tail)
+  return parts
+}
+
+function extractStandardIconUrl(block: string): string | null {
+  if (!block.includes('data:image/svg+xml')) return null
+  const decls = splitDeclarations(block)
+  if (decls.length < 9 || decls.length > 10) return null
+
+  const seen = new Set<string>()
+  let stxIconUrl = ''
+  let webkitMask = ''
+  let mask = ''
+
+  for (const decl of decls) {
+    const colon = decl.indexOf(':')
+    if (colon <= 0) return null
+    const prop = decl.slice(0, colon).trim().toLowerCase()
+    const value = decl.slice(colon + 1).trim()
+    if (seen.has(prop)) return null
+    seen.add(prop)
+
+    switch (prop) {
+      case 'display':
+        if (value !== 'inline-block') return null
+        break
+      case 'width':
+      case 'height':
+        if (value !== '1em') return null
+        break
+      case 'background-color':
+        if (value.toLowerCase() !== 'currentcolor') return null
+        break
+      case 'vertical-align':
+        if (!/^-?0?\.125em$/.test(value)) return null
+        break
+      case '-webkit-mask-size':
+      case 'mask-size':
+        if (value !== '100% 100%') return null
+        break
+      case '--stx-icon':
+        if (!SVG_DATA_URL_RE.test(value)) return null
+        stxIconUrl = value
+        break
+      case '-webkit-mask':
+        webkitMask = value
+        break
+      case 'mask':
+        mask = value
+        break
+      default:
+        return null
+    }
+  }
+
+  for (const required of ['display', 'width', 'height', 'background-color', 'vertical-align', '-webkit-mask-size', 'mask-size', '-webkit-mask', 'mask']) {
+    if (!seen.has(required)) return null
+  }
+
+  if (stxIconUrl) {
+    return VAR_ICON_MASK_RE.test(webkitMask) && VAR_ICON_MASK_RE.test(mask) ? stxIconUrl : null
+  }
+
+  const cleanWebkit = webkitMask.replace(/\s*no-repeat$/, '')
+  const cleanMask = mask.replace(/\s*no-repeat$/, '')
+  if (cleanWebkit !== cleanMask || !SVG_DATA_URL_RE.test(cleanWebkit)) return null
+  return cleanWebkit
+}
 
 function formatScaledNumber(value: number, scale: number): string {
   const rounded = Math.round(value * scale) / scale
@@ -190,7 +289,9 @@ function compactIconSvgUrl(urlExpression: string): string {
  */
 export function optimizeCssIcons(css: string): string {
   const icons = new Map<string, string>()
-  const rewritten = css.replace(ICON_RULE_RE, (_match, selector: string, urlExpression: string) => {
+  const rewritten = css.replace(ICON_BLOCK_RE, (match, selector: string, body: string) => {
+    const urlExpression = extractStandardIconUrl(body)
+    if (!urlExpression) return match
     icons.set(selector, compactIconSvgUrl(urlExpression))
     return ''
   })

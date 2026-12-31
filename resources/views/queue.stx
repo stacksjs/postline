@@ -27,34 +27,29 @@ export const errorStateText = workspaceErrorStateText
   @meta('description', 'Review scheduled and drafted social posts in Postline.')
   <section class="grid gap-5" data-postline-page="queue" data-testid="queue-page" lang="{{ queueLocale }}">
     <WorkspacePageHeader titleKey="workspace.pages.queue.title">
-      <div class="flex flex-wrap gap-2 items-center">
-        <div class="ws-seg" role="group" data-stx-segmented-control aria-label="{{ queueText.view }}" x-show="!activeSearch()">
-          <button type="button" class="ws-seg-btn" x-for="opt in queueViews()" :key="opt.value" :aria-label="opt.label" :aria-pressed="view() === opt.value ? 'true' : 'false'" @click="setView(opt.value)" :text="opt.label"></button>
-        </div>
-        <a href="/composer" data-stx-link class="inline-flex gap-2 items-center justify-center px-4 h-9 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl transition-colors">
-          <span class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></span>
-          <span>{{ queueText.newPost }}</span>
-        </a>
+      <div class="ws-seg" role="group" data-stx-segmented-control aria-label="{{ queueText.view }}" x-show="!activeSearch()">
+        <button type="button" class="ws-seg-btn" x-for="opt in queueViews()" :key="opt.value" :aria-label="opt.label" :aria-pressed="view() === opt.value ? 'true' : 'false'" @click="setView(opt.value)" :text="opt.label"></button>
       </div>
+      <a href="/composer" data-stx-link class="inline-flex gap-2 items-center justify-center px-4 h-9 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl"><span class="h-4 w-4 i-hugeicons-plus-sign" aria-hidden="true"></span><span>{{ queueText.newPost }}</span></a>
     </WorkspacePageHeader>
 
     {{-- Keep notice rows the same height when their requests settle. The
          sizing text wraps with the same width and language as the notices. --}}
     <div class="grid gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
-      <div class="grid px-3 py-2 text-ui border rounded-xl" :class="schedulerWarning() ? 'text-warning bg-warning-soft border-warning-line' : 'text-muted bg-panel border-line'">
+      <div class="grid px-3 py-2 text-ui border rounded-xl" :class="noticeTone(schedulerWarning())">
         <span class="invisible col-start-1 row-start-1" aria-hidden="true">{{ queueText.paused }}</span>
         <span class="invisible col-start-1 row-start-1" aria-hidden="true">{{ queueText.schedulerNever }}</span>
         <span class="col-start-1 row-start-1" :class="{ 'invisible': schedulerWarning() }">{{ queueDescription }}</span>
         <p class="hidden col-start-1 row-start-1 m-0" :class="{ 'hidden': !schedulerWarning() }" :text="schedulerWarning()" role="status" data-scheduler-warning></p>
       </div>
-      <a class="grid px-3 py-2 text-ui hover:underline border rounded-xl" :class="attentionText() ? 'text-warning bg-warning-soft border-warning-line' : 'text-muted bg-panel border-line'" href="/activity" data-stx-link data-attention-link>
+      <a class="grid px-3 py-2 text-ui hover:underline border rounded-xl" :class="noticeTone(attentionText())" href="/activity" data-stx-link data-attention-link>
         <span class="invisible col-start-1 row-start-1" aria-hidden="true">{{ queueAlertSize }}</span>
         <span class="col-start-1 row-start-1" :text="attentionText() || activityLabel">{{ queueActivity }}</span>
       </a>
     </div>
 
     <div class="bg-panel border border-line rounded-xl" data-queue-tools>
-      <button type="button" class="flex sm:hidden gap-2 items-center justify-between px-3 py-2 w-full text-left font-semibold text-ink text-ui cursor-pointer ws-fold-btn" :aria-expanded="toolsOpen() ? 'true' : 'false'" aria-controls="queue-tools-list" data-queue-tools-toggle @click="toolsOpen.set(!toolsOpen())">
+      <button type="button" class="flex sm:hidden gap-2 items-center justify-between px-3 py-2 w-full text-left font-semibold text-ink text-ui ws-fold-btn" :aria-expanded="toolsOpen() ? 'true' : 'false'" aria-controls="queue-tools-list" data-queue-tools-toggle @click="toolsOpen.set(!toolsOpen())">
         <span class="flex gap-2 items-center min-w-0">
           <span class="shrink-0">{{ queuePanels.tools }}</span>
           <span class="font-normal text-muted text-xs truncate">{{ queuePanels.slots.title }} · {{ queuePanels.feeds.title }} · {{ queuePanels.repeats.title }}</span>
@@ -62,19 +57,19 @@ export const errorStateText = workspaceErrorStateText
       </button>
       <div id="queue-tools-list" class="hidden sm:block divide-line divide-y" :class="{ 'hidden': !toolsOpen() }">
         <details class="min-w-0 ws-fold" @toggle="postingSlotsOpen.set($event.currentTarget.open)" data-posting-slots>
-          <summary class="px-3 py-2 font-semibold text-ink text-ui cursor-pointer">{{ queuePanels.slots.title }}</summary>
+          <summary class="px-3 py-2 font-semibold text-ink text-ui">{{ queuePanels.slots.title }}</summary>
           <WorkspaceDeferredContent name="queue-posting-slots" :active="postingSlotsOpen()">
             <PostingSlotsPanel :expanded="postingSlotsOpen()" />
           </WorkspaceDeferredContent>
         </details>
         <details class="min-w-0 ws-fold" @toggle="draftFeedsOpen.set($event.currentTarget.open)" data-draft-feeds>
-          <summary class="px-3 py-2 font-semibold text-ink text-ui cursor-pointer">{{ queuePanels.feeds.title }}</summary>
+          <summary class="px-3 py-2 font-semibold text-ink text-ui">{{ queuePanels.feeds.title }}</summary>
           <WorkspaceDeferredContent name="queue-draft-feeds" :active="draftFeedsOpen()">
             <DraftFeedsPanel :expanded="draftFeedsOpen()" @drafts-created="refresh()" />
           </WorkspaceDeferredContent>
         </details>
         <details class="min-w-0 ws-fold" :open="recurringPostsOpen()" @toggle="toggleRecurringPosts" data-recurring-posts>
-          <summary class="px-3 py-2 font-semibold text-ink text-ui cursor-pointer">{{ queuePanels.repeats.title }}</summary>
+          <summary class="px-3 py-2 font-semibold text-ink text-ui">{{ queuePanels.repeats.title }}</summary>
           <WorkspaceDeferredContent name="queue-recurring-posts" :active="recurringPostsOpen()">
             <RecurringPostsPanel :expanded="recurringPostsOpen()" :source="repeatSelection()" :timeZone="zone()" @closed="repeatSelection.set(null)" />
           </WorkspaceDeferredContent>
@@ -95,10 +90,7 @@ export const errorStateText = workspaceErrorStateText
       <header class="flex flex-wrap gap-3 items-center justify-between p-2.5 border-b border-line">
         <div class="flex flex-wrap gap-1" role="tablist" aria-label="{{ queueText.tablist }}" x-show="!activeSearch()" @keydown="moveQueueTab($event)">
           @foreach (queueTabs as entry)
-            <button type="button" role="tab" aria-controls="queue-results" id="queue-tab-{{ entry.id }}" :aria-selected="tab() === '{{ entry.id }}' ? 'true' : 'false'" :tabindex="tab() === '{{ entry.id }}' ? 0 : -1" @if(entry.id === 'attention'):data-tone="tabCounts().attention ? 'danger' : ''"@endif data-queue-tab @click="setTab('{{ entry.id }}')">
-              <span>{{ entry.label }}</span>
-              <span class="px-1.5 min-w-8 tabular-nums text-center text-xs rounded-full" data-queue-tab-count :text="tabCounts()['{{ entry.id }}']"></span>
-            </button>
+            <button type="button" role="tab" aria-controls="queue-results" id="queue-tab-{{ entry.id }}" :aria-selected="isTab('{{ entry.id }}') ? 'true' : 'false'" :tabindex="isTab('{{ entry.id }}') ? 0 : -1" @if(entry.id === 'attention'):data-tone="tabCounts().attention ? 'danger' : ''"@endif data-queue-tab @click="setTab('{{ entry.id }}')"><span>{{ entry.label }}</span><span class="px-1.5 min-w-8 tabular-nums text-center text-xs rounded-full" data-queue-tab-count :text="tabCounts()['{{ entry.id }}']"></span></button>
           @endforeach
         </div>
         <h2 class="m-0 px-1 font-semibold text-ui" x-show="activeSearch()">{{ queueText.searchResults }}</h2>
@@ -623,6 +615,8 @@ export const errorStateText = workspaceErrorStateText
     // attention" and nowhere else, so it cannot hide among the published.
     type QueueTab = 'scheduled' | 'drafts' | 'published' | 'attention'
     const tab = useLocalStorage('postline.queue.tab', 'scheduled')
+    const isTab = (id: QueueTab) => tab() === id
+    const noticeTone = (active: unknown) => active ? 'text-warning bg-warning-soft border-warning-line' : 'text-muted bg-panel border-line'
     const queueTabOrder: QueueTab[] = ['scheduled', 'drafts', 'published', 'attention']
     const setTab = (next: QueueTab) => {
       if (next !== tab()) closeSelection()

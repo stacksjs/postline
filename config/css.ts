@@ -623,9 +623,8 @@ const SETTINGS_STATUS: string = `
 // linked from the marketing layout, so the workspace does not download them.
 
 export default {
-  // Keep `content` scoped to unrendered dynamic routes until stacksjs/stx#2393
-  // honors `content` globs, skips `<script server>` imports, and preserves
-  // `data-stx-defer-fragment` deferral in `createSsgCssScope`.
+  // Keep `content` scoped to unrendered dynamic routes so SSG scans only the
+  // routes stx does not already render statically.
   content: [
     './resources/views/blog/[slug].stx',
   ],

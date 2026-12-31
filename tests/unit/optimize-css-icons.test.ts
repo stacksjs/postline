@@ -87,6 +87,13 @@ describe('optimizeCssIcons', () => {
     // Bun's CSS minifier omits redundant `no-repeat` tokens inside mask rules.
     const minifiedInput = `.btn{color:red}:where(.i-f7-bell-fill){display:inline-block;-webkit-mask:${svg};mask:${svg};-webkit-mask-size:100% 100%;mask-size:100% 100%;vertical-align:-.125em;background-color:currentColor;width:1em;height:1em}`
     expect(optimizeCssIcons(minifiedInput)).toBe(output)
+
+    // stx 0.2.1102+ emits pre-deduped `--stx-icon` rules in both Bun.build and minifyCssText declaration orders.
+    const stxBundledInput = `.btn{color:red}:where(.i-f7-bell-fill){display:inline-block;--stx-icon:${svg};-webkit-mask:var(--stx-icon)no-repeat;mask:var(--stx-icon)no-repeat;-webkit-mask-size:100% 100%;mask-size:100% 100%;vertical-align:-.125em;background-color:currentColor;width:1em;height:1em}`
+    expect(optimizeCssIcons(stxBundledInput)).toBe(output)
+
+    const stxSharedInput = `.btn{color:red}:where(.i-f7-bell-fill){display:inline-block;width:1em;height:1em;background-color:currentColor;--stx-icon:${svg};-webkit-mask:var(--stx-icon) no-repeat;mask:var(--stx-icon) no-repeat;-webkit-mask-size:100% 100%;mask-size:100% 100%;vertical-align:-.125em}`
+    expect(optimizeCssIcons(stxSharedInput)).toBe(output)
   })
 
   test('re-hashes optimized /_stx/style.<hash>.css filenames and updates HTML links to bust immutable caches', () => {
