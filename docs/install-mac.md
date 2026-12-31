@@ -22,9 +22,12 @@ For a browser-based installation, follow [Running Postline on a server](./self-h
 
 1. Download the latest `Postline-<version>-macos-arm64.dmg` from
    [the download page](https://postline.theopentimes.org/download) or
-   [GitHub releases](https://github.com/stacksjs/postline/releases/latest).
+   [GitHub releases](https://github.com/stacksjs/postline/releases/latest)
+   (releases also include slim `Postline-<version>-windows-x64.zip` and
+   `Postline-<version>-linux-x64.tar.gz` bundles, and Apple Silicon Mac builds
+   are published to the Pantry registry under `github.com/stacksjs/postline`).
    `checksums.txt` and `checksums.txt.sig` on the release carry the signed
-   SHA-256 digest for each file.
+   SHA-256 digest for each desktop archive.
 2. Open the disk image and drag **Postline** into **Applications**.
 3. Open Postline from **Applications**. You can verify the signed checksum and
    disk image signature before opening it (with `checksums.txt` and
@@ -34,7 +37,9 @@ For a browser-based installation, follow [Running Postline on a server](./self-h
 
 The app opens on the composer. You can write and preview posts on the built-in
 **Blog** channel right away, or connect social networks next under
-**Settings > Channels**: [Connecting networks](./networks/index.md).
+**Settings > Channels**: [Connecting networks](./networks/index.md). To remove
+a connected account later, click its disconnect (`×`) button on the channel card
+and confirm in the prompt.
 
 The bundled malware scanner (`zav`, compatible with ClamAV signatures) needs an
 internet connection on its first launch to download malware definitions.

@@ -6,13 +6,17 @@ to a LinkedIn Page you manage. Free.
 1. Open [linkedin.com/developers/apps](https://www.linkedin.com/developers/apps)
    and create an app, linked to a Page you manage (any Page; it only vouches
    for the app).
-2. Under **Products**, add **Sign In with LinkedIn using OpenID Connect** and
-   **Share on LinkedIn**. Both are granted at once.
-3. Under **Auth**, add the redirect address shown in Postline under
-   **Settings > Channels > Your network apps > LinkedIn** as an
-   **Authorized redirect URL**. This works with both a hosted HTTPS address and
-   the Mac app's loopback address. If LinkedIn has also enabled native PKCE for
-   your app on Mac, you can use the loopback address without a client secret.
+2. Under **Products**, add both **Sign In with LinkedIn using OpenID Connect**
+   and **Share on LinkedIn** so both appear under **Added products** (both are
+   granted at once; omitting either causes LinkedIn to reject the scopes).
+3. Under **Auth > OAuth 2.0 settings > Authorized redirect URLs for your app**,
+   add the exact redirect address shown in Postline under
+   **Settings > Channels > Your network apps > LinkedIn** and click **Update**.
+   The scheme, host, port, and `/api/postline/linkedin/callback` path must
+   match exactly (works with both a hosted HTTPS address and the Mac app's
+   loopback address), or LinkedIn rejects consent with a `redirect_uri`
+   mismatch error. If LinkedIn has also enabled native PKCE for your app on
+   Mac, you can use the loopback address without a client secret.
 4. In **Settings > Channels > Your network apps > LinkedIn**, enter the
    **Client ID** and **Primary Client Secret** (or, with LinkedIn native PKCE
    enabled on Mac, select **Use LinkedIn native sign-in with a client ID only**

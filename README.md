@@ -165,9 +165,10 @@ bun scripts/marketing-og.ts
 ## Desktop app
 
 The Mac app runs the workspace and API locally and stores data in
-`~/Library/Application Support/Postline`. See the [Mac installation
-guide](docs/install-mac.md) for downloads and the [desktop development
-guide](docs/desktop.md) for building from source.
+`~/Library/Application Support/Postline`. GitHub releases publish the signed,
+notarized Apple Silicon DMG alongside slim Windows x64 and Linux x64 desktop
+bundles. See the [Mac installation guide](docs/install-mac.md) for downloads
+and the [desktop development guide](docs/desktop.md) for building from source.
 
 ## iPhone app
 
@@ -196,10 +197,11 @@ Create drafts and schedule posts from scripts using the [Postline CLI and scoped
 
 ## CI
 
-CI runs on [ReviewOS](https://reviewos.org) from `.reviewos/workflows`. On
-every push it runs lint, type check, the tests, the compiled Mac agent, the site
-build, and browser checks. Manual workflows deploy passing `main` commits and
-publish approved desktop tags after CI passes.
+CI runs on GitHub Actions from `.github/workflows/`. On every push it runs
+lint, type check, the tests, the compiled Mac agent, the site build and
+budgets, and browser checks. Manual workflows deploy passing `main` commits,
+and pushing a `v*` tag builds, verifies, and publishes desktop releases after
+CI passes.
 [docs/ci.md](docs/ci.md) covers setup, deployments, and how to read a run.
 
 ## Releasing

@@ -26,12 +26,17 @@ your authenticator and recovery codes, follow the [owner account recovery guide]
    On Mac, you can start immediately with the built-in **Blog** channel in
    Composer (published articles appear under **Writing** and preview locally at
    `/blog`), or connect a network under **Settings > Channels**.
-2. For networks that use OAuth (LinkedIn, Threads, Instagram, Reddit, and X
-   API), enter your developer app credentials in **Settings > Channels > Your
-   network apps**. Postline encrypts saved app secrets at rest (using the macOS
-   login Keychain on Mac or `APP_KEY` on a server), so you do not need to edit
-   `.env`. On Mac, **Connect** and **Test connection** open consent in your
-   default browser and return to Postline's loopback listener automatically.
+2. Connect your first external channel under **Settings > Channels**:
+   - **Bluesky**, **Mastodon**, and **The Open Times** need no developer app:
+     paste a Bluesky app password, Mastodon access token, or Open Times
+     publication URL and `ot_...` API token right inside the channel card.
+   - For networks that use OAuth (**LinkedIn**, **Threads**, **Instagram**,
+     **Reddit**, and **X API**), enter your developer app credentials in
+     **Settings > Channels > Your network apps**. Postline encrypts saved app
+     secrets at rest (using the macOS login Keychain on Mac or `APP_KEY` on a
+     server), so you do not need to edit `.env`. On Mac, **Connect** and
+     **Test connection** open consent in your default browser and return to
+     Postline's loopback listener automatically.
    See [Connecting networks](./networks/index.md).
 3. Write in the composer, pick the channels, and choose **Publish**, or
    schedule the post for later. Each network shows how many characters it

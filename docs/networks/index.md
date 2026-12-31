@@ -40,6 +40,11 @@ network's sign-in. A passing test returns you to Channels. Choose **Connect**
 on the channel card to enable publishing. The X test includes a profile read
 that counts against the workspace's daily read budget.
 
+To disconnect an account later, click the remove (`×`) button beside its handle
+on the channel card and confirm in the dialog. Disconnecting clears Postline's
+stored credentials for that account while keeping your published posts;
+scheduled posts targeting that account will fail until you connect it again.
+
 ## What each network can do in Postline
 
 | | Publish | Threads | Images | Delete | Inbox | Listening | Engagement numbers |

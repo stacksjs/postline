@@ -19,6 +19,8 @@ La dirección de redirección que pide cada red aparece junto a sus campos en **
 
 Después de guardar una aplicación OAuth, elige **Probar conexión** y completa el inicio de sesión en la red. Cuando la prueba termine, selecciona **Conectar** en la tarjeta de su canal para poder publicar. La prueba de X consulta tu perfil y se descuenta del presupuesto diario de lecturas.
 
+Para desconectar una cuenta más adelante, haz clic en el botón de quitar (`×`) junto a su identificador en la tarjeta del canal y confirma en el cuadro de diálogo. Desconectar borra las credenciales guardadas en Postline sin eliminar tus publicaciones ya enviadas; las publicaciones programadas para esa cuenta fallarán hasta que vuelvas a conectarla.
+
 En el Mac (macOS 14 o posterior), la [sesión de X en el navegador](./x.md#sesion-x-mac) también permite publicar mensajes e hilos, eliminar publicaciones, importar menciones visibles a **Escucha social**, importar conversaciones visibles de X Chat en **Bandeja de entrada** y actualizar interacciones de publicaciones que ya están en Postline. Puedes usar esa sesión y la API en el mismo espacio de trabajo.
 
 [Funciones y límites de todas las redes, en inglés](../../networks/index.md)

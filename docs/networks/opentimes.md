@@ -6,10 +6,14 @@ needed.
 
 1. Sign in to your Open Times publication and open **Settings > API tokens**
    (or **Publication > API tokens**).
-2. Create a new API token for Postline and copy it once it is shown.
+2. Enter a token name (for example, `Postline Mac`), choose an expiration, and
+   select **Create Token**. Copy the `ot_...` token immediately because it is
+   shown only once. On a self-hosted Open Times instance you can also mint a
+   token with `./buddy ot:token:create`.
 3. In Postline, open **Settings > Channels > The Open Times**, expand
-   **Manage The Open Times**, and enter your site URL (for example,
-   `https://theopentimes.org`) and API token.
+   **Manage The Open Times**, and enter your **Open Times site URL** (use the
+   final HTTPS URL without redirects, for example `https://theopentimes.org`)
+   and **Open Times API token**.
 4. Click **Connect The Open Times**. You can connect multiple publications and
    choose which one is the default.
 

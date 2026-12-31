@@ -27,11 +27,11 @@ Used for every release. Each step either passes or stops the release.
 
    Pushing the `vX.Y.Z` tag automatically triggers [`.github/workflows/release.yml`](https://github.com/stacksjs/postline/blob/main/.github/workflows/release.yml), which:
    - Runs full GitHub Actions `CI` on the tag commit.
-   - Imports the Developer ID Application signing certificate through the Pantry action (`apple-signing: 'true'`).
-   - Builds, signs, notarizes, and staples `Postline-X.Y.Z-macos-arm64.dmg` via `scripts/desktop-release-assets.ts prepare` (`--prepare-only`) and retains the DMG, signed `release-index.json`, update archive, manifest, and signed checksums as a workflow artifact before touching the live feed.
+   - Imports the Developer ID Application signing certificate through the pinned Pantry `v0.11.239` action (`apple-signing: 'true'`).
+   - Builds, signs, notarizes, and staples `Postline-X.Y.Z-macos-arm64.dmg` via `scripts/desktop-release-assets.ts prepare` (`--prepare-only`) in parallel with slim `Postline-X.Y.Z-windows-x64.zip` and `Postline-X.Y.Z-linux-x64.tar.gz` bundles, retaining the DMG, signed `release-index.json`, update archive, manifest, and signed checksums as workflow artifacts before touching the live feed.
    - Verifies the retained artifact in a separate `feed` job and publishes the signed stable update feed idempotently via `./buddy release:desktop --publish-prepared`, then verifies the live feed against the approved version and commit.
-   - Publishes the verified, stapled `Postline.app` from the same retained DMG to the Pantry binary registry (`github.com/stacksjs/postline`) via the Pantry action (`release-pantry: 'true'`).
-   - Publishes the GitHub release with `Postline-X.Y.Z-macos-arm64.dmg`, `Postline-X.Y.Z-darwin-arm64.tar.gz`, `pantry-registry-receipt.json`, `checksums.txt`, `checksums.txt.sig`, and `release-manifest.json`.
+   - Signs multi-platform SHA-256 checksums (`checksums.txt` and `checksums.txt.sig`) across macOS, Windows, and Linux bundles, publishes the verified stapled `Postline.app` from the same retained DMG to the Pantry binary registry (`github.com/stacksjs/postline`) via the Pantry action (`release-pantry: 'true'`), and generates release notes plus an attached `CHANGELOG-vX.Y.Z.md` section (`release-changelog: auto`, `release-attach-changelog: section`).
+   - Publishes the GitHub release with `Postline-X.Y.Z-macos-arm64.dmg`, `Postline-X.Y.Z-windows-x64.zip`, `Postline-X.Y.Z-linux-x64.tar.gz`, `Postline-X.Y.Z-darwin-arm64.tar.gz`, `pantry-registry-receipt.json`, `CHANGELOG-vX.Y.Z.md`, `checksums.txt`, `checksums.txt.sig`, and `release-manifest.json`.
 
    Approved tags and manual retries share the stable release queue. GitHub runs
    one at a time so a second release cannot change the feed during publication.
