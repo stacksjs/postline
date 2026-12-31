@@ -86,6 +86,61 @@ function channelHandle(handle: string): string {
   return `@${handle}`
 }
 
+function accountPrimary(account: { handle: string }): string {
+  const full = channelHandle(account.handle)
+  if (provider() === 'mastodon') {
+    const at = full.indexOf('@', 1)
+    if (at > 1) return full.slice(0, at)
+  }
+  return full
+}
+
+function accountSubline(account: { handle: string, instance?: string | null, isDefault?: boolean }): string {
+  if (provider() === 'mastodon') {
+    const full = channelHandle(account.handle)
+    const at = full.indexOf('@', 1)
+    if (at > 1) return full.slice(at + 1)
+  }
+  if (provider() === 'opentimes' && account.instance) {
+    try { return new URL(account.instance).host }
+    catch { return account.instance }
+  }
+  if (provider() === 'bluesky' && account.instance) {
+    try {
+      const host = new URL(account.instance).host
+      if (host && host !== 'bsky.social') return host
+    }
+    catch {}
+  }
+  if (account.isDefault && accounts().length > 1) return copy.default
+  return ''
+}
+
+function accountInitial(account: { handle: string }): string {
+  const raw = accountPrimary(account).replace(/^[@u/]+/i, '').trim()
+  return (raw[0] || name()[0] || '?').toUpperCase()
+}
+
+function hasAccountMeta(account: {
+  connected?: boolean
+  expiresSoon?: boolean
+  threadsDeleteConsent?: boolean
+  transport?: string
+  accountKind?: string
+  isDefault?: boolean
+}): boolean {
+  const sublineUsedForDefault = account.isDefault && accounts().length > 1 && provider() !== 'mastodon' && provider() !== 'opentimes'
+  return Boolean(
+    account.transport === 'browser'
+    || account.accountKind === 'organization'
+    || !account.connected
+    || account.expiresSoon
+    || needsCleanupReconnect(account)
+    || (account.connected && !account.isDefault && accounts().length > 1 && account.transport !== 'browser')
+    || (account.isDefault && accounts().length > 1 && !sublineUsedForDefault),
+  )
+}
+
 function expiryLabel(expiresAt: string | null): string {
   const hours = Math.round((Date.parse(expiresAt || '') - Date.now()) / 3_600_000)
   if (!Number.isFinite(hours)) return copy.expiresSoon
@@ -190,24 +245,36 @@ function cancelDisconnect(event: Event) {
       <p class="my-1.5 text-body text-ui" x-show="summary()" :text="summary()"></p>
       <p class="m-0 text-muted text-xs" :text="detail()"></p>
       <ul class="grid gap-1.5 m-0 mt-3 p-0 list-none" x-show="accounts().length" data-channel-accounts>
-        <li class="grid gap-2 p-2.5 ws-mac-well" x-for="account in accounts()" :key="account.id">
-          <div class="flex flex-wrap gap-1.5 items-center justify-between">
-            <span class="flex gap-1.5 items-center max-w-full min-w-0">
-              <span class="min-w-0 text-ink text-xs truncate" :title="account.displayName || channelHandle(account.handle)" :text="channelHandle(account.handle)"></span>
+        <li class="ws-ch-account ws-mac-well" x-for="account in accounts()" :key="account.id">
+          <div class="ws-ch-account-main">
+            <div class="ws-ch-identity">
+              <span class="ws-ch-avatar" aria-hidden="true">
+                <img class="ws-ch-avatar-img" x-show="account.avatar" :src="account.avatar || null" alt="" width="28" height="28" loading="lazy">
+                <span x-show="!account.avatar" :text="accountInitial(account)"></span>
+                <span class="ws-ch-dot" :data-state="account.connected && !account.expiresSoon && !needsCleanupReconnect(account) ? 'ok' : 'warn'"></span>
+              </span>
+              <span class="ws-ch-names">
+                <span class="ws-ch-handle" :title="channelHandle(account.handle)" :text="accountPrimary(account)"></span>
+                <span class="ws-ch-sub" x-show="accountSubline(account)" :title="account.displayName || accountSubline(account)" :text="accountSubline(account)"></span>
+              </span>
+            </div>
+            <Button appearance="mac" variant="danger" iconOnly="true" symbol="xmark" className="ws-ch-disconnect" title="{{ channelCardText.disconnect }}" :disabled="Boolean(busyAccount())" :ariaLabel="words.t('disconnectLabel', { handle: channelHandle(account.handle) })" @click="confirmDisconnect(account.id)">
+              <span class="h-3.5 w-3.5 i-hugeicons-cancel-01" aria-hidden="true"></span>
+            </Button>
+          </div>
+          <div class="ws-ch-account-meta" x-show="hasAccountMeta(account)">
+            <span class="ws-ch-badges">
               <Badge size="sm" variant="default" :show="account.transport === 'browser'">{{ channelCardText.browserBadge }}</Badge>
               <Badge size="sm" variant="default" :show="account.accountKind === 'organization'">{{ channelCardText.pageBadge }}</Badge>
+              <span
+                x-show="!account.connected || account.expiresSoon || needsCleanupReconnect(account)"
+                data-account-attention
+              >
+                <Badge size="sm" variant="warning">{{ !account.connected ? copy.reconnect : account.expiresSoon ? expiryLabel(account.expiresAt) : copy.reconnectCleanup }}</Badge>
+              </span>
+              <span class="text-muted text-xs" x-show="account.isDefault && accounts().length > 1 && (provider() === 'mastodon' || provider() === 'opentimes')">{{ channelCardText.default }}</span>
             </span>
-            <span
-              x-show="!account.connected || account.expiresSoon || needsCleanupReconnect(account)"
-              data-account-attention
-            >
-              <Badge size="sm" variant="warning">{{ !account.connected ? copy.reconnect : account.expiresSoon ? expiryLabel(account.expiresAt) : copy.reconnectCleanup }}</Badge>
-            </span>
-          </div>
-          <div class="flex flex-wrap gap-2 items-center justify-end">
-            <span class="mr-auto text-muted text-xs" x-show="account.isDefault && accounts().length > 1">{{ channelCardText.default }}</span>
             <Button appearance="mac" :disabled="Boolean(busyAccount())" :show="account.connected && !account.isDefault && accounts().length > 1 && account.transport !== 'browser'" :loading="isAccountUpdating(account.id, 'default')" :ariaLabel="words.t('defaultLabel', { handle: channelHandle(account.handle) })" @click="updateAccount(account.id, 'default')">{{ channelCardText.makeDefault }}</Button>
-            <Button appearance="mac" variant="danger" :disabled="Boolean(busyAccount())" :ariaLabel="words.t('disconnectLabel', { handle: channelHandle(account.handle) })" @click="confirmDisconnect(account.id)">{{ channelCardText.disconnect }}</Button>
           </div>
         </li>
       </ul>

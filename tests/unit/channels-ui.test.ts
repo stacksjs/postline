@@ -27,6 +27,17 @@ describe('Settings > Channels card grid and button styling', () => {
     expect(channelsCss).toContain('@media (prefers-reduced-motion: reduce)')
   })
 
+  test('renders connected accounts in a single aligned row with avatar, subline, and compact X disconnect button', () => {
+    expect(channelCard).toContain('ws-ch-account-main')
+    expect(channelCard).toContain('ws-ch-avatar')
+    expect(channelCard).toContain('ws-ch-disconnect')
+    expect(channelCard).toContain('i-hugeicons-cancel-01')
+    expect(channelCard).toContain('iconOnly="true"')
+    expect(channelsCss).toContain('.ws-ch-account-main { display: flex; align-items: center; justify-content: space-between;')
+    expect(channelsCss).toContain('[data-workspace-channels] [data-channel-accounts] .stx-mac-button.ws-ch-disconnect { flex-shrink: 0; width: 28px; padding: 0;')
+    expect(channelsCss).toContain('.ws-ch-account,')
+  })
+
   test('uses shared workspace hugeicons on channel actions with no raw SVG or em-dashes', () => {
     expect(channelCard).toContain('i-hugeicons-square-arrow-up-right-02')
     expect(channelCard).toContain('i-hugeicons-link-02')
