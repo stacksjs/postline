@@ -15,6 +15,7 @@ export default new Action({
           'content-type': 'text/x-opml+xml; charset=utf-8',
           'content-disposition': 'attachment; filename="postline-blogs.opml"',
           'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
         },
       })
     }

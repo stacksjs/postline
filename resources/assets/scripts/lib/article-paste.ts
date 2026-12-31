@@ -75,7 +75,7 @@ const BLOCK_ELEMENT_TAGS = new Set([
   'FIGURE',
 ])
 
-const SAFE_HREF_RE = /^(?:https?:\/\/|mailto:|tel:|\/|#)/i
+const SAFE_HREF_RE = /^(?:https?:\/\/|mailto:|tel:|\/(?![/\\])|#)/i
 const SINGLE_URL_RE = /^https?:\/\/[^\s<>"']+$/i
 
 export function isSingleHttpUrl(value: string): boolean {
@@ -84,7 +84,7 @@ export function isSingleHttpUrl(value: string): boolean {
 
 export function sanitizeLinkHref(rawHref: string): string {
   const trimmed = rawHref.trim()
-  if (!trimmed || /^(?:javascript|vbscript|data):/i.test(trimmed)) return ''
+  if (!trimmed || /[\x00-\x1F\x7F\\]/.test(trimmed) || trimmed.startsWith('//') || /^(?:javascript|vbscript|data):/i.test(trimmed)) return ''
   if (SAFE_HREF_RE.test(trimmed)) return trimmed
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return `mailto:${trimmed}`
   return ''
@@ -659,8 +659,7 @@ export function parseClipboardArticle(
     const mdBlocks: HTMLElement[] = []
     if (renderedHtml && typeof DOMParser !== 'undefined') {
       const parsedMd = new DOMParser().parseFromString(renderedHtml, 'text/html')
-      for (const el of Array.from(parsedMd.body.children))
-        mdBlocks.push(doc.importNode(el, true) as HTMLElement)
+      collectBlocksFromContainer(parsedMd.body, doc, mdBlocks)
     }
     return {
       kind: 'markdown',

@@ -16,6 +16,7 @@ export default new Action({
           'content-type': 'application/json; charset=utf-8',
           'content-disposition': `attachment; filename="postline-workspace-${day}.json"`,
           'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
         },
       })
     }

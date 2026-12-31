@@ -34,10 +34,16 @@ describe('article-paste helpers', () => {
     expect(withRule.leadingRule).toBe(true)
   })
 
-  test('sanitizes link href schemes against unsafe URLs', () => {
+  test('sanitizes link href schemes against unsafe and protocol-relative URLs', () => {
     expect(sanitizeLinkHref('https://stacksjs.com/docs')).toBe('https://stacksjs.com/docs')
     expect(sanitizeLinkHref('mailto:hello@example.com')).toBe('mailto:hello@example.com')
+    expect(sanitizeLinkHref('/blog/first-post')).toBe('/blog/first-post')
+    expect(sanitizeLinkHref('#section')).toBe('#section')
+    expect(sanitizeLinkHref('hello@example.com')).toBe('mailto:hello@example.com')
     expect(sanitizeLinkHref('javascript:alert(1)')).toBe('')
     expect(sanitizeLinkHref('data:text/html,<script>alert(1)</script>')).toBe('')
+    expect(sanitizeLinkHref('//evil.example/phish')).toBe('')
+    expect(sanitizeLinkHref('/\\evil.example/phish')).toBe('')
+    expect(sanitizeLinkHref('https://example.com/\r\nSet-Cookie:a=b')).toBe('')
   })
 })
