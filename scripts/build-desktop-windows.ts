@@ -115,6 +115,7 @@ const winConfig = {
 const entryPath = join(workDir, 'home-app-entry-windows-x64.ts')
 writeFileSync(entryPath, renderHomeAppWebviewEntry({
   manifest: webviewManifest(winConfig, {
+    platform: 'win32',
     runtime: 'beside',
     runtimeFlags: probeCraftFlags(craftRuntime.binary),
     sourceRevision: inputs.sourceRevision,

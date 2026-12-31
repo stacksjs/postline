@@ -1,3 +1,4 @@
+import type { AppConfig } from '@stacksjs/types'
 import { createI18n } from '@stacksjs/i18n/client'
 import app from '../../../config/app'
 import en from '../../../locales/en.json'
@@ -5,14 +6,15 @@ import es from '../../../locales/es.json'
 import { CHANNELS_PATH } from '../settings-paths'
 
 const messages = { en, es: es satisfies typeof en }
+const configuredApp = app as AppConfig
 
 // The same catalog is used for static builds and live workspace rendering.
 const language = Bun.env.POSTLINE_WORKSPACE_LOCALE
-export const workspaceLocale = language === 'en' || language === 'es' ? language : app.locale === 'es' ? 'es' : 'en'
+export const workspaceLocale = language === 'en' || language === 'es' ? language : configuredApp.locale === 'es' ? 'es' : 'en'
 
 const workspaceI18n = createI18n({
   locale: workspaceLocale,
-  fallbackLocale: app.fallbackLocale,
+  fallbackLocale: configuredApp.fallbackLocale ?? 'en',
   messages,
 })
 

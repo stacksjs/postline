@@ -1,28 +1,26 @@
 import type { MobileConfig } from '@stacksjs/types'
-import pkg from '../package.json'
 
+/**
+ * **Mobile**
+ *
+ * Omitted defaults (`appName`, `version`, `deploymentTarget`, `appIcon`,
+ * `appearance`, `splash.accent`) are inferred by Stacks from `package.json`,
+ * the conventional icon path, `remoteSiteSelection`, and `tintColor`.
+ */
 export default {
   ios: {
-    appName: 'Postline',
     bundleId: 'org.stacksjs.postline',
-    version: pkg.version,
-    deploymentTarget: '17.0',
-    renderer: 'web',
     remoteSiteSelection: {
       verificationPath: '/api/postline/workspace/connection',
       expectedJSON: { product: 'postline', protocol: 1 },
       startPath: '/composer',
     },
-    appIcon: 'resources/assets/images/app-icon.png',
-    appearance: 'system',
     backgroundColor: '#fafafa',
     backgroundColorDark: '#0a0a0b',
     tintColor: '#f0441e',
     splashMaxSeconds: 2,
     splash: {
       logo: 'public/favicon.svg',
-      text: 'Postline',
-      accent: '#f0441e',
       size: 96,
       shape: 'rounded',
     },

@@ -71,6 +71,7 @@ const linuxConfig = {
 const entryPath = join(workDir, 'home-app-entry-linux-x64.ts')
 writeFileSync(entryPath, renderHomeAppWebviewEntry({
   manifest: webviewManifest(linuxConfig, {
+    platform: 'linux',
     runtime: 'beside',
     runtimeFlags: probeCraftFlags(craftRuntime.binary),
     sourceRevision: inputs.sourceRevision,
