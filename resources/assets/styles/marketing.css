@@ -8,6 +8,8 @@
  */
 @layer tc-base {
 html.marketing {
+  --font-display: var(--font-sans);
+  --font-body: var(--font-sans);
   font-family: var(--font-body);
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
