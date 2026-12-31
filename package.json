@@ -52,6 +52,7 @@
     "key:generate": "./buddy key:generate",
     "commit": "./buddy commit",
     "browser:check": "bun scripts/browser-check.ts",
+    "interactions:validate": "bun scripts/validate-interactions.ts",
     "budget:check": "bun scripts/budget-check.ts",
     "publication:check": "bun scripts/publication-check.ts",
     "release": "./buddy release",
