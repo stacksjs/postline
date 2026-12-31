@@ -120,6 +120,7 @@ export { fetchDashboardData, fetchDashboardStats } from '@stacksjs/defaults/func
 export type { DataStats, DashboardActivity, DashboardUser, DashboardTeam, DashboardSubscriber, DashboardDataResponse, DataMode } from '@stacksjs/defaults/functions/data.ts'
 export { fetchDeployments, fetchDeployment, fetchDeployScript, updateDeployScript, fetchDeploymentTerminal, normalizeDeployment, normalizeDeploymentList, normalizeDeploymentDetail, summarizeDeployments, previewDeploymentRollback, runDeploymentRollback } from '@stacksjs/defaults/functions/deployments.ts'
 export type { DeploymentRecord, DeploymentSummary, DeployScript, DeploymentTerminal, DeploymentRollbackPlan, DeployScriptUpdate } from '@stacksjs/defaults/functions/deployments.ts'
+export { emailCellAlignment, emailTableAttributes } from '@stacksjs/defaults/functions/email-table.ts'
 export { createHoneypot } from '@stacksjs/defaults/functions/honeypot.ts'
 export type { HoneypotFields, HoneypotTrap } from '@stacksjs/defaults/functions/honeypot.ts'
 export { fetchDashboardInbox, fetchDashboardInboxBody, downloadDashboardInboxAttachment, fetchInboxActivity, sendInboxEmail, setInboxEmailReadState, deleteInboxEmail, parseInboxSender, normalizeInboxPreview, mapDashboardInboxEntry, useInbox } from '@stacksjs/defaults/functions/inbox.ts'

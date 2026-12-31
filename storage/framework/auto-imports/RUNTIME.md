@@ -74,16 +74,16 @@ If boot reports a failed package or barrel, its names are unavailable until it l
 | `auto-imports/functions.ts` | `dashboardDownload`, `dashboardLoaderTimer`, `dashboardReloadingClass`, `dashboardStream`, `decideRelease`, `del` |
 | `auto-imports/functions.ts` | `deleteBlogPost`, `deleteInboxEmail`, `deleteModelRecord`, `deleteModelRecords`, `describeAuthError` |
 | `auto-imports/functions.ts` | `detectSeparateSettingsWindow`, `disconnectSocialAccount`, `dismissToast`, `downloadDashboardInboxAttachment` |
-| `auto-imports/functions.ts` | `ensureCraftNativeSidebarMarker`, `errorGroupParams`, `escapeDashboardCsvCell`, `escapeHtml`, `fetchAuditOperations` |
-| `auto-imports/functions.ts` | `fetchBillingOverview`, `fetchBlogPost`, `fetchBlogPosts`, `fetchBuddyChat`, `fetchCampaignAnalytics`, `fetchCapturedMail` |
-| `auto-imports/functions.ts` | `fetchCapturedMailMessage`, `fetchChangeOperations`, `fetchDashboardData`, `fetchDashboardHome`, `fetchDashboardInbox` |
-| `auto-imports/functions.ts` | `fetchDashboardInboxBody`, `fetchDashboardQueries`, `fetchDashboardQuery`, `fetchDashboardStats`, `fetchDeployScript` |
-| `auto-imports/functions.ts` | `fetchDeployment`, `fetchDeploymentTerminal`, `fetchDeployments`, `fetchErrorGroupPage`, `fetchEventAnalytics` |
-| `auto-imports/functions.ts` | `fetchGlobalSearch`, `fetchInboxActivity`, `fetchIncidentOperations`, `fetchJob`, `fetchJobDefinitions`, `fetchJobStats` |
-| `auto-imports/functions.ts` | `fetchJobs`, `fetchMailPreference`, `fetchMarkdownPreview`, `fetchMigrationOperations`, `fetchModelCapabilities` |
-| `auto-imports/functions.ts` | `fetchModelCreateForm`, `fetchModelOptions`, `fetchModelOverview`, `fetchModelRecord`, `fetchModelRelated` |
-| `auto-imports/functions.ts` | `fetchNotificationDeliveries`, `fetchNotificationDeliveryHistory`, `fetchNotificationDeliveryOverview`, `fetchProjects` |
-| `auto-imports/functions.ts` | `fetchProviders`, `fetchQueueStats`, `fetchQueueWorkers`, `fetchRealtimeDashboard`, `fetchRecoveryOperations` |
+| `auto-imports/functions.ts` | `emailCellAlignment`, `emailTableAttributes`, `ensureCraftNativeSidebarMarker`, `errorGroupParams`, `escapeDashboardCsvCell` |
+| `auto-imports/functions.ts` | `escapeHtml`, `fetchAuditOperations`, `fetchBillingOverview`, `fetchBlogPost`, `fetchBlogPosts`, `fetchBuddyChat` |
+| `auto-imports/functions.ts` | `fetchCampaignAnalytics`, `fetchCapturedMail`, `fetchCapturedMailMessage`, `fetchChangeOperations`, `fetchDashboardData` |
+| `auto-imports/functions.ts` | `fetchDashboardHome`, `fetchDashboardInbox`, `fetchDashboardInboxBody`, `fetchDashboardQueries`, `fetchDashboardQuery` |
+| `auto-imports/functions.ts` | `fetchDashboardStats`, `fetchDeployScript`, `fetchDeployment`, `fetchDeploymentTerminal`, `fetchDeployments` |
+| `auto-imports/functions.ts` | `fetchErrorGroupPage`, `fetchEventAnalytics`, `fetchGlobalSearch`, `fetchInboxActivity`, `fetchIncidentOperations`, `fetchJob` |
+| `auto-imports/functions.ts` | `fetchJobDefinitions`, `fetchJobStats`, `fetchJobs`, `fetchMailPreference`, `fetchMarkdownPreview`, `fetchMigrationOperations` |
+| `auto-imports/functions.ts` | `fetchModelCapabilities`, `fetchModelCreateForm`, `fetchModelOptions`, `fetchModelOverview`, `fetchModelRecord` |
+| `auto-imports/functions.ts` | `fetchModelRelated`, `fetchNotificationDeliveries`, `fetchNotificationDeliveryHistory`, `fetchNotificationDeliveryOverview` |
+| `auto-imports/functions.ts` | `fetchProjects`, `fetchProviders`, `fetchQueueStats`, `fetchQueueWorkers`, `fetchRealtimeDashboard`, `fetchRecoveryOperations` |
 | `auto-imports/functions.ts` | `fetchRemoteRegistry`, `fetchSalesAnalytics`, `fetchSchedulerOperations`, `fetchSearchEngineInventory`, `fetchWebAnalytics` |
 | `auto-imports/functions.ts` | `fetchWorkspace`, `fetchWorkspaceBootstrap`, `filterDashboardShortcutGroups`, `filterProjects`, `firstComposerLink` |
 | `auto-imports/functions.ts` | `focusNetworkApp`, `fontClassFor`, `fontStyleFor`, `formErrorMessages`, `formatHandle`, `formatTableCsvValue`, `get` |

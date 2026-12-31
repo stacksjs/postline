@@ -1,4 +1,5 @@
 @import('../UI/Button')
+@import('../UI/Modal')
 <script client>
 // The form an action's input is asked for in, before it runs: a refund's
 // reason, a new owner. The fields are the action's own `validations`, read by
@@ -68,8 +69,17 @@ function submit(): void {
   size="lg"
   @close="close"
 >
-  <form :id="formId" class="flex flex-col gap-5" data-action-form @submit.prevent="submit">
-    <div :if="error()" role="alert" class="px-4 py-3 text-red-700 text-sm dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 rounded-lg dark:border-red-900">{{ error() }}</div>
+  <form
+    :id="formId"
+    class="flex flex-col gap-5"
+    data-action-form
+    @submit.prevent="submit"
+  >
+    <div
+      :if="error()"
+      role="alert"
+      class="px-4 py-3 text-red-700 text-sm dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 rounded-lg dark:border-red-900"
+    >{{ error() }}</div>
     <ModelFieldInputs
       :fields="fields()"
       :slug="slug()"
@@ -82,9 +92,25 @@ function submit(): void {
 
   <template #footer>
     <div class="flex gap-2 items-center justify-end w-full">
-      <Button variant="secondary" :disabled="busy()" @click="close">Cancel</Button>
-      <Button :if="!destructive()" variant="primary" type="submit" :form="formId" :loading="busy()">{{ submitLabel() }}</Button>
-      <Button :if="destructive()" variant="danger" type="submit" :form="formId" :loading="busy()">{{ submitLabel() }}</Button>
+      <Button
+        variant="secondary"
+        :disabled="busy()"
+        @click="close"
+      >Cancel</Button>
+      <Button
+        :if="!destructive()"
+        variant="primary"
+        type="submit"
+        :form="formId"
+        :loading="busy()"
+      >{{ submitLabel() }}</Button>
+      <Button
+        :if="destructive()"
+        variant="danger"
+        type="submit"
+        :form="formId"
+        :loading="busy()"
+      >{{ submitLabel() }}</Button>
     </div>
   </template>
 </Modal>

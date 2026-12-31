@@ -24,8 +24,10 @@
 import { clientAddress, route } from '@stacksjs/router'
 import {
   buildUnsubscribeUrl as _ignored, // import-side dep to ensure tree-shake doesn't drop the module
+  handleCommsHqWebhook,
   handleMailgunWebhook,
   handlePostmarkWebhook,
+  handlePostShibaWebhook,
   handleSendgridWebhook,
   handleSesWebhook,
   suppress,
@@ -58,6 +60,7 @@ async function unsubscribe(req: unknown): Promise<Response> {
       { status: 410, headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
     )
   }
+
   await suppress(result.email, 'unsubscribe', 'user-initiated via signed URL')
   return new Response(
     `You've been unsubscribed. We won't email ${result.email} again.`,
@@ -85,6 +88,7 @@ route.post('/webhooks/email/mailgun', async (req) => {
   if (!signingKey) {
     return Response.json({ ok: false, reason: 'missing-config' }, { status: 401 })
   }
+
   const rawBody = await req.text()
   const result = await handleMailgunWebhook(rawBody, { signingKey })
   return Response.json(result.body, { status: result.status })
@@ -97,6 +101,7 @@ route.post('/webhooks/email/postmark', async (req) => {
   if (!username || !password) {
     return Response.json({ ok: false, reason: 'missing-config' }, { status: 401 })
   }
+
   const rawBody = await req.text()
   const auth = req.headers.get('authorization')
   // Postmark's address as trusted proxies report it. This read `_clientIp`,
@@ -116,6 +121,7 @@ route.post('/webhooks/email/ses', async (req) => {
   if (!expectedTopicArn) {
     return Response.json({ ok: false, reason: 'missing-config' }, { status: 401 })
   }
+
   const rawBody = await req.text()
   const result = await handleSesWebhook(rawBody, {
     expectedTopicArn,
@@ -131,10 +137,39 @@ route.post('/webhooks/email/sendgrid', async (req) => {
   if (!publicKeyPem) {
     return Response.json({ ok: false, reason: 'missing-config' }, { status: 401 })
   }
+
   const rawBody = await req.text()
   const sig = req.headers.get('x-twilio-email-event-webhook-signature')
   const ts = req.headers.get('x-twilio-email-event-webhook-timestamp')
   const result = await handleSendgridWebhook(rawBody, sig, ts, { publicKeyPem })
+  return Response.json(result.body, { status: result.status })
+}).skipCsrf()
+
+route.post('/webhooks/email/postshiba', async (req) => {
+  const cfg = emailConfig().webhooks?.postshiba
+  const signingSecret = cfg?.signingSecret ?? process.env.POSTSHIBA_WEBHOOK_SECRET ?? ''
+  if (!signingSecret) {
+    return Response.json({ ok: false, reason: 'missing-config' }, { status: 401 })
+  }
+
+  const rawBody = await req.text()
+  const sig = req.headers.get('x-capsule-signature')
+  const ts = req.headers.get('x-capsule-timestamp')
+  const result = await handlePostShibaWebhook(rawBody, sig, ts, { signingSecret })
+  return Response.json(result.body, { status: result.status })
+}).skipCsrf()
+
+route.post('/webhooks/email/commshq', async (req) => {
+  const cfg = emailConfig().webhooks?.commshq
+  const signingSecret = cfg?.signingSecret ?? process.env.COMMSHQ_WEBHOOK_SECRET ?? ''
+  if (!signingSecret) {
+    return Response.json({ ok: false, reason: 'missing-config' }, { status: 401 })
+  }
+
+  const rawBody = await req.text()
+  const sig = req.headers.get('x-commshq-signature') ?? req.headers.get('x-capsule-signature')
+  const ts = req.headers.get('x-commshq-timestamp') ?? req.headers.get('x-capsule-timestamp')
+  const result = await handleCommsHqWebhook(rawBody, sig, ts, { signingSecret })
   return Response.json(result.body, { status: result.status })
 }).skipCsrf()
 
@@ -163,6 +198,7 @@ if (emailConfig().newsletter?.signup !== false) {
   // The button in the double opt-in email (lists with `double_opt_in` on).
   route.get('/api/email/confirm', 'Actions/ConfirmSubscriptionAction').name('email.confirm')
 }
+
 route.get('/api/email/unsubscribe', 'Actions/UnsubscribeAction').name('email.unsubscribe').rateLimit(30, 'minute')
 // RFC 8058 one-click endpoint. Mailbox providers (Gmail, Yahoo, Outlook)
 // POST here with body `List-Unsubscribe=One-Click` when the user clicks
