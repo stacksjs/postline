@@ -206,7 +206,7 @@ export const settingsAppearanceOptions = [
           <p class="m-0 mr-auto text-muted text-xs" role="status" x-show="aiLoadState() === 'loading'">{{ settingsText.loadingPane }}</p>
           <p class="m-0 mr-auto text-xs" :data-tone="aiTone()" x-show="aiMessage()" :text="aiMessage()" role="status" aria-live="polite" data-ai-message></p>
           <div x-show="aiLoadState() === 'failed'"><Button appearance="mac" @click="loadAi" data-ai-load-retry>{{ settingsText.retryPane }}</Button></div>
-          <div x-show="aiHasKey()"><Button appearance="mac" :disabled="aiControlsDisabled()" @click="removeAiKey">{{ settingsText.removeKey }}</Button></div>
+          <div x-show="aiHasKey()"><Button appearance="mac" variant="danger" :disabled="aiControlsDisabled()" @click="removeAiKey">{{ settingsText.removeKey }}</Button></div>
           <Button appearance="mac" variant="primary" :disabled="aiControlsDisabled()" @click="saveAi" data-ai-save>{{ settingsText.save }}</Button>
         </div>
       </SettingsPane>
@@ -545,8 +545,8 @@ export const settingsAppearanceOptions = [
     const appearance = state(readStoredTheme() === 'system' ? 'auto' : readStoredTheme())
     const channelSummary = state(copy.checkingStatus)
     const channelPill = state(copy.checking)
-    const charLimitText = state('—')
-    const charLimitSource = state('—')
+    const charLimitText = state('-')
+    const charLimitSource = state('-')
 
     /**
      * Applies the preference to the root html element.
@@ -1232,7 +1232,7 @@ export const settingsAppearanceOptions = [
     const aiModelPlaceholder = derived(() => aiProvider() === 'anthropic' ? 'claude-sonnet-5-5' : aiProvider() === 'openai' ? 'gpt-5.6-terra' : aiProvider() === 'ollama' ? 'llama3.2' : '')
     const aiActiveText = derived(() => {
       const active = aiActive()
-      if (!active) return '—'
+      if (!active) return '-'
       if (!active.configured) return copy.builtInPlanner
       const name = active.provider === 'openai' ? 'OpenAI' : active.provider === 'ollama' ? 'Ollama' : active.provider === 'anthropic' ? 'Anthropic' : String(active.provider)
       return active.model ? `${name}, ${active.model}` : name
@@ -1285,7 +1285,12 @@ export const settingsAppearanceOptions = [
     }
 
     const saveAi = (): Promise<void> => sendAi({ provider: aiProvider(), model: aiModel().trim(), apiKey: aiKey().trim() }, copy.saved)
-    const removeAiKey = (): Promise<void> => sendAi({ clearKey: '1' }, copy.keyRemoved)
+    const removeAiKey = async (): Promise<void> => {
+      if (aiControlsDisabled()) return
+      if (!await stxConfirm(copy.removeKeyWarning, { title: copy.removeKeyTitle, type: 'error', confirmText: copy.removeKeyConfirm, cancelText: copy.cancel })) return
+      if (aiControlsDisabled()) return
+      await sendAi({ clearKey: '1' }, copy.keyRemoved)
+    }
 
     const retentionScopeOptions = [
       { value: 'all', label: copy.retentionAll },
@@ -1541,7 +1546,7 @@ export const settingsAppearanceOptions = [
           charLimitSource.set(providerLabel(tightest.provider))
         }
         else {
-          charLimitText.set('—')
+          charLimitText.set('-')
           charLimitSource.set(copy.noCharacterLimit)
         }
       }).catch(() => {

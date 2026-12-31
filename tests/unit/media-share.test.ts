@@ -193,7 +193,7 @@ describe('at publish, for a network that fetches images from an address', () => 
 
     expect(result.error).toBe(spanish
       ? 'Instagram requiere una imagen. Añade la URL de una imagen.'
-      : 'Instagram requires an image — add an image URL.')
+      : 'Instagram requires an image. Add an image URL.')
   })
 
   test('a refused temporary link preserves the relay error and localizes the recovery advice', async () => {

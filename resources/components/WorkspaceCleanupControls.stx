@@ -119,7 +119,7 @@ function capNote(row: PurgeProviderResult): string {
 }
 
 const purgeRows = derived(() => rows().map(row => ({
-  heading: row.handle ? `${providerLabel(row.provider)} — ${formatHandle(row.provider, row.handle)}` : providerLabel(row.provider),
+  heading: row.handle ? `${providerLabel(row.provider)} · ${formatHandle(row.provider, row.handle)}` : providerLabel(row.provider),
   transport: row.transport,
   detail: row.skippedReason
     || (!row.supported || !row.connected

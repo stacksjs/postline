@@ -91,7 +91,7 @@ function readEnvFile(file: string): Record<string, string> {
   // spliced into a hostname and reported as fact. Drop it and say so.
   for (const [key, value] of Object.entries(values)) {
     if (typeof value === 'string' && value.startsWith('encrypted:')) {
-      console.error(`  ! ${key} in ${file} could not be decrypted — no private key for it in .env.keys. Showing the default instead.`)
+      console.error(`  ! ${key} in ${file} could not be decrypted: no private key for it in .env.keys. Showing the default instead.`)
       delete values[key]
     }
   }

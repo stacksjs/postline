@@ -67,5 +67,22 @@ describe('workspace view accessibility contracts (#160)', () => {
     expect(settings).toContain(':ariaLabel="`${removePasskeyLabel}: ${key.name}`"')
     expect(settings).not.toContain('data-ai-active>—<')
     expect(settings).not.toContain('charLimitText()">—<')
+    expect(settings).not.toContain('state(\'—\')')
+    expect(settings).not.toContain('charLimitText.set(\'—\')')
+    expect(settings).not.toContain('if (!active) return \'—\'')
+
+    const cleanup = await readSource('resources/components/WorkspaceCleanupControls.stx')
+    expect(cleanup).not.toContain('} — ${')
+
+    const xSession = await readSource('resources/components/XBrowserSession.stx')
+    expect(xSession).toContain('await stxConfirm(copy.removeWarning')
+    expect(settings).toContain('await stxConfirm(copy.removeKeyWarning')
+  })
+
+  test('English and Spanish locale strings avoid em-dashes and separator en-dashes', async () => {
+    for (const file of ['locales/en.json', 'locales/es.json']) {
+      const text = await readSource(file)
+      expect(text).not.toMatch(/\u2014| \u2013 /)
+    }
   })
 })

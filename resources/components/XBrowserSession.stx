@@ -213,6 +213,9 @@ async function removeSession(profile: string) {
   const host = xSessionDesktop()
   const current = findSession(profile)
   if (!host || !current || xSessionBusy()) return
+  const title = current.handle ? words.t('removeTitleNamed', { handle: current.handle }) : copy.removeTitle
+  if (!await stxConfirm(copy.removeWarning, { title, type: 'error', confirmText: copy.removeConfirm, cancelText: copy.cancel })) return
+  if (xSessionBusy()) return
   xSessionBusy.set(true)
   try {
     const removed = await removeXBrowserProfile(host, profile)

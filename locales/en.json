@@ -616,7 +616,7 @@
       "invalidImageAddress": "That image address cannot be used."
     },
     "cleanupErrors": {
-      "instagramUnsupported": "The Instagram Graph API cannot delete feed posts — remove them in the Instagram app.",
+      "instagramUnsupported": "The Instagram Graph API cannot delete feed posts. Remove them in the Instagram app.",
       "threadsHistoryUnavailable": "Threads cannot list your whole post history to Postline. Choose \"{scope}\" to remove those.",
       "threadsDeletePermission": "Enable threads_delete in your Meta app and Threads Cleanup permission in Channels, then reconnect this Threads account.",
       "facebookUnsupported": "Facebook is not a connected publishing target.",
@@ -937,7 +937,7 @@
       "previewHint": "Run a preview first, then type the phrase it shows to enable deletion.",
       "dailyTruncated": " now; {network} allows {limit} deletions a day, {remaining} left today, so run again tomorrow for the rest",
       "dailyLimit": " ({network} allows {limit} deletions a day; {remaining} left today)",
-      "capped": " (capped at 2000 per run — run again for the rest)",
+      "capped": " (capped at 2000 per run; run again for the rest)",
       "unavailable": "Not available.",
       "wouldDeleteOne": "{count} post would be deleted{limit}.",
       "wouldDeleteMany": "{count} posts would be deleted{limit}.",
@@ -1108,6 +1108,11 @@
       "composerLayout": "Postline could not verify the X Composer controls. Open X and select Check sign-in to run another check.",
       "addAccount": "Add X account",
       "removeAccount": "Remove",
+      "removeTitle": "Remove X browser session?",
+      "removeTitleNamed": "Remove @{handle}?",
+      "removeWarning": "Postline will sign out and delete this local X browser profile from your Mac.",
+      "removeConfirm": "Remove session",
+      "cancel": "Cancel",
       "notSignedIn": "Not signed in yet",
       "statusReady": "Ready",
       "statusNeedsCheck": "Needs check",
@@ -1372,7 +1377,7 @@
     },
     "inboxErrors": {
       "unavailable": {
-        "threads": "Threads has no public messaging API — its inbox is app-only.",
+        "threads": "Threads has no public messaging API. Its inbox is app-only.",
         "instagram": "Instagram messages need Meta's app review (Advanced Access), which an app you made for yourself does not have.",
         "linkedin": "LinkedIn messaging is limited to partner-approved apps."
       },
@@ -1737,7 +1742,7 @@
         "loginItem": "Open at login",
         "openLoginItems": "Open Login Items…",
         "manualAccessTitle": "Adding Postline in System Settings",
-        "manualAccessHelp": "If macOS asks you to add Postline in Privacy & Security or Login Items, drag Postline.app from Finder into the list instead of clicking + — status updates automatically when you return.",
+        "manualAccessHelp": "If macOS asks you to add Postline in Privacy & Security or Login Items, drag Postline.app from Finder into the list instead of clicking +. Status updates automatically when you return.",
         "appBundleLabel": "Postline.app bundle",
         "appBundleDescription": "Drag this button into a System Settings list, or click to reveal Postline.app in Finder.",
         "revealAppInFinder": "Show in Finder",
@@ -1908,6 +1913,9 @@
         "builtInPlanner": "The built-in planner (no provider set up)",
         "loadAiFailed": "Could not load the AI settings.",
         "keyRemoved": "Key removed.",
+        "removeKeyTitle": "Remove saved API key?",
+        "removeKeyWarning": "Postline will delete the stored AI API key from this workspace. Campaign planning will fall back to the built-in planner or environment variables.",
+        "removeKeyConfirm": "Remove key",
         "singlePost": "Single post",
         "thread": "Thread",
         "noCharacterLimit": "No channels connected",
@@ -2027,7 +2035,7 @@
       "publicAddressRequired": "{network} fetches images from an address on the internet, and this Postline has none. Turn on \"{sharing}\" in {settings}, {general}, or give Postline a public web address (the self-hosting guide shows how).",
       "openLinkFailed": "Postline could not open a temporary link for the image: {reason}",
       "retryWithPublicAddress": "{reason} Try again, or give Postline a public web address (the self-hosting guide shows how).",
-      "instagramImageRequired": "Instagram requires an image — add an image URL."
+      "instagramImageRequired": "Instagram requires an image. Add an image URL."
     },
     "firstCommentErrors": {
       "missingPostOrAccount": "The published post or its account could not be found.",
