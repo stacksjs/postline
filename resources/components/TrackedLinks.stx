@@ -108,7 +108,7 @@ onMount(load)
         <label class="grid gap-1">{{ analyticsLinksText.campaign }} <input class="px-2 h-9 min-w-0 bg-panel-2 border border-line rounded-lg" name="campaign" maxlength="120"></label>
       </div>
       <details>
-        <summary class="w-fit text-info cursor-pointer">{{ analyticsLinksText.moreUtm }}</summary>
+        <summary class="w-fit text-info underline hover:opacity-80 cursor-pointer">{{ analyticsLinksText.moreUtm }}</summary>
         <div class="grid gap-3 sm:grid-cols-2 mt-2">
           <label class="grid gap-1">{{ analyticsLinksText.content }} <input class="px-2 h-9 min-w-0 bg-panel-2 border border-line rounded-lg" name="content" maxlength="120"></label>
           <label class="grid gap-1">{{ analyticsLinksText.term }} <input class="px-2 h-9 min-w-0 bg-panel-2 border border-line rounded-lg" name="term" maxlength="120"></label>

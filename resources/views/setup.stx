@@ -36,7 +36,7 @@ const availableHere = !isMarketingSite()
 
       <p class="m-0 text-danger text-xs" role="alert" :class="{ 'sr-only': !errorMessage() }" :text="errorMessage()"></p>
       <Button :if="stage() === 'unavailable'" variant="secondary" size="sm" className="justify-self-start" @click="loadSetup">{{ setupText.retry }}</Button>
-      <a :if="stage() === 'sign-in'" class="inline-flex items-center justify-center px-4 h-10 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl shadow-sm duration-150 ease-in-out transition active:scale-[0.98]" href="/login?return=setup" data-no-router>{{ setupText.signIn }}</a>
+      <a :if="stage() === 'sign-in'" class="inline-flex items-center justify-center px-4 h-10 font-semibold text-on-accent text-sm bg-accent hover:bg-accent-hover rounded-xl shadow-sm duration-150 ease-in-out transition" href="/login?return=setup" data-no-router>{{ setupText.signIn }}</a>
       <a :if="stage() === 'marketing'" class="text-info text-sm underline hover:opacity-80 duration-150 ease-in-out transition-opacity" href="/download" data-no-router>{{ setupText.download }}</a>
 
       <form :if="stage() === 'account'" class="grid gap-3" @submit.prevent="createOwner">

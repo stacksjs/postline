@@ -80,7 +80,7 @@ export const errorStateText = workspaceErrorStateText
             <canvas class="block h-full w-full" data-analytics-chart data-view-code="/assets/scripts/view-code.ts" role="img" aria-label="{{ analyticsText.chartName }}"></canvas>
           </div>
           <details class="p-3.5 text-ui border-line border-t ws-fold">
-            <summary class="font-medium text-info cursor-pointer">{{ analyticsText.dailyTotals }}</summary>
+            <summary class="font-medium text-info underline hover:opacity-80 cursor-pointer">{{ analyticsText.dailyTotals }}</summary>
             <table class="mt-2 w-full text-left">
               <thead><tr><th scope="col">{{ analyticsText.dateUtc }}</th><th scope="col">{{ analyticsText.postsPublished }}</th></tr></thead>
               <tbody><tr x-for="day in series()" :key="day.label"><td :text="day.label"></td><td :text="numbers.format(day.value)"></td></tr></tbody>

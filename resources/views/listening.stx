@@ -28,7 +28,7 @@ export const errorStateText = workspaceErrorStateText
         {{-- New matches raise an alert on the server (#112): a Mac notification
             from the app shell on any page, an email when mail is set up, and a
             line in Activity. This page asks the browser for nothing. --}}
-        <a class="inline-flex gap-2 items-center justify-center px-3 h-9 font-semibold text-body text-xs bg-panel hover:bg-raised border border-line rounded-xl transition-colors" href="/activity" data-stx-link title="{{ listeningText.alertDetails }}">
+        <a class="inline-flex gap-2 items-center justify-center px-3 h-9 font-semibold text-body hover:text-ink text-xs bg-panel hover:bg-panel-2 border border-line rounded-xl transition-colors" href="/activity" data-stx-link title="{{ listeningText.alertDetails }}">
           <span class="h-4 w-4 i-hugeicons-notification-01" aria-hidden="true"></span>
           {{ listeningText.alertLocation }}
         </a>
@@ -152,7 +152,7 @@ export const errorStateText = workspaceErrorStateText
                     <p class="m-0 mt-2 leading-5 text-body text-ui whitespace-pre-line" :text="mention.body"></p>
                     <div class="flex flex-wrap gap-1.5 mt-3"><span class="px-2 py-0.5 font-semibold text-note text-xs bg-note-soft border border-note-line rounded-full" x-for="keyword in mention.matchedKeywords" :key="keyword" :text="keyword"></span></div>
                   </div>
-                  <a class="grid place-items-center shrink-0 h-8 w-8 text-muted hover:text-ink hover:bg-raised border border-line rounded-lg" x-show="mention.url" :href="mention.url" target="_blank" rel="noopener noreferrer" aria-label="{{ listeningText.openMention }}" @click="markRead(mention.id)"><span class="h-4 w-4 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span></a>
+                  <a class="grid place-items-center shrink-0 h-8 w-8 text-muted hover:text-ink hover:bg-panel-2 border border-line rounded-lg" x-show="mention.url" :href="mention.url" target="_blank" rel="noopener noreferrer" aria-label="{{ listeningText.openMention }}" @click="markRead(mention.id)"><span class="h-4 w-4 i-hugeicons-square-arrow-up-right-02" aria-hidden="true"></span></a>
                 </div>
               </article>
               <div x-show="nextOffset() !== null">
