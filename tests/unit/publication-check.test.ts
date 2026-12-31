@@ -400,8 +400,20 @@ describe('the release gate (#234)', () => {
     expect(preservePantry?.with?.path).toContain('release-pantry-receipt')
     expect(preservePantry?.with?.path).toContain('release-pantry-archive')
     const publish = steps[publishIdx]
-    expect(publish?.uses).toMatch(/^pantry-pm\/pantry\/packages\/action@[a-f0-9]{40}$/)
+    const pantryPin = 'pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0'
+    for (const job of [desktop, workflow.jobs['desktop-linux'], testflight, feed, publication]) {
+      for (const step of job.steps) {
+        if (step.uses?.startsWith('pantry-pm/pantry/packages/action@')) {
+          expect(step.uses).toBe(pantryPin)
+          expect(String(step.with?.version)).toBe('0.11.239')
+        }
+      }
+    }
+    expect(String(steps[0]?.with?.['fetch-depth'])).toBe('0')
+    expect(publish?.uses).toBe(pantryPin)
     expect(publish?.with?.release).toBe('true')
+    expect(publish?.with?.['release-changelog']).toBe('auto')
+    expect(publish?.with?.['release-attach-changelog']).toBe('section')
     expect(publish?.with?.token).toBe('${{ secrets.PANTRY_TOKEN }}')
     expect(publish?.with?.['release-token']).toBe('${{ secrets.GITHUB_TOKEN }}')
     expect(publish?.with?.['release-pantry']).toBe('true')
@@ -412,6 +424,7 @@ describe('the release gate (#234)', () => {
     expect(publish?.with?.['release-files']).toContain('${{ steps.release.outputs.linux }}')
     expect(publish?.with?.['release-files']).toContain('storage/framework/desktop-dmg/checksums.txt')
     expect(publish?.with?.['release-files']).toContain('storage/framework/desktop-dmg/checksums.txt.sig')
+    expect(publish?.with?.['release-files']).toContain('storage/framework/desktop-dmg/release-manifest.json')
     expect(publish?.with?.['release-source-revision']).toBe('${{ steps.release.outputs.revision }}')
   })
 

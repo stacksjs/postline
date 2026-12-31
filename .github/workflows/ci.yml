@@ -30,7 +30,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
         with:
           version: 0.11.239
           install: 'false'
@@ -53,7 +53,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
         with:
           version: 0.11.239
           install: 'false'
@@ -75,7 +75,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
         with:
           version: 0.11.239
           install: 'false'
@@ -98,7 +98,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
         with:
           version: 0.11.239
           install: 'false'
@@ -134,7 +134,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
         with:
           version: 0.11.239
           install: 'false'
@@ -176,7 +176,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
         with:
           version: 0.11.239
           install: 'false'
@@ -238,7 +238,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
         with:
           version: 0.11.239
           install: 'false'
@@ -302,7 +302,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
         with:
           version: 0.11.239
           install: 'false'
@@ -357,7 +357,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
         with:
           version: 0.11.239
           install: 'false'
@@ -412,7 +412,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
         with:
           version: 0.11.239
           install: 'false'
@@ -469,7 +469,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Pantry and Bun
-        uses: pantry-pm/pantry/packages/action@64515cfa4ccbae8da0993e928a592cbcbd916c28 # v0.11.232
+        uses: pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0 # v0.11.239
         with:
           version: 0.11.239
           install: 'false'
