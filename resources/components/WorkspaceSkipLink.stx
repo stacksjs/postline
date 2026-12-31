@@ -5,4 +5,4 @@ export const language = workspaceLocale
 export const skipToContent = workspaceText('workspace.shell.skipToContent')
 </script>
 
-<a class="fixed left-4 top-3 z-[100] px-4 py-2 font-medium text-on-accent text-ui bg-accent rounded-lg focus:translate-y-0 -translate-y-20" href="#workspace-content" lang="{{ language }}">{{ skipToContent }}</a>
+<a class="fixed left-4 top-3 z-[100] px-4 py-2 font-medium text-on-accent text-ui bg-accent hover:bg-accent-hover rounded-lg focus:translate-y-0 -translate-y-20 skip-link" href="#workspace-content" lang="{{ language }}">{{ skipToContent }}</a>

@@ -310,7 +310,7 @@ export const savedTextTitle = workspaceSavedText.title
             <button type="button" class="workspace-toolbar-secondary ws-btn-sm" aria-label="{{ composerText.addPost }}" aria-describedby="postline-tooltip" data-tooltip :disabled="submitting()" x-show="canAddSeg()" @click="appendSegment" data-add-post>
               <span class="size-4 i-hugeicons-plus-sign" aria-hidden="true"></span>
             </button>
-            <div class="inline-flex ml-auto sm:ml-0 text-on-accent bg-accent rounded-xl">
+            <div class="inline-flex ml-auto sm:ml-0 text-on-accent rounded-xl">
               <button type="button" class="workspace-toolbar-primary ws-btn-sm ws-c-pub" data-bluesky-publish aria-keyshortcuts="Meta+Enter Control+Enter"
                 :aria-busy="busyAttr()" :disabled="publishDisabled()" @click="runPostAction">
                 <span class="shrink-0 size-4 i-hugeicons-sent" aria-hidden="true"></span>
