@@ -42,4 +42,30 @@ describe('colour tokens', () => {
     const defined = new Set(block('APP_LIGHT'))
     expect(used.filter(name => !defined.has(name))).toEqual([])
   })
+
+  test('maps STX component semantic color aliases to Postline tokens', () => {
+    const config = readFileSync(join(root, 'config/css.ts'), 'utf8')
+    for (const alias of [
+      'accent-soft',
+      'accent-soft-ink',
+      'danger-fg',
+      'danger-soft-ink',
+      'info-soft-ink',
+      'success-soft-ink',
+      'warning-soft-ink',
+      'secondary',
+      'secondary-soft',
+      'secondary-soft-ink',
+      'surface',
+      'surface-raised',
+      'field-hover',
+      'inverse',
+      'inverse-ink',
+      'fg-muted',
+      'fg-soft',
+      'fg-subtle',
+    ]) {
+      expect(config).toContain(`'${alias}': 'var(--`)
+    }
+  })
 })
