@@ -35,7 +35,7 @@ describe('Settings > Channels card grid and button styling', () => {
     expect(channelCard).toContain('iconOnly="true"')
     expect(channelsCss).toContain('.ws-ch-account-main { display: flex; align-items: center; justify-content: space-between;')
     expect(channelsCss).toContain('[data-workspace-channels] [data-channel-accounts] .stx-mac-button.ws-ch-disconnect { flex-shrink: 0; width: 28px; padding: 0;')
-    expect(channelsCss).toContain('.ws-ch-account,')
+    expect(channelsCss).toContain('.ws-ch-account { display: grid;')
   })
 
   test('uses shared workspace hugeicons on channel actions with no raw SVG or em-dashes', () => {

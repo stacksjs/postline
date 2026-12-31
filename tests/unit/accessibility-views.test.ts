@@ -33,8 +33,8 @@ describe('workspace view accessibility contracts (#160)', () => {
     expect(writing).toContain(':ariaLabel="`${item.published ? copy.takeDown : copy.putBack}: ${item.title}`"')
     expect(writing).toContain(':ariaLabel="`${copy.deleteAction}: ${item.title}`"')
     expect(writing).not.toContain('focus-within:outline-none')
-    const css = await readSource('config/css.ts')
-    expect(css).toContain('label:has(> input[type=\'file\'].sr-only:focus-visible)')
+    const interactionCss = await readSource('resources/data/interaction-css.ts')
+    expect(interactionCss).toContain('label:has(>input[type="file"].sr-only:focus-visible)')
   })
 
   test('composer moves keyboard focus into live preview, wires variant controls, and keeps label-in-name on paste toggle', async () => {
