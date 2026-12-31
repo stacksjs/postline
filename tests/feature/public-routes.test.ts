@@ -64,8 +64,10 @@ const FRAMEWORK_PUBLIC = [
   'GET /api/updates/files/{channel}/{target}/{version}/{file}',
   'GET /locale/{locale}',
   'GET /robots.txt',
+  'POST /webhooks/email/commshq',
   'POST /webhooks/email/mailgun',
   'POST /webhooks/email/postmark',
+  'POST /webhooks/email/postshiba',
   'POST /webhooks/email/sendgrid',
   'POST /webhooks/email/ses',
   // Provider-signed webhooks added by the framework. Both fail closed (401)
@@ -186,5 +188,11 @@ describe('public routes', () => {
 
     const newsletter = await featureTest().post('/api/newsletter/webhooks/ses', {})
     expect(newsletter.status).toBe(401)
+
+    const commshq = await featureTest().post('/webhooks/email/commshq', {})
+    expect(commshq.status).toBe(401)
+
+    const postshiba = await featureTest().post('/webhooks/email/postshiba', {})
+    expect(postshiba.status).toBe(401)
   })
 })

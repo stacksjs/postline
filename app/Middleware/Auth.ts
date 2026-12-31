@@ -23,7 +23,7 @@ import { workspaceAutomationText } from '../Support/Localization/workspace'
  *
  * Reviewed against the framework default; re-review when this fingerprint
  * stops matching (the framework warns at boot).
- * stacks-reviewed-default: c2ffcaf54fb1ec2b
+ * stacks-reviewed-default: af1467a4b8822887
  */
 interface AuthMiddlewareRequest {
   header?: (name: string) => string | null | undefined
