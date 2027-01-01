@@ -13,7 +13,7 @@ Postline publica desde tus cuentas. Para conectar una red que usa OAuth, registr
 | [Instagram](./instagram.md) | Una aplicación de Meta, una cuenta profesional y una página de Facebook |
 | [Reddit](./reddit.md) | Una aplicación OAuth de Reddit aprobada |
 | [The Open Times](./opentimes.md) | La URL de tu publicación y un token de API |
-| [X](./x.md) | Una aplicación de desarrollador para publicar mediante OAuth 2.0, o una sesión de tu cuenta en el Mac |
+| [X](./x.md) | Inicia sesión en X desde Postline en el Mac (macOS 14+), o una aplicación opcional de desarrollador con OAuth 2.0 |
 
 La dirección de redirección que pide cada red aparece junto a sus campos en **Configuración > Canales > Tus aplicaciones de redes sociales**. En un servidor tiene el formato `https://<tu-dirección>/api/postline/<red>/callback`. Para X, usa `twitter` como nombre de red en esa dirección. En la aplicación para Mac, Postline recuerda su puerto local entre aperturas y muestra la dirección de retorno que debes copiar; si otro programa ocupa el puerto y la dirección cambia, actualízala en la consola de desarrolladores antes de volver a conectar. **Conectar** y **Probar conexión** abren la autorización en tu navegador predeterminado y vuelven a Postline automáticamente.
 

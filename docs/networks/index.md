@@ -24,7 +24,7 @@ You can use that session alongside an API connection.
 | [Instagram](./instagram.md) | A Meta app, a Business or Creator account and a Facebook Page | 20 | Free |
 | [Reddit](./reddit.md) | An approved Reddit OAuth app | 10 | Free |
 | [The Open Times](./opentimes.md) | Your publication URL and an API token | 1 | Free |
-| [X](./x.md) | An X developer app with OAuth 2.0, or an X browser session on Mac | 15 | Paid API calls (browser session free) |
+| [X](./x.md) | Sign in through Postline on Mac (macOS 14+), or an optional X developer app with OAuth 2.0 | 1 | Free on Mac (paid API optional) |
 
 The redirect address each OAuth network asks for is shown under **Settings >
 Channels > Your network apps**, next to the fields:

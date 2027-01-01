@@ -731,4 +731,23 @@ describe('X session browser reads', () => {
       await rememberTwitterBrowserHandle(previous.handle)
     }
   })
+
+  test('X guides lead with the free Mac browser session while keeping API OAuth setup steps intact', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const { loadNetworkSetupGuides } = await import('../../app/Support/Social/network-setup-guides')
+
+    const enDoc = readFileSync(resolve(import.meta.dir, '../../docs/networks/x.md'), 'utf8')
+    const esDoc = readFileSync(resolve(import.meta.dir, '../../docs/es/networks/x.md'), 'utf8')
+
+    expect(enDoc.indexOf('## Browser session on the Mac')).toBeGreaterThan(-1)
+    expect(enDoc.indexOf('## API connection')).toBeGreaterThan(enDoc.indexOf('## Browser session on the Mac'))
+    expect(esDoc.indexOf('## Sesión de X en el navegador del Mac')).toBeGreaterThan(-1)
+    expect(esDoc.indexOf('## Conexión mediante la API')).toBeGreaterThan(esDoc.indexOf('## Sesión de X en el navegador del Mac'))
+
+    const enGuides = await loadNetworkSetupGuides('en')
+    const esGuides = await loadNetworkSetupGuides('es')
+    expect(enGuides.twitter.steps[0]).toContain('Open developer.x.com')
+    expect(esGuides.twitter.steps[0]).toContain('Abre developer.x.com')
+  })
 })
