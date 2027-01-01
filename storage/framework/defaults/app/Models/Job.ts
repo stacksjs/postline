@@ -9,6 +9,10 @@ const definition = {
   primaryKey: 'id',
   autoIncrement: true,
 
+  indexes: [
+    { name: 'jobs_queue_availability_index', columns: ['queue', 'reserved_at', 'available_at'] },
+  ],
+
   traits: {
     useTimestamps: true,
     useSeeder: {

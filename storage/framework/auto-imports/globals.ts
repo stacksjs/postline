@@ -25,10 +25,16 @@ declare global {
   const composerTargets: typeof autoImports.composerTargets
   const uniqueComposerNetworks: typeof autoImports.uniqueComposerNetworks
   const composerSelection: typeof autoImports.composerSelection
+  const composerToggleTarget: typeof autoImports.composerToggleTarget
   const composerSelectAllKeys: typeof autoImports.composerSelectAllKeys
   const composerKeyForSpec: typeof autoImports.composerKeyForSpec
   const composerTargetRows: typeof autoImports.composerTargetRows
   const firstComposerLink: typeof autoImports.firstComposerLink
+  const ensureLinkInText: typeof autoImports.ensureLinkInText
+  const extractFirstLink: typeof autoImports.extractFirstLink
+  const needsLinkInBody: typeof autoImports.needsLinkInBody
+  const stripLinkFromText: typeof autoImports.stripLinkFromText
+  const textContainsLink: typeof autoImports.textContainsLink
   const composerVariantsPayload: typeof autoImports.composerVariantsPayload
   const composerVariantRows: typeof autoImports.composerVariantRows
   const getCraftClipboard: typeof autoImports.getCraftClipboard

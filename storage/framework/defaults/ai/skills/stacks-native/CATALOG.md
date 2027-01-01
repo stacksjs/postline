@@ -520,8 +520,8 @@ i18n skill: `stacks-i18n`
 i18n exports: I18n, addTranslations, applyRequestLocale, createI18n, createLocaleSwitchResponse, createSimpleTranslator, ensureLocalesLoaded, formatCurrency
 i18n exports: formatDate, formatDateTime, formatList, formatNumber, formatPercent, formatPlural, formatRelativeTime, formatTime, generateI18nSampleConfig
 i18n exports: generateI18nTypes, generateI18nTypesFromModule, getAvailableLocales, getLocale, hasTranslation, loadTranslations, loadTranslationsFromDisk
-i18n exports: localizePath, resolveRequestLocale, setLocale, stripLocalePrefix, t, tc, te, tm, trans, useI18n, writeI18nOutputs
-i18n modules: audit, bootstrap, formatter, loader, locale-switch, pluralization, stx, translator, types
+i18n exports: localizePath, matchLocale, resolveRequestLocale, setLocale, stripLocalePrefix, t, tc, te, tm, trans, translatorFor, useI18n, writeI18nOutputs
+i18n modules: audit, bootstrap, fetch-messages, formatter, loader, locale-switch, pluralization, publish, stx, translator, types
 
 ## @stacksjs/image
 
@@ -688,9 +688,9 @@ payments modules: payment-intent, payment, reversals, subscription-state, termin
 ## @stacksjs/push
 
 push skill: `stacks-push`
-push exports: apns, apnsPoolSize, buildVapidHeaders, closeApnsPool, configureAPNS, configureApnsPool, configureExpo, configureFCM, configureWebPush
-push exports: craftActivityState, encryptPayload, expo, fcm, generateVapidKeys, isDeadPushToken, isUnregisteredApplePush, resetWebPushConfiguration
-push exports: resolvePushType, send, sendLiveActivity, sendWebPush
+push exports: apns, apnsPoolSize, buildVapidHeaders, classifyPushFailure, closeApnsPool, configureAPNS, configureApnsPool, configureExpo, configureFCM
+push exports: configureWebPush, craftActivityState, encryptPayload, expo, fcm, generateVapidKeys, isDeadPushToken, isUnregisteredApplePush
+push exports: resetWebPushConfiguration, resolvePushType, send, sendLiveActivity, sendWebPush
 push modules: app-config, drivers/apns, drivers/expo, drivers/fcm, drivers/index, drivers/web-push
 
 ## @stacksjs/query-builder
@@ -790,17 +790,17 @@ router exports: normalizeCacheQuery, normalizeDeprecation, normalizeRequestPath,
 router exports: onRouteMatched, parseBoundedJson, parseJsonText, parseRouteParamBindings, parseStrictIntegerParam, parseStrictQuery, passwordProtection
 router exports: peerSocket, provideActions, provideMiddleware, provideMiddlewareAliases, provideValidatorAliases, provideValidators, queueHealthComponent
 router exports: queueHealthProbe, quotedJsonStringBytes, rateLimit, rateLimitScale, rateLimitStatus, readJsonBody, readRouteCache, readTextBody, readUploadBytes
-router exports: redirect, refuse, registerHealthProbe, registerPeerSource, registerRouteModelColumn, registeredHealthProbes, renderRouterRefusalResponse
-router exports: request, requestPathname, requiresPasswordProtection, resetBootHooks, resetHealthProbes, resetN1DetectionConfig, resetPasswordProtection
-router exports: resetRateLimiters, resetRouterIdempotencyStore, resetSharedRateLimitStorage, resetShutdownHooks, resolveActionHandler, resolveActionValidations
-router exports: resolveDashboardAccess, resolveRouteModel, resolveSafeRequestId, response, route, routeModelBindings, routeParams, runBootHooks
-router exports: runDeferredCallbacks, runHealthProbes, runShutdownHooks, runWithCspNonce, runWithDeferredScope, runWithQueryTracking, runWithRequest
-router exports: safePathParam, sanitizePathParam, scaledLimit, seeOther, serializeRouteManifest, serve, serverResponse, setCurrentRequest, setRouteModelFallback
-router exports: setUrlDefaults, setValidationResponse, sharedRateLimitStorage, signUrl, signedUrl, sse, stampHtmlCspNonces, stream, streamDownload, streamJson
-router exports: streamResponse, summarizeCspReports, temporarySignedRoute, trackDeferredPromise, trackQuery, trustedProxies, unregisterHealthProbe, url
-router exports: useRateLimitStorage, validateActionPayload, validateCachePolicy, verifyScopedBinding, verifySignedUrl, verifySignedUrlMiddleware, wantsHtml
-router exports: warnOnMultipleRouterInstances, withCachePolicy, withDeprecationHeaders, withPasswordProtection, withPreloadHints, withRouteAdmission
-router exports: withTraceId, withoutDefer, wrapAction, writeRouteCache
+router exports: readyBeforeListening, redirect, refuse, registerHealthProbe, registerPeerSource, registerRouteModelColumn, registeredHealthProbes
+router exports: renderRouterRefusalResponse, request, requestPathname, requiresPasswordProtection, resetBootHooks, resetHealthProbes, resetN1DetectionConfig
+router exports: resetPasswordProtection, resetRateLimiters, resetRouterIdempotencyStore, resetSharedRateLimitStorage, resetShutdownHooks, resolveActionHandler
+router exports: resolveActionValidations, resolveDashboardAccess, resolveRouteModel, resolveSafeRequestId, response, route, routeModelBindings, routeParams
+router exports: runBootHooks, runDeferredCallbacks, runHealthProbes, runShutdownHooks, runWithCspNonce, runWithDeferredScope, runWithQueryTracking
+router exports: runWithRequest, safePathParam, sanitizePathParam, scaledLimit, seeOther, serializeRouteManifest, serve, serverResponse, setCurrentRequest
+router exports: setRouteModelFallback, setUrlDefaults, setValidationResponse, sharedRateLimitStorage, signUrl, signedUrl, sse, stampHtmlCspNonces, stream
+router exports: streamDownload, streamJson, streamResponse, summarizeCspReports, temporarySignedRoute, trackDeferredPromise, trackQuery, trustedProxies
+router exports: unregisterHealthProbe, url, useRateLimitStorage, validateActionPayload, validateCachePolicy, verifyScopedBinding, verifySignedUrl
+router exports: verifySignedUrlMiddleware, wantsHtml, warnOnMultipleRouterInstances, withCachePolicy, withDeprecationHeaders, withPasswordProtection
+router exports: withPreloadHints, withRouteAdmission, withTraceId, withoutDefer, wrapAction, writeRouteCache
 router modules: api-shape, body, cache-control, csp, csrf, dashboard-access, defer, early-hints, encrypted-session-store, error-handler, form-response, health
 router modules: http-middleware, idempotency-claim, json, middleware, password-protection, path-sanitize, peer-socket, query, rate-limit, refuse
 router modules: request-augmentation, request-context, response-helpers, route-cache, route-loader, route-model-binding, route-observer, security-headers
