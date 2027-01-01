@@ -3,7 +3,9 @@ import type { PublicAccount } from '../../Support/Social/accounts'
 import type { CrosspostTargetResult, ProviderPurgeAdapter, PublishContent } from '../../Support/Social/types'
 import { db } from '@stacksjs/database'
 import { env } from '@stacksjs/env'
+import { log } from '@stacksjs/logging'
 import { isUsableIdentity, pickDefaultIdentity, toPublicAccount } from '../../Support/Social/accounts'
+import { resolveExternalLinkCard } from '../../Support/Social/link-preview'
 import { ThreadsDriver } from './Drivers/ThreadsDriver'
 import { findIdentityRow, listIdentityRows, markIdentityExpired, revokeIdentityRow, unavailableAccountError, upsertIdentityRow, saveIdentityTokens } from './identities'
 import { refreshOnce } from '../../Support/Social/token-refresh'
@@ -250,6 +252,7 @@ export class ThreadsService {
       .executeTakeFirstOrThrow()
 
     try {
+      const resolvedExternal = await resolveExternalLinkCard(post.body, content?.external, Boolean(content?.media?.length))
       const published = await this.driver.publish({
         handle: identity.handle,
         did: identity.external_id || undefined,
@@ -258,7 +261,13 @@ export class ThreadsService {
         text: post.body,
         media: content?.media,
         reply: content?.reply,
+        ...(resolvedExternal
+          ? { external: { uri: resolvedExternal.uri, title: resolvedExternal.title, description: resolvedExternal.description } }
+          : {}),
       })
+
+      if (published.warnings?.length)
+        log.warn(`[postline] threads publish warnings post=${post.id} account=${identity.handle}: ${published.warnings.join(' ')}`)
 
       const publishedAt = now()
       await database.updateTable('post_targets').set({

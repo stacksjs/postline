@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { encode } from 'ts-images/codecs'
 import type { ProviderPublisher } from '../../app/Services/Social/CrosspostService'
 import { CrosspostService } from '../../app/Services/Social/CrosspostService'
+import { ThreadsDriver } from '../../app/Services/Social/Drivers/ThreadsDriver'
 import { findOverLimitTargets } from '../../app/Support/Social/channel-compatibility'
 import { ensureLinkInText, extractFirstLink, needsLinkInBody, stripLinkFromText, textContainsLink } from '../../app/Support/Social/link-extract'
 import { fetchLinkCardThumbnail, parseLinkPreview, resolveExternalLinkCard } from '../../app/Support/Social/link-preview'
@@ -51,10 +52,10 @@ describe('link extraction and clean link-card caption helpers', () => {
     )
   })
 
-  test('ensures URL presence in post body for X, Mastodon, and Threads without duplicating', () => {
+  test('ensures URL presence in post body for X and Mastodon without duplicating', () => {
     expect(needsLinkInBody('twitter')).toBe(true)
     expect(needsLinkInBody('mastodon')).toBe(true)
-    expect(needsLinkInBody('threads')).toBe(true)
+    expect(needsLinkInBody('threads')).toBe(false)
     expect(needsLinkInBody('bluesky')).toBe(false)
     expect(needsLinkInBody('linkedin')).toBe(false)
 
@@ -161,7 +162,7 @@ describe('Open Graph link preview parsing and thumbnail fitting', () => {
     expect(await resolveExternalLinkCard('Check http://127.0.0.1:3040/internal', undefined, false)).toBeUndefined()
   })
 
-  test('CrosspostService keeps clean captions on Bluesky/LinkedIn and appends link URL on X/Mastodon/Threads', async () => {
+  test('CrosspostService keeps clean captions on Bluesky/LinkedIn/Threads and appends link URL on X/Mastodon', async () => {
     const received = new Map<string, { body: string, uri?: string }>()
     const fake = (provider: 'bluesky' | 'linkedin' | 'twitter' | 'mastodon' | 'threads'): ProviderPublisher => ({
       async publishToPost(post, content) {
@@ -186,9 +187,43 @@ describe('Open Graph link preview parsing and thumbnail fitting', () => {
 
     expect(received.get('bluesky')).toEqual({ body: caption, uri })
     expect(received.get('linkedin')).toEqual({ body: caption, uri })
+    expect(received.get('threads')).toEqual({ body: caption, uri })
     expect(received.get('twitter')).toEqual({ body: `${caption}\n\n${uri}`, uri })
     expect(received.get('mastodon')).toEqual({ body: `${caption}\n\n${uri}`, uri })
-    expect(received.get('threads')).toEqual({ body: `${caption}\n\n${uri}`, uri })
+  })
+
+  test('ThreadsDriver sends link_attachment on TEXT posts from stacks@0.76.54 (stacksjs/stacks#3794)', async () => {
+    const bodies: Array<Record<string, string>> = []
+    globalThis.fetch = (async (input: any, init: any = {}) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url.endsWith('/threads')) {
+        bodies.push(Object.fromEntries(new URLSearchParams(String(init.body || ''))))
+        return Response.json({ id: 'creation-1' })
+      }
+      if (url.endsWith('/threads_publish'))
+        return Response.json({ id: 'published-1' })
+      if (url.includes('fields=permalink'))
+        return Response.json({ permalink: 'https://www.threads.net/@glenn/post/1' })
+      return realFetch(input, init)
+    }) as typeof fetch
+
+    const result = await new ThreadsDriver().publish(
+      { handle: 'glenn', did: '12345', accessToken: 'token' },
+      {
+        text: 'A bit of preparation goes a long way in avoiding range anxiety.',
+        external: {
+          uri: 'https://www.autodeal.com.ph/articles/holiday-charging-tips',
+          title: 'Holiday charging tips every EV driver should know',
+        },
+      },
+    )
+
+    expect(result.uri).toBe('published-1')
+    expect(bodies[0]).toEqual({
+      media_type: 'TEXT',
+      text: 'A bit of preparation goes a long way in avoiding range anxiety.',
+      link_attachment: 'https://www.autodeal.com.ph/articles/holiday-charging-tips',
+    })
   })
 
   test('ComposerDraft persists and sanitizes pinned link cards across reloads', () => {

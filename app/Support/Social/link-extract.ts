@@ -19,18 +19,19 @@ export interface ExtractedLink {
 
 /**
  * Networks whose publishing API attaches a dedicated rich link card (`external`
- * / `article`) without requiring the raw URL to remain in the post caption.
+ * / `article` / `link_attachment`) without requiring the raw URL to remain in
+ * the post caption.
  */
-export const LINK_CARD_NATIVE_PROVIDERS = ['bluesky', 'linkedin'] as const
+export const LINK_CARD_NATIVE_PROVIDERS = ['bluesky', 'linkedin', 'threads'] as const
 
 /**
  * Networks whose link card preview is scraped from a URL inside the post text
- * itself (no separate link-card API field, or awaiting upstream driver support).
+ * itself (no separate link-card API field).
  */
-export const LINK_CARD_TEXT_PROVIDERS = ['twitter', 'mastodon', 'threads'] as const
+export const LINK_CARD_TEXT_PROVIDERS = ['twitter', 'mastodon'] as const
 
 export function needsLinkInBody(provider: string): boolean {
-  return provider === 'twitter' || provider === 'mastodon' || provider === 'threads'
+  return provider === 'twitter' || provider === 'mastodon'
 }
 
 function stripBalancedTrailingParens(value: string): string {
