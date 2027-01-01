@@ -45,3 +45,145 @@ export function mixesLongformAndSocial(targets: readonly (string | { provider: s
   }
   return false
 }
+
+export interface CompatibilityTarget {
+  key: string
+  provider: string
+  handle?: string | null
+  characterLimit?: number
+  transport?: 'api' | 'browser'
+}
+
+export type CompatibilityCode =
+  | 'instagram_image_required'
+  | 'reddit_subreddit_required'
+  | 'reddit_link_url_required'
+  | 'mastodon_poll_with_images'
+  | 'x_conflicting_transports'
+  | 'x_browser_image_url_only'
+
+export interface CompatibilityIssue {
+  code: CompatibilityCode
+  /** `error` blocks submission; `warning` informs without blocking draft save. */
+  severity: 'error' | 'warning'
+  /** Structural blockers block drafts too; publish blockers still allow saving an unfinished draft. */
+  blocksDraft: boolean
+  message: string
+}
+
+export interface CompatibilityMessages {
+  instagramImageRequired: string
+  redditSubredditRequired: string
+  redditLinkUrlRequired: string
+  mastodonPollWithImages: string
+  xConflictingTransports: string
+  xBrowserImageUrlOnly: string
+}
+
+const normalizeHandle = (handle?: string | null): string =>
+  String(handle || '').trim().replace(/^@/, '').toLowerCase()
+
+/**
+ * True when both an X API account and an X browser-session account for the
+ * same handle are selected together.
+ */
+export function conflictingXHandles(targets: readonly CompatibilityTarget[]): string[] {
+  const apiHandles = new Set(
+    targets
+      .filter(target => target.provider === 'twitter' && target.transport !== 'browser')
+      .map(target => normalizeHandle(target.handle))
+      .filter(Boolean),
+  )
+  const conflicts = new Set<string>()
+  for (const target of targets) {
+    if (target.provider !== 'twitter' || target.transport !== 'browser') continue
+    const handle = normalizeHandle(target.handle)
+    if (handle && apiHandles.has(handle)) conflicts.add(handle)
+  }
+  return [...conflicts]
+}
+
+export interface PreflightCompatibilityInput {
+  targets: readonly CompatibilityTarget[]
+  action: 'publish' | 'schedule' | 'draft'
+  hasUploadedImages: boolean
+  hasImageUrl: boolean
+  hasVideo: boolean
+  hasMastodonPoll: boolean
+  redditSubreddit: string
+  redditKind: 'self' | 'link'
+  redditUrl: string
+}
+
+/**
+ * Evaluate guaranteed-failure multi-channel combinations before submitting
+ * from Composer (#302).
+ */
+export function evaluatePreflightBlockers(
+  input: PreflightCompatibilityInput,
+  messages: CompatibilityMessages,
+): CompatibilityIssue[] {
+  const issues: CompatibilityIssue[] = []
+  const providers = new Set(input.targets.map(target => target.provider))
+  const isDraft = input.action === 'draft'
+  const hasAnyImage = input.hasUploadedImages || input.hasImageUrl
+
+  if (providers.has('instagram') && !hasAnyImage && !input.hasVideo) {
+    issues.push({
+      code: 'instagram_image_required',
+      severity: isDraft ? 'warning' : 'error',
+      blocksDraft: false,
+      message: messages.instagramImageRequired,
+    })
+  }
+
+  if (providers.has('reddit')) {
+    if (!input.redditSubreddit.trim()) {
+      issues.push({
+        code: 'reddit_subreddit_required',
+        severity: isDraft ? 'warning' : 'error',
+        blocksDraft: false,
+        message: messages.redditSubredditRequired,
+      })
+    }
+    if (input.redditKind === 'link' && !input.redditUrl.trim()) {
+      issues.push({
+        code: 'reddit_link_url_required',
+        severity: 'error',
+        blocksDraft: true,
+        message: messages.redditLinkUrlRequired,
+      })
+    }
+  }
+
+  if (providers.has('mastodon') && input.hasMastodonPoll && hasAnyImage) {
+    issues.push({
+      code: 'mastodon_poll_with_images',
+      severity: 'error',
+      blocksDraft: true,
+      message: messages.mastodonPollWithImages,
+    })
+  }
+
+  const xConflicts = conflictingXHandles(input.targets)
+  if (xConflicts.length > 0) {
+    issues.push({
+      code: 'x_conflicting_transports',
+      severity: 'error',
+      blocksDraft: true,
+      message: messages.xConflictingTransports.replace('{handle}', () => `@${xConflicts[0]}`),
+    })
+  }
+
+  const hasXBrowser = input.targets.some(target => target.provider === 'twitter' && target.transport === 'browser')
+  if (hasXBrowser && input.hasImageUrl && !input.hasUploadedImages) {
+    issues.push({
+      code: 'x_browser_image_url_only',
+      severity: 'error',
+      blocksDraft: true,
+      message: messages.xBrowserImageUrlOnly,
+    })
+  }
+
+  return issues
+}

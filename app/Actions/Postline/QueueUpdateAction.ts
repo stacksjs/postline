@@ -76,6 +76,8 @@ export default new Action({
     const readOptions = readPostOptions(key => request.get(key))
     if (!readOptions.ok)
       return response.json({ ok: false, error: readOptions.error }, { status: 422 })
+    if (providers.some(spec => spec === 'mastodon' || spec.startsWith('mastodon:')) && readOptions.options?.mastodon?.poll && Array.isArray(images) && images.length > 0)
+      return response.json({ ok: false, error: workspaceComposerErrors.mastodonPollWithImages }, { status: 422 })
 
     try {
       const texts = readThreadInput(request.get('thread'))

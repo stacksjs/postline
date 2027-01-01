@@ -621,6 +621,34 @@ describe('weekly posting slots', () => {
       const queueLongform = await client.post('/api/postline/queue', { text: 'Long-form pair', title: 'Article', providers: 'blog,opentimes' })
       queueLongform.assertStatus(200)
       pairedId = (await queueLongform.json<{ data: { postId: number } }>()).data.postId
+
+      // Mastodon polls cannot be combined with attached images (#302).
+      const poll = JSON.stringify({ options: ['Yes', 'No'], expiresIn: 3600 })
+      const publishPollImage = await client.post('/api/postline/publish', {
+        text: 'Poll with image',
+        providers: 'mastodon',
+        mastodon_poll: poll,
+        image_url: 'https://example.com/photo.jpg',
+      })
+      publishPollImage.assertStatus(422)
+      expect((await publishPollImage.json<{ ok: boolean, error: string }>()).error).toContain('Mastodon')
+
+      const queuePollImage = await client.post('/api/postline/queue', {
+        text: 'Poll with image',
+        providers: 'mastodon',
+        mastodon_poll: poll,
+        image_url: 'https://example.com/photo.jpg',
+      })
+      queuePollImage.assertStatus(422)
+
+      const updatePollImage = await client.post('/api/postline/queue/update', {
+        id: draft.postId,
+        text: 'Poll with image',
+        providers: 'mastodon',
+        mastodon_poll: poll,
+        image_url: 'https://example.com/photo.jpg',
+      })
+      updatePollImage.assertStatus(422)
     }
     finally {
       const database = db as any

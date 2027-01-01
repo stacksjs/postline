@@ -295,6 +295,12 @@ export const savedTextTitle = workspaceSavedText.title
           </WorkspaceDeferredContent>
         </details>
 
+        <WorkspaceDeferredContent name="composer-compatibility" :active="compatIssues().length > 0">
+          <ul class="grid gap-1 m-0 pb-3 px-3 list-none text-xs" x-show="compatIssues().length" role="alert" data-composer-compatibility>
+            <li x-for="issue in compatIssues()" :key="issue.code" :class="issue.severity === 'error' ? 'text-danger' : 'text-warning'" :text="issue.message"></li>
+          </ul>
+        </WorkspaceDeferredContent>
+
         <footer class="ws-c-foot">
           <span class="min-w-0 text-xs truncate" data-bluesky-count :class="countSummary().toneClass" :title="countSummary().text" :text="countSummary().text">{{ composerText.initialCount }}</span>
           <div class="flex flex-wrap gap-2 items-center justify-end w-full sm:w-auto">
@@ -325,7 +331,7 @@ export const savedTextTitle = workspaceSavedText.title
                     <div class="grid gap-1">
                       <WorkspaceActionButton variant="toolbar" className="gap-1.5 px-3 py-1.5 w-full text-sm" x-cloak x-show="!editingQueued()" @click="choosePostAction('publish')"><span class="w-full text-left">{{ composerText.publishNow }}</span></WorkspaceActionButton>
                       <PostlineSchedulePicker :value="scheduledIso" :timeZone="scheduleZone" label="{{ composerText.schedule }}" @change="selectSchedule" />
-                      <WorkspaceActionButton variant="toolbar" className="gap-1.5 px-3 py-1.5 w-full text-sm" x-cloak x-show="!editingQueued() || editingDraft()" :disabled="publishDisabled()" @click="addToQueue"><span class="w-full text-left">{{ composerText.queuePost }}</span></WorkspaceActionButton>
+                      <WorkspaceActionButton variant="toolbar" className="gap-1.5 px-3 py-1.5 w-full text-sm" x-cloak x-show="!editingQueued() || editingDraft()" :disabled="slotDisabled()" @click="addToQueue"><span class="w-full text-left">{{ composerText.queuePost }}</span></WorkspaceActionButton>
                       <WorkspaceActionButton variant="toolbar" className="gap-1.5 px-3 py-1.5 w-full text-sm" aria-keyshortcuts="Meta+S Control+S" @click="choosePostAction('draft')"><span class="w-full text-left">{{ composerText.saveDraft }}</span></WorkspaceActionButton>
                     </div>
                   </WorkspaceDeferredContent>
@@ -625,6 +631,7 @@ export const savedTextTitle = workspaceSavedText.title
     import { showNotification } from '../functions/notification'
     import type { QueueEditView } from '../../app/Services/Social/QueueService'
     import { plainTextFromBlogMarkdown } from '../../app/Support/Social/blog-markdown'
+    import { evaluatePreflightBlockers } from '../../app/Support/Social/channel-compatibility'
     import { countText } from '../../app/Support/Social/count-text'
     import { systemTimeZone } from '../../app/Support/time'
     import type { ComposerNetworkFields } from '../assets/scripts/composer-network-options'
@@ -1388,7 +1395,33 @@ export const savedTextTitle = workspaceSavedText.title
     const showPostOptions = derived(() => showLanguage() || showImageUrl() || showBlogOptions() || showRedditOptions())
     const hasAttachments = derived(() => imageRows().length > 0 || imageWarnings().length > 0)
     const hasNetworks = derived(() => selectedNetworks().length > 0)
-    const publishDisabled = derived(() => submitting() || !canPublish() || attaching() || mediaWarnings().length > 0)
+    const compatIssues = derived(() => evaluatePreflightBlockers({
+      targets: selectedConnected().map(target => ({
+        key: target.key,
+        provider: target.provider,
+        handle: target.handle,
+        characterLimit: target.characterLimit,
+        transport: target.account?.transport,
+      })),
+      action: postAction(),
+      hasUploadedImages: attachedImages().some(image => !image.video),
+      hasImageUrl: Boolean(postImageUrl().trim()),
+      hasVideo: Boolean(attachedVideo()),
+      hasMastodonPoll: Boolean(networkFields().pollChoices.trim()),
+      redditSubreddit: networkFields().redditSubreddit,
+      redditKind: networkFields().redditKind,
+      redditUrl: networkFields().redditUrl,
+    }, {
+      instagramImageRequired: copy.compatInstagramImage,
+      redditSubredditRequired: copy.compatRedditSubreddit,
+      redditLinkUrlRequired: copy.compatRedditLinkUrl,
+      mastodonPollWithImages: copy.compatMastodonPollImages,
+      xConflictingTransports: copy.compatXConflict,
+      xBrowserImageUrlOnly: copy.compatXBrowserImageUrl,
+    }))
+    const hasBlockingCompatIssue = derived(() => compatIssues().some(issue => issue.severity === 'error'))
+    const publishDisabled = derived(() => submitting() || !canPublish() || attaching() || mediaWarnings().length > 0 || hasBlockingCompatIssue())
+    const slotDisabled = derived(() => publishDisabled() || compatIssues().length > 0)
     const countSummary = derived(() => {
       const length = countText(tightestProvider(), sharedCopy())
       const limit = effectiveLimit()
@@ -1822,7 +1855,8 @@ export const savedTextTitle = workspaceSavedText.title
     }
 
     async function submitPost(nextSlot = false) {
-      if (!canPublish() || submitting() || attaching() || mediaWarnings().length) return
+      const blocked = nextSlot ? compatIssues().length > 0 : hasBlockingCompatIssue()
+      if (!canPublish() || submitting() || attaching() || mediaWarnings().length || blocked) return
       const posts = segmentsToSend()
       const editingBlogPost = Boolean(editingBlogId())
       const editing = Boolean(editingId())

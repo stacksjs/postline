@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import {
   channelGroupFor,
+  conflictingXHandles,
+  evaluatePreflightBlockers,
   isLongformProvider,
   mixesLongformAndSocial,
   providerNameOf,
@@ -177,5 +179,84 @@ describe('channel compatibility: long-form vs social (#301)', () => {
       variants: {},
     })
     expect(socialOnly.text).toBe('Opening heading\n\nParagraph text.')
+  })
+})
+
+const compatMessages = {
+  instagramImageRequired: 'Instagram requires an image.',
+  redditSubredditRequired: 'Reddit requires a subreddit.',
+  redditLinkUrlRequired: 'Reddit link posts require a destination URL.',
+  mastodonPollWithImages: 'Mastodon cannot combine a poll with attached images.',
+  xConflictingTransports: 'Choose either the X API or X browser connection for {handle}, not both.',
+  xBrowserImageUrlOnly: 'The X browser session requires an uploaded image file instead of an image URL.',
+}
+
+const basePreflight = {
+  targets: [{ key: 'bluesky:1', provider: 'bluesky', handle: 'alice.bsky.social' }],
+  action: 'publish' as const,
+  hasUploadedImages: false,
+  hasImageUrl: false,
+  hasVideo: false,
+  hasMastodonPoll: false,
+  redditSubreddit: '',
+  redditKind: 'self' as const,
+  redditUrl: '',
+}
+
+describe('channel compatibility: pre-flight blockers (#302)', () => {
+  test('blocks Instagram without an image on publish/schedule and warns on draft', () => {
+    const targets = [{ key: 'instagram:5', provider: 'instagram', handle: 'alice' }]
+    expect(evaluatePreflightBlockers({ ...basePreflight, targets, action: 'publish' }, compatMessages)).toEqual([
+      { code: 'instagram_image_required', severity: 'error', blocksDraft: false, message: compatMessages.instagramImageRequired },
+    ])
+    expect(evaluatePreflightBlockers({ ...basePreflight, targets, action: 'draft' }, compatMessages)).toEqual([
+      { code: 'instagram_image_required', severity: 'warning', blocksDraft: false, message: compatMessages.instagramImageRequired },
+    ])
+    expect(evaluatePreflightBlockers({ ...basePreflight, targets, hasUploadedImages: true }, compatMessages)).toEqual([])
+    expect(evaluatePreflightBlockers({ ...basePreflight, targets, hasImageUrl: true }, compatMessages)).toEqual([])
+  })
+
+  test('blocks Reddit without a subreddit on publish/schedule and requires URL for link posts', () => {
+    const targets = [{ key: 'reddit:7', provider: 'reddit', handle: 'alice' }]
+    expect(evaluatePreflightBlockers({ ...basePreflight, targets, action: 'schedule' }, compatMessages).map(issue => [issue.code, issue.severity])).toEqual([
+      ['reddit_subreddit_required', 'error'],
+    ])
+    expect(evaluatePreflightBlockers({ ...basePreflight, targets, action: 'draft', redditKind: 'link' }, compatMessages).map(issue => [issue.code, issue.severity])).toEqual([
+      ['reddit_subreddit_required', 'warning'],
+      ['reddit_link_url_required', 'error'],
+    ])
+    expect(evaluatePreflightBlockers({
+      ...basePreflight,
+      targets,
+      redditSubreddit: 'r/programming',
+      redditKind: 'link',
+      redditUrl: 'https://example.com',
+    }, compatMessages)).toEqual([])
+  })
+
+  test('blocks Mastodon polls combined with attached images or image URLs', () => {
+    const targets = [{ key: 'mastodon:2', provider: 'mastodon', handle: '@alice@mastodon.social' }]
+    expect(evaluatePreflightBlockers({ ...basePreflight, targets, hasMastodonPoll: true, hasUploadedImages: true }, compatMessages)).toEqual([
+      { code: 'mastodon_poll_with_images', severity: 'error', blocksDraft: true, message: compatMessages.mastodonPollWithImages },
+    ])
+    expect(evaluatePreflightBlockers({ ...basePreflight, targets, hasMastodonPoll: true, hasUploadedImages: false }, compatMessages)).toEqual([])
+  })
+
+  test('blocks conflicting X API + browser transports for the same handle and X browser with URL-only images', () => {
+    const targets = [
+      { key: 'twitter:10', provider: 'twitter', handle: '@PostlineApp', transport: 'api' as const },
+      { key: 'twitter:11', provider: 'twitter', handle: 'postlineapp', transport: 'browser' as const },
+    ]
+    expect(conflictingXHandles(targets)).toEqual(['postlineapp'])
+    const issues = evaluatePreflightBlockers({ ...basePreflight, targets, hasImageUrl: true }, compatMessages)
+    expect(issues.map(issue => issue.code)).toEqual(['x_conflicting_transports', 'x_browser_image_url_only'])
+    expect(issues[0]?.message).toContain('@postlineapp')
+
+    // Distinct X handles across API and browser are allowed.
+    const distinct = [
+      { key: 'twitter:10', provider: 'twitter', handle: '@brand', transport: 'api' as const },
+      { key: 'twitter:12', provider: 'twitter', handle: '@founder', transport: 'browser' as const },
+    ]
+    expect(evaluatePreflightBlockers({ ...basePreflight, targets: distinct, hasUploadedImages: true }, compatMessages)).toEqual([])
   })
 })
