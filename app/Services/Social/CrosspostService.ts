@@ -23,6 +23,7 @@ import { postWebhooks } from '../PostWebhookService'
 import { UserFacingError } from '../../Support/Http/user-error'
 import { workspaceQueueErrors, workspaceSettingsText, workspaceText, workspaceXBrowserErrors } from '../../Support/Localization/workspace'
 import { fitImage, suits } from '../../Support/Social/image-fit'
+import { ensureLinkInText, needsLinkInBody } from '../../Support/Social/link-extract'
 import { persistTempMedia, removeTempMedia } from '../../Support/Social/uploads'
 import type { MediaShare } from '../../Support/Social/media-share'
 import { openMediaShare } from '../../Support/Social/media-share'
@@ -696,10 +697,15 @@ export class CrosspostService {
       share = reachable.share
     }
 
+    const hasMedia = Boolean(fitted.content?.media?.length || fitted.content?.video)
+    const targetPost = !hasMedia && fitted.content?.external?.uri && needsLinkInBody(target.provider)
+      ? { ...post, body: ensureLinkInText(post.body, fitted.content.external.uri) }
+      : post
+
     let result: CrosspostTargetResult
     const startedMs = Date.now()
     try {
-      result = await publisher.publishToPost(post, fitted.content, target.identityId)
+      result = await publisher.publishToPost(targetPost, fitted.content, target.identityId)
     }
     catch (error) {
       // A publisher is meant to return its failures, not throw them. One that

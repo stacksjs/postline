@@ -6,9 +6,9 @@ import type { PublicAccount } from '../../Support/Social/accounts'
 import { pickDefaultIdentity, toPublicAccount } from '../../Support/Social/accounts'
 import { fetchRemoteImage } from '../../Support/Social/image-input'
 import type { BlueskyPublishInput } from './Drivers/BlueskyDriver'
-import { BLUESKY_MAX_BLOB_BYTES, BlueskyDriver, isBlueskySessionError } from './Drivers/BlueskyDriver'
+import { BlueskyDriver, isBlueskySessionError } from './Drivers/BlueskyDriver'
 import { DEFAULT_BLUESKY_SERVER, fetchBluesky, resolveBlueskyServer } from '../../Support/Social/bluesky-server'
-import { fetchLinkPreview } from '../../Support/Social/link-preview'
+import { fetchLinkCardThumbnail, resolveExternalLinkCard } from '../../Support/Social/link-preview'
 import { blueskyRecordKey } from '../../Support/Social/bluesky-rkey'
 import { exceedsLimit } from '../../Support/Social/count-text'
 import { findIdentityRow, listIdentityRows, markIdentityExpired, revokeIdentityRow, saveIdentityTokens, unavailableAccountError, upsertIdentityRow } from './identities'
@@ -267,14 +267,18 @@ export class BlueskyService {
     const publishInput: BlueskyPublishInput = { text: post.body, video: content?.video }
     // Bluesky takes a list; Postline records one language per post.
     if (content?.options?.language) publishInput.langs = [content.options.language]
-    if (content?.external) {
-      publishInput.external = { ...content.external }
+    const hasMedia = Boolean(content?.media?.length || content?.video)
+    const resolvedExternal = await resolveExternalLinkCard(post.body, content?.external, hasMedia)
+    if (resolvedExternal) {
+      publishInput.external = {
+        uri: resolvedExternal.uri,
+        title: resolvedExternal.title,
+        description: resolvedExternal.description,
+      }
       // A card without its picture is a grey box. Only when no image is
       // attached: Bluesky shows images or a card, never both.
-      if (!content.media?.length && !content.video) {
-        const thumb = await this.cardThumbnail(content.external.uri)
-        if (thumb) publishInput.external.thumb = thumb
-      }
+      const thumb = await this.cardThumbnail(resolvedExternal.uri, resolvedExternal.image)
+      if (thumb) publishInput.external.thumb = thumb
     }
     if (content?.reply) publishInput.reply = content.reply
     if (content?.media?.length) {
@@ -691,20 +695,12 @@ export class BlueskyService {
   }
 
   /**
-   * The picture for a link card, read from the page it links to. Best effort:
-   * a page that cannot be read, or a picture too large for Bluesky, leaves the
-   * card without one and never stops the post.
+   * The picture for a link card, read from the page it links to and fitted to
+   * Bluesky's 1 MB blob limit. Best effort: an unreadable page leaves the card
+   * without a thumbnail and never stops the post.
    */
-  private async cardThumbnail(uri: string): Promise<{ bytes: Uint8Array, mimeType: string } | null> {
-    try {
-      const preview = await fetchLinkPreview(uri)
-      if (!preview.image) return null
-      const image = await fetchRemoteImage(preview.image)
-      return image && image.bytes.length <= BLUESKY_MAX_BLOB_BYTES ? image : null
-    }
-    catch {
-      return null
-    }
+  private async cardThumbnail(uri: string, imageUrl?: string): Promise<{ bytes: Uint8Array, mimeType: string } | null> {
+    return await fetchLinkCardThumbnail(uri, 'bluesky', imageUrl)
   }
 
   private toAccounts(rows: SocialIdentityRow[], fallback: SocialIdentityRow | undefined): PublicAccount[] {

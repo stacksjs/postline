@@ -6,8 +6,7 @@ import { db } from '@stacksjs/database'
 import { env } from '@stacksjs/env'
 import { log } from '@stacksjs/logging'
 import { isUsableIdentity, pickDefaultIdentity, toPublicAccount } from '../../Support/Social/accounts'
-import { fetchRemoteImage } from '../../Support/Social/image-input'
-import { fetchLinkPreview } from '../../Support/Social/link-preview'
+import { fetchLinkCardThumbnail, resolveExternalLinkCard } from '../../Support/Social/link-preview'
 import { LinkedInDriver } from './Drivers/LinkedInDriver'
 import { findIdentityRow, listIdentityRows, markIdentityExpired, revokeIdentityRow, unavailableAccountError, upsertIdentityRow, saveIdentityTokens } from './identities'
 import { resolveLinkedInVersion } from '../../Support/Social/linkedin-text'
@@ -282,12 +281,15 @@ export class LinkedInService {
 
     try {
       let external: { uri: string, title: string, description?: string, thumb?: { bytes: Uint8Array, mimeType: string } } | undefined
-      if (content?.external) {
-        external = { ...content.external }
-        if (!content.media?.length) {
-          const thumb = await this.cardThumbnail(content.external.uri)
-          if (thumb) external.thumb = thumb
+      const resolvedExternal = await resolveExternalLinkCard(post.body, content?.external, Boolean(content?.media?.length))
+      if (resolvedExternal) {
+        external = {
+          uri: resolvedExternal.uri,
+          title: resolvedExternal.title,
+          description: resolvedExternal.description,
         }
+        const thumb = await this.cardThumbnail(resolvedExternal.uri, resolvedExternal.image)
+        if (thumb) external.thumb = thumb
       }
 
       const published = await this.driver.publish({
@@ -513,16 +515,8 @@ export class LinkedInService {
     }, { revive: options.revive })
   }
 
-  private async cardThumbnail(uri: string): Promise<{ bytes: Uint8Array, mimeType: string } | null> {
-    try {
-      const preview = await fetchLinkPreview(uri)
-      if (!preview.image) return null
-      const image = await fetchRemoteImage(preview.image)
-      return image && image.bytes.length <= 8 * 1024 * 1024 ? image : null
-    }
-    catch {
-      return null
-    }
+  private async cardThumbnail(uri: string, imageUrl?: string): Promise<{ bytes: Uint8Array, mimeType: string } | null> {
+    return await fetchLinkCardThumbnail(uri, 'linkedin', imageUrl)
   }
 
   private async ensureDriver(): Promise<SocialDriverRow> {
