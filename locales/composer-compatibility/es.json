@@ -1,0 +1,12 @@
+{
+  "instagramImageRequired": "Instagram requiere una imagen. Adjunta un archivo de imagen, pega una URL de imagen o desmarca Instagram.",
+  "redditSubredditRequired": "Reddit requiere un subreddit. Abre las opciones de Reddit y escribe un subreddit (por ejemplo, r/programming) o desmarca Reddit.",
+  "redditLinkUrlRequired": "Las publicaciones de enlace en Reddit requieren una URL de destino. Añade una URL en las opciones de Reddit o cambia a publicación de texto.",
+  "mastodonPollWithImages": "Mastodon no puede combinar una encuesta con imágenes adjuntas. Borra las opciones de la encuesta o quita las imágenes.",
+  "xConflictingTransports": "Elige la conexión de la API de X o la del navegador de X para {handle}, no ambas.",
+  "xBrowserImageUrlOnly": "La sesión de X en el navegador requiere un archivo de imagen adjunto en lugar de una URL de imagen. Adjunta el archivo o desmarca la cuenta del navegador de X.",
+  "incompatibleThreadTargets": "{networks} no admite hilos de varias publicaciones. Cambia a Publicación individual o desmarca {networks}.",
+  "characterLimitSingle": "Demasiado largo para {networks}. Acorta la publicación o personaliza el texto por red.",
+  "characterLimitThreadOne": "La publicación #{segment} es demasiado larga para {networks}. Acórtala antes de publicar.",
+  "characterLimitThreadMany": "Las publicaciones {segments} son demasiado largas para {networks}. Acórtalas antes de publicar."
+}

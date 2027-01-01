@@ -6,6 +6,10 @@
  * the exact same rules the server enforces.
  */
 
+import en from '../../../locales/composer-compatibility/en.json'
+import es from '../../../locales/composer-compatibility/es.json'
+import { countText } from './count-text'
+
 export type ChannelGroup = 'longform' | 'social'
 
 /** Channels that publish long-form Markdown articles with titles and typography. */
@@ -80,11 +84,14 @@ export type CompatibilityCode =
   | 'x_conflicting_transports'
   | 'x_browser_image_url_only'
   | 'incompatible_thread_targets'
+  | 'character_limit_exceeded'
 
 export interface CompatibilityIssue {
   code: CompatibilityCode
-  /** `error` blocks submission; `warning` informs without blocking draft save. */
+  /** `error` blocks submission; `warning` informs without blocking. */
   severity: 'error' | 'warning'
+  /** True when the issue blocks publishing, scheduling, or queueing into the next slot. */
+  blocksPublish: boolean
   /** Structural blockers block drafts too; publish blockers still allow saving an unfinished draft. */
   blocksDraft: boolean
   message: string
@@ -98,6 +105,83 @@ export interface CompatibilityMessages {
   xConflictingTransports: string
   xBrowserImageUrlOnly: string
   incompatibleThreadTargets: string
+  characterLimitSingle: string
+  characterLimitThreadOne: string
+  characterLimitThreadMany: string
+}
+
+const enMessages: CompatibilityMessages = en
+const esMessages: CompatibilityMessages = es
+
+export function composerCompatibilityMessages(locale: string): CompatibilityMessages {
+  return locale === 'es' ? esMessages : enMessages
+}
+
+export interface OverLimitTarget {
+  key: string
+  provider: string
+  limit: number
+  /** 1-based segment numbers that exceed `limit`. */
+  segments: number[]
+  /** Highest counted length among overflowing segments. */
+  maxCount: number
+}
+
+/**
+ * Find every selected target whose effective text exceeds its character limit.
+ *
+ * - In Single mode (`format === 'single'`), measures segment 1, using
+ *   `variants[provider]` when a per-network override is present.
+ * - In Thread mode (`format === 'thread'`), measures every segment `1..N`
+ *   individually (per-network variants apply to single posts only).
+ */
+export function findOverLimitTargets(
+  targets: readonly CompatibilityTarget[],
+  format: 'single' | 'thread',
+  segmentTexts: readonly string[],
+  variants?: Readonly<Record<string, string>>,
+): OverLimitTarget[] {
+  const results: OverLimitTarget[] = []
+  const activeSegments = format === 'thread' ? segmentTexts : segmentTexts.slice(0, 1)
+
+  for (const target of targets) {
+    const limit = Number(target.characterLimit || 0)
+    if (!limit) continue
+
+    const overSegments: number[] = []
+    let maxCount = 0
+
+    if (format === 'single') {
+      const override = variants?.[target.provider]
+      const text = override || activeSegments[0] || ''
+      const length = countText(target.provider, text)
+      if (length > limit) {
+        overSegments.push(1)
+        maxCount = length
+      }
+    }
+    else {
+      activeSegments.forEach((segment, index) => {
+        const length = countText(target.provider, segment || '')
+        if (length > limit) {
+          overSegments.push(index + 1)
+          if (length > maxCount) maxCount = length
+        }
+      })
+    }
+
+    if (overSegments.length > 0) {
+      results.push({
+        key: target.key,
+        provider: target.provider,
+        limit,
+        segments: overSegments,
+        maxCount,
+      })
+    }
+  }
+
+  return results
 }
 
 const normalizeHandle = (handle?: string | null): string =>
@@ -127,6 +211,8 @@ export interface PreflightCompatibilityInput {
   targets: readonly CompatibilityTarget[]
   action: 'publish' | 'schedule' | 'draft'
   format?: 'single' | 'thread'
+  segments?: readonly string[]
+  variants?: Readonly<Record<string, string>>
   hasUploadedImages: boolean
   hasImageUrl: boolean
   hasVideo: boolean
@@ -140,7 +226,7 @@ export interface PreflightCompatibilityInput {
 
 /**
  * Evaluate guaranteed-failure multi-channel combinations before submitting
- * from Composer (#302).
+ * from Composer (#302, #303, #304).
  */
 export function evaluatePreflightBlockers(
   input: PreflightCompatibilityInput,
@@ -149,12 +235,16 @@ export function evaluatePreflightBlockers(
   const issues: CompatibilityIssue[] = []
   const providers = new Set(input.targets.map(target => target.provider))
   const isDraft = input.action === 'draft'
+  const format = input.format ?? 'single'
   const hasAnyImage = input.hasUploadedImages || input.hasImageUrl
+  const label = input.providerLabel ?? ((p: string) => p)
+  const list = input.formatList ?? ((items: string[]) => items.join(', '))
 
   if (providers.has('instagram') && !hasAnyImage && !input.hasVideo) {
     issues.push({
       code: 'instagram_image_required',
       severity: isDraft ? 'warning' : 'error',
+      blocksPublish: true,
       blocksDraft: false,
       message: messages.instagramImageRequired,
     })
@@ -165,6 +255,7 @@ export function evaluatePreflightBlockers(
       issues.push({
         code: 'reddit_subreddit_required',
         severity: isDraft ? 'warning' : 'error',
+        blocksPublish: true,
         blocksDraft: false,
         message: messages.redditSubredditRequired,
       })
@@ -173,6 +264,7 @@ export function evaluatePreflightBlockers(
       issues.push({
         code: 'reddit_link_url_required',
         severity: 'error',
+        blocksPublish: true,
         blocksDraft: true,
         message: messages.redditLinkUrlRequired,
       })
@@ -183,6 +275,7 @@ export function evaluatePreflightBlockers(
     issues.push({
       code: 'mastodon_poll_with_images',
       severity: 'error',
+      blocksPublish: true,
       blocksDraft: true,
       message: messages.mastodonPollWithImages,
     })
@@ -193,6 +286,7 @@ export function evaluatePreflightBlockers(
     issues.push({
       code: 'x_conflicting_transports',
       severity: 'error',
+      blocksPublish: true,
       blocksDraft: true,
       message: messages.xConflictingTransports.replace('{handle}', () => `@${xConflicts[0]}`),
     })
@@ -203,22 +297,60 @@ export function evaluatePreflightBlockers(
     issues.push({
       code: 'x_browser_image_url_only',
       severity: 'error',
+      blocksPublish: true,
       blocksDraft: true,
       message: messages.xBrowserImageUrlOnly,
     })
   }
 
-  if (input.format === 'thread') {
+  if (format === 'thread') {
     const unthreadable = incompatibleThreadProviders(input.targets)
     if (unthreadable.length > 0) {
-      const label = input.providerLabel ?? ((p: string) => p)
-      const list = input.formatList ?? ((items: string[]) => items.join(', '))
       const names = list(unthreadable.map(label))
       issues.push({
         code: 'incompatible_thread_targets',
         severity: 'error',
+        blocksPublish: true,
         blocksDraft: true,
         message: messages.incompatibleThreadTargets.replaceAll('{networks}', () => names),
+      })
+    }
+  }
+
+  if (input.segments) {
+    const overLimit = findOverLimitTargets(input.targets, format, input.segments, input.variants)
+    if (overLimit.length > 0) {
+      const uniqueProviders: string[] = []
+      const segmentSet = new Set<number>()
+      for (const item of overLimit) {
+        if (!uniqueProviders.includes(item.provider)) uniqueProviders.push(item.provider)
+        for (const segment of item.segments) segmentSet.add(segment)
+      }
+      const names = list(uniqueProviders.map(label))
+      const segmentNumbers = [...segmentSet].sort((a, b) => a - b)
+      let message: string
+      if (format === 'thread') {
+        if (segmentNumbers.length === 1) {
+          message = messages.characterLimitThreadOne
+            .replaceAll('{segment}', () => String(segmentNumbers[0]))
+            .replaceAll('{networks}', () => names)
+        }
+        else {
+          const segmentList = list(segmentNumbers.map(n => `#${n}`))
+          message = messages.characterLimitThreadMany
+            .replaceAll('{segments}', () => segmentList)
+            .replaceAll('{networks}', () => names)
+        }
+      }
+      else {
+        message = messages.characterLimitSingle.replaceAll('{networks}', () => names)
+      }
+      issues.push({
+        code: 'character_limit_exceeded',
+        severity: isDraft ? 'warning' : 'error',
+        blocksPublish: true,
+        blocksDraft: false,
+        message,
       })
     }
   }

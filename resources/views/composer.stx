@@ -153,9 +153,9 @@ export const savedTextTitle = workspaceSavedText.title
           own visibility and content warning. Shown only when a network that
           uses them is selected.
         --}}
-        <div x-cloak x-show="showPostOptions()">
-          <WorkspaceDeferredContent name="composer-network-options" revealAfterLoad :active="showPostOptions()">
-            <div class="flex flex-wrap gap-2 items-center pb-3 px-3" data-post-options>
+        <div x-cloak x-show="showNetworkExtras()">
+          <WorkspaceDeferredContent name="composer-network-options" revealAfterLoad :active="showNetworkExtras()">
+            <div class="flex flex-wrap gap-2 items-center pb-3 px-3" x-show="showPostOptions()" data-post-options>
               <label class="hidden gap-2 items-center w-full" :class="{ 'hidden': !showImageUrl(), 'flex': showImageUrl() }" data-compose-image-row>
                 <span class="h-4 w-4 text-muted i-hugeicons-image-01" aria-hidden="true"></span>
                 <input class="w-full ws-field" type="url" inputmode="url" placeholder="{{ composerText.imageUrl }}" aria-label="{{ composerText.imageUrl }}" x-model="postImageUrl" data-compose-image>
@@ -275,6 +275,9 @@ export const savedTextTitle = workspaceSavedText.title
                 </details>
               </form>
             </div>
+            <ul class="grid gap-1 m-0 pb-3 px-3 list-none text-xs" x-show="compatIssues().length" role="alert" data-composer-compatibility>
+              <li x-for="issue in compatIssues()" :key="issue.code" :class="issue.severity === 'error' ? 'text-danger' : 'text-warning'" :text="issue.message"></li>
+            </ul>
           </WorkspaceDeferredContent>
         </div>
 
@@ -294,12 +297,6 @@ export const savedTextTitle = workspaceSavedText.title
             </div>
           </WorkspaceDeferredContent>
         </details>
-
-        <WorkspaceDeferredContent name="composer-compatibility" :active="compatIssues().length > 0">
-          <ul class="grid gap-1 m-0 pb-3 px-3 list-none text-xs" x-show="compatIssues().length" role="alert" data-composer-compatibility>
-            <li x-for="issue in compatIssues()" :key="issue.code" :class="issue.severity === 'error' ? 'text-danger' : 'text-warning'" :text="issue.message"></li>
-          </ul>
-        </WorkspaceDeferredContent>
 
         <footer class="ws-c-foot">
           <span class="min-w-0 text-xs truncate" data-bluesky-count :class="countSummary().toneClass" :title="countSummary().text" :text="countSummary().text">{{ composerText.initialCount }}</span>
@@ -631,7 +628,7 @@ export const savedTextTitle = workspaceSavedText.title
     import { showNotification } from '../functions/notification'
     import type { QueueEditView } from '../../app/Services/Social/QueueService'
     import { plainTextFromBlogMarkdown } from '../../app/Support/Social/blog-markdown'
-    import { evaluatePreflightBlockers, isUnthreadableProvider } from '../../app/Support/Social/channel-compatibility'
+    import { composerCompatibilityMessages, evaluatePreflightBlockers, findOverLimitTargets, isUnthreadableProvider } from '../../app/Support/Social/channel-compatibility'
     import { countText } from '../../app/Support/Social/count-text'
     import { systemTimeZone } from '../../app/Support/time'
     import type { ComposerNetworkFields } from '../assets/scripts/composer-network-options'
@@ -1213,12 +1210,19 @@ export const savedTextTitle = workspaceSavedText.title
 
     /**
      * Selected targets that would reject what they are actually going to
-     * receive. A provider with an override is measured against that override,
-     * not the shared body — otherwise the advisory reports on text the
-     * provider will never see, and is wrong in both directions.
+     * receive. Single posts check any per-network override; threads check every
+     * segment so an over-limit first post still flags while editing later parts.
      */
-    const overLimitProviders = () => selectedConnected()
-      .filter(provider => provider.characterLimit && countText(provider.provider, bodyFor(provider.provider)) > provider.characterLimit)
+    const overLimitDetails = derived(() => findOverLimitTargets(
+      selectedConnected(),
+      composerFormat(),
+      segments().map(post => post.text),
+      variantsPayload(),
+    ))
+    const overLimitProviders = () => {
+      const keys = new Set(overLimitDetails().map(item => item.key))
+      return selectedConnected().filter(provider => keys.has(provider.key))
+    }
     const overLimitNetworks = () => uniqueComposerNetworks(overLimitProviders())
     const provRows = derived(() => {
       const rows = composerTargetRows(publishTargets(), selectedList(), overLimitProviders(), copy)
@@ -1395,6 +1399,7 @@ export const savedTextTitle = workspaceSavedText.title
     const showPostOptions = derived(() => showLanguage() || showImageUrl() || showBlogOptions() || showRedditOptions())
     const hasAttachments = derived(() => imageRows().length > 0 || imageWarnings().length > 0)
     const hasNetworks = derived(() => selectedNetworks().length > 0)
+    const compatMessages = composerCompatibilityMessages(locale)
     const compatIssues = derived(() => evaluatePreflightBlockers({
       targets: selectedConnected().map(target => ({
         key: target.key,
@@ -1405,6 +1410,8 @@ export const savedTextTitle = workspaceSavedText.title
       })),
       action: postAction(),
       format: composerFormat(),
+      segments: segments().map(post => post.text),
+      variants: variantsPayload(),
       hasUploadedImages: attachedImages().some(image => !image.video),
       hasImageUrl: Boolean(postImageUrl().trim()),
       hasVideo: Boolean(attachedVideo()),
@@ -1414,26 +1421,22 @@ export const savedTextTitle = workspaceSavedText.title
       redditUrl: networkFields().redditUrl,
       providerLabel,
       formatList: names => listFormatter.format(names),
-    }, {
-      instagramImageRequired: copy.compatInstagramImage,
-      redditSubredditRequired: copy.compatRedditSubreddit,
-      redditLinkUrlRequired: copy.compatRedditLinkUrl,
-      mastodonPollWithImages: copy.compatMastodonPollImages,
-      xConflictingTransports: copy.compatXConflict,
-      xBrowserImageUrlOnly: copy.compatXBrowserImageUrl,
-      incompatibleThreadTargets: copy.compatThreadIncompatible,
-    }))
+    }, compatMessages))
     const hasBlockingCompatIssue = derived(() => compatIssues().some(issue => issue.severity === 'error'))
+    const showNetworkExtras = derived(() => showPostOptions() || compatIssues().length > 0)
+    const hasSlotBlockingCompatIssue = derived(() => compatIssues().some(issue => issue.blocksPublish))
     const publishDisabled = derived(() => submitting() || !canPublish() || attaching() || mediaWarnings().length > 0 || hasBlockingCompatIssue())
-    const slotDisabled = derived(() => publishDisabled() || compatIssues().length > 0)
+    const slotDisabled = derived(() => publishDisabled() || hasSlotBlockingCompatIssue())
     const countSummary = derived(() => {
       const length = countText(tightestProvider(), sharedCopy())
       const limit = effectiveLimit()
       const over = overLimitNetworks()
+      const details = overLimitDetails()
+      const displayLength = over.length ? Math.max(length, ...details.map(item => item.maxCount)) : length
       const count = composerFormat() === 'thread' ? segments().length : 1
       const posts = count === 1 ? copy.onePost : composerMessage(copy.manyPosts, { count })
       const text = over.length
-        ? composerMessage(copy.countTooLong, { length, networks: listFormatter.format(over.map(provider => providerLabel(provider.provider))) })
+        ? composerMessage(copy.countTooLong, { length: displayLength, networks: listFormatter.format(over.map(provider => providerLabel(provider.provider))) })
         : composerMessage(copy.countSummary, { length, limit, posts }) + unthreadedNote(count)
       const toneClass = over.length ? 'text-danger' : length > limit - 40 ? 'text-warning' : 'text-muted'
       return { text, toneClass }
@@ -1859,7 +1862,7 @@ export const savedTextTitle = workspaceSavedText.title
     }
 
     async function submitPost(nextSlot = false) {
-      const blocked = nextSlot ? compatIssues().length > 0 : hasBlockingCompatIssue()
+      const blocked = nextSlot ? hasSlotBlockingCompatIssue() : hasBlockingCompatIssue()
       if (!canPublish() || submitting() || attaching() || mediaWarnings().length || blocked) return
       const posts = segmentsToSend()
       const editingBlogPost = Boolean(editingBlogId())

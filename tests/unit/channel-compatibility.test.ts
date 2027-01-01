@@ -3,6 +3,7 @@ import {
   channelGroupFor,
   conflictingXHandles,
   evaluatePreflightBlockers,
+  findOverLimitTargets,
   incompatibleThreadProviders,
   isLongformProvider,
   isUnthreadableProvider,
@@ -192,6 +193,9 @@ const compatMessages = {
   xConflictingTransports: 'Choose either the X API or X browser connection for {handle}, not both.',
   xBrowserImageUrlOnly: 'The X browser session requires an uploaded image file instead of an image URL.',
   incompatibleThreadTargets: '{networks} cannot publish multi-post threads. Switch to Single post or unselect {networks}.',
+  characterLimitSingle: 'Too long for {networks}. Shorten the post or customize the text per network.',
+  characterLimitThreadOne: 'Post #{segment} is too long for {networks}. Shorten it before publishing.',
+  characterLimitThreadMany: 'Posts {segments} are too long for {networks}. Shorten them before publishing.',
 }
 
 const basePreflight = {
@@ -210,10 +214,10 @@ describe('channel compatibility: pre-flight blockers (#302)', () => {
   test('blocks Instagram without an image on publish/schedule and warns on draft', () => {
     const targets = [{ key: 'instagram:5', provider: 'instagram', handle: 'alice' }]
     expect(evaluatePreflightBlockers({ ...basePreflight, targets, action: 'publish' }, compatMessages)).toEqual([
-      { code: 'instagram_image_required', severity: 'error', blocksDraft: false, message: compatMessages.instagramImageRequired },
+      { code: 'instagram_image_required', severity: 'error', blocksPublish: true, blocksDraft: false, message: compatMessages.instagramImageRequired },
     ])
     expect(evaluatePreflightBlockers({ ...basePreflight, targets, action: 'draft' }, compatMessages)).toEqual([
-      { code: 'instagram_image_required', severity: 'warning', blocksDraft: false, message: compatMessages.instagramImageRequired },
+      { code: 'instagram_image_required', severity: 'warning', blocksPublish: true, blocksDraft: false, message: compatMessages.instagramImageRequired },
     ])
     expect(evaluatePreflightBlockers({ ...basePreflight, targets, hasUploadedImages: true }, compatMessages)).toEqual([])
     expect(evaluatePreflightBlockers({ ...basePreflight, targets, hasImageUrl: true }, compatMessages)).toEqual([])
@@ -240,7 +244,7 @@ describe('channel compatibility: pre-flight blockers (#302)', () => {
   test('blocks Mastodon polls combined with attached images or image URLs', () => {
     const targets = [{ key: 'mastodon:2', provider: 'mastodon', handle: '@alice@mastodon.social' }]
     expect(evaluatePreflightBlockers({ ...basePreflight, targets, hasMastodonPoll: true, hasUploadedImages: true }, compatMessages)).toEqual([
-      { code: 'mastodon_poll_with_images', severity: 'error', blocksDraft: true, message: compatMessages.mastodonPollWithImages },
+      { code: 'mastodon_poll_with_images', severity: 'error', blocksPublish: true, blocksDraft: true, message: compatMessages.mastodonPollWithImages },
     ])
     expect(evaluatePreflightBlockers({ ...basePreflight, targets, hasMastodonPoll: true, hasUploadedImages: false }, compatMessages)).toEqual([])
   })
@@ -293,6 +297,7 @@ describe('channel compatibility: multi-post thread guards (#303)', () => {
     expect(issues).toEqual([{
       code: 'incompatible_thread_targets',
       severity: 'error',
+      blocksPublish: true,
       blocksDraft: true,
       message: 'Instagram and Reddit cannot publish multi-post threads. Switch to Single post or unselect Instagram and Reddit.',
     }])
@@ -305,5 +310,95 @@ describe('channel compatibility: multi-post thread guards (#303)', () => {
         { key: 'linkedin:4', provider: 'linkedin', handle: 'Alice' },
       ],
     }, compatMessages)).toEqual([])
+  })
+})
+
+describe('channel compatibility: all-segment character limits (#304)', () => {
+  const targets = [
+    { key: 'twitter:1', provider: 'twitter', handle: 'alice', characterLimit: 280 },
+    { key: 'bluesky:2', provider: 'bluesky', handle: 'alice.bsky.social', characterLimit: 300 },
+    { key: 'linkedin:3', provider: 'linkedin', handle: 'Alice', characterLimit: 3000 },
+  ]
+  const label = (p: string) => p === 'twitter' ? 'X' : p === 'bluesky' ? 'Bluesky' : 'LinkedIn'
+  const formatList = (items: string[]) => items.join(' and ')
+
+  test('detects single-post overflow and honors per-network variants in both directions', () => {
+    const longText = 'a'.repeat(320)
+    expect(findOverLimitTargets(targets, 'single', [longText])).toEqual([
+      { key: 'twitter:1', provider: 'twitter', limit: 280, segments: [1], maxCount: 320 },
+      { key: 'bluesky:2', provider: 'bluesky', limit: 300, segments: [1], maxCount: 320 },
+    ])
+
+    // Short per-network variants clear X and Bluesky while LinkedIn keeps the 320-char shared post.
+    expect(findOverLimitTargets(targets, 'single', [longText], {
+      twitter: 'Short X summary',
+      bluesky: 'Short Bluesky summary',
+    })).toEqual([])
+
+    // An over-limit Bluesky override flags even when shared text is short.
+    expect(findOverLimitTargets(targets, 'single', ['Hi'], {
+      bluesky: 'b'.repeat(302),
+    })).toEqual([
+      { key: 'bluesky:2', provider: 'bluesky', limit: 300, segments: [1], maxCount: 302 },
+    ])
+  })
+
+  test('checks every segment in thread mode regardless of focus and blocks publish while allowing draft saves', () => {
+    const thread = ['a'.repeat(310), 'Short second part', 'c'.repeat(290)]
+    expect(findOverLimitTargets(targets, 'thread', thread)).toEqual([
+      { key: 'twitter:1', provider: 'twitter', limit: 280, segments: [1, 3], maxCount: 310 },
+      { key: 'bluesky:2', provider: 'bluesky', limit: 300, segments: [1], maxCount: 310 },
+    ])
+
+    const singleSegmentIssue = evaluatePreflightBlockers({
+      ...basePreflight,
+      targets,
+      format: 'thread',
+      action: 'publish',
+      segments: ['a'.repeat(310), 'Short second part'],
+      providerLabel: label,
+      formatList,
+    }, compatMessages)
+    expect(singleSegmentIssue).toEqual([{
+      code: 'character_limit_exceeded',
+      severity: 'error',
+      blocksPublish: true,
+      blocksDraft: false,
+      message: 'Post #1 is too long for X and Bluesky. Shorten it before publishing.',
+    }])
+
+    const multiSegmentIssue = evaluatePreflightBlockers({
+      ...basePreflight,
+      targets,
+      format: 'thread',
+      action: 'draft',
+      segments: thread,
+      providerLabel: label,
+      formatList,
+    }, compatMessages)
+    expect(multiSegmentIssue).toEqual([{
+      code: 'character_limit_exceeded',
+      severity: 'warning',
+      blocksPublish: true,
+      blocksDraft: false,
+      message: 'Posts #1 and #3 are too long for X and Bluesky. Shorten them before publishing.',
+    }])
+
+    const singlePostIssue = evaluatePreflightBlockers({
+      ...basePreflight,
+      targets,
+      format: 'single',
+      action: 'schedule',
+      segments: ['a'.repeat(290)],
+      providerLabel: label,
+      formatList,
+    }, compatMessages)
+    expect(singlePostIssue).toEqual([{
+      code: 'character_limit_exceeded',
+      severity: 'error',
+      blocksPublish: true,
+      blocksDraft: false,
+      message: 'Too long for X. Shorten the post or customize the text per network.',
+    }])
   })
 })

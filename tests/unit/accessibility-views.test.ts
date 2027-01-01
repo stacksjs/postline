@@ -80,7 +80,7 @@ describe('workspace view accessibility contracts (#160)', () => {
   })
 
   test('English and Spanish locale strings avoid em-dashes and separator en-dashes', async () => {
-    for (const file of ['locales/en.json', 'locales/es.json']) {
+    for (const file of ['locales/en.json', 'locales/es.json', 'locales/composer-compatibility/en.json', 'locales/composer-compatibility/es.json']) {
       const text = await readSource(file)
       expect(text).not.toMatch(/\u2014| \u2013 /)
     }
