@@ -10,6 +10,7 @@ import { previewImageUrl } from '../../functions/composer-preview'
 import { composerKeyForSpec } from '../../functions/composer-targets'
 import type { POST_OPTION_FIELDS } from '../../../app/Support/Social/post-options'
 import { stripBlogFontMarkers } from '../../../app/Support/Social/blog-markdown'
+import { isLongformProvider } from '../../../app/Support/Social/channel-compatibility'
 import en from '../../../locales/composer-submit/en.json'
 import es from '../../../locales/composer-submit/es.json'
 import { clearPrefetchedJson } from '../../functions/splash-prefetch'
@@ -98,18 +99,18 @@ export function composeSubmission(input: {
   const { preview } = lead
   const video = input.attachments[0]?.video ? input.attachments[0] : undefined
   const url = input.imageUrl.trim()
-  const includesBlog = input.networks.includes('blog')
-  const cleanSegment = (value: string) => includesBlog ? value.trim() : stripBlogFontMarkers(value.trim())
+  const includesLongform = input.networks.some(isLongformProvider)
+  const cleanSegment = (value: string) => includesLongform ? value.trim() : stripBlogFontMarkers(value.trim())
   const leadText = cleanSegment(lead.text)
   const thread = input.posts.length > 1 ? input.posts.map(post => cleanSegment(post.text)) : undefined
   const variants = thread
     ? undefined
     : (() => {
         const next = { ...input.variants }
-        if (includesBlog && (leadText.includes('{size:') || leadText.includes('{font:'))) {
+        if (includesLongform && (leadText.includes('{size:') || leadText.includes('{font:'))) {
           const stripped = stripBlogFontMarkers(leadText)
           for (const network of input.networks) {
-            if (network !== 'blog' && !next[network]) next[network] = stripped
+            if (!isLongformProvider(network) && !next[network]) next[network] = stripped
           }
         }
         return next

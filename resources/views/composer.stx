@@ -633,7 +633,7 @@ export const savedTextTitle = workspaceSavedText.title
     import { COMPOSER_AUTOSAVE_KEY, COMPOSER_DEFAULT_FORMAT_KEY, COMPOSER_DRAFT_KEY, readComposerDraft, writeComposerDraft } from '../functions/composer-draft'
     import type { ComposerImage } from '../functions/composer-media'
     import { previewImageUrl } from '../functions/composer-preview'
-    import { composerSelectAllKeys, composerSelection, composerTargetRows, composerTargets, uniqueComposerNetworks } from '../functions/composer-targets'
+    import { composerSelectAllKeys, composerSelection, composerTargetRows, composerTargets, composerToggleTarget, uniqueComposerNetworks } from '../functions/composer-targets'
     import type { ComposerVariants } from '../functions/composer-variants'
     import { composerVariantsPayload } from '../functions/composer-variants'
     import type { ComposerPreviewImage } from '../functions/composer-preview'
@@ -1160,8 +1160,6 @@ export const savedTextTitle = workspaceSavedText.title
     const providersLoaded = state(false)
 
     const selectedHas = (key) => selectedList().includes(key)
-    const selectedAdd = (key) => { if (!selectedHas(key)) selectedList.set([...selectedList(), key]) }
-    const selectedDelete = (key) => selectedList.set(selectedList().filter(entry => entry !== key))
 
     // Edit mode: /?edit=<id> loads a queued post into the composer.
     let editRemoveImage = false
@@ -1223,7 +1221,7 @@ export const savedTextTitle = workspaceSavedText.title
     const providersPending = derived(() => !providersLoaded())
     const providersEmpty = derived(() => providersLoaded() && connectedProviders().length === 0 && !providersFailed())
     const chBulk = derived(() => {
-      const keys = composerSelectAllKeys(connectedProviders())
+      const keys = composerSelectAllKeys(connectedProviders(), selectedList())
       const all = keys.length > 0 && keys.every(k => selectedList().includes(k))
       return { keys, show: providersLoaded() && keys.length > 1, all, label: all ? copy.clearChannels : copy.selectAllChannels }
     })
@@ -1235,9 +1233,17 @@ export const savedTextTitle = workspaceSavedText.title
 
     function toggleProvider(key: string) {
       if (editingBlog()) return
-      if (!publishTargets().find(target => target.key === key)?.canPublish) return
-      if (selectedHas(key)) selectedDelete(key)
-      else selectedAdd(key)
+      const current = selectedList()
+      const { selected, switchedTo } = composerToggleTarget(publishTargets(), current, key)
+      if (selected.length === current.length && selected.every((entry, idx) => entry === current[idx])) return
+      selectedList.set(selected)
+      if (switchedTo) {
+        setStatus(switchedTo === 'longform' ? copy.switchedToArticles : copy.switchedToSocial, 'neutral', {
+          id: 'composer-mode-switch',
+          dedupeMs: 1500,
+          durationMs: 4000,
+        })
+      }
       markEdited()
     }
 
