@@ -7,6 +7,7 @@ import { workspaceComposerErrors, workspaceLocale } from '../../Support/Localiza
 import { crosspost, crosspostProviders } from '../../Services/Social/CrosspostService'
 import { parseTargets } from '../../Support/Social/targets'
 import { readPostAttachments } from '../../Support/Social/attachment-input'
+import { mixesLongformAndSocial } from '../../Support/Social/channel-compatibility'
 import { composerMediaText } from '../../Support/Social/media-messages'
 import { mediaObjections } from '../../Support/Social/media-rules'
 import { readPostOptions } from '../../Support/Social/post-options'
@@ -28,6 +29,8 @@ export default new Action({
     // Network names (`bluesky`) and/or account targets (`bluesky:12`); two
     // accounts on one network are two targets.
     const providers = parseTargets(String(request.get('providers') || request.get('provider') || ''), crosspostProviders())
+    if (mixesLongformAndSocial(providers))
+      return response.json({ ok: false, error: workspaceComposerErrors.mixedChannelModes }, { status: 422 })
 
     const externalUri = String(request.get('external_uri') || '').trim()
     const externalTitle = String(request.get('external_title') || '').trim()

@@ -2398,6 +2398,7 @@
       "invalidThread": "No se pudo leer el hilo.",
       "invalidVariants": "No se pudo leer el texto por canal.",
       "variantsSingleOnly": "El texto por canal está disponible para publicaciones individuales.",
+      "mixedChannelModes": "Publica los artículos largos (Blog y The Open Times) por separado de las redes sociales.",
       "postIdRequired": "Indica el identificador de la publicación.",
       "postNotFound": "No se encontró la publicación.",
       "postNotEditable": "Solo se pueden editar borradores, publicaciones programadas o publicaciones fallidas."
@@ -2497,6 +2498,8 @@
       "client": {
         "selectAllChannels": "Todos",
         "clearChannels": "Ninguno",
+        "switchedToArticles": "Cambiado a canales de artículos largos. Blog y The Open Times se publican por separado de las redes sociales.",
+        "switchedToSocial": "Cambiado a redes sociales. Las publicaciones sociales se envían por separado de Blog y The Open Times.",
         "newPost": "Nueva publicación",
         "connectAnAccount": "Conecta una cuenta",
         "connectNetwork": "Conectar {network}",

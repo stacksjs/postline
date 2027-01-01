@@ -7,6 +7,7 @@ import { crosspostProviders } from '../../Services/Social/CrosspostService'
 import { postQueue } from '../../Services/Social/QueueService'
 import { parseTargets, targetKey } from '../../Support/Social/targets'
 import { readPostAttachments } from '../../Support/Social/attachment-input'
+import { mixesLongformAndSocial } from '../../Support/Social/channel-compatibility'
 import { readPostOptions } from '../../Support/Social/post-options'
 import { readThreadInput } from '../../Support/Social/threads'
 import { UserFacingError } from '../../Support/Http/user-error'
@@ -23,6 +24,8 @@ export default new Action({
     // Network names (`bluesky`) and/or account targets (`bluesky:12`).
     const providers = parseTargets(String(request.get('providers') || request.get('provider') || ''), crosspostProviders())
       .map(targetKey)
+    if (mixesLongformAndSocial(providers))
+      return response.json({ ok: false, error: workspaceComposerErrors.mixedChannelModes }, { status: 422 })
 
     const scheduledAt = String(request.get('scheduled_at') || '').trim() || null
     const title = String(request.get('title') || '').trim() || null

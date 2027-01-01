@@ -7,6 +7,7 @@ import { actionFailure, postlineValidationResponse } from '../../Support/Http/ac
 import { UserFacingError } from '../../Support/Http/user-error'
 import { workspaceComposerErrors, workspaceQueueErrors } from '../../Support/Localization/workspace'
 import { readPostAttachments } from '../../Support/Social/attachment-input'
+import { mixesLongformAndSocial } from '../../Support/Social/channel-compatibility'
 import { POST_OPTION_FIELDS, readPostOptions } from '../../Support/Social/post-options'
 import { parseTargets, targetKey } from '../../Support/Social/targets'
 import { readThreadInput } from '../../Support/Social/threads'
@@ -29,6 +30,8 @@ export default new Action({
     // Network names (`bluesky`) and/or account targets (`bluesky:12`).
     const providers = parseTargets(String(request.get('providers') || ''), crosspostProviders())
       .map(targetKey)
+    if (mixesLongformAndSocial(providers))
+      return response.json({ ok: false, error: workspaceComposerErrors.mixedChannelModes }, { status: 422 })
 
     const scheduledAt = String(request.get('scheduled_at') || '').trim() || null
     const title = String(request.get('title') || '').trim() || null

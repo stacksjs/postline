@@ -149,6 +149,7 @@ describe('Postline automation API', () => {
     try {
       ;(await submit(token.plainTextToken).post(endpoint, { ...post, providers: ['blog', 'typo'] })).assertStatus(422)
       ;(await submit(token.plainTextToken).post(endpoint, { ...post, providers: ['blog:42'] })).assertStatus(422)
+      ;(await submit(token.plainTextToken).post(endpoint, { ...post, providers: ['blog', 'bluesky'] })).assertStatus(422)
       ;(await submit(token.plainTextToken).post(endpoint, { ...post, scheduledAt: '2030-02-30T00:00:00Z' })).assertStatus(422)
       const responses = await Promise.all([
         submit(token.plainTextToken, key).post(endpoint, post),

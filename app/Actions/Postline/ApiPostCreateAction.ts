@@ -6,7 +6,8 @@ import { crosspostProviders } from '../../Services/Social/CrosspostService'
 import { postQueue } from '../../Services/Social/QueueService'
 import { actionFailure } from '../../Support/Http/action-error'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { workspaceAutomationText } from '../../Support/Localization/workspace'
+import { workspaceAutomationText, workspaceComposerErrors } from '../../Support/Localization/workspace'
+import { mixesLongformAndSocial } from '../../Support/Social/channel-compatibility'
 import { isAccountProvider, parseTarget, targetKey } from '../../Support/Social/targets'
 
 const fields = new Set(['text', 'title', 'providers', 'scheduledAt'])
@@ -33,6 +34,8 @@ function readSubmission(body: unknown) {
       throw new UserFacingError(workspaceAutomationText.api.target)
     return targetKey(target)
   })
+  if (mixesLongformAndSocial(targets))
+    throw new UserFacingError(workspaceComposerErrors.mixedChannelModes)
 
   if (scheduledAt !== undefined && (typeof scheduledAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(scheduledAt)))
     throw new UserFacingError(workspaceAutomationText.api.scheduledAt)

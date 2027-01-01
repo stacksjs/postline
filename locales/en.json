@@ -2398,6 +2398,7 @@
       "invalidThread": "Could not read the thread.",
       "invalidVariants": "Could not read the per-network text.",
       "variantsSingleOnly": "Per-network text is available for single posts.",
+      "mixedChannelModes": "Publish long-form articles (Blog and The Open Times) separately from social networks.",
       "postIdRequired": "Post id is required.",
       "postNotFound": "Post not found.",
       "postNotEditable": "Only draft, scheduled, or failed posts can be changed."
@@ -2497,6 +2498,8 @@
       "client": {
         "selectAllChannels": "All",
         "clearChannels": "None",
+        "switchedToArticles": "Switched to long-form channels. Blog and The Open Times publish separately from social networks.",
+        "switchedToSocial": "Switched to social channels. Social posts publish separately from Blog and The Open Times.",
         "newPost": "New post",
         "connectAnAccount": "Connect an account",
         "connectNetwork": "Connect {network}",

@@ -552,24 +552,24 @@ describe('weekly posting slots', () => {
     const endpoint = '/api/postline/posting-slots'
     const database = db as any
     const tag = crypto.randomUUID()
-    const blog: PostingSlot = { provider: 'blog', weekday: 2, minute: 537 }
+    const mastodon: PostingSlot = { provider: 'mastodon', weekday: 2, minute: 537 }
     const bluesky: PostingSlot = { provider: 'bluesky', weekday: 3, minute: 822 }
-    const body = { text: tag, providers: 'blog,bluesky', next_slot: '1' }
-    const draft = await postQueue.save({ text: tag, providers: ['blog'] })
+    const body = { text: tag, providers: 'mastodon,bluesky', next_slot: '1' }
+    const draft = await postQueue.save({ text: tag, providers: ['mastodon'] })
     const original = await client.get(endpoint)
     original.assertStatus(200)
     const { data: { timezone, slots } } = await original.json<{ data: { timezone: string, slots: PostingSlot[] } }>()
     const from = new Date()
-    const blogAt = nextPostingSlot([blog], timezone, from, new Set())!
-    const nextBlog = nextPostingSlot([blog], timezone, from, new Set([blogAt.slice(0, 16)]))!
+    const mastodonAt = nextPostingSlot([mastodon], timezone, from, new Set())!
+    const nextMastodon = nextPostingSlot([mastodon], timezone, from, new Set([mastodonAt.slice(0, 16)]))!
     const blueskyAt = nextPostingSlot([bluesky], timezone, from, new Set())!
     try {
-      ;(await featureTest().post(endpoint, blog)).assertStatus(401)
-      ;(await client.post(endpoint, { ...blog, minute: 1440 })).assertStatus(422)
-      ;(await client.post(endpoint, blog)).assertStatus(200)
-      const duplicate = await client.post(endpoint, blog)
-      expect((await duplicate.json<{ data: PostingSlot[] }>()).data.filter(item => item.weekday === blog.weekday
-        && item.minute === blog.minute && item.provider === blog.provider)).toHaveLength(1)
+      ;(await featureTest().post(endpoint, mastodon)).assertStatus(401)
+      ;(await client.post(endpoint, { ...mastodon, minute: 1440 })).assertStatus(422)
+      ;(await client.post(endpoint, mastodon)).assertStatus(200)
+      const duplicate = await client.post(endpoint, mastodon)
+      expect((await duplicate.json<{ data: PostingSlot[] }>()).data.filter(item => item.weekday === mastodon.weekday
+        && item.minute === mastodon.minute && item.provider === mastodon.provider)).toHaveLength(1)
 
       // No network should get a post when any selected network has no slot.
       ;(await client.post('/api/postline/queue/update', { ...body, id: draft.postId })).assertStatus(422)
@@ -579,25 +579,54 @@ describe('weekly posting slots', () => {
 
       const [edited, created] = await Promise.all([
         client.post('/api/postline/queue/update', { ...body, id: draft.postId }),
-        client.post('/api/postline/queue', { ...body, providers: 'blog' }),
+        client.post('/api/postline/queue', { ...body, providers: 'mastodon' }),
       ])
       edited.assertStatus(200)
       created.assertStatus(200)
       const editResult = await edited.json<{ data: { slots: Queued[] } }>()
       const createdResult = await created.json<{ data: { slots: Queued[] } }>()
       const networks = Object.fromEntries(editResult.data.slots.map(item => [item.provider, item]))
-      expect(networks.blog?.postIds).toEqual([draft.postId])
+      expect(networks.mastodon?.postIds).toEqual([draft.postId])
       expect(networks.bluesky?.scheduledAt).toBe(blueskyAt)
-      expect([networks.blog?.scheduledAt, createdResult.data.slots[0]?.scheduledAt].sort()).toEqual([blogAt, nextBlog])
+      expect([networks.mastodon?.scheduledAt, createdResult.data.slots[0]?.scheduledAt].sort()).toEqual([mastodonAt, nextMastodon])
     }
     finally {
-      for (const slot of [blog, bluesky]) {
+      for (const slot of [mastodon, bluesky]) {
         if (!slots.some(item => item.provider === slot.provider && item.weekday === slot.weekday && item.minute === slot.minute))
           await client.post(endpoint, { ...slot, remove: true })
       }
       const posts = await database.selectFrom('posts').select('id').where('body', '=', tag).execute() as { id: number }[]
       await database.deleteFrom('post_targets').where('post_id', 'in', posts.map(post => post.id)).execute()
       await database.deleteFrom('posts').where('body', '=', tag).execute()
+    }
+  })
+
+  test('rejects mixing long-form article channels with social networks on publish and queue endpoints (#301)', async () => {
+    const client = featureTest().actingAs(await actingUser())
+    const draft = await postQueue.save({ text: 'Long-form draft', providers: ['blog'] })
+    let pairedId: number | undefined
+    try {
+      const publishMixed = await client.post('/api/postline/publish', { text: 'Mixed', providers: 'blog,bluesky' })
+      publishMixed.assertStatus(422)
+      expect((await publishMixed.json<{ ok: boolean, error: string }>()).error).toContain('Blog')
+
+      const queueMixed = await client.post('/api/postline/queue', { text: 'Mixed', providers: 'opentimes,linkedin' })
+      queueMixed.assertStatus(422)
+      expect((await queueMixed.json<{ ok: boolean, error: string }>()).error).toContain('Open Times')
+
+      const updateMixed = await client.post('/api/postline/queue/update', { id: draft.postId, text: 'Mixed', providers: 'blog,mastodon' })
+      updateMixed.assertStatus(422)
+
+      // Long-form channels (blog + opentimes) remain compatible with each other.
+      const queueLongform = await client.post('/api/postline/queue', { text: 'Long-form pair', title: 'Article', providers: 'blog,opentimes' })
+      queueLongform.assertStatus(200)
+      pairedId = (await queueLongform.json<{ data: { postId: number } }>()).data.postId
+    }
+    finally {
+      const database = db as any
+      const ids = [draft.postId, ...(pairedId ? [pairedId] : [])]
+      await database.deleteFrom('post_targets').where('post_id', 'in', ids).execute()
+      await database.deleteFrom('posts').where('id', 'in', ids).execute()
     }
   })
 })
