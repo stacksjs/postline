@@ -8,5 +8,13 @@
   "incompatibleThreadTargets": "{networks} cannot publish multi-post threads. Switch to Single post or unselect {networks}.",
   "characterLimitSingle": "Too long for {networks}. Shorten the post or customize the text per network.",
   "characterLimitThreadOne": "Post #{segment} is too long for {networks}. Shorten it before publishing.",
-  "characterLimitThreadMany": "Posts {segments} are too long for {networks}. Shorten them before publishing."
+  "characterLimitThreadMany": "Posts {segments} are too long for {networks}. Shorten them before publishing.",
+  "mastodonPrivateCrosspost": "Mastodon visibility is restricted, but {networks} will publish publicly.",
+  "mastodonUnlistedCrosspost": "Mastodon is set to quiet public, while {networks} will publish to normal public feeds.",
+  "mastodonCwCrosspost": "Your Mastodon content warning will not hide this post on {networks}.",
+  "blueskyLabelsCrosspost": "Your Bluesky content labels will not be applied on {networks}.",
+  "confirmPrivateCrosspostTitle": "Publish publicly to other networks?",
+  "confirmPrivateCrosspostBody": "Mastodon is set to followers or mentioned only, but {networks} will publish this post publicly. Continue?",
+  "confirmPrivateCrosspostAction": "Publish anyway",
+  "confirmPrivateCrosspostCancel": "Cancel"
 }

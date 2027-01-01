@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
   channelGroupFor,
+  composerCompatibilityMessages,
   conflictingXHandles,
   evaluatePreflightBlockers,
   findOverLimitTargets,
@@ -9,6 +10,7 @@ import {
   isUnthreadableProvider,
   mixesLongformAndSocial,
   providerNameOf,
+  requiresPrivateCrosspostConfirmation,
 } from '../../app/Support/Social/channel-compatibility'
 import { composeSubmission } from '../../resources/assets/scripts/composer-submit'
 import {
@@ -186,6 +188,7 @@ describe('channel compatibility: long-form vs social (#301)', () => {
 })
 
 const compatMessages = {
+  ...composerCompatibilityMessages('en'),
   instagramImageRequired: 'Instagram requires an image.',
   redditSubredditRequired: 'Reddit requires a subreddit.',
   redditLinkUrlRequired: 'Reddit link posts require a destination URL.',
@@ -400,5 +403,106 @@ describe('channel compatibility: all-segment character limits (#304)', () => {
       blocksDraft: false,
       message: 'Too long for X. Shorten the post or customize the text per network.',
     }])
+  })
+})
+
+describe('channel compatibility: privacy, CW, and self-label crosspost warnings (#305)', () => {
+  const mastodonAndPublic = [
+    { key: 'mastodon:2', provider: 'mastodon', handle: '@alice@mastodon.social' },
+    { key: 'bluesky:1', provider: 'bluesky', handle: 'alice.bsky.social' },
+    { key: 'twitter:3', provider: 'twitter', handle: 'alice' },
+  ]
+  const label = (p: string) => p === 'twitter' ? 'X' : p === 'bluesky' ? 'Bluesky' : p === 'mastodon' ? 'Mastodon' : p
+  const formatList = (items: string[]) => items.join(' and ')
+
+  test('warns on Mastodon unlisted/private/direct visibility with public networks and requires confirmation only for private/direct', () => {
+    const unlisted = evaluatePreflightBlockers({
+      ...basePreflight,
+      targets: mastodonAndPublic,
+      mastodonVisibility: 'unlisted',
+      providerLabel: label,
+      formatList,
+    }, composerCompatibilityMessages('en'))
+    expect(unlisted).toEqual([{
+      code: 'mastodon_visibility_public_crosspost',
+      severity: 'warning',
+      blocksPublish: false,
+      blocksDraft: false,
+      message: 'Mastodon is set to quiet public, while Bluesky and X will publish to normal public feeds.',
+    }])
+    expect(requiresPrivateCrosspostConfirmation(mastodonAndPublic, 'unlisted')).toEqual([])
+
+    const followersOnly = evaluatePreflightBlockers({
+      ...basePreflight,
+      targets: mastodonAndPublic,
+      mastodonVisibility: 'private',
+      providerLabel: label,
+      formatList,
+    }, composerCompatibilityMessages('en'))
+    expect(followersOnly).toEqual([{
+      code: 'mastodon_visibility_public_crosspost',
+      severity: 'warning',
+      blocksPublish: false,
+      blocksDraft: false,
+      message: 'Mastodon visibility is restricted, but Bluesky and X will publish publicly.',
+    }])
+    expect(requiresPrivateCrosspostConfirmation(mastodonAndPublic, 'private')).toEqual(['bluesky', 'twitter'])
+    expect(requiresPrivateCrosspostConfirmation(mastodonAndPublic, 'direct')).toEqual(['bluesky', 'twitter'])
+
+    // Mastodon alone needs neither warning nor confirmation.
+    const mastodonOnly = [{ key: 'mastodon:2', provider: 'mastodon', handle: '@alice@mastodon.social' }]
+    expect(evaluatePreflightBlockers({
+      ...basePreflight,
+      targets: mastodonOnly,
+      mastodonVisibility: 'direct',
+      mastodonSpoiler: 'Spoiler',
+    }, composerCompatibilityMessages('en'))).toEqual([])
+    expect(requiresPrivateCrosspostConfirmation(mastodonOnly, 'private')).toEqual([])
+  })
+
+  test('warns when Mastodon content warnings or Bluesky self-labels will not carry to sibling networks', () => {
+    const issues = evaluatePreflightBlockers({
+      ...basePreflight,
+      targets: mastodonAndPublic,
+      mastodonVisibility: 'public',
+      mastodonSpoiler: 'Movie spoilers',
+      blueskyLabels: 'graphic-media',
+      providerLabel: label,
+      formatList,
+    }, composerCompatibilityMessages('en'))
+
+    expect(issues).toEqual([
+      {
+        code: 'mastodon_cw_crosspost',
+        severity: 'warning',
+        blocksPublish: false,
+        blocksDraft: false,
+        message: 'Your Mastodon content warning will not hide this post on Bluesky and X.',
+      },
+      {
+        code: 'bluesky_labels_crosspost',
+        severity: 'warning',
+        blocksPublish: false,
+        blocksDraft: false,
+        message: 'Your Bluesky content labels will not be applied on Mastodon and X.',
+      },
+    ])
+
+    // Spanish locale produces localized messages for all keys.
+    const esIssues = evaluatePreflightBlockers({
+      ...basePreflight,
+      targets: mastodonAndPublic,
+      mastodonVisibility: 'private',
+      mastodonSpoiler: 'Spoilers',
+      blueskyLabels: 'nudity',
+      providerLabel: label,
+      formatList: items => items.join(' y '),
+    }, composerCompatibilityMessages('es'))
+    expect(esIssues.map(issue => issue.code)).toEqual([
+      'mastodon_visibility_public_crosspost',
+      'mastodon_cw_crosspost',
+      'bluesky_labels_crosspost',
+    ])
+    expect(esIssues[0]?.message).toContain('Bluesky y X')
   })
 })

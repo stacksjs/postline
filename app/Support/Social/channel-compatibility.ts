@@ -85,6 +85,9 @@ export type CompatibilityCode =
   | 'x_browser_image_url_only'
   | 'incompatible_thread_targets'
   | 'character_limit_exceeded'
+  | 'mastodon_visibility_public_crosspost'
+  | 'mastodon_cw_crosspost'
+  | 'bluesky_labels_crosspost'
 
 export interface CompatibilityIssue {
   code: CompatibilityCode
@@ -108,6 +111,14 @@ export interface CompatibilityMessages {
   characterLimitSingle: string
   characterLimitThreadOne: string
   characterLimitThreadMany: string
+  mastodonPrivateCrosspost: string
+  mastodonUnlistedCrosspost: string
+  mastodonCwCrosspost: string
+  blueskyLabelsCrosspost: string
+  confirmPrivateCrosspostTitle: string
+  confirmPrivateCrosspostBody: string
+  confirmPrivateCrosspostAction: string
+  confirmPrivateCrosspostCancel: string
 }
 
 const enMessages: CompatibilityMessages = en
@@ -207,6 +218,31 @@ export function conflictingXHandles(targets: readonly CompatibilityTarget[]): st
   return [...conflicts]
 }
 
+function uniqueOtherProviders(targets: readonly CompatibilityTarget[], excluded: string): string[] {
+  const others: string[] = []
+  for (const target of targets) {
+    const provider = providerNameOf(target)
+    if (provider && provider !== excluded && !others.includes(provider))
+      others.push(provider)
+  }
+  return others
+}
+
+/**
+ * Returns the public sibling networks that would publish publicly when
+ * Mastodon is set to followers-only (`private`) or mentioned-only (`direct`),
+ * requiring explicit user confirmation before publishing or scheduling (#305).
+ */
+export function requiresPrivateCrosspostConfirmation(
+  targets: readonly CompatibilityTarget[],
+  mastodonVisibility?: string,
+): string[] {
+  if (mastodonVisibility !== 'private' && mastodonVisibility !== 'direct') return []
+  const hasMastodon = targets.some(target => providerNameOf(target) === 'mastodon')
+  if (!hasMastodon) return []
+  return uniqueOtherProviders(targets, 'mastodon')
+}
+
 export interface PreflightCompatibilityInput {
   targets: readonly CompatibilityTarget[]
   action: 'publish' | 'schedule' | 'draft'
@@ -217,6 +253,9 @@ export interface PreflightCompatibilityInput {
   hasImageUrl: boolean
   hasVideo: boolean
   hasMastodonPoll: boolean
+  mastodonVisibility?: 'public' | 'unlisted' | 'private' | 'direct' | string
+  mastodonSpoiler?: string
+  blueskyLabels?: string
   redditSubreddit: string
   redditKind: 'self' | 'link'
   redditUrl: string
@@ -351,6 +390,56 @@ export function evaluatePreflightBlockers(
         blocksPublish: true,
         blocksDraft: false,
         message,
+      })
+    }
+  }
+
+  // Advisory privacy / content-warning / self-label crosspost notices (#305).
+  if (providers.has('mastodon')) {
+    const otherNetworks = uniqueOtherProviders(input.targets, 'mastodon')
+    if (otherNetworks.length > 0) {
+      const names = list(otherNetworks.map(label))
+      const visibility = input.mastodonVisibility
+      if (visibility === 'private' || visibility === 'direct') {
+        issues.push({
+          code: 'mastodon_visibility_public_crosspost',
+          severity: 'warning',
+          blocksPublish: false,
+          blocksDraft: false,
+          message: messages.mastodonPrivateCrosspost.replaceAll('{networks}', () => names),
+        })
+      }
+      else if (visibility === 'unlisted') {
+        issues.push({
+          code: 'mastodon_visibility_public_crosspost',
+          severity: 'warning',
+          blocksPublish: false,
+          blocksDraft: false,
+          message: messages.mastodonUnlistedCrosspost.replaceAll('{networks}', () => names),
+        })
+      }
+      if (String(input.mastodonSpoiler || '').trim()) {
+        issues.push({
+          code: 'mastodon_cw_crosspost',
+          severity: 'warning',
+          blocksPublish: false,
+          blocksDraft: false,
+          message: messages.mastodonCwCrosspost.replaceAll('{networks}', () => names),
+        })
+      }
+    }
+  }
+
+  if (providers.has('bluesky') && String(input.blueskyLabels || '').trim()) {
+    const otherNetworks = uniqueOtherProviders(input.targets, 'bluesky')
+    if (otherNetworks.length > 0) {
+      const names = list(otherNetworks.map(label))
+      issues.push({
+        code: 'bluesky_labels_crosspost',
+        severity: 'warning',
+        blocksPublish: false,
+        blocksDraft: false,
+        message: messages.blueskyLabelsCrosspost.replaceAll('{networks}', () => names),
       })
     }
   }

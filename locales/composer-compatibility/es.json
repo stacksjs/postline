@@ -8,5 +8,13 @@
   "incompatibleThreadTargets": "{networks} no admite hilos de varias publicaciones. Cambia a Publicación individual o desmarca {networks}.",
   "characterLimitSingle": "Demasiado largo para {networks}. Acorta la publicación o personaliza el texto por red.",
   "characterLimitThreadOne": "La publicación #{segment} es demasiado larga para {networks}. Acórtala antes de publicar.",
-  "characterLimitThreadMany": "Las publicaciones {segments} son demasiado largas para {networks}. Acórtalas antes de publicar."
+  "characterLimitThreadMany": "Las publicaciones {segments} son demasiado largas para {networks}. Acórtalas antes de publicar.",
+  "mastodonPrivateCrosspost": "La visibilidad de Mastodon es restringida, pero {networks} publicará de forma pública.",
+  "mastodonUnlistedCrosspost": "Mastodon está en público silencioso, mientras que {networks} publicará en los feeds públicos normales.",
+  "mastodonCwCrosspost": "Tu advertencia de contenido de Mastodon no ocultará esta publicación en {networks}.",
+  "blueskyLabelsCrosspost": "Tus etiquetas de contenido de Bluesky no se aplicarán en {networks}.",
+  "confirmPrivateCrosspostTitle": "¿Publicar en público en otras redes?",
+  "confirmPrivateCrosspostBody": "Mastodon está limitado a seguidores o menciones, pero {networks} publicará esta entrada de forma pública. ¿Continuar?",
+  "confirmPrivateCrosspostAction": "Publicar de todos modos",
+  "confirmPrivateCrosspostCancel": "Cancelar"
 }

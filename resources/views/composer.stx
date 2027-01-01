@@ -628,7 +628,7 @@ export const savedTextTitle = workspaceSavedText.title
     import { showNotification } from '../functions/notification'
     import type { QueueEditView } from '../../app/Services/Social/QueueService'
     import { plainTextFromBlogMarkdown } from '../../app/Support/Social/blog-markdown'
-    import { composerCompatibilityMessages, evaluatePreflightBlockers, findOverLimitTargets, isUnthreadableProvider } from '../../app/Support/Social/channel-compatibility'
+    import { composerCompatibilityMessages, evaluatePreflightBlockers, findOverLimitTargets, isUnthreadableProvider, requiresPrivateCrosspostConfirmation } from '../../app/Support/Social/channel-compatibility'
     import { countText } from '../../app/Support/Social/count-text'
     import { systemTimeZone } from '../../app/Support/time'
     import type { ComposerNetworkFields } from '../assets/scripts/composer-network-options'
@@ -1416,6 +1416,9 @@ export const savedTextTitle = workspaceSavedText.title
       hasImageUrl: Boolean(postImageUrl().trim()),
       hasVideo: Boolean(attachedVideo()),
       hasMastodonPoll: Boolean(networkFields().pollChoices.trim()),
+      mastodonVisibility: mastodonVisibility(),
+      mastodonSpoiler: mastodonSpoiler(),
+      blueskyLabels: networkFields().blueskyLabels,
       redditSubreddit: networkFields().redditSubreddit,
       redditKind: networkFields().redditKind,
       redditUrl: networkFields().redditUrl,
@@ -1877,6 +1880,22 @@ export const savedTextTitle = workspaceSavedText.title
         setStatus(editing || editingBlogPost ? copy.writeBeforeUpdate : now ? copy.writeBeforePublish : copy.writeBeforeSave, 'error')
         focusSegment()
         return
+      }
+      if (!editingBlogPost && (now || nextSlot || postAction() === 'schedule')) {
+        const publicNetworks = requiresPrivateCrosspostConfirmation(selectedConnected(), mastodonVisibility())
+        if (publicNetworks.length > 0) {
+          const names = listFormatter.format(publicNetworks.map(providerLabel))
+          const confirmed = await stxConfirm(
+            compatMessages.confirmPrivateCrosspostBody.replaceAll('{networks}', () => names),
+            {
+              title: compatMessages.confirmPrivateCrosspostTitle,
+              type: 'warning',
+              confirmText: compatMessages.confirmPrivateCrosspostAction,
+              cancelText: compatMessages.confirmPrivateCrosspostCancel,
+            },
+          )
+          if (!confirmed) return
+        }
       }
       const targets = selectedConnected().map(target => target.key)
       submitting.set(true)
