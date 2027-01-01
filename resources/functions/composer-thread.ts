@@ -1,3 +1,7 @@
+import { ensureLinkInText, extractFirstLink, needsLinkInBody, stripLinkFromText, textContainsLink } from '../../app/Support/Social/link-extract'
+
+export { ensureLinkInText, extractFirstLink, needsLinkInBody, stripLinkFromText, textContainsLink }
+
 export interface ComposerLinkPreview {
   source: string
   url: string
@@ -5,6 +9,8 @@ export interface ComposerLinkPreview {
   title: string
   description: string
   image: string | null
+  /** Kept attached even after the author hides the raw URL from the caption. */
+  pinned?: boolean
 }
 
 export interface ComposerSegment {
@@ -13,18 +19,6 @@ export interface ComposerSegment {
   preview: ComposerLinkPreview | null
 }
 
-function httpUrl(value: unknown): URL | null {
-  if (typeof value !== 'string') return null
-  try {
-    const url = new URL(value)
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url : null
-  }
-  catch {
-    return null
-  }
-}
-
 export function firstComposerLink(text: string): string | null {
-  const match = text.match(/https?:\/\/[^\s<>"']+/i)?.[0]?.replace(/[),.;]+$/, '')
-  return httpUrl(match)?.href ?? null
+  return extractFirstLink(text)?.url ?? null
 }

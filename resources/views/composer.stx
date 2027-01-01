@@ -279,6 +279,18 @@ export const savedTextTitle = workspaceSavedText.title
                 </details>
               </form>
             </div>
+            <div class="flex flex-wrap gap-2 items-center justify-between mb-3 mx-3 px-2.5 py-2 text-xs bg-panel-2 border border-line rounded-xl" x-show="leadLinkCard()" data-composer-link-card>
+              <div class="flex gap-2 items-center min-w-0 flex-1">
+                <span class="shrink-0 size-4 text-muted i-hugeicons-link-02" aria-hidden="true"></span>
+                <span class="min-w-0 text-ink truncate" :text="(leadLinkCard()?.domain || '').toUpperCase() + ' · ' + (leadLinkCard()?.title || '')" :title="leadLinkCard()?.url || ''"></span>
+              </div>
+              <div class="flex gap-1.5 items-center shrink-0">
+                <button type="button" class="workspace-toolbar-secondary ws-btn-xs" x-show="leadHasVisibleLink()" :disabled="submitting()" @click="hideLinkInText" :text="compatMessages.hideLinkInText" data-hide-link-text></button>
+                <button type="button" class="!p-0 size-7 workspace-toolbar-button workspace-toolbar-secondary" :aria-label="compatMessages.removeLinkCard" :title="compatMessages.removeLinkCard" :disabled="submitting()" @click="dismissLinkCard" data-remove-link-card>
+                  <span class="size-3.5 i-hugeicons-cancel-01" aria-hidden="true"></span>
+                </button>
+              </div>
+            </div>
             <ul class="grid gap-1 m-0 pb-3 px-3 list-none text-xs" x-show="compatIssues().length" role="alert" data-composer-compatibility>
               <li x-for="issue in compatIssues()" :key="issue.code" :class="issue.severity === 'error' ? 'text-danger' : 'text-warning'">
                 <span :text="issue.message"></span>
@@ -559,6 +571,14 @@ export const savedTextTitle = workspaceSavedText.title
                   <div :if="post.images.length" class="grid overflow-hidden gap-1 border border-line rounded-xl grid-cols-1" data-preview-images>
                     <img class="block aspect-[4/3] object-cover w-full bg-panel-2" :src="post.images[0].src" :alt="post.images[0].alt" referrerpolicy="no-referrer">
                   </div>
+                  <div :if="post.card" class="overflow-hidden bg-panel-2 border border-line rounded-xl" data-link-preview>
+                    <img :if="post.card.image" class="block aspect-[2/1] object-cover w-full bg-panel-3 border-b border-line" :src="post.card.image" alt="" referrerpolicy="no-referrer">
+                    <div class="grid gap-1 p-2.5">
+                      <span class="font-semibold text-muted text-xs truncate uppercase" :text="post.card.domain"></span>
+                      <span class="break-words font-semibold text-ink text-sm" :text="post.card.title"></span>
+                      <span :if="post.card.description" class="break-words line-clamp-2 text-muted text-ui" :text="post.card.description"></span>
+                    </div>
+                  </div>
                   <div class="flex gap-4 items-center justify-between pt-2.5 text-muted text-xs border-line border-t">
                     <span class="inline-flex gap-1.5 items-center">
                       <span class="size-4 i-hugeicons-arrow-up-01" aria-hidden="true"></span>
@@ -649,7 +669,7 @@ export const savedTextTitle = workspaceSavedText.title
     import { composerVariantsPayload } from '../functions/composer-variants'
     import type { ComposerPreviewImage } from '../functions/composer-preview'
     import type { ComposerSegment } from '../functions/composer-thread'
-    import { firstComposerLink } from '../functions/composer-thread'
+    import { firstComposerLink, stripLinkFromText, textContainsLink } from '../functions/composer-thread'
     import { handleCraftPlainPasteKeydown } from '../functions/craft-clipboard'
     import { providerLabel } from '../functions/networks'
     import { fetchWorkspaceBootstrap } from '../functions/postline-client'
@@ -871,7 +891,39 @@ export const savedTextTitle = workspaceSavedText.title
         }
       })
     })
-    const linkCardShown = derived(() => selectedNetworkIds().includes('bluesky') && Boolean(segments()[0]?.preview))
+    const linkCardShown = derived(() => selectedNetworkIds().some(id => id === 'bluesky' || id === 'linkedin' || id === 'threads') && Boolean(segments()[0]?.preview))
+    const dismissedLinkSource = state('')
+    const leadLinkCard = derived(() => !attachedImages().length && !attachedVideo() ? (segments()[0]?.preview ?? null) : null)
+    const leadHasVisibleLink = derived(() => {
+      const card = leadLinkCard()
+      return Boolean(card && textContainsLink(segments()[0]?.text || '', card.url))
+    })
+    const pinnedLinkUrl = derived(() => {
+      const card = leadLinkCard()
+      return card?.pinned ? card.url : null
+    })
+
+    function hideLinkInText() {
+      const lead = segments()[0]
+      if (!lead?.preview || submitting()) return
+      const cleaned = stripLinkFromText(lead.text, lead.preview.source || lead.preview.url)
+      segments.update(posts => posts.map((post, index) => index === 0
+        ? { ...post, text: cleaned, preview: { ...lead.preview!, pinned: true } }
+        : post))
+      markEdited()
+      queueDraftSave()
+    }
+
+    function dismissLinkCard() {
+      const lead = segments()[0]
+      if (!lead?.preview || submitting()) return
+      dismissedLinkSource.set(lead.preview.source || lead.preview.url)
+      segments.update(posts => posts.map((post, index) => index === 0
+        ? { ...post, preview: null }
+        : post))
+      markEdited()
+      queueDraftSave()
+    }
 
     let richLeadSnapshot: { rich: string, plain: string } | null = null
     let wasRichEditorActive = false
@@ -889,9 +941,13 @@ export const savedTextTitle = workspaceSavedText.title
         }
       }
       const link = firstComposerLink(value)
-      segments.update(posts => posts.map(post => post.id === id
-        ? { ...post, text: value, preview: post.preview?.source === link ? post.preview : null }
-        : post))
+      if (link !== dismissedLinkSource()) dismissedLinkSource.set('')
+      segments.update(posts => posts.map((post) => {
+        if (post.id !== id) return post
+        if (post.preview?.pinned && (!link || link === post.preview.source))
+          return { ...post, text: value }
+        return { ...post, text: value, preview: post.preview?.source === link ? post.preview : null }
+      }))
       segmentEdited(id)
     }
 
@@ -1255,6 +1311,7 @@ export const savedTextTitle = workspaceSavedText.title
       composerFormat(),
       segments().map(post => post.text),
       variantsPayload(),
+      pinnedLinkUrl(),
     ))
     const overLimitProviders = () => {
       const keys = new Set(overLimitDetails().map(item => item.key))
@@ -1463,6 +1520,7 @@ export const savedTextTitle = workspaceSavedText.title
       title: postTitle(),
       segments: segments().map(post => post.text),
       variants: variantsPayload(),
+      pinnedLinkUrl: pinnedLinkUrl(),
       hasUploadedImages: attachedImages().some(image => !image.video),
       hasImageUrl: Boolean(postImageUrl().trim()),
       hasVideo: Boolean(attachedVideo()),
@@ -1481,7 +1539,7 @@ export const savedTextTitle = workspaceSavedText.title
       formatList: names => listFormatter.format(names),
     }, compatMessages))
     const hasBlockingCompatIssue = derived(() => compatIssues().some(issue => issue.severity === 'error'))
-    const showNetworkExtras = derived(() => showPostOptions() || compatIssues().length > 0)
+    const showNetworkExtras = derived(() => showPostOptions() || compatIssues().length > 0 || Boolean(leadLinkCard()))
     const hasSlotBlockingCompatIssue = derived(() => compatIssues().some(issue => issue.blocksPublish))
     const publishDisabled = derived(() => submitting() || !canPublish() || attaching() || mediaWarnings().length > 0 || hasBlockingCompatIssue())
     const slotDisabled = derived(() => publishDisabled() || hasSlotBlockingCompatIssue())
@@ -1504,10 +1562,10 @@ export const savedTextTitle = workspaceSavedText.title
       const post = segments().find(item => item.id === id)
       if (!post) return
       const source = firstComposerLink(post.text)
-      if (!source || post.preview?.source === source) return
+      if (!source || source === dismissedLinkSource() || post.preview?.source === source) return
 
       const preview = await loadComposerModule('previews').then(module => module.resolveLinkPreview(source)).catch(() => null)
-      segments.update(posts => posts.map(item => item.id === id && firstComposerLink(item.text) === source
+      segments.update(posts => posts.map(item => item.id === id && firstComposerLink(item.text) === source && source !== dismissedLinkSource()
         ? { ...item, preview }
         : item))
     }
@@ -1775,6 +1833,7 @@ export const savedTextTitle = workspaceSavedText.title
       lastSavedAt.set('')
       editRemoveImage = false
       richLeadSnapshot = null
+      dismissedLinkSource.set('')
       const texts = new Map(sent.map(post => [post.id, post.text]))
       segments.update(posts => posts.map(post => texts.get(post.id) === post.text
         ? { ...post, text: '', preview: null }

@@ -10,6 +10,7 @@ import en from '../../../locales/composer-compatibility/en.json'
 import es from '../../../locales/composer-compatibility/es.json'
 import { stripBlogFontMarkers } from './blog-markdown'
 import { countText } from './count-text'
+import { ensureLinkInText, needsLinkInBody } from './link-extract'
 
 export type ChannelGroup = 'longform' | 'social'
 
@@ -139,6 +140,9 @@ export interface CompatibilityMessages {
   redditTitleTooLong: string
   redditTitleDerivedTooLong: string
   redditLinkIgnoresImages: string
+  linkCardLabel: string
+  hideLinkInText: string
+  removeLinkCard: string
 }
 
 const enMessages: CompatibilityMessages = en
@@ -171,6 +175,7 @@ export function findOverLimitTargets(
   format: 'single' | 'thread',
   segmentTexts: readonly string[],
   variants?: Readonly<Record<string, string>>,
+  pinnedLinkUrl?: string | null,
 ): OverLimitTarget[] {
   const results: OverLimitTarget[] = []
   const activeSegments = format === 'thread' ? segmentTexts : segmentTexts.slice(0, 1)
@@ -181,10 +186,12 @@ export function findOverLimitTargets(
 
     const overSegments: number[] = []
     let maxCount = 0
+    const appendLink = Boolean(pinnedLinkUrl && needsLinkInBody(target.provider))
 
     if (format === 'single') {
       const override = variants?.[target.provider]
-      const text = override || activeSegments[0] || ''
+      const raw = override || activeSegments[0] || ''
+      const text = appendLink ? ensureLinkInText(raw, pinnedLinkUrl!) : raw
       const length = countText(target.provider, text)
       if (length > limit) {
         overSegments.push(1)
@@ -193,7 +200,9 @@ export function findOverLimitTargets(
     }
     else {
       activeSegments.forEach((segment, index) => {
-        const length = countText(target.provider, segment || '')
+        const raw = segment || ''
+        const text = index === 0 && appendLink ? ensureLinkInText(raw, pinnedLinkUrl!) : raw
+        const length = countText(target.provider, text)
         if (length > limit) {
           overSegments.push(index + 1)
           if (length > maxCount) maxCount = length
@@ -342,6 +351,7 @@ export interface PreflightCompatibilityInput {
   title?: string
   segments?: readonly string[]
   variants?: Readonly<Record<string, string>>
+  pinnedLinkUrl?: string | null
   hasUploadedImages: boolean
   hasImageUrl: boolean
   hasVideo: boolean
@@ -481,7 +491,8 @@ export function evaluatePreflightBlockers(
   }
 
   if (input.segments) {
-    const overLimit = findOverLimitTargets(input.targets, format, input.segments, input.variants)
+    const effectivePinnedLink = !hasAnyImage && !input.hasVideo ? input.pinnedLinkUrl : null
+    const overLimit = findOverLimitTargets(input.targets, format, input.segments, input.variants, effectivePinnedLink)
     if (overLimit.length > 0) {
       const uniqueProviders: string[] = []
       const segmentSet = new Set<number>()

@@ -27,5 +27,8 @@
   "redditTitleCounterDerived": "Título de Reddit (del texto): {length} / {limit}",
   "redditTitleTooLong": "El título de Reddit tiene {length} caracteres (límite {limit}) y se recortará con puntos suspensivos.",
   "redditTitleDerivedTooLong": "Reddit tomará el título de la primera línea ({length} / {limit} caracteres) y lo recortará. Escribe un título más corto arriba.",
-  "redditLinkIgnoresImages": "Las publicaciones de enlace en Reddit envían la URL en lugar de las imágenes adjuntas. Cambia a publicación de texto para subir una imagen o mantén Enlace para enviar la URL."
+  "redditLinkIgnoresImages": "Las publicaciones de enlace en Reddit envían la URL en lugar de las imágenes adjuntas. Cambia a publicación de texto para subir una imagen o mantén Enlace para enviar la URL.",
+  "linkCardLabel": "Tarjeta de enlace",
+  "hideLinkInText": "Ocultar URL del texto",
+  "removeLinkCard": "Quitar tarjeta de enlace"
 }

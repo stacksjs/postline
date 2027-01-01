@@ -27,5 +27,8 @@
   "redditTitleCounterDerived": "Reddit title (from post): {length} / {limit}",
   "redditTitleTooLong": "Reddit title is {length} characters (limit {limit}) and will be truncated with an ellipsis.",
   "redditTitleDerivedTooLong": "Reddit will derive its title from the first line ({length} / {limit} characters) and truncate it. Enter a shorter Title above.",
-  "redditLinkIgnoresImages": "Reddit link posts submit the URL instead of attached images. Switch Reddit to Text post to upload an image, or keep Link post for the URL."
+  "redditLinkIgnoresImages": "Reddit link posts submit the URL instead of attached images. Switch Reddit to Text post to upload an image, or keep Link post for the URL.",
+  "linkCardLabel": "Link card",
+  "hideLinkInText": "Hide URL in text",
+  "removeLinkCard": "Remove link card"
 }

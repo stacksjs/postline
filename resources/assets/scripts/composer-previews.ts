@@ -7,7 +7,7 @@ import { countText, textWithinLimit } from '../../../app/Support/Social/count-te
 import { providerIcon, providerLabel } from '../../functions/networks'
 import { formatHandle } from '../../functions/social-client'
 import { requestJson } from '../../functions/postline-client'
-import { firstComposerLink } from '../../functions/composer-thread'
+import { ensureLinkInText, firstComposerLink, needsLinkInBody, textContainsLink } from '../../functions/composer-thread'
 
 export async function fetchBlogPreview(texts: string[], signal: AbortSignal): Promise<ReadonlyMap<string, string>> {
   const bodies = [...new Set(texts.map(text => text.trim()).filter(Boolean))]
@@ -126,13 +126,15 @@ export function composerPreviewCards(input: {
 
     const posts = input.segments.map((segment, index) => {
       const rawText = (input.variants[provider] || segment.text).trim()
-      const text = blog ? rawText : stripBlogFontMarkers(rawText)
+      const baseText = blog ? rawText : stripBlogFontMarkers(rawText)
+      const images = index === 0 ? input.images : []
+      const pinnedUrl = index === 0 && images.length === 0 && !input.hasVideo && segment.preview?.pinned ? segment.preview.url : null
+      const text = pinnedUrl && needsLinkInBody(provider) ? ensureLinkInText(baseText, pinnedUrl) : baseText
       const count = countText(provider, text)
       const overflow = limit > 0 ? Math.max(0, count - limit) : 0
       const shown = overflow > 0 ? textWithinLimit(provider, text, limit) : text
       const title = (blog || provider === 'reddit') && index === 0 ? input.title.trim() : ''
-      const images = index === 0 ? input.images : []
-      const card = index === 0 && images.length === 0 && !input.hasVideo && (provider === 'bluesky' || provider === 'linkedin' || provider === 'twitter' || provider === 'mastodon')
+      const card = index === 0 && images.length === 0 && !input.hasVideo && (provider === 'bluesky' || provider === 'linkedin' || provider === 'twitter' || provider === 'mastodon' || provider === 'threads' || provider === 'reddit')
         ? segment.preview
         : null
       return {
@@ -210,7 +212,10 @@ export function queuedPostLinkPreview(item: Pick<QueueEditView, 'external' | 'te
   const external = item.external
   if (!external?.uri) return null
   const text = item.thread?.texts[0] ?? item.text ?? ''
-  return composerLinkPreview(firstComposerLink(text) ?? external.uri, { ...external, url: external.uri })
+  const preview = composerLinkPreview(firstComposerLink(text) ?? external.uri, { ...external, url: external.uri })
+  if (!preview) return null
+  if (!textContainsLink(text, preview.url)) preview.pinned = true
+  return preview
 }
 
 export async function resolveLinkPreview(source: string): Promise<ComposerLinkPreview | null> {
