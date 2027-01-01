@@ -1144,18 +1144,6 @@ export const savedTextTitle = workspaceSavedText.title
     }
     const redditOptionsOpen = state(false)
     let wasRedditSelected = false
-    effect(() => {
-      const redditSelected = showRedditOptions()
-      if (redditSelected && !wasRedditSelected && !networkFields().redditSubreddit.trim()) {
-        redditOptionsOpen.set(true)
-        if (!redditSubreddits().length)
-          void loadComposerModule('networkOptions').then(m => m.fetchRedditSubreddits()).then(list => redditSubreddits.set(list)).catch(() => {})
-      }
-      else if (!redditSelected && wasRedditSelected) {
-        redditOptionsOpen.set(false)
-      }
-      wasRedditSelected = redditSelected
-    })
     async function onRedditToggle(event: Event) {
       const open = (event.currentTarget as HTMLDetailsElement).open
       redditOptionsOpen.set(open)
@@ -1228,6 +1216,19 @@ export const savedTextTitle = workspaceSavedText.title
       void loadComposerModule('languages')
         .then(module => languageOptions.set(module.composerLanguages(locale, copy.languageNotSet)))
         .catch(() => setStatus(copy.languagesFailed, 'error'))
+    })
+
+    effect(() => {
+      const redditSelected = showRedditOptions()
+      if (redditSelected && !wasRedditSelected && !networkFields().redditSubreddit.trim()) {
+        redditOptionsOpen.set(true)
+        if (!redditSubreddits().length)
+          void loadComposerModule('networkOptions').then(m => m.fetchRedditSubreddits()).then(list => redditSubreddits.set(list)).catch(() => {})
+      }
+      else if (!redditSelected && wasRedditSelected) {
+        redditOptionsOpen.set(false)
+      }
+      wasRedditSelected = redditSelected
     })
 
     // The tightest limit among selected targets. Used for the counter's
