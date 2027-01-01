@@ -2506,6 +2506,9 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
   const section = `document.querySelector('[data-x-browser-profile="${profile}"]')`
   const open = `${section}?.querySelector('button')`
   const check = `${section}?.querySelectorAll('button')[1]`
+  const xCard = "document.querySelector('[data-channel=twitter]')"
+  const xCardPrimaryCta = `${xCard}?.querySelector('[data-x-browser-cta]')`
+  const signInCta = spanishWorkspace ? 'Iniciar sesión en X' : 'Sign in with X'
   const readyHint = spanishWorkspace ? 'Abre X y espera' : 'Open X and wait'
   const windowTitle = spanishWorkspace ? 'Sesión de X en el navegador' : 'X browser session'
   const queuePrefs = await evaluate<Array<[string, string | null]>>(cdp, `
@@ -2513,6 +2516,16 @@ async function checkXBrowserSession(cdp: Cdp): Promise<void> {
   try {
     await auditPage(`${site}${CHANNELS_PATH}`, { cdp })
     await waitUntil('The isolated X browser controls are ready', () => evaluate<boolean>(cdp, `Boolean(${open}?.getClientRects().length && !${open}.disabled)`), 5_000)
+    await waitUntil('The Mac X channel card leads with the free browser session', () => evaluate<boolean>(cdp, `
+      Boolean(${xCardPrimaryCta}?.getClientRects().length)
+        && ${xCardPrimaryCta}.textContent.trim() === ${JSON.stringify(signInCta)}
+        && !${xCard}.innerText.includes('Set up this app under Your network apps')
+        && !${xCard}.innerText.includes('Configura esta aplicación en Tus aplicaciones de redes sociales')
+    `), 5_000)
+    await evaluate(cdp, `${xCardPrimaryCta}.click()`)
+    await waitUntil('Clicking the Mac X card CTA focuses the Open X button', () => evaluate<boolean>(cdp, `
+      document.activeElement === ${open}
+    `), 5_000)
     await evaluate(cdp, `${check}.focus()`)
     await pressKey(cdp, 'Enter', 13)
     await waitUntil('Checking sign-in requires an open X window', () => evaluate<boolean>(cdp, `

@@ -14,3 +14,15 @@ export function focusNetworkApp(container: HTMLElement | null | undefined, provi
   const field = panel.querySelector<HTMLElement>('[data-app-client-id]')
   ;(field ?? panel.querySelector<HTMLElement>('summary'))?.focus()
 }
+
+/** Scroll to the Mac X browser session controls and focus the primary Open X action. */
+export function focusXBrowserSession(container: HTMLElement | null | undefined): void {
+  if (!container) return
+  const section = container.querySelector<HTMLElement>('[aria-labelledby="x-browser-session-title"]')
+  if (!section) return
+  section.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  const target = section.querySelector<HTMLElement>('[data-x-browser-open]')
+    ?? section.querySelector<HTMLElement>('[data-x-browser-sessions] button:not([disabled])')
+    ?? section.querySelector<HTMLElement>('[data-x-browser-add]')
+  target?.focus()
+}

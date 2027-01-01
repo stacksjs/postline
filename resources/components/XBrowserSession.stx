@@ -359,7 +359,7 @@ async function captureListening(profile: string) {
           <Badge size="sm" :variant="sessionStatusVariant(session)">{{ sessionStatusLabel(session) }}</Badge>
         </div>
         <div class="flex flex-wrap gap-2 items-center">
-          <Button appearance="mac" label="{{ xBrowserSessionText.open }}" :disabled="xSessionBusy()" @click="runSessionAction(() => openSession(session.profile), session.profile)" />
+          <Button appearance="mac" variant="primary" data-x-browser-open label="{{ xBrowserSessionText.open }}" :disabled="xSessionBusy()" @click="runSessionAction(() => openSession(session.profile), session.profile)" />
           <Button appearance="mac" label="{{ xBrowserSessionText.check }}" :disabled="xSessionBusy()" @click="runSessionAction(() => checkSignIn(session.profile), session.profile)" />
           <Button appearance="mac" label="{{ xBrowserSessionText.metrics }}" :show="Boolean(session.handle)" :disabled="xSessionBusy() || session.needsCheck" @click="runSessionAction(() => captureMetrics(session.profile), session.profile)" />
           <Button appearance="mac" label="{{ xBrowserSessionText.mentions }}" :show="Boolean(session.handle)" :disabled="xSessionBusy() || session.needsCheck" @click="runSessionAction(() => captureListening(session.profile), session.profile)" />

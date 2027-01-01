@@ -15,7 +15,8 @@ const plural = new Intl.PluralRules(language)
 const provider = useReactiveProp('provider', '')
 const guide = useReactiveProp('guide', null, { parse: value => value })
 const authorizing = useReactiveProp('authorizing', false)
-const emit = defineEmits(['authorize', 'configure'])
+const browserSession = useReactiveProp('browser', false)
+const emit = defineEmits(['authorize', 'configure', 'browser'])
 const bootstrap = workspaceBootstrapQuery()
 const sending = state(false)
 type AccountAction = 'default' | 'disconnect'
@@ -42,6 +43,8 @@ const disconnectTitle = derived(() => {
 })
 const blog = derived(() => provider() === 'blog')
 const manual = derived(() => provider() === 'bluesky' || provider() === 'mastodon' || provider() === 'opentimes')
+const xBrowserPrimary = derived(() => provider() === 'twitter' && Boolean(browserSession()))
+const hasBrowserAccount = derived(() => accounts().some(account => account.transport === 'browser'))
 const connected = derived(() => Boolean(status()?.canPublish))
 const pill = derived(() => {
   if (connected()) return blog() ? copy.ready : copy.connected
@@ -65,7 +68,7 @@ const detail = derived(() => {
   if (provider() === 'instagram')
     return connected() ? copy.instagramConnected : copy.instagramDescription
   if (provider() === 'twitter')
-    return connected() ? copy.xConnected : copy.xDescription
+    return connected() ? copy.xConnected : (xBrowserPrimary() ? copy.xBrowserDescription : copy.xDescription)
   if (provider() === 'reddit')
     return connected() ? copy.redditConnected : copy.redditDescription
   if (provider() === 'opentimes')
@@ -285,9 +288,11 @@ function cancelDisconnect(event: Event) {
         <span class="h-3.5 w-3.5 i-hugeicons-arrow-right-01" aria-hidden="true"></span>
       </a>
       <div class="grid gap-2" x-show="!manual() && !blog()">
-        <p class="m-0 text-muted text-xs" x-show="!status()?.oauthConfigured">{{ channelCardText.setUpApp }}</p>
-        <Button appearance="mac" variant="primary" fullWidth="true" className="ws-ch-connect" rightIcon="<span class='h-3.5 w-3.5 i-hugeicons-square-arrow-up-right-02' aria-hidden='true'></span>" :disabled="!status()?.oauthConfigured || sending() || authorizing()" :label="connectLabel()" @click="emit('authorize', {})">{{ channelCardText.connect }}</Button>
-        <Button appearance="mac" fullWidth="true" leftIcon="<span class='h-3.5 w-3.5 i-hugeicons-link-02' aria-hidden='true'></span>" :show="!status()?.oauthConfigured" :label="words.t('setUpAppAction', { network: name() })" @click="emit('configure', {})">{{ channelCardText.setUpAppShort }}</Button>
+        <p class="m-0 text-muted text-xs" x-show="!xBrowserPrimary() && !status()?.oauthConfigured">{{ channelCardText.setUpApp }}</p>
+        <Button appearance="mac" variant="primary" fullWidth="true" className="ws-ch-connect" data-x-browser-cta :show="xBrowserPrimary()" :label="hasBrowserAccount() ? copy.manageXBrowser : copy.signInXBrowser" @click="emit('browser', {})">{{ channelCardText.signInXBrowser }}</Button>
+        <Button appearance="mac" variant="primary" fullWidth="true" className="ws-ch-connect" rightIcon="<span class='h-3.5 w-3.5 i-hugeicons-square-arrow-up-right-02' aria-hidden='true'></span>" :show="!xBrowserPrimary()" :disabled="!status()?.oauthConfigured || sending() || authorizing()" :label="connectLabel()" @click="emit('authorize', {})">{{ channelCardText.connect }}</Button>
+        <Button appearance="mac" fullWidth="true" rightIcon="<span class='h-3.5 w-3.5 i-hugeicons-square-arrow-up-right-02' aria-hidden='true'></span>" :show="xBrowserPrimary() && Boolean(status()?.oauthConfigured)" :disabled="sending() || authorizing()" :label="connectLabel()" @click="emit('authorize', {})">{{ channelCardText.connect }}</Button>
+        <Button appearance="mac" fullWidth="true" leftIcon="<span class='h-3.5 w-3.5 i-hugeicons-link-02' aria-hidden='true'></span>" :show="!status()?.oauthConfigured" :label="xBrowserPrimary() ? copy.useXApi : words.t('setUpAppAction', { network: name() })" @click="emit('configure', {})">{{ channelCardText.setUpAppShort }}</Button>
         <Button appearance="mac" fullWidth="true" :loading="sending()" :show="status()?.configuredFromEnv" @click="connect()">{{ channelCardText.configuredToken }}</Button>
       </div>
       <details ref="connectDetails" x-show="manual()">
