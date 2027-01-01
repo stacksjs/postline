@@ -88,6 +88,9 @@ export type CompatibilityCode =
   | 'mastodon_visibility_public_crosspost'
   | 'mastodon_cw_crosspost'
   | 'bluesky_labels_crosspost'
+  | 'media_hosting_required'
+  | 'instagram_aspect_ratio'
+  | 'instagram_links_not_clickable'
 
 export interface CompatibilityIssue {
   code: CompatibilityCode
@@ -98,6 +101,9 @@ export interface CompatibilityIssue {
   /** Structural blockers block drafts too; publish blockers still allow saving an unfinished draft. */
   blocksDraft: boolean
   message: string
+  /** Optional internal link shown after the notice (for example, Settings -> General). */
+  actionHref?: string
+  actionLabel?: string
 }
 
 export interface CompatibilityMessages {
@@ -119,6 +125,11 @@ export interface CompatibilityMessages {
   confirmPrivateCrosspostBody: string
   confirmPrivateCrosspostAction: string
   confirmPrivateCrosspostCancel: string
+  mediaHostingRequired: string
+  openGeneralSettings: string
+  instagramAspectRatioSingle: string
+  instagramAspectRatioNumbered: string
+  instagramLinksNotClickable: string
 }
 
 const enMessages: CompatibilityMessages = en
@@ -243,6 +254,38 @@ export function requiresPrivateCrosspostConfirmation(
   return uniqueOtherProviders(targets, 'mastodon')
 }
 
+export const INSTAGRAM_MIN_ASPECT_RATIO = 4 / 5
+export const INSTAGRAM_MAX_ASPECT_RATIO = 1.91
+
+export interface ImageDimension {
+  width?: number
+  height?: number
+  name?: string
+}
+
+const CAPTION_LINK_PATTERN = /\bhttps?:\/\/[^\s<>]+|(?<![@\w.-])(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|app|co|social|blog|ai|me|info|xyz|tv|fm|us|uk|de|fr|jp|ca|au|nl|ch|se|no|es|it)\b(?:\/[^\s<>]*)?/i
+
+/**
+ * Returns 1-based image numbers whose aspect ratio falls outside Instagram's
+ * accepted feed range (`4:5` portrait to `1.91:1` landscape) (#306).
+ */
+export function incompatibleInstagramAspectRatios(images: readonly ImageDimension[]): number[] {
+  const invalid: number[] = []
+  images.forEach((image, index) => {
+    const width = Number(image.width || 0)
+    const height = Number(image.height || 0)
+    if (width <= 0 || height <= 0) return
+    const ratio = width / height
+    if (ratio < INSTAGRAM_MIN_ASPECT_RATIO - 1e-4 || ratio > INSTAGRAM_MAX_ASPECT_RATIO + 1e-4)
+      invalid.push(index + 1)
+  })
+  return invalid
+}
+
+export function textHasLink(text: string): boolean {
+  return CAPTION_LINK_PATTERN.test(String(text || ''))
+}
+
 export interface PreflightCompatibilityInput {
   targets: readonly CompatibilityTarget[]
   action: 'publish' | 'schedule' | 'draft'
@@ -252,6 +295,8 @@ export interface PreflightCompatibilityInput {
   hasUploadedImages: boolean
   hasImageUrl: boolean
   hasVideo: boolean
+  mediaHostingReady?: boolean
+  imageDimensions?: readonly ImageDimension[]
   hasMastodonPoll: boolean
   mastodonVisibility?: 'public' | 'unlisted' | 'private' | 'direct' | string
   mastodonSpoiler?: string
@@ -441,6 +486,55 @@ export function evaluatePreflightBlockers(
         blocksDraft: false,
         message: messages.blueskyLabelsCrosspost.replaceAll('{networks}', () => names),
       })
+    }
+  }
+
+  // Media hosting, Instagram aspect ratio, and non-clickable link checks (#306).
+  if (input.hasUploadedImages && input.mediaHostingReady === false) {
+    const urlFetched = (['instagram', 'threads'] as const).filter(provider => providers.has(provider))
+    if (urlFetched.length > 0) {
+      const names = list(urlFetched.map(label))
+      issues.push({
+        code: 'media_hosting_required',
+        severity: 'warning',
+        blocksPublish: false,
+        blocksDraft: false,
+        message: messages.mediaHostingRequired.replaceAll('{networks}', () => names),
+        actionHref: '/settings?pane=general',
+        actionLabel: messages.openGeneralSettings,
+      })
+    }
+  }
+
+  if (providers.has('instagram')) {
+    const dimensions = input.imageDimensions ?? []
+    const badAspect = incompatibleInstagramAspectRatios(dimensions)
+    if (badAspect.length > 0) {
+      const message = dimensions.length === 1 && badAspect.length === 1
+        ? messages.instagramAspectRatioSingle
+        : messages.instagramAspectRatioNumbered.replaceAll('{images}', () => list(badAspect.map(n => `#${n}`)))
+      issues.push({
+        code: 'instagram_aspect_ratio',
+        severity: 'warning',
+        blocksPublish: false,
+        blocksDraft: false,
+        message,
+      })
+    }
+
+    if (input.segments) {
+      const caption = format === 'single'
+        ? (input.variants?.instagram || input.segments[0] || '')
+        : input.segments.join('\n')
+      if (textHasLink(caption)) {
+        issues.push({
+          code: 'instagram_links_not_clickable',
+          severity: 'warning',
+          blocksPublish: false,
+          blocksDraft: false,
+          message: messages.instagramLinksNotClickable,
+        })
+      }
     }
   }
 

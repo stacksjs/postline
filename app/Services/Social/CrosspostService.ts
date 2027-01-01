@@ -99,7 +99,7 @@ const FETCHES_BY_ADDRESS = new Set(['instagram', 'threads'])
 async function fitContentFor(provider: string, content: PublishContent | undefined): Promise<{ content: PublishContent | undefined, tempFiles: string[] }> {
   const rule = MEDIA_RULES[provider]
   const tempFiles: string[] = []
-  if (!rule || !content?.media?.length) return { content, tempFiles }
+  if (!rule || !rule.converts || !content?.media?.length) return { content, tempFiles }
   if (content.media.every(item => !item.bytes?.length || suits({ bytes: item.bytes, mimeType: item.mimeType || '' }, rule))) return { content, tempFiles }
 
   const results = await Promise.allSettled(content.media.map(async (item) => {

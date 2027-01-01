@@ -16,5 +16,10 @@
   "confirmPrivateCrosspostTitle": "¿Publicar en público en otras redes?",
   "confirmPrivateCrosspostBody": "Mastodon está limitado a seguidores o menciones, pero {networks} publicará esta entrada de forma pública. ¿Continuar?",
   "confirmPrivateCrosspostAction": "Publicar de todos modos",
-  "confirmPrivateCrosspostCancel": "Cancelar"
+  "confirmPrivateCrosspostCancel": "Cancelar",
+  "mediaHostingRequired": "{networks} necesita una dirección pública para las imágenes. Activa los enlaces temporales en Configuración -> General o pega una URL pública.",
+  "openGeneralSettings": "Abrir Configuración",
+  "instagramAspectRatioSingle": "Instagram requiere imágenes de feed entre 4:5 (vertical) y 1.91:1 (horizontal). Recorta esta imagen para evitar rechazos al publicar.",
+  "instagramAspectRatioNumbered": "Instagram requiere imágenes de feed entre 4:5 y 1.91:1. La imagen {images} está fuera de ese rango y puede ser rechazada.",
+  "instagramLinksNotClickable": "Los enlaces en los pies de foto de Instagram no se pueden pulsar. Quita la URL en una variante para Instagram o dirige al enlace en tu biografía."
 }

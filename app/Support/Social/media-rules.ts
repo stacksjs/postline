@@ -47,6 +47,8 @@ export const MEDIA_RULES: Record<string, MediaRule> = {
   instagram: { count: 4, converts: true, maxBytes: 8 * MB, formats: ['image/jpeg'] },
   threads: { count: 4, converts: true, maxBytes: 8 * MB, formats: ['image/jpeg', 'image/png'] },
   reddit: { count: 1, converts: true, maxBytes: 20 * MB, formats: ['image/jpeg', 'image/png', 'image/gif'] },
+  opentimes: { count: 4, converts: false, maxBytes: 10 * MB, formats: POST_IMAGE_FORMATS },
+  blog: { count: 4, converts: false, maxBytes: 10 * MB, formats: POST_IMAGE_FORMATS },
 }
 
 const NAMES: Record<string, string> = { bluesky: 'Bluesky', twitter: 'X', mastodon: 'Mastodon', linkedin: 'LinkedIn', instagram: 'Instagram', threads: 'Threads', reddit: 'Reddit', opentimes: 'The Open Times', blog: 'Blog' }

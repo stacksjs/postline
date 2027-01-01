@@ -11,6 +11,7 @@ interface WorkspaceBootstrap {
   accounts: AccountStatus[]
   networkApps: NetworkAppSummary[]
   unread: { inbox: number, listening: number }
+  mediaHostingReady?: boolean
 }
 
 const bootstrapUrl = '/api/postline/bootstrap'

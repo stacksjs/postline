@@ -45,7 +45,21 @@ describe('which network objects to an image, and why', () => {
   test('the tightest size among the chosen networks', () => {
     expect(tightestImageBytes(['twitter', 'bluesky'])).toBe(1_000_000)
     expect(tightestImageBytes(['twitter', 'mastodon'])).toBe(5 * MB)
-    expect(tightestImageBytes(['blog'])).toBeNull()
+    expect(tightestImageBytes(['blog'])).toBe(10 * MB)
+    expect(tightestImageBytes(['opentimes'])).toBe(10 * MB)
+    expect(tightestImageBytes(['unknown'])).toBeNull()
+  })
+
+  test('enforces Blog and The Open Times image count, format, and size rules (#306)', () => {
+    const four = Array.from({ length: 4 }, () => ({ bytes: 2 * MB, mimeType: 'image/webp' }))
+    expect(mediaObjections(['blog', 'opentimes'], four)).toEqual([])
+    expect(mediaObjections(['blog'], [...four, four[0]!])).toEqual(['Blog takes up to 4 images per post; this post has 5.'])
+    expect(mediaObjections(['opentimes'], [{ bytes: 11 * MB, mimeType: 'image/jpeg' }])).toEqual([
+      'This image is 11 MB; The Open Times takes up to 10 MB.',
+    ])
+    expect(mediaObjections(['blog'], [{ bytes: 100_000, mimeType: 'image/svg+xml' }])).toEqual([
+      'Blog takes JPEG, PNG, WebP or GIF only; this image is a image/svg+xml.',
+    ])
   })
 
   test('formats network objections in the workspace locale', () => {

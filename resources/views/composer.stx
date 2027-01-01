@@ -123,7 +123,7 @@ export const savedTextTitle = workspaceSavedText.title
               <p class="m-0 text-muted text-xs" :class="linkCardShown() && (previewImages().length || attachedVideo()) ? '' : 'hidden'" data-card-replaced>{{ composerText.linkCardAttachment }}</p>
               <div class="grid gap-2 grid-cols-[minmax(0,1fr)_auto] items-center px-2.5 py-2 bg-panel-2 border border-line rounded-xl" x-for="image in imageRows()" :key="image.id" data-attached-image>
                 <div class="flex gap-2 items-center min-w-0">
-                  <img :if="image.preview && !image.video" class="object-cover shrink-0 h-8 w-8 rounded-md" :src="image.preview" alt="">
+                  <img :if="image.preview && !image.video" class="object-cover shrink-0 h-8 w-8 rounded-md" :src="image.preview" alt="" @load="recordImageSize(image.id, $event)">
                   <span :if="!image.preview || image.video" class="shrink-0 h-4 w-4 text-muted i-hugeicons-image-01" aria-hidden="true"></span>
                   <span class="text-ink text-xs truncate" :text="image.name" :title="image.name" data-image-name></span>
                 </div>
@@ -276,7 +276,10 @@ export const savedTextTitle = workspaceSavedText.title
               </form>
             </div>
             <ul class="grid gap-1 m-0 pb-3 px-3 list-none text-xs" x-show="compatIssues().length" role="alert" data-composer-compatibility>
-              <li x-for="issue in compatIssues()" :key="issue.code" :class="issue.severity === 'error' ? 'text-danger' : 'text-warning'" :text="issue.message"></li>
+              <li x-for="issue in compatIssues()" :key="issue.code" :class="issue.severity === 'error' ? 'text-danger' : 'text-warning'">
+                <span :text="issue.message"></span>
+                <a :if="issue.actionHref" class="ml-1.5 font-medium underline underline-offset-2 transition-opacity duration-150 ease-in-out hover:opacity-80" :href="issue.actionHref" data-stx-link data-no-router :text="issue.actionLabel"></a>
+              </li>
             </ul>
           </WorkspaceDeferredContent>
         </div>
@@ -645,8 +648,9 @@ export const savedTextTitle = workspaceSavedText.title
     import { firstComposerLink } from '../functions/composer-thread'
     import { handleCraftPlainPasteKeydown } from '../functions/craft-clipboard'
     import { providerLabel } from '../functions/networks'
+    import { fetchWorkspaceBootstrap } from '../functions/postline-client'
     import type { ProviderStatus } from '../functions/social-client'
-    import { fetchProviders, fetchWorkspace, targetLabel } from '../functions/social-client'
+    import { fetchWorkspace, targetLabel } from '../functions/social-client'
 
     const copy = {{ composerMessages }}
     const locale = {{ composerLocale }}
@@ -980,6 +984,17 @@ export const savedTextTitle = workspaceSavedText.title
       markEdited()
     }
 
+    function recordImageSize(id: string, event: Event) {
+      const img = event.currentTarget as HTMLImageElement | null
+      const width = img?.naturalWidth || 0
+      const height = img?.naturalHeight || 0
+      if (!width || !height) return
+      attachedImages.update(images => images.map(image =>
+        image.id === id && (image.width !== width || image.height !== height)
+          ? { ...image, width, height }
+          : image))
+    }
+
     function clearImagePreviews() {
       for (const image of attachedImages()) {
         if (image.file && image.preview) URL.revokeObjectURL(image.preview)
@@ -1160,6 +1175,7 @@ export const savedTextTitle = workspaceSavedText.title
     // for an account, `blog` for our own targets — not network names, so two
     // accounts on one network can be picked independently.
     const providers = state<ProviderStatus[]>([])
+    const mediaHostingReady = state(true)
     const selectedList = state<string[]>([])
     const providersLoaded = state(false)
 
@@ -1313,7 +1329,9 @@ export const savedTextTitle = workspaceSavedText.title
     const refreshConnection = async () => {
       providersFailed.set(false)
       try {
-        applyConnection(await fetchProviders())
+        const bootstrap = await fetchWorkspaceBootstrap()
+        mediaHostingReady.set(bootstrap.mediaHostingReady !== false)
+        applyConnection(bootstrap.providers)
       }
       catch (error) {
         // Inline, not a toast: a toast on every load would be noise, and an
@@ -1415,6 +1433,10 @@ export const savedTextTitle = workspaceSavedText.title
       hasUploadedImages: attachedImages().some(image => !image.video),
       hasImageUrl: Boolean(postImageUrl().trim()),
       hasVideo: Boolean(attachedVideo()),
+      mediaHostingReady: mediaHostingReady(),
+      imageDimensions: attachedImages()
+        .filter(image => !image.video)
+        .map(image => ({ width: image.width, height: image.height, name: image.name })),
       hasMastodonPoll: Boolean(networkFields().pollChoices.trim()),
       mastodonVisibility: mastodonVisibility(),
       mastodonSpoiler: mastodonSpoiler(),

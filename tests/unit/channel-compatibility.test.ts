@@ -5,12 +5,14 @@ import {
   conflictingXHandles,
   evaluatePreflightBlockers,
   findOverLimitTargets,
+  incompatibleInstagramAspectRatios,
   incompatibleThreadProviders,
   isLongformProvider,
   isUnthreadableProvider,
   mixesLongformAndSocial,
   providerNameOf,
   requiresPrivateCrosspostConfirmation,
+  textHasLink,
 } from '../../app/Support/Social/channel-compatibility'
 import { composeSubmission } from '../../resources/assets/scripts/composer-submit'
 import {
@@ -504,5 +506,95 @@ describe('channel compatibility: privacy, CW, and self-label crosspost warnings 
       'bluesky_labels_crosspost',
     ])
     expect(esIssues[0]?.message).toContain('Bluesky y X')
+  })
+})
+
+describe('channel compatibility: media hosting, aspect ratio, and Instagram links (#306)', () => {
+  const label = (p: string) => p === 'instagram' ? 'Instagram' : p === 'threads' ? 'Threads' : p
+  const formatList = (items: string[]) => items.join(' and ')
+
+  test('warns with a Settings link when local files are attached for Instagram/Threads without public hosting', () => {
+    const targets = [
+      { key: 'instagram:1', provider: 'instagram', handle: 'alice' },
+      { key: 'threads:2', provider: 'threads', handle: 'alice' },
+    ]
+    const issues = evaluatePreflightBlockers({
+      ...basePreflight,
+      targets,
+      hasUploadedImages: true,
+      mediaHostingReady: false,
+      providerLabel: label,
+      formatList,
+    }, composerCompatibilityMessages('en'))
+
+    expect(issues).toEqual([{
+      code: 'media_hosting_required',
+      severity: 'warning',
+      blocksPublish: false,
+      blocksDraft: false,
+      message: 'Instagram and Threads needs a public image address. Enable Temporary image links in Settings -> General or paste a public image URL.',
+      actionHref: '/settings?pane=general',
+      actionLabel: 'Open Settings',
+    }])
+
+    // Ready hosting or URL-only image clears the hosting warning.
+    expect(evaluatePreflightBlockers({
+      ...basePreflight,
+      targets,
+      hasUploadedImages: true,
+      mediaHostingReady: true,
+    }, composerCompatibilityMessages('en'))).toEqual([])
+    expect(evaluatePreflightBlockers({
+      ...basePreflight,
+      targets,
+      hasUploadedImages: false,
+      hasImageUrl: true,
+      mediaHostingReady: false,
+    }, composerCompatibilityMessages('en'))).toEqual([])
+  })
+
+  test('flags Instagram images outside 4:5 to 1.91:1 and non-clickable caption links', () => {
+    expect(incompatibleInstagramAspectRatios([
+      { width: 1080, height: 1350 }, // 4:5 exact
+      { width: 1910, height: 1000 }, // 1.91:1 exact
+      { width: 1080, height: 1080 }, // 1:1
+    ])).toEqual([])
+    expect(incompatibleInstagramAspectRatios([
+      { width: 1170, height: 2532 }, // tall iPhone screenshot (0.46)
+      { width: 1080, height: 1080 },
+      { width: 2400, height: 800 }, // ultra-wide banner (3.0)
+    ])).toEqual([1, 3])
+
+    expect(textHasLink('Read https://postline.app/docs')).toBe(true)
+    expect(textHasLink('Visit postline.app for updates')).toBe(true)
+    expect(textHasLink('Plain caption with @handle')).toBe(false)
+
+    const igTarget = [{ key: 'instagram:1', provider: 'instagram', handle: 'alice' }]
+    const issues = evaluatePreflightBlockers({
+      ...basePreflight,
+      targets: igTarget,
+      hasUploadedImages: true,
+      mediaHostingReady: true,
+      imageDimensions: [{ width: 1170, height: 2532 }],
+      segments: ['New release at https://postline.app'],
+      providerLabel: label,
+      formatList,
+    }, composerCompatibilityMessages('en'))
+
+    expect(issues.map(issue => issue.code)).toEqual(['instagram_aspect_ratio', 'instagram_links_not_clickable'])
+
+    // Removing the URL in an Instagram per-network variant clears the link warning.
+    const variantCleared = evaluatePreflightBlockers({
+      ...basePreflight,
+      targets: igTarget,
+      hasUploadedImages: true,
+      mediaHostingReady: true,
+      imageDimensions: [{ width: 1080, height: 1350 }],
+      segments: ['New release at https://postline.app'],
+      variants: { instagram: 'New release! Link in bio.' },
+      providerLabel: label,
+      formatList,
+    }, composerCompatibilityMessages('en'))
+    expect(variantCleared).toEqual([])
   })
 })

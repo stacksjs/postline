@@ -6,6 +6,8 @@ export interface ComposerImage {
   name: string
   alt: string
   preview?: string
+  width?: number
+  height?: number
   kept?: boolean
   video?: boolean
 }

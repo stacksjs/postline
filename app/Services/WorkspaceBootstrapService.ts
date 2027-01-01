@@ -1,5 +1,7 @@
+import process from 'node:process'
 import type { AppNetwork, NetworkAppSummary } from './NetworkAppService'
 import { ACCOUNT_PROVIDERS } from '../Support/Social/targets'
+import { hasPublicMediaBase } from '../Support/Social/uploads'
 import { directMessages } from './DirectMessageService'
 import { keywordMonitoring } from './KeywordMonitoringService'
 import { networkApps } from './NetworkAppService'
@@ -55,5 +57,7 @@ export async function workspaceBootstrap() {
   ])
   const byProvider = new Map(providers.map(provider => [provider.provider, 'accounts' in provider ? provider.accounts : []]))
   const accounts = ACCOUNT_PROVIDERS.flatMap(provider => byProvider.get(provider) ?? [])
-  return { workspace: profile, providers, accounts, unread, networkApps: apps }
+  const tunnelFromEnv = ['1', 'true', 'on'].includes(String(process.env.POSTLINE_MEDIA_TUNNEL || '').toLowerCase())
+  const mediaHostingReady = hasPublicMediaBase() || Boolean(profile.shareMediaByTunnel) || tunnelFromEnv
+  return { workspace: profile, providers, accounts, unread, networkApps: apps, mediaHostingReady }
 }
