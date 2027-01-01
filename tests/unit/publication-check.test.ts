@@ -400,12 +400,12 @@ describe('the release gate (#234)', () => {
     expect(preservePantry?.with?.path).toContain('release-pantry-receipt')
     expect(preservePantry?.with?.path).toContain('release-pantry-archive')
     const publish = steps[publishIdx]
-    const pantryPin = 'pantry-pm/pantry/packages/action@ef9d492ee366febb53b100ae6b69af84a805c7a0'
+    const pantryPin = 'pantry-pm/pantry/packages/action@e9b3c9baf80a75c2650f0bb5dbf509158d874811'
     for (const job of [desktop, workflow.jobs['desktop-linux'], testflight, feed, publication]) {
       for (const step of job.steps) {
         if (step.uses?.startsWith('pantry-pm/pantry/packages/action@')) {
           expect(step.uses).toBe(pantryPin)
-          expect(String(step.with?.version)).toBe('0.11.239')
+          expect(String(step.with?.version)).toBe('0.11.240')
         }
       }
     }
