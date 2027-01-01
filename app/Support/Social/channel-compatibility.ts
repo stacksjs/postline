@@ -143,6 +143,7 @@ export interface CompatibilityMessages {
   linkCardLabel: string
   hideLinkInText: string
   removeLinkCard: string
+  pinnedLinkTextNetworks: string
 }
 
 const enMessages: CompatibilityMessages = en

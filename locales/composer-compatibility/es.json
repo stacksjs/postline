@@ -30,5 +30,6 @@
   "redditLinkIgnoresImages": "Las publicaciones de enlace en Reddit envían la URL en lugar de las imágenes adjuntas. Cambia a publicación de texto para subir una imagen o mantén Enlace para enviar la URL.",
   "linkCardLabel": "Tarjeta de enlace",
   "hideLinkInText": "Ocultar URL del texto",
-  "removeLinkCard": "Quitar tarjeta de enlace"
+  "removeLinkCard": "Quitar tarjeta de enlace",
+  "pinnedLinkTextNetworks": "{networks} mantendrá el enlace en el texto para mostrar la tarjeta de enlace."
 }

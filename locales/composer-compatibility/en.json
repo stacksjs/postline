@@ -30,5 +30,6 @@
   "redditLinkIgnoresImages": "Reddit link posts submit the URL instead of attached images. Switch Reddit to Text post to upload an image, or keep Link post for the URL.",
   "linkCardLabel": "Link card",
   "hideLinkInText": "Hide URL in text",
-  "removeLinkCard": "Remove link card"
+  "removeLinkCard": "Remove link card",
+  "pinnedLinkTextNetworks": "{networks} will keep the link in the post text so its link card renders."
 }

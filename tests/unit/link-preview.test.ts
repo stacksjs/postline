@@ -5,6 +5,7 @@ import { CrosspostService } from '../../app/Services/Social/CrosspostService'
 import { findOverLimitTargets } from '../../app/Support/Social/channel-compatibility'
 import { ensureLinkInText, extractFirstLink, needsLinkInBody, stripLinkFromText, textContainsLink } from '../../app/Support/Social/link-extract'
 import { fetchLinkCardThumbnail, parseLinkPreview, resolveExternalLinkCard } from '../../app/Support/Social/link-preview'
+import { readComposerDraft, writeComposerDraft } from '../../resources/functions/composer-draft'
 
 function noisyPng(width: number, height: number): Promise<Uint8Array> {
   const data = new Uint8Array(width * height * 4)
@@ -188,5 +189,45 @@ describe('Open Graph link preview parsing and thumbnail fitting', () => {
     expect(received.get('twitter')).toEqual({ body: `${caption}\n\n${uri}`, uri })
     expect(received.get('mastodon')).toEqual({ body: `${caption}\n\n${uri}`, uri })
     expect(received.get('threads')).toEqual({ body: `${caption}\n\n${uri}`, uri })
+  })
+
+  test('ComposerDraft persists and sanitizes pinned link cards across reloads', () => {
+    const raw = writeComposerDraft({
+      activeIndex: 0,
+      mode: 'single',
+      action: 'publish',
+      scheduledIso: null,
+      posts: [{ text: 'Clean caption' }],
+      variants: [],
+      pinnedLink: {
+        source: 'https://www.autodeal.com.ph/articles/ev-tips',
+        url: 'https://www.autodeal.com.ph/articles/ev-tips',
+        domain: 'autodeal.com.ph',
+        title: 'Holiday charging tips',
+        description: 'Avoid queues.',
+        image: 'https://www.autodeal.com.ph/hero.jpg',
+      },
+    })
+    const parsed = readComposerDraft(raw)
+    expect(parsed?.pinnedLink).toEqual({
+      source: 'https://www.autodeal.com.ph/articles/ev-tips',
+      url: 'https://www.autodeal.com.ph/articles/ev-tips',
+      domain: 'autodeal.com.ph',
+      title: 'Holiday charging tips',
+      description: 'Avoid queues.',
+      image: 'https://www.autodeal.com.ph/hero.jpg',
+    })
+
+    // Unsafe URLs in stored draft payloads are rejected.
+    const unsafe = readComposerDraft(JSON.stringify({
+      activeIndex: 0,
+      mode: 'single',
+      action: 'publish',
+      scheduledIso: null,
+      posts: [{ text: 'Clean caption' }],
+      variants: [],
+      pinnedLink: { url: 'javascript:alert(1)', title: 'Bad' },
+    }))
+    expect(unsafe?.pinnedLink).toBeUndefined()
   })
 })

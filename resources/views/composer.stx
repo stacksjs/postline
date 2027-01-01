@@ -279,17 +279,20 @@ export const savedTextTitle = workspaceSavedText.title
                 </details>
               </form>
             </div>
-            <div class="flex flex-wrap gap-2 items-center justify-between mb-3 mx-3 px-2.5 py-2 text-xs bg-panel-2 border border-line rounded-xl" x-show="leadLinkCard()" data-composer-link-card>
-              <div class="flex gap-2 items-center min-w-0 flex-1">
-                <span class="shrink-0 size-4 text-muted i-hugeicons-link-02" aria-hidden="true"></span>
-                <span class="min-w-0 text-ink truncate" :text="(leadLinkCard()?.domain || '').toUpperCase() + ' · ' + (leadLinkCard()?.title || '')" :title="leadLinkCard()?.url || ''"></span>
+            <div class="grid gap-1.5 mb-3 mx-3 px-2.5 py-2 text-xs bg-panel-2 border border-line rounded-xl" x-show="leadLinkCard()" data-composer-link-card>
+              <div class="flex flex-wrap gap-2 items-center justify-between">
+                <div class="flex gap-2 items-center min-w-0 flex-1">
+                  <span class="shrink-0 size-4 text-muted i-hugeicons-link-02" aria-hidden="true"></span>
+                  <span class="min-w-0 text-ink truncate" :text="(leadLinkCard()?.domain || '').toUpperCase() + ' · ' + (leadLinkCard()?.title || '')" :title="leadLinkCard()?.url || ''"></span>
+                </div>
+                <div class="flex gap-1.5 items-center shrink-0">
+                  <button type="button" class="workspace-toolbar-secondary ws-btn-xs" x-show="canHideLinkInText()" :disabled="submitting()" @click="hideLinkInText" :text="compatMessages.hideLinkInText" data-hide-link-text></button>
+                  <button type="button" class="!p-0 size-7 workspace-toolbar-button workspace-toolbar-secondary" :aria-label="compatMessages.removeLinkCard" :title="compatMessages.removeLinkCard" :disabled="submitting()" @click="dismissLinkCard" data-remove-link-card>
+                    <span class="size-3.5 i-hugeicons-cancel-01" aria-hidden="true"></span>
+                  </button>
+                </div>
               </div>
-              <div class="flex gap-1.5 items-center shrink-0">
-                <button type="button" class="workspace-toolbar-secondary ws-btn-xs" x-show="leadHasVisibleLink()" :disabled="submitting()" @click="hideLinkInText" :text="compatMessages.hideLinkInText" data-hide-link-text></button>
-                <button type="button" class="!p-0 size-7 workspace-toolbar-button workspace-toolbar-secondary" :aria-label="compatMessages.removeLinkCard" :title="compatMessages.removeLinkCard" :disabled="submitting()" @click="dismissLinkCard" data-remove-link-card>
-                  <span class="size-3.5 i-hugeicons-cancel-01" aria-hidden="true"></span>
-                </button>
-              </div>
+              <p class="m-0 text-muted text-xs" x-show="pinnedLinkTextNote()" :text="pinnedLinkTextNote()" data-pinned-link-note></p>
             </div>
             <ul class="grid gap-1 m-0 pb-3 px-3 list-none text-xs" x-show="compatIssues().length" role="alert" data-composer-compatibility>
               <li x-for="issue in compatIssues()" :key="issue.code" :class="issue.severity === 'error' ? 'text-danger' : 'text-warning'">
@@ -669,7 +672,7 @@ export const savedTextTitle = workspaceSavedText.title
     import { composerVariantsPayload } from '../functions/composer-variants'
     import type { ComposerPreviewImage } from '../functions/composer-preview'
     import type { ComposerSegment } from '../functions/composer-thread'
-    import { firstComposerLink, stripLinkFromText, textContainsLink } from '../functions/composer-thread'
+    import { firstComposerLink, needsLinkInBody, stripLinkFromText, textContainsLink } from '../functions/composer-thread'
     import { handleCraftPlainPasteKeydown } from '../functions/craft-clipboard'
     import { providerLabel } from '../functions/networks'
     import { fetchWorkspaceBootstrap } from '../functions/postline-client'
@@ -894,19 +897,30 @@ export const savedTextTitle = workspaceSavedText.title
     const linkCardShown = derived(() => selectedNetworkIds().some(id => id === 'bluesky' || id === 'linkedin' || id === 'threads') && Boolean(segments()[0]?.preview))
     const dismissedLinkSource = state('')
     const leadLinkCard = derived(() => !attachedImages().length && !attachedVideo() ? (segments()[0]?.preview ?? null) : null)
-    const leadHasVisibleLink = derived(() => {
+    const canHideLinkInText = derived(() => {
       const card = leadLinkCard()
-      return Boolean(card && textContainsLink(segments()[0]?.text || '', card.url))
+      const text = segments()[0]?.text || ''
+      return Boolean(card && textContainsLink(text, card.url) && stripLinkFromText(text, card.source || card.url).trim().length > 0)
     })
     const pinnedLinkUrl = derived(() => {
       const card = leadLinkCard()
       return card?.pinned ? card.url : null
+    })
+    const pinnedLinkTextNote = derived(() => {
+      const url = pinnedLinkUrl()
+      if (!url) return ''
+      const text = segments()[0]?.text || ''
+      if (textContainsLink(text, url)) return ''
+      const names = selectedNetworkIds().filter(needsLinkInBody).map(providerLabel)
+      if (!names.length) return ''
+      return compatMessages.pinnedLinkTextNetworks.replaceAll('{networks}', () => listFormatter.format(names))
     })
 
     function hideLinkInText() {
       const lead = segments()[0]
       if (!lead?.preview || submitting()) return
       const cleaned = stripLinkFromText(lead.text, lead.preview.source || lead.preview.url)
+      if (!cleaned) return
       segments.update(posts => posts.map((post, index) => index === 0
         ? { ...post, text: cleaned, preview: { ...lead.preview!, pinned: true } }
         : post))
@@ -1440,7 +1454,18 @@ export const savedTextTitle = workspaceSavedText.title
       const posts = segments()
       const overrides = Object.entries(variants())
       const firstComments = { linkedin: linkedinFirstComment(), instagram: instagramFirstComment() }
-      if (posts.length === 1 && !posts[0].text && !overrides.length && !firstComments.linkedin && !firstComments.instagram && postAction() === 'publish') {
+      const leadPreview = posts[0]?.preview
+      const pinnedLink = leadPreview?.pinned
+        ? {
+            source: leadPreview.source,
+            url: leadPreview.url,
+            domain: leadPreview.domain,
+            title: leadPreview.title,
+            description: leadPreview.description,
+            image: leadPreview.image,
+          }
+        : undefined
+      if (posts.length === 1 && !posts[0].text && !overrides.length && !firstComments.linkedin && !firstComments.instagram && !pinnedLink && postAction() === 'publish') {
         savedDraft.set(null)
         return
       }
@@ -1451,6 +1476,7 @@ export const savedTextTitle = workspaceSavedText.title
         scheduledIso: scheduledIso(),
         posts: posts.map(post => ({ text: post.text })),
         firstComments,
+        ...(pinnedLink ? { pinnedLink } : {}),
         variants: overrides
           .map(([provider, entry]) => ({ provider, text: entry.text, shared: entry.shared })),
       })
@@ -1462,13 +1488,17 @@ export const savedTextTitle = workspaceSavedText.title
       const draft = savedDraft()
       if (!autosave() || !draft) return
       if (draft.posts.length === 1 && !draft.posts[0].text && !draft.variants.length
-        && !draft.firstComments?.linkedin && !draft.firstComments?.instagram && draft.action === 'publish') return
+        && !draft.firstComments?.linkedin && !draft.firstComments?.instagram && !draft.pinnedLink && draft.action === 'publish') return
       linkedinFirstComment.set(draft.firstComments?.linkedin || '')
       instagramFirstComment.set(draft.firstComments?.instagram || '')
       composerFormat.set(draft.mode)
       postAction.set(draft.action)
       scheduledIso.set(draft.scheduledIso)
       replaceSegments(draft.posts.map(post => post.text), draft.mode === 'thread' ? draft.activeIndex : 0)
+      if (draft.pinnedLink) {
+        const restored = { ...draft.pinnedLink, pinned: true }
+        segments.update(([lead, ...rest]) => lead ? [{ ...lead, preview: restored }, ...rest] : [])
+      }
       if (draft.mode !== 'thread' && draft.posts[0]?.text) {
         const leadText = draft.posts[0].text
         const plain = plainTextFromBlogMarkdown(leadText)
