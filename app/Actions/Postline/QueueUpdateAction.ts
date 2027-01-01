@@ -5,9 +5,10 @@ import { crosspostProviders } from '../../Services/Social/CrosspostService'
 import { postQueue } from '../../Services/Social/QueueService'
 import { actionFailure, postlineValidationResponse } from '../../Support/Http/action-error'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { workspaceComposerErrors, workspaceQueueErrors } from '../../Support/Localization/workspace'
+import { workspaceComposerErrors, workspaceLocale, workspaceQueueErrors, workspaceText } from '../../Support/Localization/workspace'
+import { providerLabel } from '../../../resources/functions/networks'
 import { readPostAttachments } from '../../Support/Social/attachment-input'
-import { mixesLongformAndSocial } from '../../Support/Social/channel-compatibility'
+import { incompatibleThreadProviders, mixesLongformAndSocial } from '../../Support/Social/channel-compatibility'
 import { POST_OPTION_FIELDS, readPostOptions } from '../../Support/Social/post-options'
 import { parseTargets, targetKey } from '../../Support/Social/targets'
 import { readThreadInput } from '../../Support/Social/threads'
@@ -82,6 +83,13 @@ export default new Action({
     try {
       const texts = readThreadInput(request.get('thread'))
       if (texts && variants) throw new UserFacingError(workspaceComposerErrors.variantsSingleOnly)
+      if (texts && texts.length > 1) {
+        const unthreadable = incompatibleThreadProviders(providers)
+        if (unthreadable.length > 0) {
+          const networks = new Intl.ListFormat(workspaceLocale).format(unthreadable.map(providerLabel))
+          throw new UserFacingError(workspaceText('workspace.composerErrors.incompatibleThreadTargets', { networks }))
+        }
+      }
       const options = sendsOptions ? (readOptions.options ?? null) : undefined
       const input = { text, providers, title, scheduledAt, external, images, video: attachments.video ?? undefined, variants, options }
       const data = String(request.get('next_slot') || '') === '1'

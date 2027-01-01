@@ -2,12 +2,13 @@ import type { RequestInstance } from '@stacksjs/types'
 import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { actionFailure } from '../../Support/Http/action-error'
-import { workspaceComposerErrors } from '../../Support/Localization/workspace'
+import { workspaceComposerErrors, workspaceLocale, workspaceText } from '../../Support/Localization/workspace'
+import { providerLabel } from '../../../resources/functions/networks'
 import { crosspostProviders } from '../../Services/Social/CrosspostService'
 import { postQueue } from '../../Services/Social/QueueService'
 import { parseTargets, targetKey } from '../../Support/Social/targets'
 import { readPostAttachments } from '../../Support/Social/attachment-input'
-import { mixesLongformAndSocial } from '../../Support/Social/channel-compatibility'
+import { incompatibleThreadProviders, mixesLongformAndSocial } from '../../Support/Social/channel-compatibility'
 import { readPostOptions } from '../../Support/Social/post-options'
 import { readThreadInput } from '../../Support/Social/threads'
 import { UserFacingError } from '../../Support/Http/user-error'
@@ -60,6 +61,13 @@ export default new Action({
     try {
       const texts = readThreadInput(request.get('thread'))
       if (texts && parsedVariants.variants) throw new UserFacingError(workspaceComposerErrors.variantsSingleOnly)
+      if (texts && texts.length > 1) {
+        const unthreadable = incompatibleThreadProviders(providers)
+        if (unthreadable.length > 0) {
+          const networks = new Intl.ListFormat(workspaceLocale).format(unthreadable.map(providerLabel))
+          throw new UserFacingError(workspaceText('workspace.composerErrors.incompatibleThreadTargets', { networks }))
+        }
+      }
       const input = { text, providers, title, scheduledAt, external, images, video: attachments.video ?? undefined, options: readOptions.options, variants: parsedVariants.variants }
       const data = String(request.get('next_slot') || '') === '1'
         ? await postQueue.enqueueAtNextSlot({ ...input, texts: texts ?? undefined })

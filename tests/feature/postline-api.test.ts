@@ -649,6 +649,40 @@ describe('weekly posting slots', () => {
         image_url: 'https://example.com/photo.jpg',
       })
       updatePollImage.assertStatus(422)
+
+      // Multi-post threads reject Instagram, Blog, Open Times, and Reddit (#303).
+      const threadTexts = JSON.stringify(['Part one', 'Part two'])
+      const publishInstagramThread = await client.post('/api/postline/publish', {
+        text: 'Part one',
+        thread: threadTexts,
+        providers: 'bluesky,instagram',
+      })
+      publishInstagramThread.assertStatus(422)
+      expect((await publishInstagramThread.json<{ ok: boolean, error: string }>()).error).toContain('Instagram')
+
+      const queueBlogThread = await client.post('/api/postline/queue', {
+        text: 'Part one',
+        thread: threadTexts,
+        providers: 'blog',
+      })
+      queueBlogThread.assertStatus(422)
+      expect((await queueBlogThread.json<{ ok: boolean, error: string }>()).error).toContain('Blog')
+
+      const queueRedditThread = await client.post('/api/postline/queue', {
+        text: 'Part one',
+        thread: threadTexts,
+        providers: 'bluesky,reddit',
+      })
+      queueRedditThread.assertStatus(422)
+      expect((await queueRedditThread.json<{ ok: boolean, error: string }>()).error).toContain('Reddit')
+
+      const updateOpenTimesThread = await client.post('/api/postline/queue/update', {
+        id: draft.postId,
+        text: 'Part one',
+        thread: threadTexts,
+        providers: 'opentimes',
+      })
+      updateOpenTimesThread.assertStatus(422)
     }
     finally {
       const database = db as any

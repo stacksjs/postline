@@ -3,11 +3,12 @@ import { Action } from '@stacksjs/actions/runtime'
 import { response } from '@stacksjs/router'
 import { actionFailure } from '../../Support/Http/action-error'
 import { UserFacingError } from '../../Support/Http/user-error'
-import { workspaceComposerErrors, workspaceLocale } from '../../Support/Localization/workspace'
+import { workspaceComposerErrors, workspaceLocale, workspaceText } from '../../Support/Localization/workspace'
+import { providerLabel } from '../../../resources/functions/networks'
 import { crosspost, crosspostProviders } from '../../Services/Social/CrosspostService'
 import { parseTargets } from '../../Support/Social/targets'
 import { readPostAttachments } from '../../Support/Social/attachment-input'
-import { mixesLongformAndSocial } from '../../Support/Social/channel-compatibility'
+import { incompatibleThreadProviders, mixesLongformAndSocial } from '../../Support/Social/channel-compatibility'
 import { composerMediaText } from '../../Support/Social/media-messages'
 import { mediaObjections } from '../../Support/Social/media-rules'
 import { readPostOptions } from '../../Support/Social/post-options'
@@ -62,6 +63,13 @@ export default new Action({
         throw new UserFacingError(workspaceComposerErrors.invalidVariants)
       if (thread.length > 1 && parsedVariants.variants)
         throw new UserFacingError(workspaceComposerErrors.variantsSingleOnly)
+      if (thread.length > 1) {
+        const unthreadable = incompatibleThreadProviders(providers)
+        if (unthreadable.length > 0) {
+          const networks = new Intl.ListFormat(workspaceLocale).format(unthreadable.map(providerLabel))
+          throw new UserFacingError(workspaceText('workspace.composerErrors.incompatibleThreadTargets', { networks }))
+        }
+      }
 
       const readOptions = readPostOptions(key => request.get(key))
       if (!readOptions.ok)

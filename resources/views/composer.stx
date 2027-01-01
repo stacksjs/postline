@@ -631,7 +631,7 @@ export const savedTextTitle = workspaceSavedText.title
     import { showNotification } from '../functions/notification'
     import type { QueueEditView } from '../../app/Services/Social/QueueService'
     import { plainTextFromBlogMarkdown } from '../../app/Support/Social/blog-markdown'
-    import { evaluatePreflightBlockers } from '../../app/Support/Social/channel-compatibility'
+    import { evaluatePreflightBlockers, isUnthreadableProvider } from '../../app/Support/Social/channel-compatibility'
     import { countText } from '../../app/Support/Social/count-text'
     import { systemTimeZone } from '../../app/Support/time'
     import type { ComposerNetworkFields } from '../assets/scripts/composer-network-options'
@@ -814,7 +814,7 @@ export const savedTextTitle = workspaceSavedText.title
     const selectedNetworkIds = derived(() => selectedNetworks().map(target => target.provider))
     const singleOnly = derived(() => {
       const ids = selectedNetworkIds()
-      return ids.length > 0 && ids.every(id => id === 'blog' || id === 'reddit' || id === 'opentimes')
+      return ids.length > 0 && ids.every(isUnthreadableProvider)
     })
     const showFormat = derived(() => !singleOnly())
     const segments = state<ComposerSegment[]>([{ id: 1, text: '', preview: null }])
@@ -1381,12 +1381,12 @@ export const savedTextTitle = workspaceSavedText.title
     }
 
     /**
-     * Said before publishing, not found out after: these networks have no
-     * replies to chain on, so each part of a thread lands as its own post.
+     * Said before publishing, not found out after: LinkedIn has no reply chain
+     * API, so each part of a thread lands as its own post.
      */
     const unthreadedNote = (posts) => {
       if (posts < 2) return ''
-      const names = selectedNetworkIds().filter(provider => provider === 'instagram' || provider === 'linkedin' || provider === 'reddit' || provider === 'opentimes').map(providerLabel)
+      const names = selectedNetworkIds().filter(provider => provider === 'linkedin').map(providerLabel)
       return names.length ? ` - ${composerMessage(copy.separateThreadParts, { networks: listFormatter.format(names) })}` : ''
     }
 
@@ -1404,6 +1404,7 @@ export const savedTextTitle = workspaceSavedText.title
         transport: target.account?.transport,
       })),
       action: postAction(),
+      format: composerFormat(),
       hasUploadedImages: attachedImages().some(image => !image.video),
       hasImageUrl: Boolean(postImageUrl().trim()),
       hasVideo: Boolean(attachedVideo()),
@@ -1411,6 +1412,8 @@ export const savedTextTitle = workspaceSavedText.title
       redditSubreddit: networkFields().redditSubreddit,
       redditKind: networkFields().redditKind,
       redditUrl: networkFields().redditUrl,
+      providerLabel,
+      formatList: names => listFormatter.format(names),
     }, {
       instagramImageRequired: copy.compatInstagramImage,
       redditSubredditRequired: copy.compatRedditSubreddit,
@@ -1418,6 +1421,7 @@ export const savedTextTitle = workspaceSavedText.title
       mastodonPollWithImages: copy.compatMastodonPollImages,
       xConflictingTransports: copy.compatXConflict,
       xBrowserImageUrlOnly: copy.compatXBrowserImageUrl,
+      incompatibleThreadTargets: copy.compatThreadIncompatible,
     }))
     const hasBlockingCompatIssue = derived(() => compatIssues().some(issue => issue.severity === 'error'))
     const publishDisabled = derived(() => submitting() || !canPublish() || attaching() || mediaWarnings().length > 0 || hasBlockingCompatIssue())

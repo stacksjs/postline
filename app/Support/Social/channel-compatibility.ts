@@ -12,8 +12,26 @@ export type ChannelGroup = 'longform' | 'social'
 export const LONGFORM_PROVIDERS = ['blog', 'opentimes'] as const
 export type LongformProvider = (typeof LONGFORM_PROVIDERS)[number]
 
+/** Channels that cannot publish multi-post threads (no reply chain or per-post media required). */
+export const UNTHREADABLE_PROVIDERS = ['instagram', 'blog', 'opentimes', 'reddit'] as const
+export type UnthreadableProvider = (typeof UNTHREADABLE_PROVIDERS)[number]
+
 export function isLongformProvider(provider: string): provider is LongformProvider {
   return provider === 'blog' || provider === 'opentimes'
+}
+
+export function isUnthreadableProvider(provider: string): provider is UnthreadableProvider {
+  return provider === 'instagram' || provider === 'blog' || provider === 'opentimes' || provider === 'reddit'
+}
+
+export function incompatibleThreadProviders(targets: readonly (string | { provider: string })[]): UnthreadableProvider[] {
+  const found: UnthreadableProvider[] = []
+  for (const target of targets) {
+    const provider = providerNameOf(target)
+    if (isUnthreadableProvider(provider) && !found.includes(provider))
+      found.push(provider)
+  }
+  return found
 }
 
 export function channelGroupFor(provider: string): ChannelGroup {
@@ -61,6 +79,7 @@ export type CompatibilityCode =
   | 'mastodon_poll_with_images'
   | 'x_conflicting_transports'
   | 'x_browser_image_url_only'
+  | 'incompatible_thread_targets'
 
 export interface CompatibilityIssue {
   code: CompatibilityCode
@@ -78,6 +97,7 @@ export interface CompatibilityMessages {
   mastodonPollWithImages: string
   xConflictingTransports: string
   xBrowserImageUrlOnly: string
+  incompatibleThreadTargets: string
 }
 
 const normalizeHandle = (handle?: string | null): string =>
@@ -106,6 +126,7 @@ export function conflictingXHandles(targets: readonly CompatibilityTarget[]): st
 export interface PreflightCompatibilityInput {
   targets: readonly CompatibilityTarget[]
   action: 'publish' | 'schedule' | 'draft'
+  format?: 'single' | 'thread'
   hasUploadedImages: boolean
   hasImageUrl: boolean
   hasVideo: boolean
@@ -113,6 +134,8 @@ export interface PreflightCompatibilityInput {
   redditSubreddit: string
   redditKind: 'self' | 'link'
   redditUrl: string
+  providerLabel?: (provider: string) => string
+  formatList?: (values: string[]) => string
 }
 
 /**
@@ -183,6 +206,21 @@ export function evaluatePreflightBlockers(
       blocksDraft: true,
       message: messages.xBrowserImageUrlOnly,
     })
+  }
+
+  if (input.format === 'thread') {
+    const unthreadable = incompatibleThreadProviders(input.targets)
+    if (unthreadable.length > 0) {
+      const label = input.providerLabel ?? ((p: string) => p)
+      const list = input.formatList ?? ((items: string[]) => items.join(', '))
+      const names = list(unthreadable.map(label))
+      issues.push({
+        code: 'incompatible_thread_targets',
+        severity: 'error',
+        blocksDraft: true,
+        message: messages.incompatibleThreadTargets.replaceAll('{networks}', () => names),
+      })
+    }
   }
 
   return issues

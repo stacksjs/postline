@@ -3,7 +3,9 @@ import {
   channelGroupFor,
   conflictingXHandles,
   evaluatePreflightBlockers,
+  incompatibleThreadProviders,
   isLongformProvider,
+  isUnthreadableProvider,
   mixesLongformAndSocial,
   providerNameOf,
 } from '../../app/Support/Social/channel-compatibility'
@@ -189,6 +191,7 @@ const compatMessages = {
   mastodonPollWithImages: 'Mastodon cannot combine a poll with attached images.',
   xConflictingTransports: 'Choose either the X API or X browser connection for {handle}, not both.',
   xBrowserImageUrlOnly: 'The X browser session requires an uploaded image file instead of an image URL.',
+  incompatibleThreadTargets: '{networks} cannot publish multi-post threads. Switch to Single post or unselect {networks}.',
 }
 
 const basePreflight = {
@@ -258,5 +261,49 @@ describe('channel compatibility: pre-flight blockers (#302)', () => {
       { key: 'twitter:12', provider: 'twitter', handle: '@founder', transport: 'browser' as const },
     ]
     expect(evaluatePreflightBlockers({ ...basePreflight, targets: distinct, hasUploadedImages: true }, compatMessages)).toEqual([])
+  })
+})
+
+describe('channel compatibility: multi-post thread guards (#303)', () => {
+  test('flags instagram, blog, opentimes, and reddit as unthreadable while allowing bluesky, x, mastodon, threads, and linkedin', () => {
+    for (const provider of ['instagram', 'blog', 'opentimes', 'reddit'])
+      expect(isUnthreadableProvider(provider)).toBe(true)
+    for (const provider of ['bluesky', 'twitter', 'mastodon', 'threads', 'linkedin'])
+      expect(isUnthreadableProvider(provider)).toBe(false)
+
+    expect(incompatibleThreadProviders(['bluesky:1', 'instagram:2', 'reddit:3', 'instagram:4'])).toEqual(['instagram', 'reddit'])
+    expect(incompatibleThreadProviders(['bluesky:1', 'twitter:2', 'linkedin:3', 'mastodon:4', 'threads:5'])).toEqual([])
+  })
+
+  test('blocks incompatible networks in thread mode while keeping LinkedIn non-blocking', () => {
+    const issues = evaluatePreflightBlockers({
+      ...basePreflight,
+      format: 'thread',
+      hasUploadedImages: true,
+      redditSubreddit: 'r/programming',
+      targets: [
+        { key: 'bluesky:1', provider: 'bluesky', handle: 'alice.bsky.social' },
+        { key: 'instagram:5', provider: 'instagram', handle: 'alice' },
+        { key: 'reddit:7', provider: 'reddit', handle: 'alice' },
+      ],
+      providerLabel: p => p === 'instagram' ? 'Instagram' : p === 'reddit' ? 'Reddit' : p,
+      formatList: items => items.join(' and '),
+    }, compatMessages)
+
+    expect(issues).toEqual([{
+      code: 'incompatible_thread_targets',
+      severity: 'error',
+      blocksDraft: true,
+      message: 'Instagram and Reddit cannot publish multi-post threads. Switch to Single post or unselect Instagram and Reddit.',
+    }])
+
+    expect(evaluatePreflightBlockers({
+      ...basePreflight,
+      format: 'thread',
+      targets: [
+        { key: 'bluesky:1', provider: 'bluesky', handle: 'alice.bsky.social' },
+        { key: 'linkedin:4', provider: 'linkedin', handle: 'Alice' },
+      ],
+    }, compatMessages)).toEqual([])
   })
 })
