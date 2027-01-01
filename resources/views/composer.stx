@@ -230,8 +230,11 @@ export const savedTextTitle = workspaceSavedText.title
                     </label>
                   </div>
                 </details>
-                <details class="w-full text-body text-xs" x-show="showRedditOptions()" @toggle="onRedditToggle" data-reddit-options>
-                  <summary class="font-medium cursor-pointer">{{ composerText.redditOptions }}</summary>
+                <details class="w-full text-body text-xs" x-show="showRedditOptions()" :open="redditOptionsOpen()" @toggle="onRedditToggle" data-reddit-options>
+                  <summary class="flex gap-1.5 items-center font-medium cursor-pointer">
+                    <span>{{ composerText.redditOptions }}</span>
+                    <span class="text-warning" x-show="!networkFields().redditSubreddit.trim()" :text="compatMessages.redditSubredditBadge" data-reddit-required></span>
+                  </summary>
                   <div class="grid gap-2 pt-2">
                     <div class="flex flex-wrap gap-2 items-center">
                       <label class="inline-flex flex-1 gap-1.5 items-center min-w-40 text-muted text-xs">
@@ -270,6 +273,7 @@ export const savedTextTitle = workspaceSavedText.title
                         <span>{{ composerText.redditSpoiler }}</span>
                       </label>
                     </div>
+                    <p class="m-0" x-show="redditTitleStatus().length > 0" :class="redditTitleStatus().exceedsLimit ? 'text-warning' : 'text-muted'" :text="redditTitleSummary()" data-reddit-title-count></p>
                     <p class="m-0 text-muted">{{ composerText.redditHelp }}</p>
                   </div>
                 </details>
@@ -631,7 +635,7 @@ export const savedTextTitle = workspaceSavedText.title
     import { showNotification } from '../functions/notification'
     import type { QueueEditView } from '../../app/Services/Social/QueueService'
     import { plainTextFromBlogMarkdown } from '../../app/Support/Social/blog-markdown'
-    import { composerCompatibilityMessages, evaluatePreflightBlockers, findOverLimitTargets, isUnthreadableProvider, requiresPrivateCrosspostConfirmation } from '../../app/Support/Social/channel-compatibility'
+    import { composerCompatibilityMessages, evaluatePreflightBlockers, evaluateRedditTitle, findOverLimitTargets, isUnthreadableProvider, requiresPrivateCrosspostConfirmation } from '../../app/Support/Social/channel-compatibility'
     import { countText } from '../../app/Support/Social/count-text'
     import { systemTimeZone } from '../../app/Support/time'
     import type { ComposerNetworkFields } from '../assets/scripts/composer-network-options'
@@ -1138,8 +1142,24 @@ export const savedTextTitle = workspaceSavedText.title
       const flairs = await loadComposerModule('networkOptions').then(m => m.fetchRedditFlairs(sr)).catch(() => [])
       redditFlairs.set(flairs)
     }
+    const redditOptionsOpen = state(false)
+    let wasRedditSelected = false
+    effect(() => {
+      const redditSelected = showRedditOptions()
+      if (redditSelected && !wasRedditSelected && !networkFields().redditSubreddit.trim()) {
+        redditOptionsOpen.set(true)
+        if (!redditSubreddits().length)
+          void loadComposerModule('networkOptions').then(m => m.fetchRedditSubreddits()).then(list => redditSubreddits.set(list)).catch(() => {})
+      }
+      else if (!redditSelected && wasRedditSelected) {
+        redditOptionsOpen.set(false)
+      }
+      wasRedditSelected = redditSelected
+    })
     async function onRedditToggle(event: Event) {
-      if (!(event.currentTarget as HTMLDetailsElement).open) return
+      const open = (event.currentTarget as HTMLDetailsElement).open
+      redditOptionsOpen.set(open)
+      if (!open) return
       if (!redditSubreddits().length)
         redditSubreddits.set(await loadComposerModule('networkOptions').then(m => m.fetchRedditSubreddits()).catch(() => []))
       if (networkFields().redditSubreddit) void loadRedditFlairs()
@@ -1418,6 +1438,17 @@ export const savedTextTitle = workspaceSavedText.title
     const hasAttachments = derived(() => imageRows().length > 0 || imageWarnings().length > 0)
     const hasNetworks = derived(() => selectedNetworks().length > 0)
     const compatMessages = composerCompatibilityMessages(locale)
+    const redditTitleStatus = derived(() => {
+      if (!showRedditOptions()) return { effectiveTitle: '', length: 0, limit: 300, derivedFromBody: false, exceedsLimit: false }
+      const body = composerFormat() === 'single' ? (variantsPayload().reddit || segments()[0]?.text || '') : (segments()[0]?.text || '')
+      return evaluateRedditTitle(postTitle(), body)
+    })
+    const redditTitleSummary = derived(() => {
+      const status = redditTitleStatus()
+      if (!status.length) return ''
+      const template = status.derivedFromBody ? compatMessages.redditTitleCounterDerived : compatMessages.redditTitleCounter
+      return template.replaceAll('{length}', () => String(status.length)).replaceAll('{limit}', () => String(status.limit))
+    })
     const compatIssues = derived(() => evaluatePreflightBlockers({
       targets: selectedConnected().map(target => ({
         key: target.key,
@@ -1428,6 +1459,7 @@ export const savedTextTitle = workspaceSavedText.title
       })),
       action: postAction(),
       format: composerFormat(),
+      title: postTitle(),
       segments: segments().map(post => post.text),
       variants: variantsPayload(),
       hasUploadedImages: attachedImages().some(image => !image.video),

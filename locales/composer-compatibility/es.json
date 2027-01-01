@@ -21,5 +21,11 @@
   "openGeneralSettings": "Abrir Configuración",
   "instagramAspectRatioSingle": "Instagram requiere imágenes de feed entre 4:5 (vertical) y 1.91:1 (horizontal). Recorta esta imagen para evitar rechazos al publicar.",
   "instagramAspectRatioNumbered": "Instagram requiere imágenes de feed entre 4:5 y 1.91:1. La imagen {images} está fuera de ese rango y puede ser rechazada.",
-  "instagramLinksNotClickable": "Los enlaces en los pies de foto de Instagram no se pueden pulsar. Quita la URL en una variante para Instagram o dirige al enlace en tu biografía."
+  "instagramLinksNotClickable": "Los enlaces en los pies de foto de Instagram no se pueden pulsar. Quita la URL en una variante para Instagram o dirige al enlace en tu biografía.",
+  "redditSubredditBadge": "(subreddit obligatorio)",
+  "redditTitleCounter": "Título de Reddit: {length} / {limit}",
+  "redditTitleCounterDerived": "Título de Reddit (del texto): {length} / {limit}",
+  "redditTitleTooLong": "El título de Reddit tiene {length} caracteres (límite {limit}) y se recortará con puntos suspensivos.",
+  "redditTitleDerivedTooLong": "Reddit tomará el título de la primera línea ({length} / {limit} caracteres) y lo recortará. Escribe un título más corto arriba.",
+  "redditLinkIgnoresImages": "Las publicaciones de enlace en Reddit envían la URL en lugar de las imágenes adjuntas. Cambia a publicación de texto para subir una imagen o mantén Enlace para enviar la URL."
 }

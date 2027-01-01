@@ -4,6 +4,7 @@ import {
   composerCompatibilityMessages,
   conflictingXHandles,
   evaluatePreflightBlockers,
+  evaluateRedditTitle,
   findOverLimitTargets,
   incompatibleInstagramAspectRatios,
   incompatibleThreadProviders,
@@ -596,5 +597,77 @@ describe('channel compatibility: media hosting, aspect ratio, and Instagram link
       formatList,
     }, composerCompatibilityMessages('en'))
     expect(variantCleared).toEqual([])
+  })
+})
+
+describe('channel compatibility: Reddit crosspost title and link/image checks (#307)', () => {
+  const redditTarget = [{ key: 'reddit:7', provider: 'reddit', handle: 'alice' }]
+
+  test('evaluates explicit and body-derived Reddit titles against the 300-character limit', () => {
+    expect(evaluateRedditTitle('Short title', 'a'.repeat(400))).toEqual({
+      effectiveTitle: 'Short title',
+      length: 11,
+      limit: 300,
+      derivedFromBody: false,
+      exceedsLimit: false,
+    })
+
+    const derived = evaluateRedditTitle('', `# ${'w'.repeat(315)}\nSecond line`)
+    expect(derived.derivedFromBody).toBe(true)
+    expect(derived.length).toBe(315)
+    expect(derived.exceedsLimit).toBe(true)
+
+    const explicitTooLong = evaluateRedditTitle('t'.repeat(305), 'Short body')
+    expect(explicitTooLong.derivedFromBody).toBe(false)
+    expect(explicitTooLong.exceedsLimit).toBe(true)
+  })
+
+  test('warns on over-300 Reddit titles and Reddit link posts combined with attached images in EN and ES', () => {
+    const enIssues = evaluatePreflightBlockers({
+      ...basePreflight,
+      targets: redditTarget,
+      redditSubreddit: 'r/programming',
+      redditKind: 'link',
+      redditUrl: 'https://postline.app',
+      hasUploadedImages: true,
+      segments: ['x'.repeat(320)],
+    }, composerCompatibilityMessages('en'))
+
+    expect(enIssues).toEqual([
+      {
+        code: 'reddit_link_ignores_images',
+        severity: 'warning',
+        blocksPublish: false,
+        blocksDraft: false,
+        message: composerCompatibilityMessages('en').redditLinkIgnoresImages,
+      },
+      {
+        code: 'reddit_title_truncated',
+        severity: 'warning',
+        blocksPublish: false,
+        blocksDraft: false,
+        message: 'Reddit will derive its title from the first line (320 / 300 characters) and truncate it. Enter a shorter Title above.',
+      },
+    ])
+
+    // Explicit short title clears truncation warning while keeping link+image warning.
+    const esIssues = evaluatePreflightBlockers({
+      ...basePreflight,
+      targets: redditTarget,
+      redditSubreddit: 'r/programming',
+      redditKind: 'link',
+      redditUrl: 'https://postline.app',
+      hasUploadedImages: true,
+      title: 'Lanzamiento de Postline 1.0',
+      segments: ['x'.repeat(320)],
+    }, composerCompatibilityMessages('es'))
+
+    expect(esIssues).toEqual([{
+      code: 'reddit_link_ignores_images',
+      severity: 'warning',
+      blocksPublish: false,
+      blocksDraft: false,
+      message: composerCompatibilityMessages('es').redditLinkIgnoresImages,
+    }])
   })
 })

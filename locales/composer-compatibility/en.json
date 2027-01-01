@@ -21,5 +21,11 @@
   "openGeneralSettings": "Open Settings",
   "instagramAspectRatioSingle": "Instagram requires feed images between 4:5 (portrait) and 1.91:1 (landscape). Crop this image to avoid publish rejection.",
   "instagramAspectRatioNumbered": "Instagram requires feed images between 4:5 and 1.91:1. Image {images} falls outside this range and may be rejected.",
-  "instagramLinksNotClickable": "Links in Instagram captions are not clickable. Remove the URL in an Instagram variant or point readers to your bio."
+  "instagramLinksNotClickable": "Links in Instagram captions are not clickable. Remove the URL in an Instagram variant or point readers to your bio.",
+  "redditSubredditBadge": "(subreddit required)",
+  "redditTitleCounter": "Reddit title: {length} / {limit}",
+  "redditTitleCounterDerived": "Reddit title (from post): {length} / {limit}",
+  "redditTitleTooLong": "Reddit title is {length} characters (limit {limit}) and will be truncated with an ellipsis.",
+  "redditTitleDerivedTooLong": "Reddit will derive its title from the first line ({length} / {limit} characters) and truncate it. Enter a shorter Title above.",
+  "redditLinkIgnoresImages": "Reddit link posts submit the URL instead of attached images. Switch Reddit to Text post to upload an image, or keep Link post for the URL."
 }

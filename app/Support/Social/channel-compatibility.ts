@@ -8,6 +8,7 @@
 
 import en from '../../../locales/composer-compatibility/en.json'
 import es from '../../../locales/composer-compatibility/es.json'
+import { stripBlogFontMarkers } from './blog-markdown'
 import { countText } from './count-text'
 
 export type ChannelGroup = 'longform' | 'social'
@@ -91,6 +92,8 @@ export type CompatibilityCode =
   | 'media_hosting_required'
   | 'instagram_aspect_ratio'
   | 'instagram_links_not_clickable'
+  | 'reddit_title_truncated'
+  | 'reddit_link_ignores_images'
 
 export interface CompatibilityIssue {
   code: CompatibilityCode
@@ -130,6 +133,12 @@ export interface CompatibilityMessages {
   instagramAspectRatioSingle: string
   instagramAspectRatioNumbered: string
   instagramLinksNotClickable: string
+  redditSubredditBadge: string
+  redditTitleCounter: string
+  redditTitleCounterDerived: string
+  redditTitleTooLong: string
+  redditTitleDerivedTooLong: string
+  redditLinkIgnoresImages: string
 }
 
 const enMessages: CompatibilityMessages = en
@@ -286,10 +295,51 @@ export function textHasLink(text: string): boolean {
   return CAPTION_LINK_PATTERN.test(String(text || ''))
 }
 
+export const REDDIT_TITLE_LIMIT = 300
+
+export interface RedditTitleAssessment {
+  /** Whitespace-collapsed title Reddit will receive before truncation. */
+  effectiveTitle: string
+  length: number
+  limit: number
+  /** True when derived from the post body because the explicit Title field is empty. */
+  derivedFromBody: boolean
+  /** True when RedditDriver will truncate the title to 300 characters. */
+  exceedsLimit: boolean
+}
+
+/**
+ * Evaluate the effective Reddit title (explicit Title field or derived first
+ * line of the post body) against Reddit's 300-character limit (#307).
+ */
+export function evaluateRedditTitle(explicitTitle: string | undefined, body: string): RedditTitleAssessment {
+  const trimmedTitle = String(explicitTitle || '').replace(/\s+/g, ' ').trim()
+  if (trimmedTitle) {
+    return {
+      effectiveTitle: trimmedTitle,
+      length: trimmedTitle.length,
+      limit: REDDIT_TITLE_LIMIT,
+      derivedFromBody: false,
+      exceedsLimit: trimmedTitle.length > REDDIT_TITLE_LIMIT,
+    }
+  }
+  const rawBody = stripBlogFontMarkers(String(body || '')).trim()
+  const firstLine = rawBody.split(/\r?\n/, 1)[0]?.replace(/^#{1,6}\s+/, '').replace(/\s+/g, ' ').trim() ?? ''
+  const normalized = firstLine || rawBody.replace(/\s+/g, ' ').trim()
+  return {
+    effectiveTitle: normalized,
+    length: normalized.length,
+    limit: REDDIT_TITLE_LIMIT,
+    derivedFromBody: true,
+    exceedsLimit: normalized.length > REDDIT_TITLE_LIMIT,
+  }
+}
+
 export interface PreflightCompatibilityInput {
   targets: readonly CompatibilityTarget[]
   action: 'publish' | 'schedule' | 'draft'
   format?: 'single' | 'thread'
+  title?: string
   segments?: readonly string[]
   variants?: Readonly<Record<string, string>>
   hasUploadedImages: boolean
@@ -352,6 +402,35 @@ export function evaluatePreflightBlockers(
         blocksDraft: true,
         message: messages.redditLinkUrlRequired,
       })
+    }
+    if (input.redditKind === 'link' && hasAnyImage) {
+      issues.push({
+        code: 'reddit_link_ignores_images',
+        severity: 'warning',
+        blocksPublish: false,
+        blocksDraft: false,
+        message: messages.redditLinkIgnoresImages,
+      })
+    }
+    if (input.segments || input.title) {
+      const redditBody = format === 'single'
+        ? (input.variants?.reddit || input.segments?.[0] || '')
+        : (input.segments?.[0] || '')
+      const titleCheck = evaluateRedditTitle(input.title, redditBody)
+      if (titleCheck.exceedsLimit) {
+        const template = titleCheck.derivedFromBody
+          ? messages.redditTitleDerivedTooLong
+          : messages.redditTitleTooLong
+        issues.push({
+          code: 'reddit_title_truncated',
+          severity: 'warning',
+          blocksPublish: false,
+          blocksDraft: false,
+          message: template
+            .replaceAll('{length}', () => String(titleCheck.length))
+            .replaceAll('{limit}', () => String(titleCheck.limit)),
+        })
+      }
     }
   }
 
