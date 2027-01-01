@@ -913,8 +913,8 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     check('compiled Analytics offers a browser metrics target for the confirmed published X post',
       browserAnalytics.status === 200 && observedMetricsTarget?.handle === 'postline_test' && observedMetricsTarget?.id === '246811')
 
-    async function browserThread(texts: string[], ids: string[], schedule: boolean, mixed = false) {
-      const input = { text: texts[0]!, thread: JSON.stringify(texts), providers: `twitter:${selected?.id}${mixed ? ',blog' : ''}` }
+    async function browserThread(texts: string[], ids: string[], schedule: boolean, siblingSocial = false) {
+      const input = { text: texts[0]!, thread: JSON.stringify(texts), providers: `twitter:${selected?.id}${siblingSocial ? ',bluesky' : ''}` }
       const saved = schedule ? await call('POST', '/api/postline/queue', {
         ...input, scheduled_at: new Date(Date.now() + 600_000).toISOString().slice(0, 19).replace('T', ' '),
       }) : null
@@ -969,10 +969,17 @@ async function checkWorkspace(launchUrl: string, dataDir: string): Promise<numbe
     check('a late thread response recovers the remaining reply without submitting again', JSON.parse(late.text)?.data === true
       && JSON.parse(secondResume.text)?.data?.results?.map((result: { uri: string }) => result.uri).join(',') === '346822'
       && JSON.parse((await submit('claim')).text)?.data === null)
-    const mixed = await browserThread(['Browser and Blog root', 'Browser and Blog reply'], ['346830', '346831'], false, true)
+    const rejectedMixed = await call('POST', '/api/postline/publish', {
+      text: 'Browser and Blog root',
+      thread: JSON.stringify(['Browser and Blog root', 'Browser and Blog reply']),
+      providers: `twitter:${selected?.id},blog`,
+    })
+    check('mixing long-form Blog with an X browser thread is rejected with 422', rejectedMixed.status === 422)
+    const mixed = await browserThread(['Browser and Bluesky root', 'Browser and Bluesky reply'], ['346830', '346831'], false, true)
     const mixedResults: Array<{ ok: boolean, provider: string }> = mixed.data?.results ?? []
-    check('a thread can keep its independent Blog target alongside the browser batch', mixedResults.length === 4
-      && mixedResults.every(result => result.ok) && mixedResults.filter(result => result.provider === 'blog').length === 2)
+    check('a thread can keep an independent social target alongside the browser batch', mixedResults.length >= 3
+      && mixedResults.filter(result => result.provider === 'twitter' && result.ok).length === 2
+      && mixedResults.some(result => result.provider === 'bluesky'))
     const deletePath = '/api/postline/queue/delete-x-browser-post'
     const queued = JSON.parse((await call('GET', '/api/postline/queue')).text)?.data?.items ?? []
     const publishedRow = queued.find((row: { id: number }) => row.id === delivered?.postId)

@@ -1953,8 +1953,9 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
       && !document.querySelector('[data-composer-new-post]')?.getClientRects().length
   `), 5_000)
   await evaluate(cdp, `document.querySelector('[data-provider-toggle^="bluesky:"]')?.click()`)
-  await waitUntil('Selecting a thread-capable channel reveals the Single/Thread format control', () => evaluate<boolean>(cdp, `
-    Boolean(${format}?.getClientRects().length)`), 5_000)
+  await waitUntil('Selecting a thread-capable channel switches off Blog and reveals the Single/Thread format control', () => evaluate<boolean>(cdp, `
+    Boolean(${format}?.getClientRects().length)
+      && document.querySelector('[data-provider-toggle=blog]')?.getAttribute('aria-pressed') === 'false'`), 5_000)
   await evaluate(cdp, `${format}.focus()`)
   await waitUntil('The Blog editor is empty again', () => evaluate<boolean>(cdp, `${blogText}.value === '' && document.activeElement === ${format}`), 5_000)
   await pressKey(cdp, 'Enter', 13)
@@ -1993,14 +1994,13 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
     ${editors}[1].focus()
   })()`)
   await evaluate(cdp, "document.querySelector('[data-preview-toggle]').click()")
-  await waitUntil('Live preview opens with Blog tab available', () => evaluate<boolean>(cdp, `
+  await waitUntil('Live preview opens with Bluesky thread preview and excludes Blog', () => evaluate<boolean>(cdp, `
     Boolean(document.getElementById('c-prev')?.getClientRects().length)
-      && !document.querySelector('[data-composer-image-drop]')?.getClientRects().length`), 5_000)
-  await evaluate(cdp, "document.querySelector('[data-preview-tab=blog]')?.click()")
-  await waitUntil('Blog previews both thread segments as individual posts and formats Markdown', () => evaluate<boolean>(cdp, `
-    document.querySelectorAll('[data-network-preview=blog] [data-preview-segment]').length === 2
-      && document.querySelector('[data-network-preview=blog] [data-preview-copy] strong')?.textContent === 'emphasized'
-      && document.querySelector('[data-network-preview=blog] [data-preview-segment]:nth-of-type(2)')?.textContent.includes('Post 2')`), 5_000)
+      && !document.querySelector('[data-composer-image-drop]')?.getClientRects().length
+      && !document.querySelector('[data-preview-tab=blog]')`), 5_000)
+  await waitUntil('Bluesky previews both thread segments in order', () => evaluate<boolean>(cdp, `
+    document.querySelectorAll('[data-network-preview=bluesky] [data-preview-segment]').length === 2
+      && document.querySelector('[data-network-preview=bluesky] [data-preview-segment]:nth-of-type(2)')?.textContent.includes('Keyboard thread draft conclusion')`), 5_000)
   await evaluate(cdp, "document.querySelector('[data-preview-close]').click()")
   await evaluate(cdp, "document.querySelector('[data-stx-segmented-control] button[aria-label=Single]').focus()")
   await pressKey(cdp, 'Enter', 13)
@@ -2046,7 +2046,7 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
   await waitUntil('Keyboard reordering keeps focus on the moved image and preserves its alt text', () => evaluate<boolean>(cdp, `
     document.activeElement === ${moveFourth}
       && JSON.stringify([...${alts}].map(input => input.value)) === ${JSON.stringify(JSON.stringify(orderedAlts))}
-      && JSON.stringify([...document.querySelectorAll('[data-network-preview=blog] [data-preview-images] img')].map(image => image.alt))
+      && JSON.stringify([...document.querySelectorAll('[data-network-preview=bluesky] [data-preview-images] img')].map(image => image.alt))
         === ${JSON.stringify(JSON.stringify(orderedAlts))}`), 5_000)
   await evaluate(cdp, `(() => {
     const bytes = Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), char => char.charCodeAt(0))
@@ -2083,7 +2083,7 @@ async function checkComposerThreadDraft(cdp: Cdp): Promise<void> {
     await waitUntil('Reopening a queued thread restores every segment in order', () => evaluate<boolean>(cdp, `
       ${format}.getAttribute('aria-pressed') === 'true'
         && JSON.stringify([...${editors}].map(editor => editor.value)) === ${JSON.stringify(JSON.stringify(segments))}
-        && document.querySelector('[data-network-preview=blog] [data-preview-images] img')?.naturalWidth === 1
+        && document.querySelector('[data-network-preview=bluesky] [data-preview-images] img')?.naturalWidth === 1
         && document.querySelector('[data-bluesky-publish-label]').textContent === 'Save draft'`), 5_000)
   }
   finally {
@@ -6232,7 +6232,7 @@ async function captureMarketingScreenshots(cdp: Cdp): Promise<void> {
   const seeded = await evaluate<boolean>(cdp, `(async () => {
     for (const [index, text] of ${JSON.stringify(posts)}.entries()) {
       const response = await fetch('/api/postline/queue', { method: 'POST', body: new URLSearchParams({
-        text, providers: 'bluesky,linkedin,blog', scheduled_at: '2099-04-' + (12 + index) + ' 13:00:00',
+        text, providers: 'bluesky,linkedin', scheduled_at: '2099-04-' + (12 + index) + ' 13:00:00',
       }) })
       if (!response.ok) return false
     }
